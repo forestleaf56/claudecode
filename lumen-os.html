@@ -766,6 +766,10 @@ html:not(.navmode) #hints{display:none}
 .wg-ico{width:110px;height:110px;border-radius:30px;display:grid;place-items:center;background:linear-gradient(140deg,var(--a),var(--b));box-shadow:0 20px 60px color-mix(in srgb,var(--a) 50%,transparent);animation:heroFloat 4s ease-in-out infinite}.wg-ico .ic{width:56%;height:56%}
 .wg .spinner{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;animation:spin 1s linear infinite}
 .wg-exit{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,var(--sl));z-index:4;display:flex;align-items:center;gap:6px;padding:5px 12px 5px 5px;border-radius:30px;background:rgba(10,12,24,.72);color:#fff;font-weight:800;font-size:.8rem;border:1px solid rgba(255,255,255,.18);transition:opacity .4s}
+.wg-dlg{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--text);overflow:hidden}
+.wg-dlg::backdrop{background:rgba(3,6,16,.35)}
+.wg-dlg .overlay{position:absolute;inset:0}
+.wg-exit[popover]{inset:auto;margin:0;top:max(10px,env(safe-area-inset-top));left:max(10px,var(--sl));overflow:visible}
 .wg-exit.dim{opacity:.3}.wg-exit:hover,.wg-exit:focus{opacity:1}
 .wg-exit svg{width:24px;height:24px}
 
@@ -1159,7 +1163,7 @@ const Sound = {
 const Pad = {
   MAP: { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 4: 'lb', 5: 'rb', 6: 'lt', 7: 'rt', 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right', 16: 'home' },
   DIRS: ['up', 'down', 'left', 'right'],
-  prev: {}, rep: {}, state: {}, count: 0, last: null, raw: [],
+  prev: {}, rep: {}, state: {}, downAt: {}, count: 0, last: null, raw: [],
   poll() {
     let pads = [];
     try { pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; } catch (e) { }
@@ -1177,7 +1181,7 @@ const Pad = {
     if (S().layout === 'nintendo') { [st.a, st.b] = [st.b, st.a]; [st.x, st.y] = [st.y, st.x]; }
     this.state = st; // current frame first, so handlers can check chords like Start + Select pressed together
     for (const n of new Set([...Object.keys(st), ...Object.keys(this.prev)])) {
-      if (st[n] && !this.prev[n]) { this.rep[n] = now + 380; Input.source('pad'); fire(n, false, 'pad'); }
+      if (st[n] && !this.prev[n]) { this.rep[n] = now + 380; this.downAt[n] = now; Input.source('pad'); fire(n, false, 'pad'); }
       else if (st[n] && (this.DIRS.includes(n) || n === 'lt' || n === 'rt') && now >= this.rep[n]) { this.rep[n] = now + 105; fire(n, true, 'pad'); }
     }
     this.prev = st; this.state = st;
@@ -2194,7 +2198,10 @@ const Win = {
     if (silent) finish(); else { w.classList.add('closing'); Sound.back(); this.closeT = setTimeout(finish, 240); }
     if (Sys.user) {
       Shell.refresh(); Pet.applyVisibility();
-      if (!silent) requestAnimationFrame(() => { const t = $(`#pages .page.on [data-launch="${CSS.escape(it.id)}"]`) || Nav.preferred($('#shell')); if (t) Nav.focus(t); });
+      if (!silent) {
+        const refocus = () => { if (Win.app || Modal.isOpen || Quick.isOpen || VK.isOpen) return; const a = document.activeElement; if (a && a !== document.body && $('#shell').contains(a)) return; const t = $(`#pages .page.on [data-launch="${CSS.escape(it.id)}"]`) || Nav.preferred($('#shell')); if (t) Nav.focus(t); };
+        requestAnimationFrame(refocus); setTimeout(refocus, 300); setTimeout(refocus, 800);
+      }
     }
     Hints.render(true);
   }
@@ -4146,34 +4153,58 @@ function appStore(el) {
 function appWebGame(el) {
   const it = Win.item, w = $('#appwin'), root = document.documentElement;
   w.classList.add('immersive'); root.classList.add('immersive-on');
-  let menu = false, menuAt = 0, loaded = false, wasFull = Full.is(), dimT = 0, slowT = 0;
+  let menu = false, menuAt = 0, loaded = false, dimT = 0, slowT = 0;
   el.innerHTML = `<div class="wg" style="--a:${it.art[0]};--b:${it.art[1]}">
     <iframe class="wg-frame" title="${esc(it.name)}" allow="gamepad; fullscreen; autoplay; clipboard-write; accelerometer; gyroscope; screen-wake-lock" allowfullscreen sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-modals allow-orientation-lock allow-downloads" referrerpolicy="strict-origin-when-cross-origin"></iframe>
     <div class="wg-load"><div class="wg-ico">${icon(it.icon)}</div><b>${esc(it.name)}</b><div class="spinner"></div>
-      <small>Back to Lumen any time: <span class="gl m">Home</span> button · <span class="gl m">≡</span> + <span class="gl m">⧉</span> together · <span class="gl k">Esc</span> · or the Lumen button in the corner</small>
+      <small>Back to Lumen any time: <span class="gl m">Home</span> button · <span class="gl m">≡</span> + <span class="gl m">⧉</span> together · <span class="gl k">Esc</span> · or the Lumen button in the corner (when the game isn't fullscreen)</small>
       <div class="wg-slow hidden">${navigator.onLine ? 'Taking a while? The site may not allow being shown inside Lumen.' : 'You are offline — this game needs the internet.'}<div class="row2"><button class="btn small" data-w="tab">${icon('external')}Open in new tab</button><button class="btn small primary" data-w="exit">${icon('home')}Back to Lumen</button></div></div></div>
     <button class="wg-exit" data-w="menu" aria-label="Lumen menu — exit the game">${LUMEN_LOGO}<span>Lumen</span></button></div>`;
   const wg = $('.wg', el), frame = $('.wg-frame', el), load = $('.wg-load', el), pill = $('.wg-exit', el);
   const dim = () => { pill.classList.remove('dim'); clearTimeout(dimT); dimT = setTimeout(() => pill.classList.add('dim'), 3500); };
+  let dlg = null;
+  // Games such as the arcades put themselves in fullscreen; a fullscreen iframe sits in the browser's top layer.
+  // Anything Lumen shows over the game is therefore placed in the top layer too (modal dialog / popover).
+  const topLayer = typeof HTMLDialogElement === 'function' && 'showModal' in HTMLDialogElement.prototype;
+  const canPop = typeof pill.showPopover === 'function';
+  function showPill(on) {
+    pill.classList.toggle('hidden', !on);
+    if (!canPop) return;
+    try { if (pill.matches(':popover-open')) pill.hidePopover(); if (on) pill.showPopover(); } catch (e) { }
+  }
   function openMenu() {
     if (menu || !el.isConnected) return; menu = true; menuAt = performance.now();
     try { frame.blur(); window.focus(); } catch (e) { }
-    pill.classList.add('hidden');
-    overlay(wg, { title: esc(it.name), html: 'The game keeps running while this menu is open.', buttons: [
+    showPill(false);
+    dlg = h('<dialog class="wg-dlg" aria-label="Lumen menu"></dialog>'); wg.append(dlg);
+    dlg.addEventListener('cancel', e => { e.preventDefault(); if (performance.now() - menuAt > 400) resume(); });
+    if (topLayer) { try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } } else dlg.setAttribute('open', '');
+    overlay(dlg, { title: esc(it.name), html: 'The game keeps running while this menu is open.', buttons: [
       { label: 'Resume', icon: 'play', fn: resume },
       { label: 'Exit to Lumen', icon: 'home', fn: () => Win.close() },
       { label: 'Reload game', icon: 'reload', fn: () => { resume(); loaded = false; load.classList.remove('done'); frame.src = it.url; } },
       { label: 'Open in new tab', icon: 'external', fn: () => window.open(it.url, '_blank', 'noopener') }] });
     Sound.open(); Hints.render(true);
   }
+  function closeDlg() { if (dlg) { try { dlg.close(); } catch (e) { } dlg.remove(); dlg = null; } }
   function resume() {
-    menu = false; hideOverlay(wg); pill.classList.remove('hidden'); dim();
+    menu = false; closeDlg(); showPill(true); dim();
     if (S().fullscreen && !Full.is()) { Full.suppressed = false; Full.enter(); }
     setTimeout(() => { try { frame.focus(); } catch (e) { } }, 30);
     Hints.render(true);
   }
   // Esc in fullscreen is handled by the browser even while the game has focus: use it as a way out
-  const onFs = () => { const now = Full.is(); if (!now && wasFull && !menu) openMenu(); wasFull = now; };
+  // Esc fully exits fullscreen even while the game has focus, so the end of *Lumen's* fullscreen opens the menu.
+  // A game leaving its own fullscreen (the arcades and Aetherfall do this) must not count.
+  let lumenFull = document.fullscreenElement === document.documentElement;
+  const onFs = () => {
+    const fe = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fe === document.documentElement) lumenFull = true;
+    else if (!fe) { if (lumenFull && !menu) openMenu(); lumenFull = false; }
+    // While the game itself is fullscreen the browser sends every click to it, so the corner button can't be used:
+    // hide it then (Home, Start + Select and Esc still work) and bring it back when the game leaves fullscreen.
+    if (!menu) showPill(fe !== frame);
+  };
   document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
   const onMove = () => dim(); el.addEventListener('pointermove', onMove);
   el.addEventListener('click', e => {
@@ -4185,7 +4216,8 @@ function appWebGame(el) {
   frame.addEventListener('load', () => { if (!frame.getAttribute('src')) return; loaded = true; load.classList.add('done'); try { frame.focus(); } catch (e) { } });
   slowT = setTimeout(() => { if (!loaded) $('.wg-slow', el).classList.remove('hidden'); }, navigator.onLine ? 10000 : 300);
   if (navigator.onLine) frame.src = it.url;
-  dim();
+  if (canPop) pill.setAttribute('popover', 'manual');
+  showPill(true); dim();
   toast(it.name, 'Press Home, or Start + Select together, to return to Lumen', 'gamepad');
   return {
     // while playing, every controller press belongs to the game; Lumen only listens for its exit shortcuts
@@ -4198,13 +4230,14 @@ function appWebGame(el) {
         return false;
       }
       if (a === 'home') { openMenu(); return true; }
-      if ((a === 'start' && Pad.state.select) || (a === 'select' && Pad.state.start)) { openMenu(); return true; }
+      const recent = n => Pad.state[n] || performance.now() - (Pad.downAt[n] || 0) < 600;
+      if ((a === 'start' && recent('select')) || (a === 'select' && recent('start'))) { openMenu(); return true; }
       if (a === 'b' && Input.src === 'kb') { openMenu(); return true; } // Esc while Lumen (not the game) has keyboard focus
       return true;
     },
     back() { if (menu) { resume(); return true; } openMenu(); return true; },
     destroy() {
-      clearTimeout(dimT); clearTimeout(slowT);
+      clearTimeout(dimT); clearTimeout(slowT); closeDlg(); try { if (canPop && pill.matches(':popover-open')) pill.hidePopover(); } catch (e) { }
       document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs);
       frame.removeAttribute('src'); w.classList.remove('immersive'); root.classList.remove('immersive-on');
     }
