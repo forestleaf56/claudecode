@@ -665,6 +665,110 @@ html:not(.navmode) #hints{display:none}
 .bgrid button:hover,.bgrid button:focus{scale:1.06}
 .bgrid .fav{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#fff;font-size:1.3rem;font-weight:800}
 
+
+/* ---------- Breeze Chat ---------- */
+.bz{display:flex;height:100%;position:relative}
+.bz-side{width:260px;flex:none;border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.bz-me{display:flex;gap:10px;align-items:center;padding:4px 4px 12px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.bz-me b{display:block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bz-st{margin-top:4px;padding:2px}.bz-st button{padding:4px 8px;font-size:.72rem;border-radius:8px}
+.bz-av{position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;flex:none}
+.bz-av.sm{width:30px;height:30px;font-size:.8rem}
+.bz-av .st{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;border:2px solid var(--panel-solid)}
+.st.online{background:#3fdc77}.st.away{background:#f7c948}.st.busy{background:#ff5c5c}
+.bz-h{display:flex;align-items:center;justify-content:space-between;font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);padding:10px 6px 4px}
+.iconbtn.sm{width:30px;height:30px}.iconbtn.sm .ic{width:16px;height:16px}
+.bz-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;font-weight:600;text-align:left;width:100%}
+.bz-item:hover{background:var(--panel-2)}.bz-item.on{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.bz-item span:not(.bz-av){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bz-item em{font-style:normal;background:var(--accent);color:#fff;border-radius:999px;font-size:.7rem;padding:1px 7px;font-weight:800}
+.bz-item .ic{width:18px;height:18px;color:var(--muted)}
+.bz-people{flex:1;min-height:40px}
+.bz-foot{padding:8px 4px 2px;border-top:1px solid var(--line);font-size:.78rem}
+.bz-conn{display:flex;gap:6px;align-items:center;color:var(--muted)}.bz-conn .ic{width:14px;height:14px}
+.bz-conn.relay{color:var(--good)}.bz-conn.local{color:var(--warn)}
+.bz-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.bz-top{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.bz-top .sp{flex:1}
+.bz-title{min-width:0}.bz-title b{display:block;font-size:1.05rem}.bz-title small{display:flex;gap:5px;align-items:center;color:var(--muted);font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bz-title small .ic{width:13px;height:13px}
+.bz-log{flex:1;min-height:0;overflow-y:auto;padding:14px 16px 6px;display:flex;flex-direction:column;gap:3px}
+.bz-log:focus{outline:3px solid var(--accent);outline-offset:-3px;box-shadow:none}
+.bz-msg{display:flex;gap:8px;align-items:flex-end;max-width:82%;margin-top:8px}
+.bz-msg.grp{margin-top:0}.bz-msg.me{align-self:flex-end;flex-direction:row-reverse}
+.bz-b{position:relative;padding:8px 13px 6px;border-radius:18px;background:var(--panel-2);border:1px solid var(--line);min-width:0;overflow-wrap:anywhere;line-height:1.45;font-size:.98rem;user-select:text;-webkit-user-select:text}
+.bz-msg.me .bz-b{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 50%,var(--accent2)));color:#fff;border-color:transparent}
+.bz-msg.me .bz-b a{color:#fff;text-decoration:underline}
+.bz-b a{color:var(--accent);font-weight:600}
+.bz-b.big{background:transparent!important;border-color:transparent!important;padding:0}
+.bz-b.big .be{width:60px;height:60px}.bz-b.big time{color:var(--muted)!important}
+.bz-n{font-size:.78rem;font-weight:800;margin-bottom:1px}
+.bz-b time{display:block;text-align:right;font-size:.68rem;opacity:.65;margin-top:1px}
+.bz-b code{background:rgba(127,127,127,.2);border-radius:4px;padding:0 4px;font-family:'JetBrains Mono',monospace;font-size:.9em}
+.bz-imgb{display:block;padding:0;border-radius:12px;margin:4px 0}
+.bz-img{display:block;width:180px;height:180px;border-radius:12px;background:#fff}
+.be{display:inline-block;width:24px;height:24px;vertical-align:-6px;margin:0 1px}
+.be svg,.be-btn svg,.be-big svg{width:100%;height:100%;display:block}
+.be-btn{display:block;width:24px;height:24px}
+.be-big{display:block;width:76px;height:76px;margin:0 auto 8px}
+.bz-sys{align-self:center;font-size:.78rem;color:var(--muted);background:var(--panel-2);border-radius:999px;padding:3px 12px;margin:8px 0}
+.bz-empty{margin:auto;text-align:center;color:var(--muted);padding:20px}.bz-empty b{display:block;color:var(--text);font-size:1.1rem}
+.bz-typing{height:20px;font-size:.8rem;color:var(--muted);padding:0 18px;font-style:italic}
+.bz-emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px;max-height:200px;overflow-y:auto;padding:8px 10px;border-top:1px solid var(--line);background:var(--panel-2)}
+.bz-emo button{border-radius:12px;padding:5px;aspect-ratio:1;transition:scale .2s var(--spring)}
+.bz-emo button:hover,.bz-emo button:focus{background:color-mix(in srgb,var(--accent) 20%,transparent);scale:1.12}
+.bz-comp{display:flex;gap:6px;align-items:center;padding:8px 10px 10px;border-top:1px solid var(--line)}
+.bz-comp .input{flex:1;min-width:0;border-radius:24px}
+.bz-send{width:46px;height:46px;border-radius:50%;flex:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;display:grid;place-items:center;transition:scale .3s var(--spring)}
+.bz-send:hover{scale:1.08}.bz-send .ic{width:20px;height:20px}
+.bz-dood{width:min(440px,100%);text-align:left;padding:18px}
+.bz-dood h2{font-size:1.4rem;margin-bottom:10px}
+.bz-cv{position:relative}
+.bz-cv canvas{display:block;width:100%;max-height:52vh;aspect-ratio:1;object-fit:contain;border-radius:14px;background:#fff;touch-action:none;cursor:crosshair}
+.bz-cv canvas:focus{outline:4px solid var(--accent);outline-offset:3px}
+.bz-dt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.bz-dt .sp{flex:1}
+.bz-dood .row2{justify-content:flex-end;margin-top:12px}
+@media (max-width:760px){.bz-side{width:190px;padding:8px 6px}.bz-me b{max-width:110px}}
+@media (max-width:560px) and (orientation:portrait){.bz{flex-direction:column}.bz-side{width:auto;max-height:34%;border-right:0;border-bottom:1px solid var(--line)}}
+@media (max-height:520px) and (orientation:landscape){.bz-side{width:200px;padding:6px}.bz-me{padding-bottom:6px}.bz-top{padding:4px 10px}.bz-comp{padding:6px 8px}}
+
+/* ---------- Lumen Store ---------- */
+.store{padding:20px clamp(16px,3vw,36px) 50px;height:100%;overflow-y:auto}
+.st-hero{display:flex;gap:26px;align-items:center;padding:24px;border-radius:28px;background:linear-gradient(120deg,color-mix(in srgb,var(--a) 55%,transparent),color-mix(in srgb,var(--b) 35%,transparent));border:1px solid var(--line);position:relative;overflow:hidden}
+.st-hero::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.04) 0 14px,transparent 14px 28px);pointer-events:none}
+.st-hero-art{width:clamp(96px,16vw,170px);aspect-ratio:1;border-radius:26%;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,var(--a),var(--b));box-shadow:0 20px 60px color-mix(in srgb,var(--a) 50%,transparent),inset 0 2px 0 rgba(255,255,255,.4);animation:heroFloat 7s ease-in-out infinite}
+.st-hero-art .ic{width:50%;height:50%}
+.st-hero-tx{position:relative;min-width:0}.st-hero h2{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:4px 0 8px}.st-hero p{max-width:560px;margin-bottom:6px}
+.st-head{display:flex;align-items:baseline;justify-content:space-between;margin:24px 0 10px}.st-head h3{font-size:1.3rem;font-weight:800}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.st-card{--a:#64748b;--b:#334155;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:var(--chip);border:1px solid var(--line)}
+.st-art{position:relative;aspect-ratio:16/8;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,var(--a),var(--b))}
+.st-art .ic{width:22%;height:44%;filter:drop-shadow(0 6px 14px rgba(0,0,0,.3))}
+.st-add .st-art{background:var(--panel-2);color:var(--muted)}
+.st-badge{position:absolute;top:10px;right:10px;display:flex;gap:4px;align-items:center;padding:4px 10px;border-radius:20px;background:rgba(0,0,0,.4);font-size:.75rem;font-weight:800}.st-badge .ic{width:14px;height:14px;filter:none}
+.st-info{padding:14px 16px 6px;flex:1}.st-info b{font-size:1.1rem}.st-info small{display:flex;gap:5px;align-items:center;color:var(--muted);font-weight:600;font-size:.78rem;margin:2px 0 6px}.st-info small .ic{width:13px;height:13px}.st-info p{color:var(--muted);font-size:.9rem;line-height:1.45}
+.st-actions{display:flex;gap:8px;padding:10px 16px 16px;flex-wrap:wrap}
+.st-installing{min-width:150px}
+.st-prog{width:60px;height:6px;border-radius:6px;background:rgba(255,255,255,.3);overflow:hidden;display:inline-block}.st-prog i{display:block;height:100%;width:0;background:#fff;animation:load 1.1s ease forwards}
+.st-note{margin-top:20px;display:flex;gap:8px;align-items:flex-start;line-height:1.5}.st-note .ic{width:16px;height:16px;flex:none;margin-top:2px}
+@media (max-width:640px){.st-hero{flex-direction:column;text-align:center}.st-hero .row2{justify-content:center!important}}
+
+/* ---------- web game player ---------- */
+#appwin.immersive{inset:0!important;border-radius:0;border:0;z-index:26;background:#000;backdrop-filter:none;-webkit-backdrop-filter:none;animation:fadeIn .35s}
+#appwin.immersive .appbar{display:none}
+.immersive-on #hints,.immersive-on #petlayer{display:none!important}
+.wg{position:absolute;inset:0;background:#000}
+.wg-frame{width:100%;height:100%;border:0;display:block;background:#000}
+.wg-load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;color:#fff;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--a) 45%,#000),#000 70%);transition:opacity .5s}
+.wg-load.done{opacity:0;pointer-events:none}
+.wg-load b{font-size:1.6rem}
+.wg-load small{max-width:520px;opacity:.8;line-height:1.9}
+.wg-slow{max-width:460px;font-size:.9rem;opacity:.9}.wg-slow .row2{margin-top:10px}
+.wg-ico{width:110px;height:110px;border-radius:30px;display:grid;place-items:center;background:linear-gradient(140deg,var(--a),var(--b));box-shadow:0 20px 60px color-mix(in srgb,var(--a) 50%,transparent);animation:heroFloat 4s ease-in-out infinite}.wg-ico .ic{width:56%;height:56%}
+.wg .spinner{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;animation:spin 1s linear infinite}
+.wg-exit{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,var(--sl));z-index:4;display:flex;align-items:center;gap:6px;padding:5px 12px 5px 5px;border-radius:30px;background:rgba(10,12,24,.72);color:#fff;font-weight:800;font-size:.8rem;border:1px solid rgba(255,255,255,.18);transition:opacity .4s}
+.wg-exit.dim{opacity:.3}.wg-exit:hover,.wg-exit:focus{opacity:1}
+.wg-exit svg{width:24px;height:24px}
+
 /* ---------- responsive ---------- */
 @media (max-width:900px){
   .hero-art{width:min(30vw,200px);top:30%;opacity:.8}
@@ -975,6 +1079,9 @@ const ICONS = {
   leaf: '<path d="M11 20A7 7 0 0 1 4 13c0-6 5-10 16-10 0 11-4 16-9 17z"/><path d="M4 21c3-6 6-9 11-12"/>',
   ghost: '<path d="M9 10h.01M15 10h.01" stroke-width="2.6"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 3 2.5-3 2.5 3 2.5-3 3 3V10a8 8 0 0 0-8-8z"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
   sync: '<path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>'
 };
 const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.sparkles}</svg>`;
@@ -1068,6 +1175,7 @@ const Pad = {
     const sdt = Math.min(.05, (now - (this.lastT || now)) / 1000); this.lastT = now;
     if ((Math.abs(rx) > .2 || Math.abs(ry) > .2) && !Saver.on && !Power.on && !Boot.waiting) { Idle.poke(); Input.source('pad'); Nav.stick(rx, ry, sdt); }
     if (S().layout === 'nintendo') { [st.a, st.b] = [st.b, st.a]; [st.x, st.y] = [st.y, st.x]; }
+    this.state = st; // current frame first, so handlers can check chords like Start + Select pressed together
     for (const n of new Set([...Object.keys(st), ...Object.keys(this.prev)])) {
       if (st[n] && !this.prev[n]) { this.rep[n] = now + 380; Input.source('pad'); fire(n, false, 'pad'); }
       else if (st[n] && (this.DIRS.includes(n) || n === 'lt' || n === 'rt') && now >= this.rep[n]) { this.rep[n] = now + 105; fire(n, true, 'pad'); }
@@ -1713,6 +1821,8 @@ const GAMES = [
   { id: 'ttt', name: 'Tri-Tac', icon: 'tictac', art: ['#06b6d4', '#6366f1'], genre: 'Strategy', desc: 'Classic three-in-a-row against a cunning AI with three difficulty levels.' }
 ];
 const APPS = [
+  { id: 'store', name: 'Lumen Store', icon: 'bag', art: ['#0ea5e9', '#a855f7'], desc: 'Find and install more games — including Aetherfall and the 20 Styles arcades.' },
+  { id: 'breeze', name: 'Breeze Chat', icon: 'chat', art: ['#29b6f6', '#7c4dff'], desc: 'Chat with people on your network or in rooms anywhere online, with hand-drawn emojis and doodles. Works with Breeze on Cirrus Linux.' },
   { id: 'browser', name: 'Browser', icon: 'globe', art: ['#3b82f6', '#06b6d4'], desc: 'Surf the web with tabs-free simplicity, bookmarks and a speedy start page.' },
   { id: 'pets', name: 'Pets', icon: 'paw', art: ['#f472b6', '#fb7185'], desc: 'Feed, play with and customize your virtual buddy who lives on your home screen.' },
   { id: 'music', name: 'Music', icon: 'music', art: ['#a855f7', '#ec4899'], desc: 'Generative synth tracks composed live by your console, with a visualizer.' },
@@ -1723,8 +1833,8 @@ const APPS = [
   { id: 'calc', name: 'Calculator', icon: 'calc', art: ['#475569', '#1e293b'], desc: 'A friendly calculator with history.' },
   { id: 'clock', name: 'Clock', icon: 'clock', art: ['#0ea5e9', '#1e3a8a'], desc: 'World clock, stopwatch and timer.' }
 ];
-const isGame = id => GAMES.some(g => g.id === id);
-function allItems() { return [...GAMES, ...APPS, ...(Sys.user ? Sys.user.data.shortcuts : [])]; }
+const isGame = id => GAMES.some(g => g.id === id) || String(id).startsWith('store:');
+function allItems() { return [...GAMES, ...(typeof installedWeb === 'function' ? installedWeb() : []), ...APPS, ...(Sys.user ? Sys.user.data.shortcuts : [])]; }
 function findItem(id) { return allItems().find(i => i.id === id); }
 
 /* ---------- achievements ---------- */
@@ -1748,7 +1858,9 @@ const ACH = [
   ['artist', 'Artist', 'Save a painting', 'brush'],
   ['dj', 'DJ', 'Play a track in Music', 'music'],
   ['writer', 'Writer', 'Write a note', 'note'],
-  ['owl', 'Night Owl', 'Use Lumen between midnight and 5 AM', 'moon']
+  ['owl', 'Night Owl', 'Use Lumen between midnight and 5 AM', 'moon'],
+  ['chatty', 'Chatterbox', 'Send a message in Breeze Chat', 'chat'],
+  ['shopper', 'Window Shopper', 'Install a game from the Lumen Store', 'bag']
 ];
 function unlock(id) {
   if (!Sys.user) return;
@@ -1903,7 +2015,7 @@ function signOut(toUser) {
   if (!Sys.user) return;
   const name = Sys.user.name;
   Pet.decay(); saveUser(true);
-  Music.pause(); Quick.close(true); if (VK.isOpen) VK.close(); if (Modal.isOpen) Modal.close();
+  BreezeSvc.stop(); Music.pause(); Quick.close(true); if (VK.isOpen) VK.close(); if (Modal.isOpen) Modal.close();
   Win.close(true); Pet.applyVisibility();
   Sys.user = null;
   Login.show(toUser ? name : null);
@@ -1926,7 +2038,7 @@ const Shell = {
   },
   renderUser() { const u = Sys.user; $('#me').innerHTML = avatarHTML(u) + `<span class="me-name">${esc(u.name)}</span>`; },
   renderDock() {
-    const D = [['launch:trophies', 'trophy', 'Trophies'], ['launch:pets', 'paw', 'Pets'], ['cmd:search', 'search', 'Search'], ['cmd:party', 'party', 'Party!'], ['launch:settings', 'gear', 'Settings'], ['cmd:power', 'power', 'Power']];
+    const D = [['launch:store', 'bag', 'Store'], ['launch:breeze', 'chat', 'Chat'], ['launch:trophies', 'trophy', 'Trophies'], ['launch:pets', 'paw', 'Pets'], ['cmd:search', 'search', 'Search'], ['cmd:party', 'party', 'Party!'], ['launch:settings', 'gear', 'Settings'], ['cmd:power', 'power', 'Power']];
     $('#dock').innerHTML = D.map(([a, ic, l]) => { const [k, v] = a.split(':'); return `<button class="dockbtn" data-${k}="${v}"><span class="di">${icon(ic)}</span>${l}</button>`; }).join('');
   },
   switchTab(t, init) {
@@ -1940,7 +2052,7 @@ const Shell = {
   refresh() { if (this.tab === 'home') this.renderHome(); else if (this.tab === 'games') this.renderGames(); else this.renderApps(); },
   homeItems() {
     const d = Sys.user.data;
-    const ids = [...new Set([...d.pinned, ...d.recent, ...GAMES.map(g => g.id), 'browser', 'music', 'pets', 'paint', 'settings'])];
+    const ids = [...new Set([...d.pinned, ...d.recent, ...GAMES.map(g => g.id), 'store', 'breeze', 'browser', 'music', 'pets', 'paint', 'settings'])];
     return ids.map(findItem).filter(Boolean).slice(0, 14);
   },
   renderHome() {
@@ -1950,9 +2062,9 @@ const Shell = {
   },
   renderGames() {
     const d = Sys.user.data;
-    $('#gamesgrid').innerHTML = GAMES.map(g => { const best = d.scores[g.id]; return `<button class="gcard" data-launch="${g.id}" style="--a:${g.art[0]};--b:${g.art[1]}"><span class="g-art">${icon(g.icon)}</span><span class="g-info"><b>${g.name}</b><small>${g.genre} · ${best != null ? (g.id === 'memory' ? 'Best ' + best + ' moves' : 'Best ' + best) : 'Not played yet'} · ${fmtDur(d.playtime[g.id] || 0)}</small></span></button>`; }).join('');
+    $('#gamesgrid').innerHTML = [...GAMES, ...installedWeb()].map(g => { const best = d.scores[g.id]; return `<button class="gcard" data-launch="${g.id}" style="--a:${g.art[0]};--b:${g.art[1]}"><span class="g-art">${icon(g.icon)}</span><span class="g-info"><b>${g.name}</b><small>${g.genre} · ${best != null ? (g.id === 'memory' ? 'Best ' + best + ' moves' : 'Best ' + best) : g.webgame ? 'Installed' : 'Not played yet'} · ${fmtDur(d.playtime[g.id] || 0)}</small></span></button>`; }).join('') + `<button class="gcard" data-launch="store" style="--a:#0ea5e9;--b:#a855f7"><span class="g-art">${icon('bag')}</span><span class="g-info"><b>Get more games</b><small>Lumen Store · ${STORE.filter(g => !isInstalled(g.id)).length} available</small></span></button>`;
     const total = Object.values(d.playtime).reduce((a, b) => a + b, 0);
-    $('#gamesub').textContent = `${GAMES.length} games · ${fmtDur(total)} played`;
+    $('#gamesub').textContent = `${GAMES.length + installedWeb().length} games · ${fmtDur(total)} played`;
   },
   renderApps() {
     const d = Sys.user.data;
@@ -1968,7 +2080,8 @@ const Shell = {
     $('#herokick').innerHTML = (recent ? icon('reload') + 'Jump back in' : pinned ? icon('star') + 'Pinned' : game ? icon('gamepad') + it.genre : it.url ? icon('link') + 'Web shortcut' : icon('sparkles') + 'App');
     $('#herotitle').innerHTML = [...it.name].map((c, i) => `<span style="animation-delay:${i * 28}ms">${esc(c)}</span>`).join('');
     const meta = [];
-    if (game) { const best = d.scores[it.id]; meta.push(`<span class="pill">${icon('trophy')}Best <b>${best != null ? best : '—'}</b></span>`, `<span class="pill">${icon('clock')}<b>${fmtDur(d.playtime[it.id] || 0)}</b> played</span>`, `<span class="pill">${icon('gamepad')}Controller ready</span>`); }
+    if (game && it.webgame) meta.push(`<span class="pill">${icon('globe')}${esc(hostOf(it.url))}</span>`, `<span class="pill">${icon('clock')}<b>${fmtDur(d.playtime[it.id] || 0)}</b> played</span>`, `<span class="pill">${icon('wifi')}Online game</span>`);
+    else if (game) { const best = d.scores[it.id]; meta.push(`<span class="pill">${icon('trophy')}Best <b>${best != null ? best : '—'}</b></span>`, `<span class="pill">${icon('clock')}<b>${fmtDur(d.playtime[it.id] || 0)}</b> played</span>`, `<span class="pill">${icon('gamepad')}Controller ready</span>`); }
     else if (it.url) { let host = it.url; try { host = new URL(it.url).hostname; } catch (e) { } meta.push(`<span class="pill">${icon('globe')}${esc(host)}</span>`); }
     else meta.push(`<span class="pill">${icon('sparkles')}Built-in app</span>`);
     $('#heromet').innerHTML = meta.join('');
@@ -2014,7 +2127,8 @@ function tileMenu(id) {
   const btns = [{ label: isGame(id) ? 'Play' : 'Open', icon: isGame(id) ? 'play' : 'fwd', primary: true, fn: () => { setTimeout(() => launch(id), 10); } },
   { label: pinned ? 'Unpin from Home' : 'Pin to Home', icon: 'star', fn: () => { d.pinned = pinned ? d.pinned.filter(x => x !== id) : [id, ...d.pinned]; saveUser(); Shell.refresh(); toast(pinned ? 'Unpinned' : 'Pinned to Home', it.name, 'star'); } }];
   if (isGame(id) && d.scores[id] != null) btns.push({ label: 'Reset high score', icon: 'trash', fn: async () => { setTimeout(async () => { if (await ask('Reset high score?', `Your best in ${esc(it.name)} will be cleared.`, 'Reset', true)) { delete d.scores[id]; saveUser(); Shell.refresh(); toast('High score reset', it.name, 'trash'); } }, 30); } });
-  if (it.url) btns.push({ label: 'Remove shortcut', icon: 'trash', danger: true, fn: () => { d.shortcuts = d.shortcuts.filter(x => x.id !== id); d.pinned = d.pinned.filter(x => x !== id); d.recent = d.recent.filter(x => x !== id); saveUser(); Shell.refresh(); toast('Shortcut removed', it.name, 'trash'); } });
+  if (it.webgame) btns.push({ label: 'Uninstall', icon: 'trash', danger: true, fn: () => uninstallWeb(id) });
+  if (it.url && !it.webgame) btns.push({ label: 'Remove shortcut', icon: 'trash', danger: true, fn: () => { d.shortcuts = d.shortcuts.filter(x => x.id !== id); d.pinned = d.pinned.filter(x => x !== id); d.recent = d.recent.filter(x => x !== id); saveUser(); Shell.refresh(); toast('Shortcut removed', it.name, 'trash'); } });
   btns.push({ label: 'Cancel', icon: 'x' });
   Modal.open({ title: esc(it.name), body: `<p class="muted">${esc(it.desc || it.url || '')}</p>`, menu: true, buttons: btns });
 }
@@ -2034,7 +2148,8 @@ function addShortcut() {
 }
 function launch(id) {
   const it = findItem(id); if (!it || !Sys.user) return;
-  if (it.url) return openApp('browser', { url: it.url }, it);
+  if (it.url && !it.webgame) return openApp('browser', { url: it.url }, it);
+  if (it.webgame && !navigator.onLine) { toast('You are offline', it.name + ' needs an internet connection', 'wifioff'); return; }
   openApp(id);
 }
 function openApp(id, arg, via) {
@@ -2061,7 +2176,7 @@ const Win = {
     const outer = $('#appbody'); outer.innerHTML = ''; outer.scrollTop = 0;
     const body = document.createElement('div'); body.className = 'apphost'; outer.append(body); // fresh host so listeners die with the app
     this.item = it; this.t0 = Date.now();
-    const fn = GAMEFN[it.id] || APPFN[it.id];
+    const fn = GAMEFN[it.id] || APPFN[it.id] || (it.webgame ? appWebGame : null);
     Sound.open();
     try { this.app = (fn && fn(body, arg, gameCtx(it.id))) || {}; } catch (e) { console.error(e); this.app = {}; body.innerHTML = `<div class="empty">${icon('info')}<b>Something went wrong</b><span>${esc(e.message)}</span></div>`; }
     Pet.applyVisibility(); Hints.render(true);
@@ -3526,7 +3641,577 @@ function appClock(el) {
     destroy() { cancelAnimationFrame(raf); }
   };
 }
-const APPFN = { browser: appBrowser, settings: appSettings, pets: appPets, trophies: appTrophies, music: appMusic, notes: appNotes, calc: appCalc, paint: appPaint, clock: appClock };
+/* ---------- Breeze Chat — ported from Cirrus Linux and wire-compatible with it ---------- */
+const Breeze = (() => {
+  const te = new TextEncoder(), td = new TextDecoder();
+  const b64 = (u8) => btoa(String.fromCharCode(...new Uint8Array(u8)));
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  const rid = () => hex(crypto.getRandomValues(new Uint8Array(8)));
+
+  /* ===================== hand-drawn emojis ===================== */
+  const INK = '#4a3200', S = `stroke="${INK}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"`;
+  const face = (inner, fill = '#ffd43b', extra = '') => `<svg viewBox="0 0 64 64">${extra}<path d="M32 4.5c15.5-.4 27.8 12 27.4 27.6-.3 15.3-12.3 27.6-27.6 27.4C16.6 59.3 4.3 47 4.6 31.6 4.9 16.7 17 4.9 32 4.5z" fill="${fill}" ${S}/><path d="M17 15c4-4 9-6 13-6" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55" fill="none"/>${inner}</svg>`;
+  const eyes = `<path d="M22 22.5c2.3-.2 2.6 5.8.2 6-2.5.3-2.6-5.8-.2-6zM42 22.5c2.3-.2 2.6 5.8.2 6-2.5.3-2.6-5.8-.2-6z" fill="${INK}" ${S} stroke-width="2"/>`;
+  const smileM = `<path d="M19 38c5 8.5 20.5 9 26-.5" fill="none" ${S}/>`;
+  const cheeks = `<ellipse cx="15" cy="37" rx="4.5" ry="3" fill="#ff8a80" opacity=".6"/><ellipse cx="49" cy="37" rx="4.5" ry="3" fill="#ff8a80" opacity=".6"/>`;
+  const heart = (x, y, s, c = '#ff4d6d') => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -3c-3-7-13-5-12 2 1 6 8 10 12 14 4-4 11-8 12-14 1-7-9-9-12-2z" fill="${c}" stroke="#7a0019" stroke-width="${2.4 / s}" stroke-linejoin="round"/>`;
+  const obj = (inner) => `<svg viewBox="0 0 64 64">${inner}</svg>`;
+  const EMOJI = {
+    smile: face(eyes + smileM + cheeks),
+    grin: face(eyes + `<path d="M17 35.5c9 3 21 3 30 0-1.5 11-27 12-30 0z" fill="#fff" ${S}/><path d="M18 40h28" ${S}/>`),
+    laugh: face(`<path d="M16 26l6-4.5 6 4.5M36 26l6-4.5 6 4.5" fill="none" ${S}/><path d="M16 34c10 2 22 2 32 0-1 14-31 15-32 0z" fill="#8a2b0c" ${S}/><path d="M24 44c5-3 12-3 16 0" fill="#ff7b7b" stroke="none"/><path d="M7 30c-3 3-3 7 0 9M57 30c3 3 3 7 0 9" stroke="#4fc3f7" stroke-width="3.5" stroke-linecap="round" fill="none"/>`),
+    wink: face(`<path d="M18 26c3-2.5 6.5-2.5 9 0" fill="none" ${S}/><path d="M42 22.5c2.3-.2 2.6 5.8.2 6-2.5.3-2.6-5.8-.2-6z" fill="${INK}" ${S} stroke-width="2"/>` + smileM + cheeks),
+    love: face(heart(22, 25, 0.5) + heart(42, 25, 0.5) + smileM),
+    kiss: face(eyes + `<path d="M30 37c4-1 5 3 1 4 4 1 3 5-1 4" fill="none" ${S}/>` + heart(48, 44, 0.32)),
+    cool: face(`<path d="M10 22h44l-2 4c-1 7-9 9-13 5l-3-4h-4l-3 4c-4 4-12 2-13-5z" fill="#222" ${S} stroke-width="2.6"/><path d="M16 24l5 0" stroke="#fff" stroke-width="2" opacity=".7"/>` + `<path d="M22 41c5 4 13 4 20-2" fill="none" ${S}/>`),
+    tongue: face(eyes + `<path d="M19 37h26" ${S}/><path d="M33 37c0 9 10 9 10 0" fill="#ff6f91" ${S}/>`),
+    sad: face(`<path d="M17 21l8 3M47 21l-8 3" ${S}/>` + eyes + `<path d="M21 46c6-7 16-7 22 0" fill="none" ${S}/>`),
+    cry: face(`<path d="M18 25c3 2.5 6.5 2.5 9 0M37 25c3 2.5 6.5 2.5 9 0" fill="none" ${S}/><path d="M22 29c-3 7-4 13-1 15 3 1 4-3 3-15zM42 29c3 7 4 13 1 15-3 1-4-3-3-15z" fill="#4fc3f7" stroke="#0277bd" stroke-width="2"/><path d="M23 46c5-6 13-6 18 0" fill="none" ${S}/>`),
+    angry: face(`<path d="M15 19l11 6M49 19l-11 6" ${S}/>` + eyes + `<path d="M21 46c6-6 16-6 22 0" fill="none" ${S}/>`, '#ff7043'),
+    shock: face(`<circle cx="22" cy="25" r="5" fill="#fff" ${S}/><circle cx="42" cy="25" r="5" fill="#fff" ${S}/><circle cx="22" cy="25.5" r="1.8" fill="${INK}"/><circle cx="42" cy="25.5" r="1.8" fill="${INK}"/><ellipse cx="32" cy="43" rx="6" ry="8" fill="#8a2b0c" ${S}/>`),
+    sleepy: face(`<path d="M17 27c3 2.5 6.5 2.5 9 0M38 27c3 2.5 6.5 2.5 9 0" fill="none" ${S}/><path d="M26 42c4 2 8 2 12 0" fill="none" ${S}/>`, '#ffd43b', `<text x="44" y="16" font-size="15" font-weight="900" fill="#5c6bc0" font-family="Comic Sans MS,cursive">z</text><text x="52" y="9" font-size="10" font-weight="900" fill="#5c6bc0" font-family="Comic Sans MS,cursive">z</text>`),
+    think: face(`<path d="M17 20l8-2M39 18l8 3" ${S}/>` + eyes + `<path d="M25 42l14-3" ${S}/><path d="M18 52c2-6 8-9 14-7 2 1 2 4-1 5l-5 1c3 0 4 3 1 4" fill="#ffd43b" ${S}/>`),
+    nerd: face(`<circle cx="21" cy="26" r="7.5" fill="#fff" ${S}/><circle cx="43" cy="26" r="7.5" fill="#fff" ${S}/><path d="M28.5 26h7" ${S}/><circle cx="21" cy="26.5" r="2.4" fill="${INK}"/><circle cx="43" cy="26.5" r="2.4" fill="${INK}"/><path d="M22 41c6 5 14 5 20 0" fill="none" ${S}/><path d="M28 43.5h3v4h-3zM33 43.5h3v4h-3z" fill="#fff" stroke="${INK}" stroke-width="1.6"/>`),
+    sick: face(`<path d="M17 25c3 2 6.5 2 9 0M38 25c3 2 6.5 2 9 0" fill="none" ${S}/><path d="M16 38h32v9c0 3-3 5-6 5H22c-3 0-6-2-6-5z" fill="#e3f2fd" ${S}/><path d="M16 41l-8-4M48 41l8-4" ${S}/>`, '#aed581'),
+    party: face(eyes + smileM + cheeks, '#ffd43b', `<path d="M38 8l14-6 2 16z" fill="#ab47bc" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><circle cx="52" cy="2.5" r="3" fill="#ffca28"/><path d="M6 12l3 3M10 6l1 4M56 28l5-1M58 34l4 2" stroke="#ef5350" stroke-width="3" stroke-linecap="round"/>`),
+    starstruck: face(`<path d="M22 18l2 5 5 .5-4 3.5 1.2 5-4.2-2.7-4.3 2.7 1.3-5-4-3.5 5-.5z" fill="#ffb300" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M42 18l2 5 5 .5-4 3.5 1.2 5-4.2-2.7-4.3 2.7 1.3-5-4-3.5 5-.5z" fill="#ffb300" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M17 37c9 3 21 3 30 0-2 11-28 11-30 0z" fill="#fff" ${S}/>`),
+    meh: face(`<path d="M17 25h9M38 25h9" ${S}/><path d="M23 42c5-1 13 1 18-1" fill="none" ${S}/>`),
+    scared: face(`<circle cx="22" cy="25" r="4.5" fill="#fff" ${S}/><circle cx="42" cy="25" r="4.5" fill="#fff" ${S}/><path d="M20 44l4-3 4 3 4-3 4 3 4-3 4 3" fill="none" ${S}/>`, '#b3e5fc'),
+    devil: face(`<path d="M16 21l9 4M48 21l-9 4" ${S}/>` + eyes + `<path d="M19 38c5 8.5 20.5 9 26-.5" fill="none" ${S}/>`, '#9575cd', `<path d="M9 14c0-6 3-10 7-12-1 5 1 9 4 10zM55 14c0-6-3-10-7-12 1 5-1 9-4 10z" fill="#7e57c2" stroke="${INK}" stroke-width="2.4"/>`),
+    angel: face(eyes + smileM + cheeks, '#ffd43b', `<ellipse cx="32" cy="6" rx="15" ry="4" fill="none" stroke="#ffca28" stroke-width="3.5"/>`),
+    heart: obj(heart(32, 24, 1.85)),
+    broken: obj(heart(32, 24, 1.85, '#e57373') + `<path d="M31 13l5 9-6 6 5 7-4 8" fill="none" stroke="#7a0019" stroke-width="3" stroke-linejoin="round"/>`),
+    star: obj(`<path d="M32 5l7.5 16.5 18 2-13.5 12 4 17.5L32 44l-16 9 4-17.5-13.5-12 18-2z" fill="#ffca28" stroke="#8d5a00" stroke-width="3" stroke-linejoin="round"/><path d="M26 22l3-6" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>`),
+    fire: obj(`<path d="M32 4c4 10 18 16 17 33-1 13-9 22-17 22S14 51 14 39c0-9 5-13 8-18 1 6 3 9 6 9-3-9 0-19 4-26z" fill="#ff7043" stroke="#8d2a00" stroke-width="3" stroke-linejoin="round"/><path d="M32 30c2 7 9 9 8 17-1 5-4 8-8 8s-8-3-8-8c0-5 4-7 5-11 1 3 2 4 3 4z" fill="#ffd54f"/>`),
+    thumbsup: obj(`<path d="M9 30h10v26H9z" fill="#90caf9" stroke="#0d47a1" stroke-width="3" stroke-linejoin="round"/><path d="M19 31c6-4 9-11 11-19 1-4 8-3 8 3 0 4-1 8-3 12h15c4 0 6 4 4 7 2 2 2 5-1 7 1 3 0 5-3 6 1 3-1 6-5 6H19z" fill="#ffcc80" stroke="#6d3a00" stroke-width="3" stroke-linejoin="round"/>`),
+    thumbsdown: obj(`<g transform="rotate(180 32 32)"><path d="M9 30h10v26H9z" fill="#90caf9" stroke="#0d47a1" stroke-width="3" stroke-linejoin="round"/><path d="M19 31c6-4 9-11 11-19 1-4 8-3 8 3 0 4-1 8-3 12h15c4 0 6 4 4 7 2 2 2 5-1 7 1 3 0 5-3 6 1 3-1 6-5 6H19z" fill="#ffcc80" stroke="#6d3a00" stroke-width="3" stroke-linejoin="round"/></g>`),
+    clap: obj(`<path d="M20 50c-8-8-10-18-6-24l9 8-6-13c2-3 6-3 8 0l7 10-3-12c2-3 6-2 7 1l6 18c3 9-1 17-9 19-5 1-10-2-13-7z" fill="#ffcc80" stroke="#6d3a00" stroke-width="3" stroke-linejoin="round"/><path d="M44 8l3-5M51 13l5-3M39 6l-1-5" stroke="#ffb300" stroke-width="3" stroke-linecap="round"/>`),
+    wave: obj(`<path d="M22 56c-9-7-13-17-9-22l8 6-9-17c0-4 5-5 7-2l9 14-9-21c1-4 6-4 8-1l10 20-6-15c1-4 6-4 8-1l8 20 0-9c2-4 7-3 7 1 1 8 0 16-3 22-5 8-18 12-29 5z" fill="#ffcc80" stroke="#6d3a00" stroke-width="3" stroke-linejoin="round"/><path d="M6 12c2-4 5-6 9-6M4 20c1-3 3-5 5-6" stroke="#42a5f5" stroke-width="3" stroke-linecap="round" fill="none"/>`),
+    coffee: obj(`<path d="M12 24h34l-3 28c0 4-3 6-7 6H22c-4 0-7-2-7-6z" fill="#fff" stroke="#4e342e" stroke-width="3" stroke-linejoin="round"/><path d="M45 29c8-1 11 4 8 9-2 4-6 5-10 5" fill="none" stroke="#4e342e" stroke-width="3"/><path d="M15 30h28" stroke="#6d4c41" stroke-width="5"/><path d="M22 18c-3-4 3-6 0-11M31 18c-3-4 3-6 0-11M40 18c-3-4 3-6 0-11" stroke="#90a4ae" stroke-width="2.6" stroke-linecap="round" fill="none"/>`),
+    pizza: obj(`<path d="M8 14c16-8 32-8 48 0L32 60z" fill="#ffca28" stroke="#8d5a00" stroke-width="3" stroke-linejoin="round"/><path d="M8 14c16-8 32-8 48 0l-3 6c-14-6-28-6-42 0z" fill="#d7a35b" stroke="#8d5a00" stroke-width="3" stroke-linejoin="round"/><circle cx="25" cy="27" r="4" fill="#e53935"/><circle cx="38" cy="30" r="4" fill="#e53935"/><circle cx="32" cy="43" r="3.5" fill="#e53935"/>`),
+    cake: obj(`<path d="M10 34h44v20H10z" fill="#f8bbd0" stroke="#6a1b4d" stroke-width="3" stroke-linejoin="round"/><path d="M10 38c4 5 7 5 11 0 4 5 7 5 11 0 4 5 7 5 11 0 4 5 7 5 11 0" fill="#fff" stroke="#6a1b4d" stroke-width="2.4"/><path d="M22 34V22M32 34V20M42 34V22" stroke="#4fc3f7" stroke-width="4"/><path d="M22 18c-2-3 0-5 0-7 1 2 3 4 0 7zM32 16c-2-3 0-5 0-7 1 2 3 4 0 7zM42 18c-2-3 0-5 0-7 1 2 3 4 0 7z" fill="#ff9800"/>`),
+    cat: obj(`<path d="M10 8l12 12h20L54 8l2 26c0 14-11 24-24 24S8 48 8 34z" fill="#ffb74d" stroke="#5d3200" stroke-width="3" stroke-linejoin="round"/><path d="M22 31c2-2 4-2 6 0M36 31c2-2 4-2 6 0" stroke="#5d3200" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M29 38h6l-3 3z" fill="#e57373"/><path d="M32 41c-1 3-5 4-7 2M32 41c1 3 5 4 7 2M4 36l14 2M4 44l14-2M60 36l-14 2M60 44l-14-2" stroke="#5d3200" stroke-width="2" stroke-linecap="round" fill="none"/>`),
+    dog: obj(`<path d="M16 20c0-6 6-10 16-10s16 4 16 10v18c0 12-7 20-16 20s-16-8-16-20z" fill="#d7ccc8" stroke="#4e342e" stroke-width="3"/><path d="M16 16c-9 0-12 16-6 24 4-2 6-10 6-14zM48 16c9 0 12 16 6 24-4-2-6-10-6-14z" fill="#8d6e63" stroke="#4e342e" stroke-width="3" stroke-linejoin="round"/><circle cx="25" cy="30" r="2.8" fill="#3e2723"/><circle cx="39" cy="30" r="2.8" fill="#3e2723"/><ellipse cx="32" cy="40" rx="5" ry="3.5" fill="#3e2723"/><path d="M32 44v4M27 49c3 3 7 3 10 0" stroke="#3e2723" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M30 52c0 5 4 5 4 0" fill="#ff6f91" stroke="#3e2723" stroke-width="2"/>`),
+    ghost: obj(`<path d="M12 58V28C12 15 21 6 32 6s20 9 20 22v30l-6-5-7 5-7-5-7 5-7-5z" fill="#f5f5f5" stroke="#37474f" stroke-width="3" stroke-linejoin="round"/><ellipse cx="25" cy="27" rx="3.5" ry="5" fill="#37474f"/><ellipse cx="39" cy="27" rx="3.5" ry="5" fill="#37474f"/><ellipse cx="32" cy="39" rx="4" ry="5" fill="#37474f"/>`),
+    rocket: obj(`<path d="M32 4c11 8 15 22 11 38H21C17 26 21 12 32 4z" fill="#eceff1" stroke="#37474f" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="22" r="5.5" fill="#4fc3f7" stroke="#37474f" stroke-width="3"/><path d="M21 34l-9 10 10 2M43 34l9 10-10 2" fill="#ef5350" stroke="#37474f" stroke-width="3" stroke-linejoin="round"/><path d="M25 44c0 8 3 13 7 17 4-4 7-9 7-17z" fill="#ff9800"/><path d="M29 44c0 5 1 8 3 10 2-2 3-5 3-10z" fill="#ffeb3b"/>`),
+    music: obj(`<path d="M24 46V14l26-6v32" fill="none" stroke="#5e35b1" stroke-width="4" stroke-linejoin="round"/><ellipse cx="17" cy="47" rx="8" ry="6.5" fill="#7e57c2" stroke="#311b92" stroke-width="3"/><ellipse cx="43" cy="41" rx="8" ry="6.5" fill="#7e57c2" stroke="#311b92" stroke-width="3"/><path d="M24 20l26-6" stroke="#5e35b1" stroke-width="4"/>`),
+    gift: obj(`<path d="M10 26h44v10H10zM14 36h36v22H14z" fill="#ef5350" stroke="#7f0000" stroke-width="3" stroke-linejoin="round"/><path d="M29 26h6v32h-6z" fill="#ffd54f" stroke="#7f0000" stroke-width="2.4"/><path d="M32 26c-6-12-18-10-14-2 2 3 8 3 14 2zM32 26c6-12 18-10 14-2-2 3-8 3-14 2z" fill="#ffd54f" stroke="#7f0000" stroke-width="2.6" stroke-linejoin="round"/>`),
+    balloon: obj(`<path d="M32 4c10 0 17 8 17 18 0 11-9 20-17 20S15 33 15 22C15 12 22 4 32 4z" fill="#ec407a" stroke="#6a0036" stroke-width="3"/><path d="M29 42h6l-3 4zM32 46c-4 5 4 8 0 14" fill="none" stroke="#6a0036" stroke-width="2.4"/><path d="M23 14c2-3 5-5 8-5" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6" fill="none"/>`),
+    rainbow: obj(`<path d="M4 50a28 28 0 0 1 56 0" fill="none" stroke="#ef5350" stroke-width="6"/><path d="M10 50a22 22 0 0 1 44 0" fill="none" stroke="#ffca28" stroke-width="6"/><path d="M16 50a16 16 0 0 1 32 0" fill="none" stroke="#66bb6a" stroke-width="6"/><path d="M22 50a10 10 0 0 1 20 0" fill="none" stroke="#42a5f5" stroke-width="6"/><path d="M2 52c0-6 9-8 12-3 4-2 8 1 7 5H4c-2 0-2-1-2-2zM43 52c0-6 9-8 12-3 4-2 8 1 7 5H45c-2 0-2-1-2-2z" fill="#fff" stroke="#607d8b" stroke-width="2.4"/>`),
+    cloud: obj(`<path d="M16 48c-8 0-12-6-10-12 2-5 7-7 11-5 1-9 9-15 18-13 7 1 11 7 11 12 7-1 13 4 12 11-1 5-5 7-9 7z" fill="#fff" stroke="#546e7a" stroke-width="3" stroke-linejoin="round"/><path d="M24 36c1 3 5 3 6 0M36 36c1 3 5 3 6 0" stroke="#546e7a" stroke-width="2.6" fill="none" stroke-linecap="round"/>`),
+    sun: obj(`<circle cx="32" cy="32" r="13" fill="#ffca28" stroke="#e65100" stroke-width="3"/><path d="M32 4v8M32 52v8M4 32h8M52 32h8M12 12l6 6M46 46l6 6M12 52l6-6M46 18l6-6" stroke="#ff9800" stroke-width="4" stroke-linecap="round"/><path d="M26 35c3 3 9 3 12 0" stroke="#e65100" stroke-width="2.6" fill="none" stroke-linecap="round"/>`),
+    moon: obj(`<path d="M40 6C26 8 17 21 20 35s17 23 31 20c-4 4-10 6-17 6C19 61 6 48 7 32 8 17 22 5 40 6z" fill="#fff59d" stroke="#827717" stroke-width="3" stroke-linejoin="round"/><circle cx="18" cy="26" r="3" fill="#e6ee9c"/><circle cx="20" cy="44" r="2.4" fill="#e6ee9c"/><path d="M48 12l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="#ffca28"/>`),
+    flower: obj(`<g fill="#f48fb1" stroke="#880e4f" stroke-width="2.6">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="32" cy="17" rx="8" ry="11" transform="rotate(${a} 32 29)"/>`).join('')}</g><circle cx="32" cy="29" r="7" fill="#ffd54f" stroke="#880e4f" stroke-width="2.6"/><path d="M32 41v20M32 52c-6-6-12-4-14-2 5 3 10 3 14 2" fill="#81c784" stroke="#1b5e20" stroke-width="2.6"/>`),
+    check: obj(`<circle cx="32" cy="32" r="27" fill="#66bb6a" stroke="#1b5e20" stroke-width="3"/><path d="M19 33l9 9 18-19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`),
+    cross: obj(`<circle cx="32" cy="32" r="27" fill="#ef5350" stroke="#7f0000" stroke-width="3"/><path d="M22 22l20 20M42 22L22 42" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`),
+    hundred: obj(`<text x="32" y="40" text-anchor="middle" font-size="27" font-weight="900" fill="#e53935" font-family="Comic Sans MS,Chalkboard,cursive" font-style="italic">100</text><path d="M10 47c14 3 30 3 44-1M12 52c13 2 27 2 40-1" stroke="#e53935" stroke-width="3" stroke-linecap="round" fill="none"/>`),
+    eyes: obj(`<ellipse cx="21" cy="32" rx="12" ry="16" fill="#fff" stroke="#37474f" stroke-width="3"/><ellipse cx="43" cy="32" rx="12" ry="16" fill="#fff" stroke="#37474f" stroke-width="3"/><circle cx="25" cy="34" r="5" fill="#37474f"/><circle cx="47" cy="34" r="5" fill="#37474f"/>`),
+    poop: obj(`<path d="M14 54c-8 0-9-10-2-12-4-5 1-11 7-9-2-7 6-12 12-8 1-5 4-8 4-12 7 3 9 10 6 14 6 0 9 6 6 10 7 2 6 12-2 13z" fill="#8d6e63" stroke="#3e2723" stroke-width="3" stroke-linejoin="round"/><circle cx="26" cy="40" r="3" fill="#fff"/><circle cx="38" cy="40" r="3" fill="#fff"/><circle cx="26" cy="40.5" r="1.4" fill="#000"/><circle cx="38" cy="40.5" r="1.4" fill="#000"/><path d="M26 47c4 3 8 3 12 0" stroke="#3e2723" stroke-width="2.4" fill="none" stroke-linecap="round"/>`),
+  };
+  const ALIAS = { ':)': 'smile', ':-)': 'smile', ':D': 'grin', ':-D': 'grin', xD: 'laugh', XD: 'laugh', ';)': 'wink', ';-)': 'wink', ':(': 'sad', ':-(': 'sad', ":'(": 'cry', '<3': 'heart', '</3': 'broken', ':P': 'tongue', ':p': 'tongue', ':O': 'shock', ':o': 'shock', 'B)': 'cool', '>:(': 'angry', ':|': 'meh', '(y)': 'thumbsup', '(n)': 'thumbsdown', 'O:)': 'angel', '>:)': 'devil', ':*': 'kiss' };
+  const emo = (n, cls = 'be') => (EMOJI[n] ? `<span class="${cls}" title=":${n}:">${EMOJI[n]}</span>` : `:${n}:`);
+  function renderText(text) {
+    let h = esc(text);
+    const aliasRe = new RegExp('(^|\\s)(' + Object.keys(ALIAS).sort((a, b) => b.length - a.length).map((k) => esc(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?=\\s|$)', 'g');
+    h = h.replace(aliasRe, (m, pre, k) => pre + `:${ALIAS[Object.keys(ALIAS).find((x) => esc(x) === k)]}:`);
+    h = h.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="#" data-url="$1">$1</a>');
+    h = h.replace(/:([a-z0-9]+):/g, (m, n) => (EMOJI[n] ? emo(n) : m));
+    h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>');
+    const onlyEmo = !text.replace(new RegExp(':(' + Object.keys(EMOJI).join('|') + '):|' + Object.keys(ALIAS).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), '').trim() && (text.match(/:[a-z0-9]+:|\S+/g) || []).length <= 3;
+    return { html: h, big: onlyEmo };
+  }
+
+  /* ===================== tiny MQTT 3.1.1 client over WebSocket (QoS 0) ===================== */
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  const str = (s) => { const b = te.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const varint = (n) => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; };
+  const pkt = (h, body) => new Uint8Array([h, ...varint(body.length), ...body]);
+  class Mqtt {
+    constructor(url, cid) { this.url = url; this.cid = cid; this.subs = new Set(); this.pid = 1; this.buf = new Uint8Array(0); this.onmessage = null; this.onstate = null; this.closed = false; this.ok = false; }
+    connect(timeout = 7000) {
+      return new Promise((res, rej) => {
+        let ws; try { ws = new WebSocket(this.url, ['mqtt']); } catch (e) { return rej(e); }
+        this.ws = ws; ws.binaryType = 'arraybuffer'; const t = setTimeout(() => { try { ws.close(); } catch (e) {} rej(new Error('timeout')); }, timeout);
+        ws.onopen = () => ws.send(pkt(0x10, [...str('MQTT'), 4, 0x02, 0, 60, ...str(this.cid)]));
+        ws.onmessage = (e) => { const d = new Uint8Array(e.data); const nb = new Uint8Array(this.buf.length + d.length); nb.set(this.buf); nb.set(d, this.buf.length); this.buf = nb; this.parse((type, flags, body) => { if (type === 2) { clearTimeout(t); if (body[1] === 0) { this.ok = true; this.subs.forEach((s) => this._sub(s)); this.ping = setInterval(() => this.send(new Uint8Array([0xc0, 0])), 25000); res(); this.onstate && this.onstate(true); } else rej(new Error('refused ' + body[1])); } else if (type === 3) { const tl = (body[0] << 8) | body[1]; const topic = td.decode(body.slice(2, 2 + tl)); let o = 2 + tl; if ((flags >> 1) & 3) o += 2; this.onmessage && this.onmessage(topic, td.decode(body.slice(o))); } }); };
+        ws.onerror = () => {}; ws.onclose = () => { clearTimeout(t); clearInterval(this.ping); const was = this.ok; this.ok = false; if (was) this.onstate && this.onstate(false); if (!was) rej(new Error('closed')); };
+      });
+    }
+    parse(cb) { for (;;) { const b = this.buf; if (b.length < 2) return; let mul = 1, len = 0, i = 1, d; do { if (i >= b.length) return; d = b[i++]; len += (d & 127) * mul; mul *= 128; } while (d & 128); if (b.length < i + len) return; const body = b.slice(i, i + len); const h = b[0]; this.buf = b.slice(i + len); cb(h >> 4, h & 15, body); } }
+    send(u8) { if (this.ws && this.ws.readyState === 1) this.ws.send(u8); }
+    _sub(topic) { const id = this.pid++ & 0xffff || 1; this.send(pkt(0x82, [id >> 8, id & 255, ...str(topic), 0])); }
+    subscribe(topic) { this.subs.add(topic); if (this.ok) this._sub(topic); }
+    publish(topic, text) { this.send(pkt(0x30, [...str(topic), ...te.encode(text)])); }
+    close() { this.closed = true; clearInterval(this.ping); try { this.send(new Uint8Array([0xe0, 0])); this.ws && this.ws.close(); } catch (e) {} }
+  }
+  async function roomKeys(secret) {
+    const topic = hex(await crypto.subtle.digest('SHA-256', te.encode('cirrus-breeze-topic|' + secret))).slice(0, 32);
+    const base = await crypto.subtle.importKey('raw', te.encode(secret), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: te.encode('cirrus-breeze-v1'), iterations: 60000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    return { topic, key };
+  }
+  const seal = async (key, obj) => { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(obj))); return JSON.stringify({ v: 1, iv: b64(iv), ct: b64(ct) }); };
+  const open = async (key, text) => { const j = JSON.parse(text); const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(j.iv) }, key, unb64(j.ct)); return JSON.parse(td.decode(pt)); };
+  let ipP = null;
+  const publicIP = () => (ipP = ipP || (async () => { const c = Store.get('breeze.ip'); try { const r = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' }); const j = await r.json(); Store.set('breeze.ip', j.ip); return j.ip; } catch (e) { ipP = null; return c || null; } })());
+  async function identity(user) {
+    const k = 'breeze.id.' + user.toLowerCase();
+    let id = Store.get(k);
+    if (!id || !id.priv) { const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']); id = { id: rid(), priv: await crypto.subtle.exportKey('jwk', kp.privateKey), pub: await crypto.subtle.exportKey('jwk', kp.publicKey) }; Store.set(k, id); }
+    id.privKey = await crypto.subtle.importKey('jwk', id.priv, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
+    return id;
+  }
+
+  /* one chat session per room — same wire format as Breeze on Cirrus Linux, so both can talk to each other */
+  class Session {
+    constructor(room, me, who, ev) { this.room = room; this.me = me; this.who = who; this.ev = ev; this.peers = new Map(); this.seen = new Set(); this.dmKeys = new Map(); this.state = 'connecting'; }
+    async start() {
+      const secret = this.room.kind === 'net' ? 'net:' + ((await publicIP()) || 'offline-device') : 'room:' + this.room.name.trim().toLowerCase() + ':' + (this.room.pass || '');
+      this.netKnown = this.room.kind !== 'net' || !secret.endsWith('offline-device');
+      const { topic, key } = await roomKeys(secret); this.topic = 'cirrus-breeze/v1/' + topic; this.key = key;
+      if (this.stopped) return;
+      try { this.bc = new BroadcastChannel('cirrus-breeze-' + topic); this.bc.onmessage = (e) => this.recv(e.data.t, e.data.d); } catch (e) { }
+      this.hello(); this.beat = setInterval(() => { this.presence('beat'); this.expire(); }, 15000);
+      this.setState('local');
+      if (this.netKnown && navigator.onLine) this.connectRelay(0);
+    }
+    async connectRelay(attempt) {
+      if (this.stopped) return; const list = BROKERS;
+      for (let i = 0; i < list.length && !this.stopped; i++) {
+        const url = list[(i + (Store.get('breeze.broker-i', 0) || 0)) % list.length];
+        const m = new Mqtt(url, 'lumen-' + this.me.id.slice(0, 10) + '-' + rid().slice(0, 4));
+        m.subscribe(this.topic + '/all'); m.subscribe(this.topic + '/dm/' + this.me.id);
+        m.onmessage = (topic, text) => this.recv(topic.endsWith('/all') ? 'all' : 'dm', text);
+        try {
+          await m.connect(); if (this.stopped) return m.close(); this.mqtt = m; this.relay = url; Store.set('breeze.broker-i', list.indexOf(url)); this.setState('relay'); this.hello();
+          m.onstate = (up) => { if (!up && !this.stopped) { this.mqtt = null; this.setState('local'); setTimeout(() => this.connectRelay(attempt + 1), Math.min(30000, 2000 * (attempt + 1))); } };
+          return;
+        } catch (e) { m.close(); }
+      }
+      this.setState('local'); if (!this.stopped) this.retry = setTimeout(() => this.connectRelay(attempt + 1), Math.min(60000, 5000 * (attempt + 1)));
+    }
+    setState(s) { this.state = s; this.ev('state', s); }
+    async post(obj, to) {
+      const w = this.who();
+      obj.id = obj.id || rid(); obj.from = { id: this.me.id, name: w.name, color: w.color, status: w.status }; obj.ts = obj.ts || Date.now();
+      this.seen.add(obj.id);
+      let payload, chan = 'all';
+      if (to) { const k = await this.dmKey(to); if (!k) throw new Error('No key for that person yet'); payload = JSON.stringify({ to, from: this.me.id, box: await seal(k, obj) }); chan = 'dm'; }
+      else payload = await seal(this.key, obj);
+      this.bc && this.bc.postMessage({ t: chan, d: payload });
+      if (this.mqtt) this.mqtt.publish(this.topic + (to ? '/dm/' + to : '/all'), payload);
+      return obj;
+    }
+    async dmKey(peerId) {
+      if (this.dmKeys.has(peerId)) return this.dmKeys.get(peerId); const p = this.peers.get(peerId); if (!p || !p.pub) return null;
+      const pub = await crypto.subtle.importKey('jwk', p.pub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+      const k = await crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, this.me.privKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); this.dmKeys.set(peerId, k); return k;
+    }
+    presence(kind) { return this.post({ t: 'presence', kind, pub: this.me.pub }).catch(() => { }); }
+    hello() { this.presence('hello'); }
+    async recv(chan, text) {
+      let o;
+      try {
+        if (chan === 'dm') { const env = JSON.parse(text); if (env.to !== this.me.id) return; if (!this.peers.has(env.from)) return; const k = await this.dmKey(env.from); o = await open(k, env.box); o.dm = env.from; if (o.from.id !== env.from) return; }
+        else o = await open(this.key, text);
+      } catch (e) { return; }
+      if (!o || !o.id || !o.from || typeof o.from.id !== 'string' || o.from.id === this.me.id || this.seen.has(o.id)) return;
+      this.seen.add(o.id); if (this.seen.size > 3000) this.seen = new Set([...this.seen].slice(-1500));
+      const f = o.from; const name = String(f.name || 'Someone').slice(0, 40), color = /^#[0-9a-f]{6}$/i.test(f.color) ? f.color : '#8a93a6', status = ['online', 'away', 'busy'].includes(f.status) ? f.status : 'online';
+      const known = this.peers.get(f.id);
+      if (o.t === 'presence' && o.kind === 'bye') { if (known) { this.peers.delete(f.id); this.ev('peers'); this.ev('sys', `${name} left`); } return; }
+      this.peers.set(f.id, { id: f.id, name, color, status, seen: Date.now(), pub: (o.t === 'presence' && o.pub && o.pub.kty === 'EC' ? o.pub : known && known.pub) || null });
+      if (!known) { this.ev('peers'); if (o.t === 'presence') { this.ev('sys', `${name} joined`); this.presence('here'); } }
+      else if (known.status !== status || known.name !== name) this.ev('peers');
+      if (o.t === 'msg' && (typeof o.text === 'string' || typeof o.img === 'string')) { const img = typeof o.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(o.img) && o.img.length < 400000 ? o.img : null; this.ev('msg', { id: o.id, from: f.id, name, color, text: typeof o.text === 'string' ? o.text.slice(0, 4000) : '', img, ts: Math.min(Date.now(), +o.ts || Date.now()), dm: o.dm || null }); }
+      else if (o.t === 'typing') this.ev('typing', { from: f.id, name, dm: o.dm || null });
+      else if (o.t === 'nudge') this.ev('nudge', { name, dm: o.dm || null });
+    }
+    expire() { let ch = false; const now = Date.now(); this.peers.forEach((p, k) => { if (now - p.seen > 50000) { this.peers.delete(k); ch = true; } }); if (ch) this.ev('peers'); }
+    stop() { if (this.stopped) return; this.stopped = true; clearInterval(this.beat); clearTimeout(this.retry); const bye = this.topic ? this.post({ t: 'presence', kind: 'bye' }).catch(() => { }) : Promise.resolve(); setTimeout(() => { this.mqtt && this.mqtt.close(); this.bc && this.bc.close(); }, 300); return bye; }
+  }
+  return { EMOJI, emo, renderText, Session, identity, BROKERS };
+})();
+
+/* Background chat service: keeps you in your room while you play, until you sign out */
+const BreezeSvc = {
+  sess: null, me: null, cur: 0, view: null, hist: [], unread: {}, ui: null, typing: '', typingT: 0, owner: '', starting: null,
+  d() { const u = Sys.user.data; if (!u.breeze) u.breeze = { rooms: [{ name: 'This network', kind: 'net' }, { name: 'Lumen Lounge', pass: '' }], cur: 0, status: 'online' }; return u.breeze; },
+  rooms() { return this.d().rooms; },
+  who() { return { name: Sys.user ? Sys.user.name : 'Someone', color: Sys.user ? Sys.user.color : '#7c5cff', status: Sys.user ? this.d().status : 'online' }; },
+  ensure() {
+    if (!Sys.user) return Promise.resolve();
+    if (this.sess && this.owner === Sys.user.name) return Promise.resolve();
+    if (this.starting) return this.starting;
+    if (!(window.crypto && crypto.subtle)) { this.unsupported = true; this.changed(); return Promise.resolve(); }
+    this.starting = (async () => { try { this.owner = Sys.user.name; this.me = await Breeze.identity(this.owner); await this.switchRoom(Math.min(this.d().cur || 0, this.rooms().length - 1)); } catch (e) { console.error(e); this.error = e.message; this.changed(); } finally { this.starting = null; } })();
+    return this.starting;
+  },
+  histKey() { return 'breeze.hist.' + this.owner.toLowerCase() + '.' + (this.sess && this.sess.topic ? this.sess.topic.slice(-16) : 'x'); },
+  async switchRoom(i) {
+    if (this.sess) this.sess.stop();
+    this.cur = i; this.d().cur = i; saveUser(); this.view = null; this.unread['r' + i] = 0; this.typing = '';
+    const r = this.rooms()[i] || this.rooms()[0];
+    const s = new Breeze.Session(r, this.me, () => this.who(), (t, x) => this.onEvent(s, t, x)); this.sess = s; this.hist = []; this.changed();
+    await s.start(); if (this.sess !== s) return;
+    this.hist = Store.get(this.histKey(), []); this.changed();
+  },
+  stop() { if (this.sess) this.sess.stop(); this.sess = null; this.hist = []; this.unread = {}; this.view = null; this.owner = ''; },
+  changed(what) { if (this.ui) this.ui(what); },
+  add(m) { this.hist.push(m); Store.set(this.histKey(), this.hist.slice(-300)); },
+  unreadTotal() { return Object.values(this.unread).reduce((a, b) => a + b, 0); },
+  visible(dm) { return !!(Win.item && Win.item.id === 'breeze' && !document.hidden && (this.view ? dm === this.view : !dm)); },
+  onEvent(s, type, d) {
+    if (s !== this.sess) return;
+    if (type === 'state' || type === 'peers') return this.changed('side');
+    if (type === 'sys') { if (!this.view) { this.add({ sys: true, text: d, ts: Date.now() }); this.changed('log'); } return; }
+    if (type === 'typing') { if (this.view ? d.dm === this.view : !d.dm) { this.typing = `${d.name} is typing…`; clearTimeout(this.typingT); this.typingT = setTimeout(() => { this.typing = ''; this.changed('typing'); }, 4000); this.changed('typing'); } return; }
+    if (type === 'nudge') {
+      this.add({ sys: true, text: `${d.name} sent you a nudge!`, ts: Date.now(), dm: d.dm || undefined }); Sound.party(); Pad.rumble(600, .9, .9);
+      if (Win.item && Win.item.id === 'breeze') this.changed('nudge'); else notify(`${d.name} nudged you`, 'Open Breeze Chat to reply', 'chat');
+      this.changed('log'); return;
+    }
+    if (type === 'msg') {
+      this.add({ id: d.id, from: d.from, name: d.name, color: d.color, text: d.text, img: d.img, ts: d.ts, dm: d.dm || undefined }); this.typing = '';
+      const vis = this.visible(d.dm);
+      if (!vis) { const k = d.dm || 'r' + this.cur; this.unread[k] = (this.unread[k] || 0) + 1; }
+      if (!vis && this.d().status !== 'busy') notify(d.dm ? `${d.name} (private)` : `${d.name} · ${(this.rooms()[this.cur] || {}).name}`, d.text ? d.text.replace(/:([a-z0-9]+):/g, '').slice(0, 120) || '(emoji)' : 'Sent a drawing', 'chat');
+      else if (vis) Sound.pop();
+      this.changed('log');
+    }
+  },
+  async send(text, img) {
+    const s = this.sess; if (!s || (!text.trim() && !img)) return false;
+    if (this.view && !s.peers.has(this.view)) { toast('Not online', 'This person is not online right now.', 'chat'); return false; }
+    try { const o = await s.post({ t: 'msg', text: text.trim(), img: img || undefined }, this.view || undefined); this.add({ id: o.id, from: 'me', name: 'me', text: o.text, img: img || null, ts: o.ts, dm: this.view || undefined }); unlock('chatty'); this.changed('log'); return true; }
+    catch (e) { toast('Could not send', e.message, 'chat'); return false; }
+  }
+};
+addEventListener('pagehide', () => { if (BreezeSvc.sess) BreezeSvc.sess.stop(); });
+
+function appBreeze(el) {
+  const B = BreezeSvc; B.ensure();
+  el.innerHTML = `<div class="bz">
+    <aside class="bz-side"><div class="bz-me"></div>
+      <div class="bz-h">Rooms <button class="iconbtn sm" data-z="addroom" aria-label="Join or create a room">${icon('plus')}</button></div><div class="bz-rooms"></div>
+      <div class="bz-h">People here <span class="bz-count"></span></div><div class="bz-people"></div><div class="bz-foot"></div></aside>
+    <main class="bz-main">
+      <header class="bz-top"><div class="bz-title"><b></b><small></small></div><span class="sp"></span>
+        <button class="iconbtn" data-z="nudge" aria-label="Send a nudge">${icon('bolt')}</button><button class="iconbtn" data-z="leave" aria-label="Leave this room">${icon('logout')}</button><button class="iconbtn" data-z="clear" aria-label="Clear history">${icon('trash')}</button></header>
+      <div class="bz-log" tabindex="0" data-scroll aria-label="Messages"></div><div class="bz-typing"></div>
+      <div class="bz-emo hidden">${Object.keys(Breeze.EMOJI).map(n => `<button type="button" data-e="${n}" aria-label=":${n}:">${Breeze.EMOJI[n]}</button>`).join('')}</div>
+      <form class="bz-comp"><button type="button" class="iconbtn" data-z="emo" aria-label="Emojis (X)">${Breeze.emo('smile', 'be-btn')}</button><button type="button" class="iconbtn" data-z="doodle" aria-label="Draw something (Y)">${icon('brush')}</button>
+        <input class="input" id="bzin" placeholder="Message…" maxlength="4000" autocomplete="off" spellcheck="true" aria-label="Message" data-autofocus><button class="bz-send" aria-label="Send">${icon('send')}</button></form>
+    </main></div>`;
+  const $z = s => $(s, el), log = $z('.bz-log'), inp = $z('#bzin'), emoP = $z('.bz-emo');
+  const fmtT = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: !S().clock24 });
+  const av = (name, color, cls = '', st = '') => `<span class="bz-av ${cls}" style="background:${esc(color)}">${esc((name || '?')[0].toUpperCase())}${st ? `<i class="st ${st}"></i>` : ''}</span>`;
+  let lastTyping = 0, dood = null;
+  function renderMe() {
+    const st = B.d().status;
+    $z('.bz-me').innerHTML = `${av(Sys.user.name, Sys.user.color, '', st)}<div><b>${esc(Sys.user.name)}</b><div class="seg bz-st">${[['online', 'Online'], ['away', 'Away'], ['busy', 'Busy']].map(([v, l]) => `<button class="${v === st ? 'on' : ''}" data-st="${v}">${l}</button>`).join('')}</div></div>`;
+  }
+  function renderSide() {
+    const rs = B.rooms(), s = B.sess;
+    $z('.bz-rooms').innerHTML = rs.map((r, i) => `<button class="bz-item ${i === B.cur && !B.view ? 'on' : ''}" data-r="${i}">${icon(r.kind === 'net' ? 'wifi' : r.pass ? 'lock' : 'chat')}<span>${esc(r.name)}</span>${B.unread['r' + i] ? `<em>${B.unread['r' + i]}</em>` : ''}</button>`).join('');
+    const ps = s ? [...s.peers.values()].sort((a, b) => a.name.localeCompare(b.name)) : [];
+    $z('.bz-count').textContent = ps.length ? `(${ps.length})` : '';
+    $z('.bz-people').innerHTML = ps.length ? ps.map(p => `<button class="bz-item ${B.view === p.id ? 'on' : ''}" data-p="${esc(p.id)}">${av(p.name, p.color, 'sm', p.status)}<span>${esc(p.name)}</span>${B.unread[p.id] ? `<em>${B.unread[p.id]}</em>` : ''}</button>`).join('')
+      : `<p class="muted small" style="padding:6px 10px">Nobody else here yet. Open Breeze on another device on the same network, in another tab, or on Cirrus Linux.</p>`;
+    const st = s ? s.state : 'connecting', r = rs[B.cur] || {};
+    const txt = B.unsupported ? `${icon('info')} Chat needs a secure browser context (https or a local file)` : st === 'relay' ? `${icon('lock')} Encrypted · online via relay` : st === 'local' ? (s && !s.netKnown ? `${icon('wifioff')} Offline — tabs on this device only` : `${icon('reload')} Connecting to relay… (this device for now)`) : `${icon('reload')} Connecting…`;
+    $z('.bz-foot').innerHTML = `<span class="bz-conn ${st}">${txt}</span>`;
+    const p = B.view && s && s.peers.get(B.view);
+    $z('.bz-title b').textContent = B.view ? (p ? p.name : 'Direct message') : r.name || '';
+    $z('.bz-title small').innerHTML = B.view ? (p ? `${icon('lock')} Private, end-to-end encrypted · ${p.status}` : 'This person went offline') : r.kind === 'net' ? `${icon('wifi')} Everyone on your network · ${s ? s.peers.size + 1 : 1} online` : `${icon(r.pass ? 'lock' : 'globe')} ${r.pass ? 'Private room' : 'Open room'} · ${s ? s.peers.size + 1 : 1} online`;
+    $z('[data-z="leave"]').classList.toggle('hidden', !!B.view || r.kind === 'net');
+  }
+  function bubble(m, prev) {
+    if (m.sys) return `<div class="bz-sys">${esc(m.text)} · ${fmtT(m.ts)}</div>`;
+    const mine = m.from === 'me', grouped = prev && prev.from === m.from && m.ts - prev.ts < 120000 && !prev.sys;
+    const r = m.text ? Breeze.renderText(m.text) : { html: '', big: false };
+    return `<div class="bz-msg ${mine ? 'me' : ''} ${grouped ? 'grp' : ''}">${!mine ? `<span style="${grouped ? 'visibility:hidden' : ''}">${av(m.name, m.color, 'sm')}</span>` : ''}<div class="bz-b ${r.big ? 'big' : ''}">${!mine && !grouped ? `<div class="bz-n" style="color:${esc(m.color)}">${esc(m.name)}</div>` : ''}${m.img ? `<button class="bz-imgb" data-img="${esc(m.id || '')}" aria-label="Drawing"><img class="bz-img" src="${m.img}" alt="Drawing"></button>` : ''}${r.html ? `<div class="bz-tx">${r.html}</div>` : ''}<time>${fmtT(m.ts)}</time></div></div>`;
+  }
+  function renderLog() {
+    const list = B.hist.filter(m => B.view ? m.dm === B.view : !m.dm);
+    log.innerHTML = list.length ? list.map((m, i) => bubble(m, list[i - 1])).join('') : `<div class="bz-empty">${Breeze.emo('wave', 'be-big')}<b>${B.view ? 'Say hi privately!' : 'Say hello!'}</b><p class="muted small">${B.view ? 'Direct messages are end-to-end encrypted.' : 'Messages are end-to-end encrypted. Only people in this room can read them.'}</p></div>`;
+    log.scrollTop = log.scrollHeight;
+    $z('.bz-typing').textContent = B.typing;
+  }
+  const keepFocus = fn => { const a = document.activeElement, sel = a && el.contains(a) ? (a.dataset.r != null ? `[data-r="${a.dataset.r}"]` : a.dataset.p ? `[data-p="${a.dataset.p}"]` : a.dataset.st ? `[data-st="${a.dataset.st}"]` : null) : null; fn(); if (sel) { const n = $z(sel); if (n) n.focus({ preventScroll: true }); } };
+  B.ui = what => {
+    if (!el.isConnected) return;
+    if (what === 'typing') { $z('.bz-typing').textContent = B.typing; return; }
+    if (what === 'nudge') { const r = $z('.bz'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); return; }
+    keepFocus(() => { renderSide(); if (what !== 'side') renderLog(); });
+  };
+  function addRoom() {
+    const body = h(`<form id="bz-rf"><div class="field"><label for="bz-rn">Room name</label><input class="input" id="bz-rn" maxlength="40" placeholder="e.g. Friday game night" autocomplete="off"></div><div class="field"><label for="bz-rp">Password (optional)</label><input class="input" id="bz-rp" type="password" placeholder="Makes the room private" autocomplete="off"></div><p class="muted small">Anyone who enters the same name and password joins the same chat, on any network, and from Breeze on Cirrus Linux too.</p><div class="err" id="bz-re"></div></form>`);
+    const join = () => {
+      const name = $('#bz-rn').value.trim().slice(0, 40), pass = $('#bz-rp').value;
+      if (!name) { $('#bz-re').textContent = 'Give the room a name'; Sound.error(); return false; }
+      const rs = B.rooms(); let i = rs.findIndex(x => x.kind !== 'net' && x.name.toLowerCase() === name.toLowerCase() && (x.pass || '') === pass);
+      if (i < 0) { rs.push({ name, pass }); saveUser(); i = rs.length - 1; }
+      B.switchRoom(i); toast('Joined ' + name, pass ? 'Private room' : 'Open room', 'chat');
+    };
+    body.addEventListener('submit', e => { e.preventDefault(); if (join() !== false) Modal.close(); });
+    Modal.open({ title: 'Join or create a room', body, buttons: [{ label: 'Cancel' }, { label: 'Join', primary: true, fn: join }] });
+  }
+  /* doodle pad — mouse, touch or controller (stick moves the pen, hold A to draw) */
+  function openDoodle() {
+    if (dood) return;
+    const COLS = ['#222222', '#ef5350', '#ff9800', '#ffd600', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#8d6e63', '#ffffff'], SIZES = [4, 10, 22];
+    let color = COLS[0], size = 10, drawing = false, last = null, pen = false, px = 256, py = 256, raf = 0, lt = 0; const undo = [];
+    const ov = h(`<div class="overlay bz-dood-ov"><div class="ocard bz-dood"><h2>Draw something</h2><div class="bz-cv"><canvas width="512" height="512" tabindex="0" aria-label="Drawing. With a controller: move with the stick, hold A to draw"></canvas><div class="pcursor hidden"></div></div>
+      <div class="bz-dt">${COLS.map((c, i) => `<button class="pcol ${i === 0 ? 'on' : ''}" style="--c:${c}" data-c="${c}" aria-label="Color ${c}"></button>`).join('')}</div>
+      <div class="bz-dt">${SIZES.map(s => `<button class="psize ${s === size ? 'on' : ''}" data-s="${s}" aria-label="Size ${s}"><i style="width:${s / 1.6 + 3}px;height:${s / 1.6 + 3}px"></i></button>`).join('')}<span class="sp"></span><button class="btn small" data-d="undo">${icon('back')}Undo</button><button class="btn small" data-d="clr">${icon('trash')}Clear</button></div>
+      <div class="row2"><button class="btn" data-d="x">Cancel</button><button class="btn primary" data-d="ok">${icon('send')}Send</button></div></div></div>`);
+    $z('.bz').append(ov);
+    const cv = $('canvas', ov), cx = cv.getContext('2d'), cur = $('.pcursor', ov);
+    const bg = () => { cx.fillStyle = '#fff'; cx.fillRect(0, 0, 512, 512); }; bg();
+    const snap = () => { undo.push(cx.getImageData(0, 0, 512, 512)); if (undo.length > 20) undo.shift(); };
+    const line = (a, b) => { cx.strokeStyle = color; cx.lineWidth = size; cx.lineCap = cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0] + .01, b[1]); cx.stroke(); };
+    cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); snap(); drawing = true; last = canvasPos(cv, e); line(last, last); };
+    cv.onpointermove = e => { if (!drawing) return; const p = canvasPos(cv, e); line(last, p); last = p; };
+    cv.onpointerup = cv.onpointercancel = () => (drawing = false);
+    const padDraw = () => document.activeElement === cv && Input.src !== 'pointer';
+    const loop = t => {
+      const dt = Math.min(.05, (t - (lt || t)) / 1000); lt = t;
+      if (!padDraw() || !ov.isConnected) { cur.classList.add('hidden'); raf = 0; pen = false; return; }
+      cur.classList.remove('hidden');
+      let ax = (Input.isDown('right') ? 1 : 0) - (Input.isDown('left') ? 1 : 0), ay = (Input.isDown('down') ? 1 : 0) - (Input.isDown('up') ? 1 : 0);
+      const p = Pad.raw.find(q => Math.hypot(q.axes[0] || 0, q.axes[1] || 0) > .15); if (p) { ax = p.axes[0]; ay = p.axes[1]; }
+      const nx = clamp(px + ax * 320 * dt, 0, 512), ny = clamp(py + ay * 320 * dt, 0, 512);
+      if (Input.isDown('a')) { if (!pen) { snap(); pen = true; line([nx, ny], [nx, ny]); } else line([px, py], [nx, ny]); } else pen = false;
+      px = nx; py = ny;
+      const sc = cv.clientWidth / 512; cur.style.width = cur.style.height = Math.max(8, size * sc) + 'px'; cur.style.left = (cv.offsetLeft + px * sc) + 'px'; cur.style.top = (cv.offsetTop + py * sc) + 'px'; cur.style.borderColor = color === '#ffffff' ? '#94a3b8' : color;
+      raf = requestAnimationFrame(loop);
+    };
+    const kick = () => { if (padDraw() && !raf) { lt = 0; raf = requestAnimationFrame(loop); } };
+    cv.addEventListener('focus', () => setTimeout(() => { kick(); Hints.render(true); }, 0));
+    cv.addEventListener('blur', () => { cur.classList.add('hidden'); Hints.render(true); });
+    const setColor = c => { color = c; $$('[data-c]', ov).forEach(b => b.classList.toggle('on', b.dataset.c === c)); };
+    const setSize = s => { size = s; $$('[data-s]', ov).forEach(b => b.classList.toggle('on', +b.dataset.s === s)); };
+    const doUndo = () => { const u = undo.pop(); if (u) cx.putImageData(u, 0, 0); else Sound.bump(); };
+    const close = () => { cancelAnimationFrame(raf); ov.remove(); dood = null; Hints.render(true); const b = $z('[data-z="doodle"]'); if (b && Input.src !== 'pointer') b.focus({ preventScroll: true }); };
+    ov.addEventListener('click', e => {
+      const c = e.target.closest('[data-c]'); if (c) return setColor(c.dataset.c);
+      const s = e.target.closest('[data-s]'); if (s) return setSize(+s.dataset.s);
+      const d = e.target.closest('[data-d]'); if (!d) return;
+      if (d.dataset.d === 'undo') doUndo();
+      if (d.dataset.d === 'clr') { snap(); bg(); }
+      if (d.dataset.d === 'x') close();
+      if (d.dataset.d === 'ok') { const s2 = document.createElement('canvas'); s2.width = s2.height = 256; s2.getContext('2d').drawImage(cv, 0, 0, 256, 256); let url = s2.toDataURL('image/webp', .8); if (!url.startsWith('data:image/webp')) url = s2.toDataURL('image/png'); close(); B.send('', url); }
+    });
+    dood = {
+      padDraw, kick, close,
+      action(a, rep) {
+        if (padDraw()) {
+          kick();
+          if (Pad.DIRS.includes(a) || a === 'a') return true;
+          if (a === 'b') { Nav.focus($('[data-c].on', ov)); return true; }
+          if (rep) return true;
+          if (a === 'x') { doUndo(); return true; }
+          if (a === 'y') { setColor(COLS[(COLS.indexOf(color) + 1) % COLS.length]); return true; }
+          if (a === 'lb' || a === 'rb') { setSize(SIZES[clamp(SIZES.indexOf(size) + (a === 'rb' ? 1 : -1), 0, 2)]); return true; }
+          return true;
+        }
+        if (a === 'b') { close(); return true; }
+        return false;
+      }
+    };
+    Hints.render(true);
+    setTimeout(() => { if (Input.src !== 'pointer') cv.focus({ preventScroll: true }); }, 40);
+  }
+  function toggleEmo(force) {
+    const show = force != null ? force : emoP.classList.contains('hidden');
+    emoP.classList.toggle('hidden', !show);
+    if (show && Input.src !== 'pointer') { const f = $('button', emoP); if (f) Nav.focus(f); }
+    else if (!show && emoP.contains(document.activeElement)) inp.focus({ preventScroll: true });
+  }
+  el.addEventListener('click', async e => {
+    const a = e.target.closest('.bz-log a[data-url]'); if (a) { e.preventDefault(); return openApp('browser', { url: a.dataset.url }); }
+    const im = e.target.closest('[data-img]'); if (im) { const src = $('img', im).src; Modal.open({ title: 'Drawing', body: `<img src="${src}" alt="Drawing" style="width:100%;border-radius:16px;background:#fff">`, buttons: [{ label: 'Close' }, { label: 'Save', primary: true, icon: 'download', fn: () => { const l = document.createElement('a'); l.href = src; l.download = 'breeze-drawing.' + (src.includes('webp') ? 'webp' : 'png'); document.body.append(l); l.click(); l.remove(); } }] }); return; }
+    const r = e.target.closest('[data-r]'); if (r) { const i = +r.dataset.r; if (i !== B.cur) B.switchRoom(i); else { B.view = null; B.unread['r' + i] = 0; B.changed(); } return; }
+    const p = e.target.closest('[data-p]'); if (p) { B.view = p.dataset.p; B.unread[B.view] = 0; B.changed(); return; }
+    const st = e.target.closest('[data-st]'); if (st) { B.d().status = st.dataset.st; saveUser(); keepFocus(renderMe); if (B.sess) B.sess.presence('beat'); return; }
+    const em = e.target.closest('[data-e]'); if (em) { const v = inp.value; inp.value = v + (v && !/\s$/.test(v) ? ' ' : '') + `:${em.dataset.e}: `; Sound.type(); return; }
+    const z = e.target.closest('[data-z]'); if (!z) return;
+    switch (z.dataset.z) {
+      case 'emo': toggleEmo(); break;
+      case 'doodle': openDoodle(); break;
+      case 'addroom': addRoom(); break;
+      case 'nudge': if (B.sess) { B.sess.post({ t: 'nudge' }, B.view || undefined).catch(() => { }); B.add({ sys: true, text: 'You sent a nudge', ts: Date.now(), dm: B.view || undefined }); B.changed('log'); } break;
+      case 'leave': { const rs = B.rooms(), r0 = rs[B.cur]; if (!r0 || r0.kind === 'net') break; if (await ask('Leave ' + esc(r0.name) + '?', 'You can join again any time with the same name and password.', 'Leave', true)) { rs.splice(B.cur, 1); saveUser(); B.switchRoom(0); } break; }
+      case 'clear': if (await ask('Clear history?', 'Removes the messages saved on this device for this conversation.', 'Clear', true)) { B.hist = B.hist.filter(m => B.view ? m.dm !== B.view : !!m.dm); Store.set(B.histKey(), B.hist.slice(-300)); B.changed(); } break;
+    }
+  });
+  inp.addEventListener('input', () => { if (B.sess && Date.now() - lastTyping > 3000 && inp.value.trim()) { lastTyping = Date.now(); B.sess.post({ t: 'typing' }, B.view || undefined).catch(() => { }); } });
+  $z('.bz-comp').addEventListener('submit', async e => { e.preventDefault(); const v = inp.value; if (!v.trim()) { Sound.bump(); return; } inp.value = ''; toggleEmo(false); if (!(await B.send(v))) inp.value = v; });
+  B.unread['r' + B.cur] = 0; if (B.view) B.unread[B.view] = 0;
+  renderMe(); renderSide(); renderLog();
+  return {
+    capture: () => !!(dood && dood.padDraw()),
+    onAction(a, rep) {
+      if (dood) return dood.action(a, rep);
+      if (rep) return false;
+      if (a === 'lb' || a === 'rb') { const n = B.rooms().length; B.switchRoom((B.cur + (a === 'rb' ? 1 : n - 1)) % n); toast((B.rooms()[B.cur] || {}).name || 'Room', 'Switched room', 'chat'); return true; }
+      if (a === 'x') { toggleEmo(); return true; }
+      if (a === 'y') { openDoodle(); return true; }
+      if (a === 'select') { Nav.focus(inp); if (Input.src === 'pad') VK.open(inp); return true; }
+      return false;
+    },
+    hints: () => dood ? (dood.padDraw() ? [['a', 'Draw'], ['x', 'Undo'], ['y', 'Color'], ['lb', 'Smaller'], ['rb', 'Bigger'], ['b', 'Tools']] : [['a', 'Select'], ['b', 'Cancel']])
+      : [['a', 'Select / type'], ['x', 'Emoji'], ['y', 'Doodle'], ['lb', 'Room'], ['rb', 'Room'], ['rs', 'Scroll'], ['b', 'Back']],
+    destroy() { if (B.ui) B.ui = null; if (dood) dood.close(); }
+  };
+}
+
+/* ---------- Lumen Store: installable web games ---------- */
+const STORE = [
+  { id: 'store:aetherfall', name: 'Aetherfall', url: 'https://aetherfall-kohl.vercel.app/', icon: 'crown', art: ['#7c3aed', '#0ea5e9'], featured: true, genre: 'MMORPG', desc: 'Rise of the Hollow Tide — an original 3D fantasy MMORPG. Quests, combat and an autosaved adventure; keyboard, touch and controllers supported.' },
+  { id: 'store:20styles', name: '20 Styles Arcade', url: 'https://20stylesarcade.vercel.app/', icon: 'gamepad', art: ['#f43f5e', '#f59e0b'], desc: 'A whole arcade in one: a collection of arcade games, each in its own visual style. Controllers supported; Start pauses, B opens the game list.' },
+  { id: 'store:20more', name: '20 More Styles Arcade', url: 'https://20morestylesarcade.vercel.app/', icon: 'bolt', art: ['#10b981', '#6366f1'], desc: 'The sequel collection: another set of arcade games in brand-new styles. Controllers supported; Start pauses, B opens the game list.' }
+].map(g => ({ genre: 'Arcade', ...g, webgame: true }));
+const LUMEN_LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="none" stroke="url(#lg)" stroke-width="12"/><path d="M60 26 L67 53 L94 60 L67 67 L60 94 L53 67 L26 60 L53 53Z" fill="url(#lg)"/></svg>';
+const hostOf = u => { try { return new URL(u).hostname; } catch (e) { return u; } };
+function storeCatalog() { return [...STORE, ...(Sys.user ? Sys.user.data.webgames || [] : [])]; }
+function installedWeb() { if (!Sys.user) return []; const ins = Sys.user.data.installed || []; return storeCatalog().filter(g => ins.includes(g.id)); }
+function isInstalled(id) { return !!(Sys.user && (Sys.user.data.installed || []).includes(id)); }
+function installWeb(id) {
+  const d = Sys.user.data; d.installed = [...new Set([...(d.installed || []), id])];
+  if (!d.pinned.includes(id)) d.pinned = [id, ...d.pinned].slice(0, 8);
+  saveUser(); unlock('shopper'); Shell.refresh();
+}
+function uninstallWeb(id) {
+  const d = Sys.user.data, g = storeCatalog().find(x => x.id === id);
+  d.installed = (d.installed || []).filter(x => x !== id); d.pinned = d.pinned.filter(x => x !== id); d.recent = d.recent.filter(x => x !== id);
+  if (id.startsWith('store:custom-')) d.webgames = (d.webgames || []).filter(x => x.id !== id);
+  saveUser(); Shell.refresh(); toast('Uninstalled', g ? g.name : '', 'trash');
+}
+
+function appStore(el) {
+  const d = Sys.user.data;
+  function card(g) {
+    const ins = isInstalled(g.id);
+    return `<div class="st-card" style="--a:${g.art[0]};--b:${g.art[1]}"><div class="st-art">${icon(g.icon)}${ins ? `<span class="st-badge">${icon('check')}Installed</span>` : ''}</div>
+      <div class="st-info"><b>${esc(g.name)}</b><small>${icon('globe')}${esc(hostOf(g.url))} · ${esc(g.genre || 'Web game')} · Online</small><p>${esc(g.desc)}</p></div>
+      <div class="st-actions">${ins ? `<button class="btn primary" data-s="play" data-id="${esc(g.id)}">${icon('play')}Play</button><button class="btn" data-s="remove" data-id="${esc(g.id)}">${icon('trash')}Uninstall</button>`
+        : `<button class="btn primary" data-s="install" data-id="${esc(g.id)}">${icon('download')}Install</button>`}</div></div>`;
+  }
+  function render(focusSel) {
+    const f = STORE.find(g => g.featured), cat = storeCatalog();
+    el.innerHTML = `<div class="store">
+      <section class="st-hero" style="--a:${f.art[0]};--b:${f.art[1]}"><div class="st-hero-art">${icon(f.icon)}</div><div class="st-hero-tx"><span class="hero-kicker">${icon('star')}Featured</span><h2>${esc(f.name)}</h2><p>${esc(f.desc)}</p>
+        <div class="row2" style="justify-content:flex-start">${isInstalled(f.id) ? `<button class="btn primary" data-s="play" data-id="${f.id}" data-autofocus>${icon('play')}Play now</button>` : `<button class="btn primary" data-s="install" data-id="${f.id}" data-autofocus>${icon('download')}Install</button>`}</div></div></section>
+      <div class="st-head"><h3>All games</h3><span class="muted small">${installedWeb().length} of ${cat.length} installed</span></div>
+      <div class="st-grid">${cat.map(card).join('')}
+        <div class="st-card st-add"><div class="st-art">${icon('plus')}</div><div class="st-info"><b>Add a web game</b><p>Have a favourite browser game? Add it by its address and it joins your library.</p></div><div class="st-actions"><button class="btn" data-s="add">${icon('link')}Add by URL</button></div></div></div>
+      <p class="muted small st-note">${icon('info')} Store games run from their websites, so they need an internet connection. While playing, press the <b>Home</b> button or <b>Start + Select</b> together, press <b>Esc</b> or use the <b>Lumen</b> button in the corner to get back to Lumen.</p></div>`;
+    if (focusSel) { const n = $(focusSel, el); if (n) n.focus({ preventScroll: true }); }
+  }
+  async function install(id, btn) {
+    const g = storeCatalog().find(x => x.id === id); if (!g || isInstalled(id)) return;
+    btn.disabled = true; btn.classList.add('st-installing'); btn.innerHTML = `<span class="st-prog"><i></i></span>Installing…`;
+    await new Promise(r => setTimeout(r, 1100));
+    installWeb(id); Confetti.burst({ count: 110 }); Sound.success(); toast('Installed ' + g.name, 'Find it in Games and on Home', 'bag');
+    render(`[data-s="play"][data-id="${CSS.escape(id)}"]`);
+  }
+  function addByUrl() {
+    const body = h(`<form id="st-af"><div class="field"><label for="st-n">Name</label><input class="input" id="st-n" maxlength="28" placeholder="My web game" autocomplete="off"></div><div class="field"><label for="st-u">Address</label><input class="input" id="st-u" placeholder="mygame.example.com" spellcheck="false" autocomplete="off"></div><div class="err" id="st-e"></div></form>`);
+    const save = () => {
+      const name = $('#st-n').value.trim(); let url = $('#st-u').value.trim();
+      if (!name) { $('#st-e').textContent = 'Give the game a name'; Sound.error(); return false; }
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      try { const u = new URL(url); if (!u.hostname.includes('.')) throw 0; } catch (e) { $('#st-e').textContent = 'That does not look like a web address'; Sound.error(); return false; }
+      const g = { id: 'store:custom-' + uid(), name, url, icon: pick(['gamepad', 'rocket', 'star', 'bolt', 'ghost']), art: pick([['#0ea5e9', '#6366f1'], ['#14b8a6', '#84cc16'], ['#f43f5e', '#f59e0b'], ['#8b5cf6', '#06b6d4']]), desc: 'Added by you from ' + hostOf(url) + '.', webgame: true, genre: 'Web game' };
+      d.webgames = [...(d.webgames || []), g]; installWeb(g.id); toast('Added ' + name, 'It is in your library now', 'bag'); render(`[data-s="play"][data-id="${CSS.escape(g.id)}"]`);
+    };
+    body.addEventListener('submit', e => { e.preventDefault(); if (save() !== false) Modal.close(); });
+    Modal.open({ title: 'Add a web game', body, buttons: [{ label: 'Cancel' }, { label: 'Add', primary: true, fn: save }] });
+  }
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-s]'); if (!b) return; const id = b.dataset.id;
+    if (b.dataset.s === 'install') install(id, b);
+    else if (b.dataset.s === 'play') { if (!navigator.onLine) return toast('You are offline', 'Store games need an internet connection', 'wifioff'); launch(id); }
+    else if (b.dataset.s === 'remove') { const g = storeCatalog().find(x => x.id === id); if (await ask('Uninstall ' + esc(g.name) + '?', 'It will be removed from your library. Progress saved by the game itself stays on its website.', 'Uninstall', true)) { uninstallWeb(id); render(); } }
+    else if (b.dataset.s === 'add') addByUrl();
+  });
+  render();
+  return { hints: () => [['a', 'Select'], ['b', 'Back'], ['rs', 'Scroll'], ['start', 'Menu']] };
+}
+
+/* ---------- full-screen player for web games, with several ways back to Lumen ---------- */
+function appWebGame(el) {
+  const it = Win.item, w = $('#appwin'), root = document.documentElement;
+  w.classList.add('immersive'); root.classList.add('immersive-on');
+  let menu = false, menuAt = 0, loaded = false, wasFull = Full.is(), dimT = 0, slowT = 0;
+  el.innerHTML = `<div class="wg" style="--a:${it.art[0]};--b:${it.art[1]}">
+    <iframe class="wg-frame" title="${esc(it.name)}" allow="gamepad; fullscreen; autoplay; clipboard-write; accelerometer; gyroscope; screen-wake-lock" allowfullscreen sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-modals allow-orientation-lock allow-downloads" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <div class="wg-load"><div class="wg-ico">${icon(it.icon)}</div><b>${esc(it.name)}</b><div class="spinner"></div>
+      <small>Back to Lumen any time: <span class="gl m">Home</span> button · <span class="gl m">≡</span> + <span class="gl m">⧉</span> together · <span class="gl k">Esc</span> · or the Lumen button in the corner</small>
+      <div class="wg-slow hidden">${navigator.onLine ? 'Taking a while? The site may not allow being shown inside Lumen.' : 'You are offline — this game needs the internet.'}<div class="row2"><button class="btn small" data-w="tab">${icon('external')}Open in new tab</button><button class="btn small primary" data-w="exit">${icon('home')}Back to Lumen</button></div></div></div>
+    <button class="wg-exit" data-w="menu" aria-label="Lumen menu — exit the game">${LUMEN_LOGO}<span>Lumen</span></button></div>`;
+  const wg = $('.wg', el), frame = $('.wg-frame', el), load = $('.wg-load', el), pill = $('.wg-exit', el);
+  const dim = () => { pill.classList.remove('dim'); clearTimeout(dimT); dimT = setTimeout(() => pill.classList.add('dim'), 3500); };
+  function openMenu() {
+    if (menu || !el.isConnected) return; menu = true; menuAt = performance.now();
+    try { frame.blur(); window.focus(); } catch (e) { }
+    pill.classList.add('hidden');
+    overlay(wg, { title: esc(it.name), html: 'The game keeps running while this menu is open.', buttons: [
+      { label: 'Resume', icon: 'play', fn: resume },
+      { label: 'Exit to Lumen', icon: 'home', fn: () => Win.close() },
+      { label: 'Reload game', icon: 'reload', fn: () => { resume(); loaded = false; load.classList.remove('done'); frame.src = it.url; } },
+      { label: 'Open in new tab', icon: 'external', fn: () => window.open(it.url, '_blank', 'noopener') }] });
+    Sound.open(); Hints.render(true);
+  }
+  function resume() {
+    menu = false; hideOverlay(wg); pill.classList.remove('hidden'); dim();
+    if (S().fullscreen && !Full.is()) { Full.suppressed = false; Full.enter(); }
+    setTimeout(() => { try { frame.focus(); } catch (e) { } }, 30);
+    Hints.render(true);
+  }
+  // Esc in fullscreen is handled by the browser even while the game has focus: use it as a way out
+  const onFs = () => { const now = Full.is(); if (!now && wasFull && !menu) openMenu(); wasFull = now; };
+  document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
+  const onMove = () => dim(); el.addEventListener('pointermove', onMove);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-w]'); if (!b) return;
+    if (b.dataset.w === 'menu') openMenu();
+    else if (b.dataset.w === 'exit') Win.close();
+    else if (b.dataset.w === 'tab') window.open(it.url, '_blank', 'noopener');
+  });
+  frame.addEventListener('load', () => { if (!frame.getAttribute('src')) return; loaded = true; load.classList.add('done'); try { frame.focus(); } catch (e) { } });
+  slowT = setTimeout(() => { if (!loaded) $('.wg-slow', el).classList.remove('hidden'); }, navigator.onLine ? 10000 : 300);
+  if (navigator.onLine) frame.src = it.url;
+  dim();
+  toast(it.name, 'Press Home, or Start + Select together, to return to Lumen', 'gamepad');
+  return {
+    // while playing, every controller press belongs to the game; Lumen only listens for its exit shortcuts
+    capture: () => !menu,
+    hints: () => menu ? [['a', 'Select'], ['b', 'Resume']] : [],
+    onAction(a, rep) {
+      if (menu) {
+        if (a === 'b' || a === 'start') { if (!rep && performance.now() - menuAt > 400) resume(); return true; } // ignore the rest of the chord that opened the menu
+        if (a === 'home') { Win.close(); return true; }
+        return false;
+      }
+      if (a === 'home') { openMenu(); return true; }
+      if ((a === 'start' && Pad.state.select) || (a === 'select' && Pad.state.start)) { openMenu(); return true; }
+      if (a === 'b' && Input.src === 'kb') { openMenu(); return true; } // Esc while Lumen (not the game) has keyboard focus
+      return true;
+    },
+    back() { if (menu) { resume(); return true; } openMenu(); return true; },
+    destroy() {
+      clearTimeout(dimT); clearTimeout(slowT);
+      document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs);
+      frame.removeAttribute('src'); w.classList.remove('immersive'); root.classList.remove('immersive-on');
+    }
+  };
+}
+
+const APPFN = { browser: appBrowser, settings: appSettings, pets: appPets, trophies: appTrophies, music: appMusic, notes: appNotes, calc: appCalc, paint: appPaint, clock: appClock, breeze: appBreeze, store: appStore };
 
 /* =====================================================================
    INIT
