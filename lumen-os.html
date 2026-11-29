@@ -386,6 +386,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 
 /* ---------- hints ---------- */
 html:not(.navmode) #hints{display:none}
+#quick{padding-bottom:58px}
 .navmode #appwin{bottom:56px}
 #hints{position:fixed;right:14px;bottom:12px;z-index:45;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 28px)}
 .hint{display:flex;align-items:center;gap:7px;padding:5px 11px 5px 5px;border-radius:20px;background:var(--chip);font-size:.78rem;font-weight:700;border:1px solid var(--line);color:var(--muted);transition:color .2s}
@@ -621,6 +622,36 @@ html:not(.navmode) #hints{display:none}
 .bnotice .iconbtn{width:32px;height:32px}
 .bview{flex:1;position:relative;min-height:0;background:var(--panel-2)}
 .bview iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+.bscroll,.breader{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain}
+.bscroll:focus,.breader:focus{outline:3px solid var(--accent);outline-offset:-3px;box-shadow:none}
+.breader{background:var(--panel-solid);padding:22px clamp(16px,6vw,90px) 60px;line-height:1.7;font-size:1.06rem;user-select:text;-webkit-user-select:text}
+.wiki{max-width:860px;margin:0 auto}
+.wiki h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;line-height:1.15;margin:6px 0 14px;letter-spacing:-.01em}
+.wiki h2{font-size:1.5rem;margin:26px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.wiki h3{font-size:1.2rem;margin:18px 0 6px}
+.wiki p,.wiki ul,.wiki ol,.wiki dl{margin:0 0 12px}.wiki ul,.wiki ol{padding-left:24px}
+.wiki a{color:var(--accent);text-decoration:none;border-radius:4px;font-weight:600}
+.wiki a:hover{text-decoration:underline}
+.wiki a:focus{outline:3px solid var(--accent);outline-offset:2px;background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.wiki img{max-width:100%;height:auto;border-radius:10px;vertical-align:middle}
+.wiki figure,.wiki .thumb{margin:12px 0}
+.wiki figcaption{font-size:.85rem;color:var(--muted)}
+.wiki table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;margin:12px 0;font-size:.9rem}
+.wiki td,.wiki th{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.wiki th{background:var(--panel-2)}
+.wiki sup{font-size:.7em}
+.wiki blockquote{border-left:4px solid var(--accent);padding-left:14px;color:var(--muted)}
+.wsrc{display:flex;gap:6px;align-items:center;font-size:.78rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}.wsrc .ic{width:16px;height:16px}
+.wlic{margin-top:30px;font-size:.8rem;color:var(--muted)}
+.wres{display:flex;flex-direction:column;gap:2px;padding:14px 16px;margin-bottom:8px;border-radius:16px;background:var(--panel-2);border:1px solid var(--line)}
+.wres span{color:var(--muted);font-weight:500;font-size:.92rem}
+.bskel{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.bskel i{display:block;height:18px;border-radius:9px;background:var(--line);animation:pulse 1.2s ease-in-out infinite}
+.bskel i:first-child{height:42px;width:60%}.bskel i:nth-child(3){width:85%}.bskel i:nth-child(5){width:70%}
+.pstage{position:relative}
+.pstage canvas:focus{outline:4px solid var(--accent);outline-offset:3px}
+.pcursor{position:absolute;border:3px solid #111;border-radius:50%;pointer-events:none;translate:-50% -50%;box-shadow:0 0 0 2px #fff,0 2px 10px rgba(0,0,0,.4);z-index:2}
+.scores div:focus{outline:3px solid var(--accent);outline-offset:2px}
 .bload{position:absolute;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s;z-index:2}
 .bload.go{width:75%;transition:width 6s cubic-bezier(.1,.6,.2,1)}
 .bload.done{width:100%;opacity:0;transition:width .2s,opacity .4s .2s}
@@ -943,6 +974,7 @@ const ICONS = {
   crown: '<path d="m2 18 2-11 5 5 3-7 3 7 5-5 2 11z"/><path d="M5 21h14"/>',
   leaf: '<path d="M11 20A7 7 0 0 1 4 13c0-6 5-10 16-10 0 11-4 16-9 17z"/><path d="M4 21c3-6 6-9 11-12"/>',
   ghost: '<path d="M9 10h.01M15 10h.01" stroke-width="2.6"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 3 2.5-3 2.5 3 2.5-3 3 3V10a8 8 0 0 0-8-8z"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
   sync: '<path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>'
 };
 const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.sparkles}</svg>`;
@@ -1032,10 +1064,13 @@ const Pad = {
       if (ax < -.5) st.left = true; if (ax > .5) st.right = true; if (ay < -.5) st.up = true; if (ay > .5) st.down = true;
       if (Math.abs(ax) > .5 || Math.abs(ay) > .5) this.last = p;
     }
+    let rx = 0, ry = 0; for (const p of pads) { const x = p.axes[2] || 0, y = p.axes[3] || 0; if (Math.abs(x) > Math.abs(rx)) rx = x; if (Math.abs(y) > Math.abs(ry)) ry = y; }
+    const sdt = Math.min(.05, (now - (this.lastT || now)) / 1000); this.lastT = now;
+    if ((Math.abs(rx) > .2 || Math.abs(ry) > .2) && !Saver.on && !Power.on && !Boot.waiting) { Idle.poke(); Input.source('pad'); Nav.stick(rx, ry, sdt); }
     if (S().layout === 'nintendo') { [st.a, st.b] = [st.b, st.a]; [st.x, st.y] = [st.y, st.x]; }
     for (const n of new Set([...Object.keys(st), ...Object.keys(this.prev)])) {
       if (st[n] && !this.prev[n]) { this.rep[n] = now + 380; Input.source('pad'); fire(n, false, 'pad'); }
-      else if (st[n] && this.DIRS.includes(n) && now >= this.rep[n]) { this.rep[n] = now + 105; fire(n, true, 'pad'); }
+      else if (st[n] && (this.DIRS.includes(n) || n === 'lt' || n === 'rt') && now >= this.rep[n]) { this.rep[n] = now + 105; fire(n, true, 'pad'); }
     }
     this.prev = st; this.state = st;
     if (pads.length !== this.count) { this.count = pads.length; $$('[data-pad]').forEach(e => e.classList.toggle('hidden', !pads.length)); NoNativeKb.set(pads.length > 0); }
@@ -1083,7 +1118,7 @@ const Input = {
     this.src = s; document.documentElement.classList.toggle('navmode', s !== 'pointer'); Hints.render(true);
   }
 };
-const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', ' ': 'a', Escape: 'b', F1: 'start', '`': 'start', '/': 'select', PageUp: 'lb', PageDown: 'rb', '[': 'lb', ']': 'rb', Home: 'home', Delete: 'y', Backspace: 'x' };
+const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', ' ': 'a', Escape: 'b', F1: 'start', '`': 'start', '/': 'select', PageUp: 'lt', PageDown: 'rt', '[': 'lb', ']': 'rb', Home: 'home', Delete: 'y', Backspace: 'x' };
 const isTyping = t => t && ((t.tagName === 'INPUT' && !['range', 'checkbox', 'button', 'radio'].includes(t.type)) || t.tagName === 'TEXTAREA' || t.isContentEditable);
 
 addEventListener('keydown', e => {
@@ -1152,7 +1187,8 @@ function fire(act, repeat = false, src = 'kb') {
     if (act === 'start') return Quick.open();
     if (act === 'select') return openSearch();
     if (act === 'home') return Shell.switchTab('home');
-    if (act === 'y') { const el = document.activeElement; const id = el && el.dataset && el.dataset.launch; if (id) tileMenu(id); return; }
+    if (act === 'y') { const el = document.activeElement; const id = el && el.dataset && el.dataset.launch; if (id) tileMenu(id); else Sound.bump(); return; }
+    if (act === 'x' && !repeat) { if (S().pet && Pet.visible()) Pet.pat(); return; }
     if (act === 'b') { if (Shell.tab !== 'home') return Shell.switchTab('home'); Sound.bump(); return; }
     return defaultAction(act, repeat);
   }
@@ -1161,6 +1197,7 @@ function fire(act, repeat = false, src = 'kb') {
 }
 function defaultAction(act, repeat) {
   if (Pad.DIRS.includes(act)) return Nav.move(act);
+  if (act === 'lt' || act === 'rt') return Nav.page(act === 'rt' ? 1 : -1);
   if (act === 'a' && !repeat) return Nav.activate();
 }
 
@@ -1171,7 +1208,7 @@ const Nav = {
     if (VK.isOpen) return $('#vkbd');
     if (Modal.isOpen) return $('#modal');
     if (Quick.isOpen) return $('#quick');
-    if (Win.app) return $('#appwin');
+    if (Win.app) return $('#appwin .overlay') || $('#appwin'); // pause / game-over menus trap focus
     if (!$('#shell').classList.contains('hidden')) return $('#shell');
     if (!$('#login').classList.contains('hidden')) return $('#login');
     return document.body;
@@ -1185,6 +1222,7 @@ const Nav = {
   preferred(scope) {
     scope = scope || this.scope();
     const a = $$('[data-autofocus]', scope).find(el => this.visible(el)); if (a) return a;
+    if (scope.id === 'appwin') { const inBody = this.items($('#appbody'))[0]; if (inBody) return inBody; } // start inside the app, not on its close button
     return this.items(scope)[0];
   },
   focus(el, center) {
@@ -1193,31 +1231,75 @@ const Nav = {
     const inline = el.classList.contains('tile') || center ? 'center' : 'nearest';
     try { el.scrollIntoView({ block: 'nearest', inline, behavior: S().reduceMotion ? 'auto' : 'smooth' }); } catch (e) { el.scrollIntoView(); }
   },
+  /* ---- scrolling helpers: long pages scroll when there is nothing focusable nearby ---- */
+  SCROLLERS: '[data-scroll],.scontent,.page.on,.troph,.pet-panel,.pets,.mlist,.nlist,.bstart,.clockapp,#quick,.mcard,#login,.calc-hist,.snav,#appbody',
+  scrollable(p) { if (!p || p.offsetParent === null && p !== document.body) return false; if (p._wantScroll) return true; const cs = getComputedStyle(p); return /(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 2; },
+  scrollParent(el, stop) {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { if (this.scrollable(p)) return p; if (p === stop) break; }
+    return null;
+  },
+  canScroll(sp, dy) { if (sp._wantScroll) sp._wantScroll(dy); return dy > 0 ? sp.scrollTop + sp.clientHeight < sp.scrollHeight - 2 : sp.scrollTop > 1; },
+  scrollStep(sp, dy) { sp.scrollBy({ top: dy, behavior: S().reduceMotion ? 'auto' : 'smooth' }); },
+  scroller(scope) {
+    scope = scope || this.scope();
+    const a = document.activeElement;
+    if (a && a !== document.body && scope.contains(a)) { if (a.hasAttribute('data-scroll') && this.scrollable(a)) return a; const p = this.scrollParent(a, scope); if (p) return p; }
+    let best = null, area = 0;
+    for (const el of [scope, ...scope.querySelectorAll(this.SCROLLERS)]) {
+      if (!el.matches || !el.matches(this.SCROLLERS) || !this.scrollable(el) || !this.visible(el)) continue;
+      const r = el.getBoundingClientRect(), ar = r.width * r.height; if (ar > area) { area = ar; best = el; }
+    }
+    return best;
+  },
+  page(dir) { const sp = this.scroller(); if (sp && this.canScroll(sp, dir)) { this.scrollStep(sp, dir * sp.clientHeight * .85); Sound.move(); } else Sound.bump(); },
+  stick(dx, dy, dt) {
+    if (Win.app && Win.app.capture && Win.app.capture()) return;
+    const now = performance.now();
+    if (!this._st || now - this._stT > 400 || !this._st.isConnected) { this._st = this.scroller(); this._stT = now; }
+    const sp = this._st; if (!sp) return;
+    const f = v => Math.sign(v) * Math.pow((Math.abs(v) - .2) / .8, 2) * 1700 * dt;
+    if (Math.abs(dy) > .2) { const v = f(dy); if (sp._wantScroll) sp._wantScroll(v); sp.scrollTop += v; }
+    if (Math.abs(dx) > .2) sp.scrollLeft += f(dx);
+  },
   move(dir) {
     const scope = this.scope(), items = this.items(scope), cur = document.activeElement;
-    if (!items.length) return;
+    const vertical = dir === 'up' || dir === 'down', sgn = dir === 'down' || dir === 'right' ? 1 : -1;
+    if (!items.length) { const sp = this.scroller(scope); if (sp && vertical && this.canScroll(sp, sgn)) this.scrollStep(sp, sgn * sp.clientHeight * .6); return; }
     if (!cur || cur === document.body || !scope.contains(cur) || !items.includes(cur)) { this.focus(this.preferred(scope)); Sound.move(); return; }
     if (cur.type === 'range' && (dir === 'left' || dir === 'right')) {
       const step = +(cur.step || 1) * (cur.max - cur.min > 20 ? 5 : 1);
       cur.value = clamp(+cur.value + (dir === 'right' ? step : -step), +cur.min, +cur.max);
       cur.dispatchEvent(new Event('input', { bubbles: true })); cur.dispatchEvent(new Event('change', { bubbles: true })); Sound.move(); return;
     }
-    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const self = cur.hasAttribute('data-scroll');            // a focused page/article box
+    const sp = self ? cur : this.scrollParent(cur, scope);
+    let r = cur.getBoundingClientRect();
+    if (sp && vertical) {
+      const vr = sp.getBoundingClientRect();
+      // measure from the visible edge when the focused element is a page box, or has scrolled out of view
+      if ((self && dir === 'down') || r.bottom < vr.top || r.top > vr.bottom) { const y = dir === 'down' ? vr.top : vr.bottom; r = { left: self ? vr.left : r.left, right: self ? vr.right : r.right, width: self ? vr.width : r.width, top: y - 1, bottom: y, height: 1 }; }
+    }
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     let best = null, bs = Infinity;
     for (const el of items) {
-      if (el === cur || el.contains(cur) || cur.contains(el)) continue;
+      if (el === cur || el.contains(cur) || (!self && cur.contains(el))) continue;
       const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-      let p, s;
-      if (dir === 'right') { if (b.left < r.right - Math.min(r.width, b.width) * .5 || x <= cx) continue; p = Math.max(0, b.left - r.right); s = Math.max(0, Math.max(b.top - r.bottom, r.top - b.bottom)); }
-      else if (dir === 'left') { if (b.right > r.left + Math.min(r.width, b.width) * .5 || x >= cx) continue; p = Math.max(0, r.left - b.right); s = Math.max(0, Math.max(b.top - r.bottom, r.top - b.bottom)); }
-      else if (dir === 'down') { if (b.top < r.bottom - Math.min(r.height, b.height) * .5 || y <= cy) continue; p = Math.max(0, b.top - r.bottom); s = Math.max(0, Math.max(b.left - r.right, r.left - b.right)); }
-      else { if (b.bottom > r.top + Math.min(r.height, b.height) * .5 || y >= cy) continue; p = Math.max(0, r.top - b.bottom); s = Math.max(0, Math.max(b.left - r.right, r.left - b.right)); }
-      const off = dir === 'left' || dir === 'right' ? Math.abs(y - cy) : Math.abs(x - cx);
-      const score = p + s * 4 + off * .15;
+      let pd, s;
+      if (dir === 'right') { if (b.left < r.right - Math.min(r.width, b.width) * .5 || x <= cx) continue; pd = Math.max(0, b.left - r.right); s = Math.max(0, Math.max(b.top - r.bottom, r.top - b.bottom)); }
+      else if (dir === 'left') { if (b.right > r.left + Math.min(r.width, b.width) * .5 || x >= cx) continue; pd = Math.max(0, r.left - b.right); s = Math.max(0, Math.max(b.top - r.bottom, r.top - b.bottom)); }
+      else if (dir === 'down') { if (b.top < r.bottom - Math.min(r.height, b.height) * .5 || y <= cy) continue; pd = Math.max(0, b.top - r.bottom); s = Math.max(0, Math.max(b.left - r.right, r.left - b.right)); }
+      else { if (b.bottom > r.top + Math.min(r.height, b.height) * .5 || y >= cy) continue; pd = Math.max(0, r.top - b.bottom); s = Math.max(0, Math.max(b.left - r.right, r.left - b.right)); }
+      const off = vertical ? Math.abs(x - cx) : Math.abs(y - cy);
+      const score = pd + s * 4 + off * .15;
       if (score < bs) { bs = score; best = el; }
     }
+    if (sp && vertical) {
+      const vr = sp.getBoundingClientRect(), hgt = sp.clientHeight;
+      const near = best && sp.contains(best) && (() => { const b = best.getBoundingClientRect(); return b.top < vr.bottom + hgt * .45 && b.bottom > vr.top - hgt * .45; })();
+      if (!near && this.canScroll(sp, sgn)) { this.scrollStep(sp, sgn * hgt * .6); Sound.move(); return; }
+    }
     if (best) { this.focus(best); Sound.move(); }
-    else { Sound.bump(); const d = { left: ['-6px', '0'], right: ['6px', '0'], up: ['0', '-6px'], down: ['0', '6px'] }[dir]; if (!cur.classList.contains('jelly')) { cur.style.setProperty('--bx', d[0]); cur.style.setProperty('--by', d[1]); cur.classList.remove('bump'); void cur.offsetWidth; cur.classList.add('bump'); } }
+    else { Sound.bump(); const d = { left: ['-6px', '0'], right: ['6px', '0'], up: ['0', '-6px'], down: ['0', '6px'] }[dir]; if (!cur.classList.contains('jelly') && !self) { cur.style.setProperty('--bx', d[0]); cur.style.setProperty('--by', d[1]); cur.classList.remove('bump'); void cur.offsetWidth; cur.classList.add('bump'); } }
   },
   activate() {
     const scope = this.scope(); const el = document.activeElement;
@@ -1320,7 +1402,7 @@ const VK = {
     if (act === 'b') return this.close();
     if (act === 'x' && !rep) return this.key('bksp');
     if (act === 'y' && !rep) return this.key('space');
-    if (act === 'start') return this.key('enter');
+    if (act === 'start') return this.target && this.target.tagName === 'TEXTAREA' ? this.close() : this.key('enter');
     if (act === 'lb') return this.key('shift');
     if (act === 'rb') return this.key('sym');
     return defaultAction(act, rep);
@@ -1554,16 +1636,21 @@ const Hints = {
     return 'login';
   },
   render(force) {
-    const ctx = this.ctx(), pad = Input.src === 'pad', sig = ctx + pad;
-    if (!force && sig === this.sig) return; this.sig = sig;
+    const ctx = this.ctx(), pad = Input.src === 'pad';
     const sets = {
-      boot: [], login: [['a', 'Select'], ['b', 'Back']], home: [['a', 'Open'], ['y', 'Options'], ['select', 'Search'], ['start', 'Menu']],
-      app: [['a', 'Select'], ['b', 'Back'], ['start', 'Menu']], game: [['b', 'Pause']], modal: [['a', 'Select'], ['b', 'Close']], quick: [],
-      vk: [['a', 'Type'], ['b', 'Close']]
+      boot: [], login: [['a', 'Select'], ['b', 'Back']], home: [['a', 'Open'], ['y', 'Options'], ['lb', 'Tab'], ['rb', 'Tab'], ['select', 'Search'], ['start', 'Menu']],
+      app: [['a', 'Select'], ['b', 'Back'], ['rs', 'Scroll'], ['start', 'Menu']], game: [['b', 'Pause']], modal: [['a', 'Select'], ['b', 'Close']], quick: [['a', 'Select'], ['b', 'Close']],
+      vk: [['a', 'Type'], ['x', 'Delete'], ['y', 'Space'], ['start', 'Done'], ['b', 'Close']]
     };
-    const KB = { a: 'Enter', b: 'Esc', x: '⌫', y: 'Del', start: 'F1', select: '/' };
-    const PADL = { a: 'A', b: 'B', x: 'X', y: 'Y', start: '≡', select: '⧉' };
-    $('#hints').innerHTML = (sets[ctx] || []).map(([k, l]) => `<button class="hint" data-hint="${k}"><span class="gl ${pad ? (['a', 'b', 'x', 'y'].includes(k) ? k : 'm') : 'k'}">${pad ? PADL[k] : KB[k]}</span>${l}</button>`).join('');
+    let list = sets[ctx] || [];
+    if ((ctx === 'app' || ctx === 'game') && Win.app && Win.app.hints) list = Win.app.hints() || list;
+    if (ctx === 'home') list = [...list.slice(0, 2), ['x', 'Pat pet'], ...list.slice(2)];
+    const KB = { a: 'Enter', b: 'Esc', x: '⌫', y: 'Del', start: 'F1', select: '/', lb: '[', rb: ']', lt: 'PgUp', rt: 'PgDn' };
+    const PADL = { a: 'A', b: 'B', x: 'X', y: 'Y', start: '≡', select: '⧉', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', rs: 'RS' };
+    if (!pad) list = list.filter(([k]) => KB[k] && !(ctx === 'home' && k === 'x'));
+    const sig = ctx + pad + JSON.stringify(list);
+    if (!force && sig === this.sig) return; this.sig = sig;
+    $('#hints').innerHTML = list.map(([k, l]) => `<button class="hint" data-hint="${k}"><span class="gl ${pad ? (['a', 'b', 'x', 'y'].includes(k) ? k : 'm') : 'k'}">${pad ? PADL[k] : KB[k]}</span>${l}</button>`).join('');
     $$('[data-glyph]').forEach(e => e.textContent = pad ? e.dataset.glyph.toUpperCase() : (e.dataset.glyph === 'lb' ? '[' : ']'));
   }
 };
@@ -2369,6 +2456,7 @@ function gameSnake(el, arg, ctx) {
   reset(); raf = requestAnimationFrame(loop);
   return {
     capture: () => state === 'play',
+    hints: () => state === 'play' ? [['b', 'Pause'], ['start', 'Pause']] : null,
     onAction(a) { if (state !== 'play') return false; if (Pad.DIRS.includes(a)) { turn(a); return true; } if (a === 'b' || a === 'start') { pause(); return true; } return true; },
     back() { if (state === 'pause') { state = 'play'; last = 0; hideOverlay(ui.root); return true; } return false; },
     destroy() { cancelAnimationFrame(raf); }
@@ -2460,6 +2548,7 @@ function gameBreakout(el, arg, ctx) {
   reset(); raf = requestAnimationFrame(loop);
   return {
     capture: () => state === 'play',
+    hints: () => state === 'play' ? [['a', 'Launch'], ['b', 'Pause']] : null,
     onAction(a) { if (state !== 'play') return false; if (a === 'a' || a === 'up') launch(); else if (a === 'b' || a === 'start') pause(); return true; },
     back() { if (state === 'pause') { state = 'play'; last = 0; hideOverlay(ui.root); return true; } return false; },
     destroy() { cancelAnimationFrame(raf); }
@@ -2598,6 +2687,7 @@ function gameHopper(el, arg, ctx) {
   reset(); raf = requestAnimationFrame(loop);
   return {
     capture: () => state === 'play' || state === 'ready',
+    hints: () => state === 'play' || state === 'ready' ? [['a', 'Flap'], ['b', 'Pause']] : null,
     onAction(a) { if (state !== 'play' && state !== 'ready') return false; if (a === 'a' || a === 'up' || a === 'x') flap(); else if (a === 'b' || a === 'start') pause(); return true; },
     back() { if (state === 'pause') { state = 'play'; last = 0; hideOverlay(ui.root); return true; } return false; },
     destroy() { cancelAnimationFrame(raf); }
@@ -2632,7 +2722,11 @@ function gameMemory(el, arg, ctx) {
     }
   });
   reset();
-  return { destroy() { clearInterval(timer); } };
+  return {
+    onAction(a, rep) { if (a === 'y' && !rep && !$('.overlay', ui.root)) { reset(); Sound.select(); return true; } return false; },
+    hints: () => [['a', 'Flip'], ['y', 'Restart'], ['b', 'Back']],
+    destroy() { clearInterval(timer); }
+  };
 }
 
 /* ---------- Tri-Tac ---------- */
@@ -2675,7 +2769,16 @@ function gameTTT(el, arg, ctx) {
   $('#tagain', el).addEventListener('click', reset);
   reset();
   setTimeout(() => cells[4].focus({ preventScroll: true }), 60);
-  return { destroy() { board = null; } };
+  return {
+    onAction(a, rep) {
+      if (rep) return false;
+      if (a === 'x') { reset(); Sound.select(); return true; }
+      if (a === 'lb' || a === 'rb') { const D = ['easy', 'normal', 'hard']; diff = D[(D.indexOf(diff) + (a === 'rb' ? 1 : 2)) % 3]; Store.set('ttt.diff', diff); reset(); toast('Difficulty: ' + cap(diff), '', 'tictac'); return true; }
+      return false;
+    },
+    hints: () => [['a', 'Place'], ['x', 'New round'], ['lb', 'Easier'], ['rb', 'Harder'], ['b', 'Back']],
+    destroy() { board = null; }
+  };
 }
 const GAMEFN = { snake: gameSnake, breakout: gameBreakout, '2048': game2048, hopper: gameHopper, memory: gameMemory, ttt: gameTTT };
 
@@ -2749,58 +2852,183 @@ const DEFAULT_BM = [
   { name: 'Wiktionary', url: 'https://en.m.wiktionary.org/wiki/Wiktionary:Main_Page', c: '#0ea5e9', l: 'Wt' },
   { name: 'Example', url: 'https://example.com/', c: '#f59e0b', l: 'E' }
 ];
+
+/* Wikipedia / Wiktionary reader: pages are fetched from the public API and rendered natively,
+   so they can be scrolled and their links followed with a controller (cross-origin iframes can't be). */
+const Wiki = {
+  match(u) {
+    try {
+      const x = new URL(u), m = x.hostname.match(/^([a-z-]+)\.(?:m\.)?(wikipedia|wiktionary)\.org$/);
+      if (!m) return null;
+      const info = { lang: m[1], site: m[2] };
+      if (x.pathname.startsWith('/wiki/')) { info.title = decodeURIComponent(x.pathname.slice(6)).replace(/_/g, ' '); if (/^Special:Random/i.test(info.title)) info.random = true; }
+      else if (x.searchParams.get('search') != null) info.search = x.searchParams.get('search');
+      else if (x.searchParams.get('title')) info.title = x.searchParams.get('title').replace(/_/g, ' ');
+      else if (x.pathname === '/' || x.pathname === '') info.title = info.site === 'wiktionary' ? 'Wiktionary:Main Page' : 'Main Page';
+      else return null;
+      return info;
+    } catch (e) { return null; }
+  },
+  base(i) { return `https://${i.lang}.${i.site}.org`; },
+  url(i, title) { return `https://${i.lang}.m.${i.site}.org/wiki/${encodeURIComponent(title.replace(/ /g, '_')).replace(/%3A/g, ':').replace(/%2F/g, '/')}`; },
+  async api(i, params) {
+    const q = new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', ...params });
+    const r = await fetch(`${this.base(i)}/w/api.php?${q}`); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json(); if (j.error) throw new Error(j.error.info || 'Page not found'); return j;
+  },
+  async page(i, title) { const j = await this.api(i, { action: 'parse', page: title, prop: 'text|displaytitle', redirects: '1', disableeditsection: '1', disabletoc: '1' }); return j.parse; },
+  async search(i, q) { const j = await this.api(i, { action: 'query', list: 'search', srsearch: q, srlimit: '20' }); return j.query.search; },
+  async random(i) { const j = await this.api(i, { action: 'query', list: 'random', rnnamespace: '0', rnlimit: '1' }); return j.query.random[0].title; },
+  clean(html, i) {
+    const base = this.base(i), doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script,style,link,meta,iframe,object,embed,form,input,button,textarea,select,noscript,audio,video,.mw-editsection,.navbox,.vertical-navbox,.metadata,.ambox,.mbox-small,.sistersitebox,.noprint,.mw-empty-elt,.portalbox,.mw-references-wrap .mw-cite-backlink').forEach(e => e.remove());
+    doc.querySelectorAll('[data-src]:not(img)').forEach(sp => { const img = doc.createElement('img'); img.setAttribute('src', sp.getAttribute('data-src')); img.setAttribute('alt', sp.getAttribute('data-alt') || ''); sp.replaceWith(img); });
+    const KEEP = new Set(['href', 'src', 'alt', 'colspan', 'rowspan', 'id']);
+    const unwrap = el => el.replaceWith(...el.childNodes);
+    for (const el of [...doc.body.querySelectorAll('*')]) {
+      for (const a of [...el.attributes]) if (!KEEP.has(a.name)) el.removeAttribute(a.name);
+      if (el.id) el.id = 'w-' + el.id; // never collide with the OS's own ids
+      if (el.tagName === 'IMG') {
+        let s = el.getAttribute('src') || ''; if (s.startsWith('//')) s = 'https:' + s; else if (s.startsWith('/')) s = base + s;
+        if (!/^https:\/\//.test(s)) { el.remove(); continue; }
+        el.setAttribute('src', s); el.setAttribute('loading', 'lazy'); el.setAttribute('decoding', 'async');
+      } else if (el.tagName === 'A') {
+        const href = el.getAttribute('href') || '';
+        if (href.startsWith('#')) { el.setAttribute('href', '#'); el.dataset.anchor = 'w-' + decodeURIComponent(href.slice(1)); }
+        else if (/^\/wiki\//.test(href)) {
+          const t = decodeURIComponent(href.slice(6).split('#')[0]);
+          if (/^(File|Special|Help|Template|Template talk|Category|Portal|Wikipedia|Talk|User|Module|Media):/i.test(t) && !/^Special:Random/i.test(t)) { unwrap(el); continue; }
+          el.setAttribute('href', this.url(i, t)); el.dataset.wiki = '1';
+        } else if (/^(https?:)?\/\//.test(href)) { el.setAttribute('href', href.startsWith('//') ? 'https:' + href : href); el.dataset.ext = '1'; }
+        else unwrap(el);
+      }
+    }
+    return doc.body.innerHTML;
+  }
+};
+
 function appBrowser(el, arg) {
   const d = Sys.user.data; if (!d.bookmarks) d.bookmarks = DEFAULT_BM.map(b => ({ ...b }));
   el.innerHTML = `<div class="browser">
-    <div class="bbar"><button class="iconbtn" data-b="back" aria-label="Back">${icon('back')}</button><button class="iconbtn" data-b="fwd" aria-label="Forward">${icon('fwd')}</button><button class="iconbtn" data-b="reload" aria-label="Reload">${icon('reload')}</button><button class="iconbtn" data-b="home" aria-label="Start page">${icon('home')}</button>
+    <div class="bbar"><button class="iconbtn" data-b="back" aria-label="Back (LB)">${icon('back')}</button><button class="iconbtn" data-b="fwd" aria-label="Forward (RB)">${icon('fwd')}</button><button class="iconbtn" data-b="reload" aria-label="Reload (X)">${icon('reload')}</button><button class="iconbtn" data-b="home" aria-label="Start page">${icon('home')}</button>
       <form class="addr" id="baddr"><span class="lk">${icon('search')}</span><input class="input" id="burl" placeholder="Search Wikipedia or enter an address" aria-label="Address" autocomplete="off" spellcheck="false"></form>
-      <button class="iconbtn" data-b="star" aria-label="Bookmark">${icon('star')}</button><button class="iconbtn" data-b="ext" aria-label="Open in new tab">${icon('external')}</button></div>
+      <button class="iconbtn" data-b="reader" aria-label="Reader mode for Wikipedia">${icon('book')}</button><button class="iconbtn" data-b="star" aria-label="Bookmark">${icon('star')}</button><button class="iconbtn" data-b="ext" aria-label="Open in new tab">${icon('external')}</button></div>
     <div class="bmarks" id="bmarks"></div>
-    <div class="bnotice hidden" id="bnote">${icon('info')}<span>Some websites refuse to be shown inside other pages. If this stays blank, open it in a new tab.</span><button class="btn small" data-b="ext">Open in new tab</button><button class="iconbtn" data-b="dismiss" aria-label="Dismiss">${icon('x')}</button></div>
-    <div class="bview"><div class="bload" id="bload"></div><div class="bstart" id="bstart"></div><iframe id="bframe" class="hidden" title="Web page" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
-  const frame = $('#bframe', el), start = $('#bstart', el), url = $('#burl', el), load = $('#bload', el), note = $('#bnote', el);
-  let hist = [], idx = -1, noteOff = false, cur = 'lumen://start';
+    <div class="bnotice hidden" id="bnote">${icon('gamepad')}<span>Scroll with the right stick, D-pad or LT/RT. Links inside other websites need touch or a mouse; Wikipedia opens in controller-friendly Reader mode. Blank page? The site blocks embedding.</span><button class="btn small" data-b="ext">Open in new tab</button><button class="iconbtn" data-b="dismiss" aria-label="Dismiss">${icon('x')}</button></div>
+    <div class="bview"><div class="bload" id="bload"></div>
+      <div class="bstart" id="bstart"></div>
+      <div class="breader hidden" id="breader" tabindex="0" data-scroll aria-label="Article"></div>
+      <div class="bscroll hidden" id="bscroll" tabindex="0" data-scroll aria-label="Web page"><iframe id="bframe" title="Web page" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    </div></div>`;
+  const frame = $('#bframe', el), scroller = $('#bscroll', el), reader = $('#breader', el), start = $('#bstart', el), url = $('#burl', el), load = $('#bload', el), note = $('#bnote', el);
+  let hist = [], idx = -1, noteOff = false, cur = 'lumen://start', readerOn = true, seq = 0, long = false;
+  const padMode = () => Input.src !== 'pointer';
   const norm = q => { q = q.trim(); if (!q) return null; if (q === 'lumen://start') return q; if (/^https?:\/\//i.test(q)) return q; if (/^[\w-]+(\.[\w-]+)+(:\d+)?([/?#].*)?$/.test(q)) return 'https://' + q; return 'https://en.m.wikipedia.org/w/index.php?search=' + encodeURIComponent(q); };
+
+  /* external pages: the iframe fits the view for mouse/touch; the first controller scroll makes it
+     a tall "long page" inside a scroll box, which the OS can scroll even though the site is cross-origin */
+  function setLong(on) { long = on; frame.style.height = on ? Math.max(scroller.clientHeight * 3, 2400) + 'px' : '100%'; }
+  scroller._wantScroll = dy => { if (!long && dy > 0) setLong(true); };
+  scroller.addEventListener('scroll', () => { if (long && scroller.scrollTop + scroller.clientHeight * 2 > scroller.scrollHeight && frame.offsetHeight < 40000) frame.style.height = (frame.offsetHeight + scroller.clientHeight * 3) + 'px'; }, { passive: true });
+
   function bmarks() {
-    $('#bmarks', el).innerHTML = d.bookmarks.map((b, i) => `<button data-url="${esc(b.url)}">${icon('star')}${esc(b.name)}</button>`).join('');
+    $('#bmarks', el).innerHTML = d.bookmarks.map(b => `<button data-url="${esc(b.url)}">${icon('star')}${esc(b.name)}</button>`).join('');
     $('[data-b="star"]', el).classList.toggle('on', d.bookmarks.some(b => b.url === cur));
+    $('[data-b="reader"]', el).classList.toggle('on', readerOn);
   }
   function renderStart() {
-    start.innerHTML = `<h2>Lumen <span>Web</span></h2><form id="bsform"><input class="input" id="bsq" placeholder="Search Wikipedia or type an address" aria-label="Search the web" autocomplete="off" spellcheck="false"></form>
+    start.innerHTML = `<h2>Lumen <span>Web</span></h2><form id="bsform"><input class="input" id="bsq" placeholder="Search Wikipedia or type an address" aria-label="Search the web" autocomplete="off" spellcheck="false" data-autofocus></form>
       <div class="bgrid">${d.bookmarks.map(b => `<button data-url="${esc(b.url)}"><span class="fav" style="background:${b.c || '#6366f1'}">${esc(b.l || b.name[0])}</span>${esc(b.name)}</button>`).join('')}</div>
-      <p class="muted small" style="max-width:520px;text-align:center">Tip: press <span class="gl a">A</span> on the search box to type with your controller. ${navigator.onLine ? '' : '<b style="color:var(--bad)">You are offline — pages will not load.</b>'}</p>`;
+      <p class="muted small" style="max-width:560px;text-align:center">Controller: <span class="gl a">A</span> on the search box to type · <span class="gl m">LB</span>/<span class="gl m">RB</span> back/forward · <span class="gl y">Y</span> address bar · right stick or <span class="gl m">LT</span>/<span class="gl m">RT</span> to scroll. ${navigator.onLine ? '' : '<b style="color:var(--bad)">You are offline — pages will not load.</b>'}</p>`;
     $('#bsform', start).addEventListener('submit', e => { e.preventDefault(); const u = norm($('#bsq', start).value); if (u) go(u); });
   }
+  function loading(on) { if (on) { load.className = 'bload'; void load.offsetWidth; load.className = 'bload go'; } else load.className = 'bload done'; }
+  function focusPage(elm) { if (padMode() && Win.app && el.isConnected) { elm.focus({ preventScroll: true }); Hints.render(true); } }
+  async function renderReader(info) {
+    const my = ++seq; loading(true); reader.scrollTop = 0;
+    reader.innerHTML = `<div class="bskel"><i></i><i></i><i></i><i></i><i></i></div>`;
+    try {
+      if (info.search != null) {
+        const res = await Wiki.search(info, info.search); if (my !== seq) return;
+        reader.innerHTML = `<article class="wiki"><h1>Results for “${esc(info.search)}”</h1>${res.length ? res.map(r => `<a class="wres" href="${esc(Wiki.url(info, r.title))}" data-wiki="1"><b>${esc(r.title)}</b><span>${esc(h('<p>' + r.snippet + '</p>').textContent)}…</span></a>`).join('') : '<p class="muted">Nothing found. Try different words.</p>'}</article>`;
+      } else {
+        let title = info.title;
+        if (info.random) { title = await Wiki.random(info); if (my !== seq) return; const u = Wiki.url(info, title); hist[idx] = u; cur = u; url.value = u; }
+        const pg = await Wiki.page(info, title); if (my !== seq) return;
+        const t = h('<p>' + (pg.displaytitle || pg.title) + '</p>').textContent;
+        reader.innerHTML = `<article class="wiki"><div class="wsrc">${icon('book')}${info.site === 'wiktionary' ? 'Wiktionary' : 'Wikipedia'} · Reader mode</div><h1>${esc(t)}</h1>${Wiki.clean(pg.text, info)}<p class="wlic">Content from ${info.site === 'wiktionary' ? 'Wiktionary' : 'Wikipedia'}, available under CC BY-SA 4.0.</p></article>`;
+      }
+      loading(false); focusPage(reader);
+    } catch (err) {
+      if (my !== seq) return; loading(false);
+      reader.innerHTML = `<div class="empty">${icon('wifioff')}<b>Could not load this page</b><span>${navigator.onLine ? esc(err.message || 'The site did not answer.') : 'You are offline.'}</span><div class="row2"><button class="btn primary" data-b="retry" data-autofocus>${icon('reload')}Try again</button><button class="btn" data-b="original">${icon('globe')}Original site</button></div></div>`;
+      focusPage($('[data-b="retry"]', reader) || reader);
+    }
+  }
   function show(u) {
-    cur = u; url.value = u === 'lumen://start' ? '' : u;
-    if (u === 'lumen://start') { frame.classList.add('hidden'); frame.removeAttribute('src'); start.classList.remove('hidden'); note.classList.add('hidden'); renderStart(); }
-    else { start.classList.add('hidden'); frame.classList.remove('hidden'); load.className = 'bload'; void load.offsetWidth; load.className = 'bload go'; frame.src = u; note.classList.toggle('hidden', noteOff); unlock('surfer'); }
+    cur = u; seq++; url.value = u === 'lumen://start' ? '' : u;
+    [start, reader, scroller].forEach(x => x.classList.add('hidden'));
+    if (frame.getAttribute('src')) frame.removeAttribute('src');
+    note.classList.add('hidden');
+    if (u === 'lumen://start') { start.classList.remove('hidden'); renderStart(); loading(false); load.className = 'bload'; }
+    else {
+      const w = readerOn && Wiki.match(u);
+      if (w) { reader.classList.remove('hidden'); renderReader(w); }
+      else { scroller.classList.remove('hidden'); scroller.scrollTop = 0; setLong(false); loading(true); frame.src = u; note.classList.toggle('hidden', noteOff); focusPage(scroller); }
+      unlock('surfer');
+    }
     $('[data-b="back"]', el).disabled = idx <= 0; $('[data-b="fwd"]', el).disabled = idx >= hist.length - 1; bmarks();
   }
   function go(u) { hist = hist.slice(0, idx + 1); hist.push(u); idx = hist.length - 1; show(u); }
-  frame.addEventListener('load', () => { load.className = 'bload done'; });
+  const back = () => { if (idx > 0) { idx--; show(hist[idx]); return true; } return false; };
+  const fwd = () => { if (idx < hist.length - 1) { idx++; show(hist[idx]); return true; } return false; };
+  const reload = () => { if (cur === 'lumen://start') return; if (!scroller.classList.contains('hidden')) { frame.src = 'about:blank'; setTimeout(() => show(cur), 30); } else show(cur); };
+  frame.addEventListener('load', () => {
+    if (!frame.getAttribute('src')) return; loading(false);
+    // sites can grab focus on load; give it back to the OS so the controller and keys keep working
+    if (padMode()) setTimeout(() => { if (Win.app && (document.activeElement === frame || document.activeElement === document.body)) scroller.focus({ preventScroll: true }); }, 60);
+  });
   $('#baddr', el).addEventListener('submit', e => { e.preventDefault(); const u = norm(url.value); if (u) go(u); });
   el.addEventListener('click', e => {
+    const a = e.target.closest('#breader a');
+    if (a) {
+      e.preventDefault();
+      if (a.dataset.anchor) { const t = reader.querySelector('#' + CSS.escape(a.dataset.anchor)); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); const f = t.querySelector('a') || t; if (f.tabIndex < 0 && f.tagName !== 'A') f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } return; }
+      return go(a.href);
+    }
     const u = e.target.closest('[data-url]'); if (u) return go(u.dataset.url);
     const b = e.target.closest('[data-b]'); if (!b) return;
     switch (b.dataset.b) {
-      case 'back': if (idx > 0) { idx--; show(hist[idx]); } break;
-      case 'fwd': if (idx < hist.length - 1) { idx++; show(hist[idx]); } break;
-      case 'reload': if (cur !== 'lumen://start') { frame.src = 'about:blank'; setTimeout(() => show(cur), 30); } break;
+      case 'back': back(); break;
+      case 'fwd': fwd(); break;
+      case 'reload': case 'retry': reload(); break;
       case 'home': go('lumen://start'); break;
+      case 'reader': readerOn = !readerOn; toast(readerOn ? 'Reader mode on' : 'Reader mode off', readerOn ? 'Wikipedia opens in a controller-friendly view' : 'Showing original websites', 'book'); if (cur !== 'lumen://start') show(cur); else bmarks(); break;
+      case 'original': readerOn = false; show(cur); break;
       case 'ext': if (cur !== 'lumen://start') window.open(cur, '_blank', 'noopener'); else toast('Nothing to open', 'Visit a page first', 'info'); break;
       case 'dismiss': noteOff = true; note.classList.add('hidden'); break;
       case 'star': {
         if (cur === 'lumen://start') return toast('Start page', 'Visit a page to bookmark it', 'star');
         const i = d.bookmarks.findIndex(x => x.url === cur);
         if (i >= 0) { d.bookmarks.splice(i, 1); toast('Bookmark removed', '', 'star'); }
-        else { let n = cur; try { n = new URL(cur).hostname.replace(/^www\.|^en\.m\./, ''); } catch (er) { } d.bookmarks.push({ name: n.slice(0, 22), url: cur, c: pick(COLORS), l: n[0].toUpperCase() }); toast('Bookmarked', n, 'star'); }
+        else { const w = Wiki.match(cur); let n = w && w.title ? w.title : cur; if (!w) try { n = new URL(cur).hostname.replace(/^www\./, ''); } catch (er) { } d.bookmarks.push({ name: n.slice(0, 22), url: cur, c: pick(COLORS), l: n[0].toUpperCase() }); toast('Bookmarked', n, 'star'); }
         saveUser(); bmarks(); break;
       }
     }
   });
   go(arg && arg.url ? arg.url : 'lumen://start');
-  return { back() { if (idx > 0) { idx--; show(hist[idx]); return true; } return false; } };
+  return {
+    back,
+    onAction(act, rep) {
+      if (rep) return false;
+      if (act === 'lb') { if (!back()) Sound.bump(); return true; }
+      if (act === 'rb') { if (!fwd()) Sound.bump(); return true; }
+      if (act === 'x') { reload(); return true; }
+      if (act === 'y') { url.focus({ preventScroll: true }); if (padMode()) VK.open(url); return true; }
+      return false;
+    },
+    hints: () => [['a', 'Select'], ['b', 'Back'], ['lb', 'Prev'], ['rb', 'Next'], ['y', 'Address'], ['rs', 'Scroll']]
+  };
 }
 
 /* ---------- Settings ---------- */
@@ -2822,7 +3050,9 @@ const SECTIONS = [
     { t: 'custom', html: () => `<div class="srow"><div><b>Try the keyboard</b><small>Press A on the field to type</small></div><div class="ctl" style="flex:1;max-width:340px"><input class="input" placeholder="Type something fun…" aria-label="Keyboard test field"></div></div>
       <div class="srow" style="display:block"><b>Controller tester</b><small>Press buttons and move the sticks</small><div class="padtest" id="padtest"></div></div>
       <div class="srow" style="display:block"><b>Keyboard shortcuts</b><div class="shortcuts">
-      ${[['Arrows', 'Move focus'], ['Enter / Space', 'Select (A)'], ['Esc', 'Back (B)'], ['F1 or `', 'Quick menu (Start)'], ['/', 'Search (Select)'], ['[ ]  or PgUp PgDn', 'Switch tabs (LB / RB)'], ['Delete', 'Tile options (Y)'], ['Home', 'Go home'], ['WASD', 'Move in games'], ['P', 'Pause games']].map(([k, v]) => `<span class="gl k">${k}</span><span>${v}</span>`).join('')}</div></div>` }] },
+      ${[['Arrows', 'Move focus (long pages scroll)'], ['Enter / Space', 'Select (A)'], ['Esc', 'Back (B)'], ['F1 or `', 'Quick menu (Start)'], ['/', 'Search (Select)'], ['[ ]', 'Tabs, sections, back/forward (LB / RB)'], ['PgUp PgDn', 'Scroll a page (LT / RT)'], ['Delete', 'Tile options (Y)'], ['Home', 'Go home'], ['WASD', 'Move in games'], ['P', 'Pause games']].map(([k, v]) => `<span class="gl k">${k}</span><span>${v}</span>`).join('')}</div></div>
+      <div class="srow" style="display:block"><b>Controller guide</b><div class="shortcuts">
+      ${[['a', 'A', 'Select · draw in Paint · flap / launch in games'], ['b', 'B', 'Back · pause games · close menus'], ['x', 'X', 'Pat pet (Home) · reload (Browser) · play/pause (Music) · undo (Paint) · new note'], ['y', 'Y', 'Tile options · address bar (Browser) · colour (Paint) · feed pet'], ['m', 'D-pad / L-stick', 'Move focus; long pages scroll when nothing is nearby'], ['m', 'R-stick', 'Scroll the page or list you are in'], ['m', 'LB / RB', 'Switch tabs, sections, tracks, back/forward'], ['m', 'LT / RT', 'Page up / page down'], ['m', '≡ Start', 'Quick menu · Done on the keyboard'], ['m', '⧉ Select', 'Search · eraser in Paint'], ['m', 'Home', 'Back to Home']].map(([c, k, v]) => `<span class="gl ${c}">${k}</span><span>${v}</span>`).join('')}</div></div>` }] },
   { id: 'effects', name: 'Effects & fun', icon: 'sparkles', items: [
     { k: 'perf', l: 'Performance', d: 'Smooth turns off glass blur and heavy effects. Auto switches to Smooth if it detects lag.', t: 'seg', o: [['auto', 'Auto'], ['quality', 'Quality'], ['smooth', 'Smooth']] },
     { k: 'fps', l: 'Show FPS counter', d: 'Frames per second in the corner', t: 'tog' },
@@ -2964,7 +3194,14 @@ function appSettings(el, arg) {
   const onNet = () => { if (sec === 'network') render(); };
   addEventListener('online', onNet); addEventListener('offline', onNet);
   render();
-  return { destroy() { cancelAnimationFrame(raf); clearInterval(netT); removeEventListener('online', onNet); removeEventListener('offline', onNet); } };
+  return {
+    onAction(a, rep) {
+      if ((a === 'lb' || a === 'rb') && !rep) { const i = SECTIONS.findIndex(x => x.id === sec), n = SECTIONS[(i + (a === 'rb' ? 1 : SECTIONS.length - 1)) % SECTIONS.length]; const b = $(`[data-sec="${n.id}"]`, el); b.click(); Nav.focus(b); return true; }
+      return false;
+    },
+    hints: () => [['a', 'Select'], ['b', 'Back'], ['lb', 'Section'], ['rb', 'Section'], ['rs', 'Scroll']],
+    destroy() { cancelAnimationFrame(raf); clearInterval(netT); removeEventListener('online', onNet); removeEventListener('offline', onNet); }
+  };
 }
 
 /* ---------- Pets ---------- */
@@ -3018,7 +3255,11 @@ function appPets(el) {
   el.addEventListener('submit', e => { e.preventDefault(); const n = $('#pn', el).value.trim(); if (!n) return; Pet.p().name = n; saveUser(); Pet.render(true); render(); toast('Name saved', `Say hi to ${n}!`, 'paw'); });
   render();
   const t = setInterval(() => { if (!busy && !(document.activeElement && document.activeElement.id === 'pn')) render(); }, 10000);
-  return { destroy() { clearInterval(t); } };
+  return {
+    onAction(a, rep) { if (rep) return false; if (a === 'x') { $('[data-p="pat"]', el).click(); return true; } if (a === 'y') { $('[data-p="feed:apple"]', el).click(); return true; } return false; },
+    hints: () => [['a', 'Select'], ['x', 'Pat'], ['y', 'Feed'], ['b', 'Back'], ['rs', 'Scroll']],
+    destroy() { clearInterval(t); }
+  };
 }
 
 /* ---------- Trophies ---------- */
@@ -3027,9 +3268,9 @@ function appTrophies(el) {
   const total = Object.values(d.playtime).reduce((a, b) => a + b, 0);
   el.innerHTML = `<div class="troph"><div class="t-head"><div class="ring" style="--p:${pct}"><span>${pct}%</span></div><div><h2 style="font-size:1.8rem">${got} of ${ACH.length} trophies</h2><p class="muted">${fmtDur(total)} played · ${d.stats.pats} pats · ${d.stats.parties} parties</p></div></div>
     <div class="t-grid">${ACH.map(([id, n, desc, ic]) => `<div class="tcard ${d.ach[id] ? 'got' : ''}" tabindex="0"><div class="ti">${icon(d.ach[id] ? ic : 'lock')}</div><div><b>${n}</b><small>${desc}</small>${d.ach[id] ? `<small style="color:var(--good)">Unlocked ${new Date(d.ach[id]).toLocaleDateString()}</small>` : ''}</div></div>`).join('')}</div>
-    <h3>High scores</h3><div class="scores">${GAMES.map(g => `<div><span class="app-ico" style="--a:${g.art[0]};--b:${g.art[1]}">${icon(g.icon)}</span><span><b>${g.name}</b><small>Best: ${d.scores[g.id] != null ? d.scores[g.id] + (g.id === 'memory' ? ' moves' : g.id === 'ttt' ? ' wins' : '') : '—'} · ${fmtDur(d.playtime[g.id] || 0)}</small></span></div>`).join('')}</div></div>`;
+    <h3>High scores</h3><div class="scores">${GAMES.map(g => `<div tabindex="0"><span class="app-ico" style="--a:${g.art[0]};--b:${g.art[1]}">${icon(g.icon)}</span><span><b>${g.name}</b><small>Best: ${d.scores[g.id] != null ? d.scores[g.id] + (g.id === 'memory' ? ' moves' : g.id === 'ttt' ? ' wins' : '') : '—'} · ${fmtDur(d.playtime[g.id] || 0)}</small></span></div>`).join('')}</div></div>`;
   if (got === ACH.length) setTimeout(() => Confetti.party(), 400);
-  return {};
+  return { hints: () => [['b', 'Back'], ['rs', 'Scroll'], ['lt', 'Page up'], ['rt', 'Page down']] };
 }
 
 /* ---------- Music app ---------- */
@@ -3065,7 +3306,11 @@ function appMusic(el) {
   el.addEventListener('input', e => { if (e.target.dataset.mvol != null) { setFill(e.target); Music.setVol(e.target.value / 100); } });
   Music.onchange = () => { const f = document.activeElement && document.activeElement.dataset.m; render(); const c = $('.viz', el); if (c) delete c.dataset.idle; const n = f && $(`[data-m="${f}"]`, el); if (n) n.focus({ preventScroll: true }); };
   render(); viz();
-  return { destroy() { cancelAnimationFrame(raf); Music.onchange = null; } };
+  return {
+    onAction(a, rep) { if (rep) return false; if (a === 'lb') { Music.prev(); return true; } if (a === 'rb') { Music.next(); return true; } if (a === 'x') { Music.toggle(); return true; } return false; },
+    hints: () => [['a', 'Select'], ['x', Music.playing ? 'Pause' : 'Play'], ['lb', 'Prev'], ['rb', 'Next'], ['b', 'Back']],
+    destroy() { cancelAnimationFrame(raf); Music.onchange = null; }
+  };
 }
 
 /* ---------- Notes ---------- */
@@ -3092,7 +3337,10 @@ function appNotes(el) {
     n.t = Date.now(); saveUser(); const m = $('#nmeta', el); if (m) m.textContent = 'Saved'; const li = $(`[data-n="open:${n.id}"]`, el); if (li) li.innerHTML = `<b>${esc(n.title || 'Untitled')}</b><small>${esc((n.body || 'Empty note').slice(0, 60))}</small>`;
   });
   renderList(); renderEdit();
-  return {};
+  return {
+    onAction(a, rep) { if (a === 'x' && !rep) { $('[data-n="new"]', el).click(); return true; } return false; },
+    hints: () => [['a', 'Select / type'], ['x', 'New note'], ['b', 'Back'], ['start', 'Menu']]
+  };
 }
 
 /* ---------- Calculator ---------- */
@@ -3134,43 +3382,92 @@ function appCalc(el) {
   };
   document.addEventListener('keydown', onKey, true);
   show();
-  return { destroy() { document.removeEventListener('keydown', onKey, true); } };
+  return {
+    onAction(a, rep) { if (a === 'x') { press('⌫'); return true; } if (a === 'y' && !rep) { press('AC'); return true; } if (a === 'select' && !rep) { press('='); return true; } return false; },
+    hints: () => [['a', 'Press'], ['x', 'Delete'], ['y', 'Clear'], ['b', 'Back']],
+    destroy() { document.removeEventListener('keydown', onKey, true); }
+  };
 }
 
 /* ---------- Paint ---------- */
 function appPaint(el) {
-  const COLS = ['#111827', '#ffffff', '#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#a16207'];
-  let col = '#111827', size = 8, tool = 'brush', hue = 0, drawing = false, lx = 0, ly = 0, undo = [];
+  const COLS = ['#111827', '#ffffff', '#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#a16207'], SIZES = [4, 8, 16, 32];
+  let col = '#111827', size = 8, tool = 'brush', hue = 0, drawing = false, lx = 0, ly = 0, undo = [], fresh = true;
   el.innerHTML = `<div class="paint"><div class="ptools">${COLS.map(c => `<button class="pcol ${c === col ? 'on' : ''}" style="--c:${c}" data-c="${c}" aria-label="Color ${c}"></button>`).join('')}<button class="pcol rainbow" data-c="rainbow" aria-label="Rainbow"></button><span class="sep"></span>
-    ${[4, 8, 16, 32].map(s => `<button class="psize ${s === size ? 'on' : ''}" data-s="${s}" aria-label="Size ${s}"><i style="width:${Math.min(22, s * .7 + 3)}px;height:${Math.min(22, s * .7 + 3)}px"></i></button>`).join('')}<span class="sep"></span>
+    ${SIZES.map(s => `<button class="psize ${s === size ? 'on' : ''}" data-s="${s}" aria-label="Size ${s}"><i style="width:${Math.min(22, s * .7 + 3)}px;height:${Math.min(22, s * .7 + 3)}px"></i></button>`).join('')}<span class="sep"></span>
     <button class="ptool on" data-t="brush">${icon('brush')}Brush</button><button class="ptool" data-t="eraser">${icon('eraser')}Eraser</button><span class="sep"></span>
     <button class="ptool" data-a="undo">${icon('back')}Undo</button><button class="ptool" data-a="clear">${icon('trash')}Clear</button><button class="ptool" data-a="save">${icon('download')}Save</button></div>
-    <div class="pstage"><canvas width="1280" height="800" aria-label="Drawing canvas"></canvas></div></div>`;
-  const cv = $('canvas', el), g = cv.getContext('2d');
+    <div class="pstage"><canvas width="1280" height="800" tabindex="0" aria-label="Drawing canvas. With a controller: move with the stick or D-pad and hold A to draw"></canvas><div class="pcursor hidden"></div></div></div>`;
+  const cv = $('canvas', el), g = cv.getContext('2d'), curEl = $('.pcursor', el);
   const clear = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); };
   clear(); g.lineCap = 'round'; g.lineJoin = 'round';
   g.font = '700 46px Outfit, sans-serif'; g.fillStyle = '#e5e7eb'; g.textAlign = 'center'; g.fillText('Draw something wonderful', cv.width / 2, cv.height / 2);
-  let fresh = true;
+  g.font = '600 26px Outfit, sans-serif'; g.fillText('Controller: select the canvas, then hold A to draw', cv.width / 2, cv.height / 2 + 50);
   const snap = () => { undo.push(g.getImageData(0, 0, cv.width, cv.height)); if (undo.length > 15) undo.shift(); };
-  cv.addEventListener('pointerdown', e => { if (fresh) { clear(); fresh = false; } snap(); drawing = true; [lx, ly] = canvasPos(cv, e); cv.setPointerCapture(e.pointerId); stroke(e); });
-  cv.addEventListener('pointermove', e => { if (drawing) stroke(e); });
-  const end = () => { drawing = false; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  function stroke(e) {
-    const [x, y] = canvasPos(cv, e), pr = e.pressure && e.pointerType === 'pen' ? .4 + e.pressure : 1;
+  const prep = () => { if (fresh) { clear(); fresh = false; } snap(); };
+  function strokeTo(x, y, pr = 1) {
     g.lineWidth = (tool === 'eraser' ? size * 2.5 : size) * pr;
     if (tool === 'eraser') g.strokeStyle = '#fff'; else if (col === 'rainbow') { hue = (hue + 4) % 360; g.strokeStyle = `hsl(${hue} 90% 55%)`; } else g.strokeStyle = col;
     g.beginPath(); g.moveTo(lx, ly); g.lineTo(x + .01, y); g.stroke(); lx = x; ly = y;
   }
+  const pr = e => e.pressure && e.pointerType === 'pen' ? .4 + e.pressure : 1;
+  cv.addEventListener('pointerdown', e => { prep(); drawing = true; [lx, ly] = canvasPos(cv, e); cv.setPointerCapture(e.pointerId); strokeTo(lx, ly, pr(e)); });
+  cv.addEventListener('pointermove', e => { if (drawing) { const [x, y] = canvasPos(cv, e); strokeTo(x, y, pr(e)); } });
+  const end = () => { drawing = false; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+
+  const setColor = c => { col = c; tool = 'brush'; $$('[data-c]', el).forEach(b => b.classList.toggle('on', b.dataset.c === c)); $$('[data-t]', el).forEach(b => b.classList.toggle('on', b.dataset.t === 'brush')); };
+  const setSize = s => { size = s; $$('[data-s]', el).forEach(b => b.classList.toggle('on', +b.dataset.s === s)); };
+  const setTool = t => { tool = t; $$('[data-t]', el).forEach(b => b.classList.toggle('on', b.dataset.t === t)); };
+  const doUndo = () => { const u = undo.pop(); if (u) g.putImageData(u, 0, 0); else Sound.bump(); };
   el.addEventListener('click', e => {
-    const c = e.target.closest('[data-c]'); if (c) { col = c.dataset.c; tool = 'brush'; $$('[data-c]', el).forEach(b => b.classList.toggle('on', b === c)); $$('[data-t]', el).forEach(b => b.classList.toggle('on', b.dataset.t === 'brush')); return; }
-    const s = e.target.closest('[data-s]'); if (s) { size = +s.dataset.s; $$('[data-s]', el).forEach(b => b.classList.toggle('on', b === s)); return; }
-    const t = e.target.closest('[data-t]'); if (t) { tool = t.dataset.t; $$('[data-t]', el).forEach(b => b.classList.toggle('on', b === t)); return; }
+    const c = e.target.closest('[data-c]'); if (c) return setColor(c.dataset.c);
+    const s = e.target.closest('[data-s]'); if (s) return setSize(+s.dataset.s);
+    const t = e.target.closest('[data-t]'); if (t) return setTool(t.dataset.t);
     const a = e.target.closest('[data-a]'); if (!a) return;
-    if (a.dataset.a === 'undo') { const u = undo.pop(); if (u) g.putImageData(u, 0, 0); else Sound.bump(); }
+    if (a.dataset.a === 'undo') doUndo();
     if (a.dataset.a === 'clear') { snap(); clear(); fresh = false; }
     if (a.dataset.a === 'save') { const link = document.createElement('a'); link.download = `lumen-painting-${Date.now()}.png`; link.href = cv.toDataURL('image/png'); document.body.append(link); link.click(); link.remove(); unlock('artist'); toast('Painting saved', 'Check your downloads folder', 'brush'); Confetti.burst({ count: 60 }); }
   });
-  return {};
+
+  /* controller / keyboard drawing: a cursor driven by the left stick or D-pad, A (or Space) is the pen */
+  let px = cv.width / 2, py = cv.height / 2, pen = false, raf = 0, last = 0;
+  const padDraw = () => document.activeElement === cv && Input.src !== 'pointer';
+  function place() {
+    const sc = cv.clientWidth / cv.width, s = Math.max(8, (tool === 'eraser' ? size * 2.5 : size) * sc);
+    curEl.style.width = curEl.style.height = s + 'px';
+    curEl.style.left = (cv.offsetLeft + px * sc) + 'px'; curEl.style.top = (cv.offsetTop + py * sc) + 'px';
+    curEl.style.borderColor = tool === 'eraser' ? '#94a3b8' : col === 'rainbow' ? `hsl(${hue} 90% 55%)` : col === '#ffffff' ? '#94a3b8' : col;
+  }
+  function loop(t) {
+    const dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+    if (!padDraw()) { curEl.classList.add('hidden'); raf = 0; pen = false; return; }
+    curEl.classList.remove('hidden');
+    let ax = (Input.isDown('right') ? 1 : 0) - (Input.isDown('left') ? 1 : 0), ay = (Input.isDown('down') ? 1 : 0) - (Input.isDown('up') ? 1 : 0);
+    const p = Pad.raw.find(q => Math.hypot(q.axes[0] || 0, q.axes[1] || 0) > .15);
+    if (p) { ax = p.axes[0]; ay = p.axes[1]; } // analog: speed follows how far the stick is pushed
+    px = clamp(px + ax * 700 * dt, 0, cv.width); py = clamp(py + ay * 700 * dt, 0, cv.height);
+    if (Input.isDown('a')) { if (!pen) { prep(); pen = true; lx = px; ly = py; } strokeTo(px, py); } else pen = false;
+    place(); raf = requestAnimationFrame(loop);
+  }
+  cv.addEventListener('focus', () => { setTimeout(() => { if (padDraw() && !raf) { last = 0; raf = requestAnimationFrame(loop); Hints.render(true); } }, 0); });
+  cv.addEventListener('blur', () => { curEl.classList.add('hidden'); Hints.render(true); });
+  return {
+    capture: padDraw,
+    onAction(a, rep) {
+      if (!padDraw()) return false;
+      if (!raf) { last = 0; raf = requestAnimationFrame(loop); }
+      if (Pad.DIRS.includes(a) || a === 'a') return true; // handled continuously by the loop
+      if (a === 'b') { const t = $('.ptools .on', el); if (t) Nav.focus(t); return true; }
+      if (rep) return true;
+      if (a === 'x') { doUndo(); return true; }
+      if (a === 'y') { const all = [...COLS, 'rainbow']; setColor(all[(all.indexOf(col) + 1) % all.length]); Sound.move(); return true; }
+      if (a === 'lb' || a === 'rb') { const i = clamp(SIZES.indexOf(size) + (a === 'rb' ? 1 : -1), 0, SIZES.length - 1); setSize(SIZES[i]); Sound.move(); return true; }
+      if (a === 'select') { setTool(tool === 'eraser' ? 'brush' : 'eraser'); Sound.move(); return true; }
+      return false;
+    },
+    hints: () => padDraw() ? [['a', 'Draw'], ['x', 'Undo'], ['y', 'Color'], ['lb', 'Smaller'], ['rb', 'Bigger'], ['select', 'Eraser'], ['b', 'Tools']] : [['a', 'Select'], ['b', 'Back'], ['start', 'Menu']],
+    destroy() { cancelAnimationFrame(raf); }
+  };
 }
 
 /* ---------- Clock ---------- */
@@ -3219,7 +3516,15 @@ function appClock(el) {
     const key = c.dataset.c; render(); const f = $(`[data-c="${CSS.escape(key)}"]`, el); if (f) f.focus({ preventScroll: true });
   });
   render(); loop();
-  return { destroy() { cancelAnimationFrame(raf); } };
+  return {
+    onAction(a, rep) {
+      if ((a === 'lb' || a === 'rb') && !rep) { const T = ['clock', 'sw', 'tm']; const n = T[(T.indexOf(tab) + (a === 'rb' ? 1 : 2)) % 3]; $(`[data-tab2="${n}"]`, el).click(); return true; }
+      if (a === 'x' && !rep) { const b = $(tab === 'sw' ? '[data-c="sw-toggle"]' : tab === 'tm' ? '[data-c="tm-toggle"]' : null, el); if (b) b.click(); return !!b; }
+      return false;
+    },
+    hints: () => [['a', 'Select'], ['b', 'Back'], ['lb', 'Tab'], ['rb', 'Tab'], ...(tab !== 'clock' ? [['x', 'Start/Stop']] : [])],
+    destroy() { cancelAnimationFrame(raf); }
+  };
 }
 const APPFN = { browser: appBrowser, settings: appSettings, pets: appPets, trophies: appTrophies, music: appMusic, notes: appNotes, calc: appCalc, paint: appPaint, clock: appClock };
 
