@@ -65,6 +65,24 @@ On phones every window opens full-screen; switch between them with the overview 
 ## The system tray
 Click the network/volume/battery icons for **quick settings**: dark style, night light, do-not-disturb, fullscreen, screenshot, volume and brightness. Notifications are listed there too. Click the **clock** for a calendar.
 
+## Game controllers and the on-screen keyboard
+Connect a game controller (USB or Bluetooth) and press any button — a pointer appears.
+
+| Control | Does |
+|---|---|
+| Left stick | Move the pointer |
+| Right stick | Scroll |
+| RB | Left click (hold to drag windows and sliders) |
+| RT | Right click |
+| X | Show / hide the on-screen keyboard |
+| A / B / Y | Enter / Esc / Space |
+| D-pad | Arrow keys |
+| LB | Switch window |
+| Start / Back | App menu / overview |
+
+While the keyboard is open, the **D-pad** moves between keys, **A** presses, **B** is backspace, **Y** is space and **LB** is shift. Clicking a text box with the controller opens the keyboard automatically.
+The **keyboard button** in the panel opens the same keyboard for touch and mouse. Adjust everything in *Settings → Controllers & keyboard*.
+
 ## Locking and power
 Open the app menu and use the buttons at the bottom right to **lock**, **log out**, **restart** or **shut down**.
 
@@ -634,7 +652,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 4; if (upd) OS.store.set('help-ver', 4);
+    const upd = OS.store.get('help-ver', 1) < 5; if (upd) OS.store.set('help-ver', 5);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;
