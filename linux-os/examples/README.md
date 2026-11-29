@@ -1,6 +1,6 @@
 # Example programs
 
-79 small programs in 18 languages, ready to run. Open any file and press **F5** or the ▶ **Run** button.
+84 small programs in 18 languages, ready to run. Open any file and press **F5** or the ▶ **Run** button.
 
 | Folder | Run with |
 |---|---|
@@ -17,4 +17,4 @@
 | `web/` | Live preview |
 
 Compiled languages use real compilers on an online build service. Offline, simple programs still run with the built-in lite runner.
-Programs that read input (like `04_guess_the_number.py`, `07_read_input.c` and `Greeter.java`) ask for it in the terminal.
+Almost every program is **interactive**: it asks for its settings in the terminal (press Enter to accept the default shown in [brackets]) and offers to run again. Answer prompts right in the terminal panel.

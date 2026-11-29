@@ -7,7 +7,7 @@
   const EXT = { c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', java: 'java', cs: 'csharp', go: 'go', rs: 'rust', php: 'php', rb: 'ruby', lua: 'lua', kt: 'kotlin', kts: 'kotlin', swift: 'swift', pl: 'perl', sql: 'sql', py: 'python', js: 'javascript', mjs: 'javascript', ts: 'typescript', sh: 'shell' };
   const NAMES = { c: 'C', cpp: 'C++', java: 'Java', csharp: 'C#', go: 'Go', rust: 'Rust', php: 'PHP', ruby: 'Ruby', lua: 'Lua', kotlin: 'Kotlin', swift: 'Swift', perl: 'Perl', sql: 'SQL', python: 'Python' };
   R.langOf = (name) => EXT[OS.ext(name)] || null;
-  R.needsInput = (src) => /\b(scanf|getchar|fgets|gets|cin\s*>>|getline\s*\(|Scanner\s*\(|BufferedReader|Console\.ReadLine|readLine\s*\(|readln|bufio\.NewReader|fmt\.Scan|read_line|stdin\(\)|io\.read|gets\b|STDIN|fgets\(STDIN|<STDIN>|input\s*\()/.test(src);
+  R.needsInput = (src) => /\b(scanf|getchar|fgets|gets|cin\s*>>|getline\s*\(|Scanner\s*\(|BufferedReader|Console\.ReadLine|readLine\s*\(|readln|bufio\.NewReader|bufio\.NewScanner|fmt\.Scan|read_line|stdin\(\)|io\.read|io\.stdin|STDIN|readline\s*\(|input\s*\()|<STDIN>/.test(src);
 
   /* ---------- online compilers (wandbox.org) ---------- */
   let listP = null;
@@ -144,7 +144,7 @@
 
   /* ---------- real Python via Pyodide ---------- */
   let pyP = null;
-  R.pyodideURL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+  R.pyodideURL = 'https://cdn.jsdelivr.net/pyodide/v0.29.5/full/';
   R.loadPython = (onStatus) => {
     if (pyP) return pyP;
     pyP = new Promise((res, rej) => {
@@ -155,40 +155,130 @@
     }).catch((e) => { pyP = null; throw e; });
     return pyP;
   };
+  /* line-buffered terminal writer: a program's prompt (text without a newline) is shown inline with the input field */
+  R.lineIO = (ctx) => {
+    let pending = '';
+    return {
+      write(t) { const s2 = pending + t; const i = s2.lastIndexOf('\n'); if (i >= 0) { ctx.out(s2.slice(0, i + 1)); pending = s2.slice(i + 1); } else pending = s2; },
+      flush() { if (pending) { ctx.out(pending + '\n'); pending = ''; } },
+      ask() { const p = pending; pending = ''; return ctx.readLine(p); },
+    };
+  };
+  const JSPI = () => typeof WebAssembly !== 'undefined' && typeof WebAssembly.Suspending === 'function';
+  const PY_PRELUDE_JSPI = `
+import builtins as _b, sys as _s, js as _js
+from pyodide.ffi import run_sync as _run_sync
+def _cirrus_read():
+    v = _run_sync(_js.__cirrusReadLine())
+    if v is None:
+        raise KeyboardInterrupt()
+    return str(v)
+class _CirrusStdin:
+    encoding = 'utf-8'
+    def readline(self, *a):
+        try:
+            return _cirrus_read() + '\\n'
+        except KeyboardInterrupt:
+            return ''
+    def read(self, *a):
+        out = []
+        while True:
+            line = self.readline()
+            if not line:
+                return ''.join(out)
+            out.append(line)
+    def __iter__(self):
+        while True:
+            line = self.readline()
+            if not line:
+                return
+            yield line
+    def isatty(self):
+        return True
+    def fileno(self):
+        return 0
+def _cirrus_input(prompt=''):
+    _s.stdout.write(str(prompt)); _s.stdout.flush()
+    return _cirrus_read()
+_b.input = _cirrus_input
+_s.stdin = _CirrusStdin()
+`;
+  const PY_PRELUDE_REPLAY = (answers, seed) => `
+import builtins as _b, sys as _s, random as _r, json as _j
+_r.seed(${seed})
+_cirrus_answers = _j.loads(${JSON.stringify(JSON.stringify(answers))})
+class _CirrusNeedInput(BaseException):
+    pass
+def _cirrus_input(prompt=''):
+    _s.stdout.write(str(prompt)); _s.stdout.flush()
+    if _cirrus_answers:
+        return _cirrus_answers.pop(0)
+    raise _CirrusNeedInput()
+_b.input = _cirrus_input
+`;
   R.runPython = async (src, ctx, file) => {
     const py = await R.loadPython((m) => ctx.println(C.gray + m + C.r));
-    py.setStdout({ batched: (s) => ctx.out(s + '\n') }); py.setStderr({ batched: (s) => ctx.err(C.red + s + C.r + '\n') });
-    py.setStdin({ stdin: () => { const v = window.prompt('Python input()'); return v == null ? null : v; } });
+    const io = R.lineIO(ctx); let skip = 0, written = 0; const dec = new TextDecoder(), dec2 = new TextDecoder();
+    py.setStdout({ write: (buf) => { const t = dec.decode(buf, { stream: true }); const from = Math.max(0, skip - written); written += t.length; if (from < t.length) io.write(t.slice(from)); return buf.length; } });
+    py.setStderr({ write: (buf) => { io.flush(); ctx.err(C.red + dec2.decode(buf, { stream: true }) + C.r); return buf.length; } });
+    py.setStdin({ stdin: () => null });
     // sync the working directory into Python's filesystem
     const cwd = ctx.sh ? ctx.sh.cwd : OS.home(); const before = {};
     try { py.FS.mkdirTree(cwd); OS.fs.ls(cwd).forEach((f) => { if (f.type === 'file' && f.size < 400000) { const c = OS.fs.read(OS.fs.join(cwd, f.name)); if (!OS.isDataUrl(c)) { py.FS.writeFile(OS.fs.join(cwd, f.name), c); before[f.name] = c; } } }); py.FS.chdir(cwd); } catch (e) {}
-    try { await py.loadPackagesFromImports(src).catch(() => {}); await py.runPythonAsync(src, { filename: file || '<stdin>' }); }
-    catch (e) { const msg = String(e.message || e).split('\n'); const i = msg.findIndex((l) => l.startsWith('Traceback')); ctx.err(C.red + msg.slice(i < 0 ? 0 : i).filter((l) => !/_pyodide|pyodide\/|\/lib\/python3/.test(l)).join('\n').trim() + C.r + '\n'); return 1; }
-    finally { try { py.FS.readdir(cwd).forEach((n) => { if (n === '.' || n === '..') return; const p = OS.fs.join(cwd, n); try { if (py.FS.isFile(py.FS.stat(p).mode)) { const c = py.FS.readFile(p, { encoding: 'utf8' }); if (before[n] !== c) OS.fs.write(p, c); } } catch (e) {} }); } catch (e) {} }
-    return 0;
+    const freshGlobals = () => { const g = py.globals.get('dict')(); g.set('__name__', '__main__'); g.set('__file__', file || '<stdin>'); return g; };
+    const report = (e) => { io.flush(); const msg = String(e.message || e).split('\n'); if (msg.some((l) => /KeyboardInterrupt/.test(l))) { ctx.err(C.red + '^C KeyboardInterrupt' + C.r + '\n'); return 130; } const i = msg.findIndex((l) => l.startsWith('Traceback')); ctx.err(C.red + msg.slice(i < 0 ? 0 : i).filter((l) => !/_pyodide|pyodide\/|\/lib\/python3|_cirrus|line \d+, in _cirrus|<exec>/.test(l)).join('\n').trim() + C.r + '\n'); return 1; };
+    let code = 0;
+    try {
+      await py.loadPackagesFromImports(src).catch(() => {});
+      if (JSPI()) {
+        window.__cirrusReadLine = async () => { const v = await io.ask(); return v == null ? null : v; };
+        await py.runPythonAsync(PY_PRELUDE_JSPI);
+        try { await py.runPythonAsync(src, { globals: freshGlobals(), filename: file || '<stdin>' }); } catch (e) { code = report(e); }
+      } else {
+        // no stack switching in this browser: re-run the program with the answers given so far, hiding output already shown
+        const answers = [], seed = Math.floor(Math.random() * 1e9);
+        for (let round = 0; round < 200; round++) {
+          await py.runPythonAsync(PY_PRELUDE_REPLAY(answers, seed)); written = 0;
+          try { await py.runPythonAsync(src, { globals: freshGlobals(), filename: file || '<stdin>' }); break; }
+          catch (e) { if (/_CirrusNeedInput/.test(String(e.message || e))) { skip = written; const v = await io.ask(); if (v == null) { ctx.err(C.red + '^C KeyboardInterrupt' + C.r + '\n'); code = 130; break; } answers.push(v); continue; } code = report(e); break; }
+        }
+      }
+      io.flush();
+    } finally { try { py.FS.readdir(cwd).forEach((n) => { if (n === '.' || n === '..') return; const p = OS.fs.join(cwd, n); try { if (py.FS.isFile(py.FS.stat(p).mode)) { const c = py.FS.readFile(p, { encoding: 'utf8' }); if (before[n] !== c) OS.fs.write(p, c); } } catch (e) {} }); } catch (e) {} }
+    return code;
   };
 
   /* ---------- shared executor used by terminal commands ---------- */
-  async function readStdin(ctx, src) {
-    if (ctx.stdin) return ctx.stdin;
-    if (!R.needsInput(src)) return '';
-    ctx.println(C.gray + 'This program reads input. Type it below, then an empty line to run:' + C.r);
-    const ls = []; for (;;) { const l = await ctx.readLine(''); if (l == null || l === '') break; ls.push(l); } return ls.join('\n') + '\n';
-  }
   R.exec = async (lang, src, ctx, label) => {
     const offline = OS.store.get('runner-offline', false);
     if (!offline) {
       try {
-        const stdin = await readStdin(ctx, src);
-        const r = await R.remote(lang, src, stdin);
-        if (ctx.isTTY && lang !== 'python') ctx.println(C.gray + `── ${r.compiler} · cloud build ──` + C.r);
-        if (r.cerr) { ctx.err(C.red + r.cerr.replace(/prog\.(\w+)/g, label || 'source.$1') + C.r + (r.cerr.endsWith('\n') ? '' : '\n')); if (r.status && !r.out) return r.status || 1; }
-        if (r.out) ctx.out(r.out); if (r.err) ctx.err(C.red + r.err + C.r);
-        if (r.signal) ctx.err(C.red + r.signal + C.r + '\n');
-        return r.status || 0;
+        const interactive = R.needsInput(src) && !ctx.stdin && ctx.isTTY;
+        if (!interactive) {
+          const r = await R.remote(lang, src, ctx.stdin || '');
+          if (ctx.isTTY) ctx.println(C.gray + `── ${r.compiler} · cloud build ──` + C.r);
+          if (r.cerr) { ctx.err(C.red + r.cerr.replace(/prog\.(\w+)/g, label || 'source.$1') + C.r + (r.cerr.endsWith('\n') ? '' : '\n')); if (r.status && !r.out) return r.status || 1; }
+          if (r.out) ctx.out(r.out); if (r.err) ctx.err(C.red + r.err + C.r); if (r.signal) ctx.err(C.red + r.signal + C.r + '\n');
+          return r.status || 0;
+        }
+        // interactive: each answer re-runs the program in the cloud with all answers so far; only new output is shown.
+        // A run whose output ends in an unfinished line (a prompt) is waiting for input.
+        const io = R.lineIO(ctx); const answers = []; let shown = 0, first = true;
+        for (let round = 0; round < 300; round++) {
+          const r = await R.remote(lang, src, answers.length ? answers.join('\n') + '\n' : '');
+          if (first) { first = false; ctx.println(C.gray + `── ${r.compiler} · cloud build · interactive ──` + C.r); if (r.cerr && (r.status || !r.out)) { ctx.err(C.red + r.cerr.replace(/prog\.(\w+)/g, label || 'source.$1') + C.r + '\n'); return r.status || 1; } }
+          let fresh = (r.out || '').slice(shown); if (fresh.length > 200000) fresh = fresh.slice(0, 200000) + '\n[output truncated]\n';
+          const nl = fresh.lastIndexOf('\n'), tail = fresh.slice(nl + 1);
+          const waiting = fresh.length > 0 && tail.length > 0 && /([:?>\]]\s*|\s)$/.test(tail);
+          if (waiting) { io.write(fresh); shown += fresh.length; const v = await io.ask(); if (v == null) { ctx.err(C.red + '^C' + C.r + '\n'); return 130; } answers.push(v); continue; }
+          io.write(fresh); io.flush();
+          if (r.err && r.status) ctx.err(C.red + r.err.split('\n').slice(0, 6).join('\n') + C.r + '\n'); if (r.signal) ctx.err(C.red + r.signal + C.r + '\n');
+          return r.status || 0;
+        }
+        return 0;
       } catch (e) { ctx.println(C.yellow + `⚠ Online compilers unreachable (${e.message}). Using the offline lite runner — supports simple programs.` + C.r); }
     }
-    try { R.local(lang, src, (s) => ctx.out(s)); return 0; } catch (e) { ctx.err(`${C.red}${label || lang}: ${e.message}${C.r}\n`); return 1; }
+    try { R.local(lang, src, (s2) => ctx.out(s2)); return 0; } catch (e) { ctx.err(`${C.red}${label || lang}: ${e.message}${C.r}\n`); return 1; }
   };
   const MARK = '#!cirrus-exec';
   R.isBinary = (content) => typeof content === 'string' && content.startsWith(MARK);

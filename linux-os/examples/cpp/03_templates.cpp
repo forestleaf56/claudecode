@@ -2,7 +2,7 @@
 #include <string>
 using namespace std;
 
-// Function and class templates
+// Function templates work with any comparable type
 template <typename T>
 T biggest(T a, T b, T c) {
     T m = a;
@@ -11,25 +11,14 @@ T biggest(T a, T b, T c) {
     return m;
 }
 
-template <typename T, int N>
-class FixedList {
-    T items[N];
-    int count = 0;
-public:
-    bool add(const T& x) { if (count == N) return false; items[count++] = x; return true; }
-    int size() const { return count; }
-    T operator[](int i) const { return items[i]; }
-};
-
 int main() {
-    cout << biggest(3, 9, 4) << endl;
-    cout << biggest(2.5, 1.5, 2.25) << endl;
-    cout << biggest(string("pear"), string("apple"), string("plum")) << endl;
-
-    FixedList<string, 3> list;
-    for (string s : {"one", "two", "three", "four"}) {
-        cout << "add " << s << ": " << (list.add(s) ? "ok" : "full") << endl;
-    }
-    cout << "size = " << list.size() << ", first = " << list[0] << endl;
+    double a, b, c;
+    cout << "Three numbers: " << flush;
+    if (!(cin >> a >> b >> c)) return 0;
+    cout << "Biggest number: " << biggest(a, b, c) << endl;
+    string x, y, z;
+    cout << "Three words: " << flush;
+    if (!(cin >> x >> y >> z)) return 0;
+    cout << "Last alphabetically: " << biggest(x, y, z) << endl;
     return 0;
 }

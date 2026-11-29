@@ -139,9 +139,14 @@
   /* ======================= example programs ======================= */
   const exRoot = () => OS.home() + '/Projects/examples';
   OS.ensureCodeExamples = () => {
-    if (!OS.codeExamples) return; const ver = Object.keys(OS.codeExamples).length;
-    if (OS.store.get('code-ex-ver') === ver && OS.fs.isDir(exRoot())) return; OS.store.set('code-ex-ver', ver);
-    Object.entries(OS.codeExamples).forEach(([rel, src]) => { const p = OS.fs.join(exRoot(), rel); if (!OS.fs.exists(p)) { OS.fs.mkdir(OS.fs.dirname(p), { p: true }); OS.fs.write(p, src); } });
+    if (!OS.codeExamples) return; let h = 0; Object.entries(OS.codeExamples).forEach(([k, v]) => { for (const t of [k, v]) for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; });
+    const ver = 'h' + (h >>> 0).toString(36); if (OS.store.get('code-ex-ver') === ver && OS.fs.isDir(exRoot())) return;
+    const upgrading = OS.store.get('code-ex-ver') !== undefined; OS.store.set('code-ex-ver', ver);
+    Object.entries(OS.codeExamples).forEach(([rel, src]) => {
+      const p = OS.fs.join(exRoot(), rel); OS.fs.mkdir(OS.fs.dirname(p), { p: true });
+      if (OS.fs.exists(p)) { let old = ''; try { old = OS.fs.read(p); } catch (e) {} if (old === src) return; if (upgrading) { const b = OS.fs.join(exRoot() + '/.previous', rel); OS.fs.mkdir(OS.fs.dirname(b), { p: true }); OS.fs.write(b, old); } }
+      OS.fs.write(p, src);
+    });
   };
   const EXLANG = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', c: 'C', cpp: 'C++', java: 'Java', csharp: 'C#', go: 'Go', rust: 'Rust', kotlin: 'Kotlin', swift: 'Swift', ruby: 'Ruby', php: 'PHP', perl: 'Perl', lua: 'Lua', sql: 'SQL', shell: 'Shell', web: 'Web (HTML/CSS/JS)' };
   /* ======================= app ======================= */

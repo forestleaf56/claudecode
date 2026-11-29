@@ -1,20 +1,45 @@
-# Write and read files, and work with JSON
+# A todo list saved to todos.json (try opening the file afterwards!)
 import json
+import os
 
-todos = [
-    {"task": "Water the plants", "done": True},
-    {"task": "Learn Python", "done": False},
-    {"task": "Build a game", "done": False},
-]
+FILE = "todos.json"
+todos = json.load(open(FILE)) if os.path.exists(FILE) else [{"task": "Learn Python", "done": False}]
 
-with open("todos.json", "w") as f:
-    json.dump(todos, f, indent=2)
-print("Saved todos.json")
 
-with open("todos.json") as f:
-    loaded = json.load(f)
+def save():
+    with open(FILE, "w") as f:
+        json.dump(todos, f, indent=2)
 
-for t in loaded:
-    mark = "x" if t["done"] else " "
-    print(f"[{mark}] {t['task']}")
-print(f"{sum(not t['done'] for t in loaded)} left to do")
+
+def show():
+    if not todos:
+        print("  (nothing to do!)")
+    for i, t in enumerate(todos, 1):
+        print(f"  {i}. [{'x' if t['done'] else ' '}] {t['task']}")
+
+
+show()
+while True:
+    cmd = input("\n(a)dd, (d)one, (r)emove, (l)ist or (q)uit? ").strip().lower()[:1]
+    if cmd == "a":
+        task = input("New task: ").strip()
+        if task:
+            todos.append({"task": task, "done": False})
+    elif cmd in ("d", "r"):
+        num = input("Task number: ").strip()
+        if num.isdigit() and 1 <= int(num) <= len(todos):
+            if cmd == "d":
+                todos[int(num) - 1]["done"] = True
+            else:
+                todos.pop(int(num) - 1)
+        else:
+            print("No such task.")
+            continue
+    elif cmd == "q":
+        break
+    elif cmd != "l":
+        print("Please type a, d, r, l or q.")
+        continue
+    save()
+    show()
+print(f"Saved {len(todos)} tasks to {FILE}.")

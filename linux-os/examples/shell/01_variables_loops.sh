@@ -1,16 +1,10 @@
 #!/bin/bash
-# Variables, loops and conditionals
-name="Cirrus"
-echo "Hello from $name!"
-
-for fruit in apple banana cherry; do
-  echo "I like $fruit"
-done
-
-for n in 1 2 3 4 5; do
-  if [ $((n % 2)) -eq 0 ]; then
-    echo "$n is even"
-  else
-    echo "$n is odd"
+# Variables, read, loops and conditionals
+read -p "What's your name? " name
+echo "Hello, ${name:-stranger}!"
+read -p "Pick a number from 1 to 9: " n
+for i in 1 2 3 4 5 6 7 8 9; do
+  if [ "$i" -le "$n" ]; then
+    echo "$i x $n = $((i * n))"
   fi
 done

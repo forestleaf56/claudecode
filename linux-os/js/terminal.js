@@ -775,14 +775,33 @@
     const con = { log: (...a) => ctx.println(fmt(a)), info: (...a) => ctx.println(fmt(a)), warn: (...a) => ctx.println(C.yellow + fmt(a) + C.r), error: (...a) => ctx.err(C.red + fmt(a) + C.r + '\n'), table: (x) => ctx.println(fmt([x])) };
     const fsApi = { readFileSync: (p) => OS.fs.read(ctx.path(p)), writeFileSync: (p, d) => OS.fs.write(ctx.path(p), String(d)), existsSync: (p) => OS.fs.exists(ctx.path(p)), readdirSync: (p) => OS.fs.ls(ctx.path(p)).map((x) => x.name) };
     const req = (m) => { if (m === 'fs') return fsApi; if (m === 'os') return { hostname: () => OS.settings.hostname, platform: () => 'linux', cpus: () => Array(navigator.hardwareConcurrency || 4).fill({ model: 'Cirrus vCPU' }) }; if (m === 'path') return { join: (...a) => a.join('/').replace(/\/+/g, '/'), basename: OS.fs.basename, dirname: OS.fs.dirname }; throw new Error(`Cannot find module '${m}'`); };
-    const proc = { argv: ['node', ...ctx.args], env: ctx.sh.env, platform: 'linux', version: 'v20.11.1', cwd: () => ctx.sh.cwd, exit: () => {} };
+    // readline / readline/promises wired to the terminal; the program stays alive while an interface is open
+    const life = { open: 0, wake: null }; const ask = (q) => ctx.readLine(String(q ?? ''));
+    const makeRl = (promises) => {
+      life.open++; let closed = false, promptText = '> '; const lineFns = [], closeFns = [];
+      const close = () => { if (closed) return; closed = true; life.open--; closeFns.forEach((f) => f()); life.wake && life.wake(); };
+      const pump = async () => { while (!closed && lineFns.length) { const l = await ask(''); if (l == null) { close(); break; } lineFns.forEach((f) => f(l)); } };
+      const rl = {
+        question(q, a, b) { const cb = typeof a === 'function' ? a : b; const p = ask(q).then((v) => { if (v == null) { close(); return promises ? Promise.reject(new Error('aborted')) : undefined; } if (cb) cb(v); return v; }); return promises || !cb ? p : undefined; },
+        on(ev, fn) { if (ev === 'line') { lineFns.push(fn); if (lineFns.length === 1) setTimeout(pump, 0); } else if (ev === 'close') closeFns.push(fn); return rl; },
+        once(ev, fn) { return rl.on(ev, fn); }, setPrompt(p) { promptText = p; }, prompt() { ask(promptText).then((l) => { if (l == null) close(); else lineFns.forEach((f) => f(l)); }); },
+        write(t) { ctx.out(String(t)); }, close, pause() {}, resume() {},
+        [Symbol.asyncIterator]: async function* () { while (!closed) { const l = await ask(''); if (l == null) { close(); return; } yield l; } },
+      };
+      return rl;
+    };
+    const rlMod = (pr) => ({ createInterface: () => makeRl(pr) });
+    const req2 = (m) => (m === 'readline' || m === 'node:readline' ? rlMod(false) : m === 'readline/promises' || m === 'node:readline/promises' ? rlMod(true) : req(m.replace(/^node:/, '')));
+    const proc = { argv: ['node', ...ctx.args], env: ctx.sh.env, platform: 'linux', version: 'v20.11.1', cwd: () => ctx.sh.cwd, exit: () => { throw { __exit: true }; }, stdin: {}, stdout: { write: (t) => { ctx.out(String(t)); return true; } } };
     void logs;
-    return new Function('console', 'require', 'process', 'window', 'document', 'OS', `"use strict";\n${code}`)(con, req, proc, undefined, undefined, undefined);
+    const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
+    const run = new AsyncFn('console', 'require', 'process', 'window', 'document', 'OS', `"use strict";\n${code}`)(con, req2, proc, undefined, undefined, undefined).catch((e) => { if (e && e.__exit) return; throw e; });
+    return run.then(() => new Promise((res) => { const check = () => (life.open <= 0 ? res() : (life.wake = check)); check(); }));
   }
   def('node nodejs js', 'JavaScript runtime', async (ctx) => {
     const [o, r] = opts(ctx.args, 'e:');
     if (o.v || o.version) return ctx.println('v20.11.1');
-    if (o.e) { try { const v = jsRun(`return (${o.e})`, ctx); if (v !== undefined) ctx.println(String(v)); } catch (e) { ctx.err(`${C.red}${e.name}: ${e.message}${C.r}\n`); return 1; } return; }
+    if (o.e) { try { const v = await new Function(`return (${o.e})`)(); if (v !== undefined) ctx.println(String(v)); } catch (e) { ctx.err(`${C.red}${e.name}: ${e.message}${C.r}\n`); return 1; } return; }
     if (r[0]) { try { const res = jsRun(OS.fs.read(ctx.path(r[0])), ctx); if (res && res.then) await res; } catch (e) { ctx.err(`${C.red}${r[0]}\n${e.name}: ${e.message}${C.r}\n`); return 1; } return; }
     ctx.println(`Welcome to Node.js v20.11.1.\nType ".exit" to exit.`);
     const scope = {};

@@ -370,9 +370,9 @@ Press **F5** or the ▶ button:
 | HTML / CSS / Markdown | Live preview beside the editor |
 | JSON | Validated in the Output panel |
 
-**Example programs:** 79 ready-to-run programs in 18 languages live in \`~/Projects/examples\` — open them from *Browse example programs…* on the welcome page, the Run panel, or the command palette (Ctrl+Shift+P → *Examples*).
+**Example programs:** 84 ready-to-run programs in 18 languages live in \`~/Projects/examples\` — open them from *Browse example programs…* on the welcome page, the Run panel, or the command palette (Ctrl+Shift+P → *Examples*).
 
-Compiled languages are built by real compilers on an online build service. Without internet, a built-in "lite" runner handles simple programs (printing, variables, loops, functions). Programs that read input ask for it in the terminal first. You can use the same commands yourself in any terminal, or run any file with \`run <file>\`.
+Compiled languages are built by real compilers on an online build service. Without internet, a built-in "lite" runner handles simple programs (printing, variables, loops, functions). Programs that read input ask for it right in the terminal — type your answer and press Enter. Python reads input live; compiled languages re-run in the cloud with your answers so far, so each answer takes a moment. You can use the same commands yourself in any terminal, or run any file with \`run <file>\`.
 
 ## Handy shortcuts
 Ctrl+P quick open · Ctrl+Shift+P command palette · Ctrl+/ comment · Alt+↑/↓ move line · Shift+Alt+↓ duplicate line · Ctrl+D select next match · Ctrl+F find · Ctrl+G go to line · Ctrl+\` terminal · Ctrl+B sidebar.
@@ -634,7 +634,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 3; if (upd) OS.store.set('help-ver', 3);
+    const upd = OS.store.get('help-ver', 1) < 4; if (upd) OS.store.set('help-ver', 4);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;

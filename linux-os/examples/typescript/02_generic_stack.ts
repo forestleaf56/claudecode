@@ -1,13 +1,25 @@
-// A generic Stack<T> class
+// A generic Stack<T> class that checks brackets
+const readline = require('readline/promises');
+const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+// Ask for a number; pressing Enter uses the default
+async function askInt(question: string, def: number, lo = 1, hi = 1e6): Promise<number> {
+  for (;;) {
+    const text = (await rl.question(`${question} [${def}]: `)).trim();
+    if (!text) return def;
+    const n = Number(text);
+    if (Number.isInteger(n) && n >= lo && n <= hi) return n;
+    console.log(`Please enter a number from ${lo} to ${hi}.`);
+  }
+}
+const again = async () => /^y/i.test(await rl.question('Run again? (y/n) '));
 class Stack<T> {
   private items: T[] = [];
   push(item: T): void { this.items.push(item); }
   pop(): T | undefined { return this.items.pop(); }
-  peek(): T | undefined { return this.items[this.items.length - 1]; }
   get size(): number { return this.items.length; }
 }
 
-// Check balanced brackets with a stack
 function balanced(text: string): boolean {
   const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
   const stack = new Stack<string>();
@@ -18,6 +30,13 @@ function balanced(text: string): boolean {
   return stack.size === 0;
 }
 
-for (const s of ['(a + b) * [c]', '{[()()]}', '(]', '((x)']) {
-  console.log(s.padEnd(14), balanced(s) ? 'balanced' : 'NOT balanced');
+async function main() {
+  for (;;) {
+    const s = (await rl.question('Type something with brackets (empty to quit): ')).trim();
+    if (!s) break;
+    console.log(balanced(s) ? '  balanced' : '  NOT balanced');
+  }
+  rl.close();
 }
+
+main();
