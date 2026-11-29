@@ -307,7 +307,9 @@ html[data-theme=amber] .rkey,html[data-theme=neon] .rkey{color:var(--line)}
   .modal .mi{padding:10px}
   .menu{max-width:calc(100vw - 12px)}
   body.kbd #titlebar,body.kbd #mobilebar{display:none}
-  #sidecol{overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  #sidecol{overflow-y:auto;overscroll-behavior:contain;bottom:var(--mbh,62px)!important;box-shadow:-6px 0 20px rgba(0,0,0,.5)}
+  #mobilebar{position:relative;z-index:95}
+  body.drawer #mobilebar [data-act=drawer]{border-color:#4f5b90 #eef1fb #eef1fb #4f5b90;filter:brightness(.9)}
   #statuspanel{flex:none;height:min(400px,62dvh)}
   #eventpanel{flex:none;height:260px}
   .ctrl,#sysicons{flex:none}
@@ -414,8 +416,8 @@ html[data-theme=amber] .rkey,html[data-theme=neon] .rkey{color:var(--line)}
     <button class="cbtn" data-act="a">OK</button>
     <button class="cbtn" data-act="drawer">☰</button>
   </nav>
+  <div id="drawerbg"></div>
 </div>
-<div id="drawerbg"></div>
 <div id="lock"></div>
 <div id="modalbg"></div>
 <div id="toast"></div>
@@ -563,7 +565,7 @@ function dispatch(a,src){
     if(src==='gp'&&ae&&ae.type==='range'&&(a==='left'||a==='right')){ae.value=+ae.value+(a==='left'?-1:1)*(+ae.step||1)*((+ae.max-+ae.min)>50?(+ae.max-+ae.min)/20:1);ae.dispatchEvent(new Event('input',{bubbles:true}));ae.dispatchEvent(new Event('change',{bubbles:true}));return true}
     if(src==='gp'&&ae&&ae.tagName==='SELECT'&&(a==='left'||a==='right')){ae.selectedIndex=clamp(ae.selectedIndex+(a==='left'?-1:1),0,ae.options.length-1);ae.dispatchEvent(new Event('change',{bubbles:true}));return true}
     navMove(a);return true}
-  if(a==='a'){if(src==='kb')return false;const f=document.activeElement;if(f&&f!==document.body){if(isTyping(f)&&Input.gpMode){openOSK(f)}else if(f.tagName==='INPUT'&&f.type==='checkbox'){f.click()}else f.click();Snd.click()}else navMove('down');return true}
+  if(a==='a'){if(src==='kb')return false;const f=document.activeElement;if(f&&f.closest&&f.closest('#ctrl,#mobilebar')){f.blur();const first=$$(FOCUSABLE,$('#screen')).find(e=>e.getBoundingClientRect().width);first?focusEl(first):navMove('down');return true}if(f&&f!==document.body){if(isTyping(f)&&Input.gpMode){openOSK(f)}else if(f.tagName==='INPUT'&&f.type==='checkbox'){f.click()}else f.click();Snd.click()}else navMove('down');return true}
   if(a==='b'){if(document.body.classList.contains('drawer')){document.body.classList.remove('drawer');return true}if($('.menu')){closeMenus();return true}OS.back();return true}
   if(a==='start'){OS.home();return true}
   if(a==='select'){quickPanel();return true}
@@ -679,6 +681,7 @@ function statusPanel(){const l=batLevel(),tasks=Store.get('a_tasks_list',[]).fil
   </div><div class="row" style="margin-top:8px;gap:5px"><button class="btn sm" data-sq="lock">Lock</button><button class="btn sm" data-sq="quick">Quick</button><button class="btn sm" data-sq="fs">Fullscreen</button><button class="btn sm ${Wake.on?'on':''}" data-sq="wake">Awake ${Wake.on?'ON':'OFF'}</button></div></div>`}
 function bindStatus(d){d.querySelectorAll('[data-sgo]').forEach(b=>b.onclick=()=>{const g=b.dataset.sgo;if(g==='@power'){Side.tab='power';Side.render()}else OS.open(g)});
   d.querySelectorAll('[data-sq]').forEach(b=>b.onclick=async()=>{const q=b.dataset.sq;if(q==='lock')Lock.lock();else if(q==='quick')quickPanel();else if(q==='fs')toggleFS();else{await Wake.set(!Wake.on);Side.render()}})}
+let PRESSING=false;document.addEventListener('pointerdown',()=>{PRESSING=true},true);['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(()=>{PRESSING=false},0),true));
 const Side={tab:'status',custom:null,infoHtml:'',last:'',
   reset(def){this.custom=null;this.infoHtml=def.help||`<b>${esc(def.name)}</b><br>${esc(def.desc||'')}`;this.render()},
   set(html){this.custom=html;if(this.tab==='status')this.render()},
@@ -688,8 +691,13 @@ const Side={tab:'status',custom:null,infoHtml:'',last:'',
     else if(this.tab==='info'){h=`<div class="sdh"><b>module info</b><span>${esc(OS.cur?.name||'')}</span></div><div class="sdpad" style="font:500 13px/1.5 var(--font)">${this.infoHtml}${gpHelp()}</div>`}
     else if(this.tab==='power')h=powerPanel();else h=timePanel();
     this.last=h;d.innerHTML=h;if(this.tab==='status'&&this.custom==null)bindStatus(d);if(this.tab==='power')bindPower(d)},
-  tick(){if(Date.now()-lastInput<400&&$('#sidecol').contains(document.activeElement))return;let h;if(this.tab==='time')h=timePanel();else if(this.tab==='power')h=powerPanel();else if(this.tab==='status'&&this.custom==null)h=statusPanel();else return;
-    if(h!==this.last){const f=document.activeElement,k=f&&$('#sidedisp').contains(f)?(f.dataset.sq||f.dataset.sgo||f.dataset.pw):null;this.render();if(k){const n=$(`#sidedisp [data-sq="${k}"],#sidedisp [data-sgo="${k}"],#sidedisp [data-pw="${k}"]`);n&&n.focus()}}}};
+  tick(){if(PRESSING||(Date.now()-lastInput<400&&$('#sidecol').contains(document.activeElement)))return;let h;if(this.tab==='time')h=timePanel();else if(this.tab==='power')h=powerPanel();else if(this.tab==='status'&&this.custom==null)h=statusPanel();else return;
+    if(h!==this.last){const d=$('#sidedisp'),t=document.createElement('div');t.innerHTML=h;if(morph(d,t)){this.last=h}else{this.render()}}}};
+/* update DOM in place so buttons keep their handlers, focus and pending taps */
+function morph(a,b){if(a.childNodes.length!==b.childNodes.length)return false;for(let i=0;i<a.childNodes.length;i++){const x=a.childNodes[i],y=b.childNodes[i];if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName)return false;
+    if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}if(x.nodeType!==1)continue;
+    for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
+    if(!morph(x,y))return false}return true}
 function gpHelp(){return S.gpHints?`<div style="margin-top:10px;border-top:1px dotted var(--dim);padding-top:6px;color:var(--dim);font:12px var(--mono)">PAD: D-pad/stick move · A select · B back · START home · SELECT quick menu · LB/RB tabs<br>KEYS: arrows · Enter · Esc · F2 fullscreen</div>`:''}
 let BAT=null;if(navigator.getBattery)navigator.getBattery().then(b=>{BAT=b;updBat();['levelchange','chargingchange'].forEach(ev=>b.addEventListener(ev,()=>{updBat();if(ev==='chargingchange')log(b.charging?'clear':'info',b.charging?'Charger connected':'Running on battery','system');else if(Math.round(b.level*100)===15&&!b.charging)log('check','Battery low (15%)','system')}))}).catch(()=>{});
 function batLevel(){return BAT?Math.round(BAT.level*100):null}
@@ -2073,7 +2081,9 @@ app({id:'ttt',name:'Grid Lock',icon:'ttt',cat:'game',title:'Grid Lock / Three in
   bindActBtns();applyS();updBat();renderEv();tick();setInterval(tick,1000);requestAnimationFrame(pollPads);
   document.addEventListener('fullscreenchange',()=>{log('info',isFS()?'Fullscreen engaged':'Windowed mode','system')});
   window.addEventListener('online',()=>log('clear','Network link up','system'));window.addEventListener('offline',()=>log('check','Network link lost','system'));
-  document.addEventListener('focusin',e=>{if(isTyping(e.target)&&innerWidth<=860)document.body.classList.add('kbd')});document.addEventListener('focusout',()=>setTimeout(()=>{if(!isTyping(document.activeElement))document.body.classList.remove('kbd')},50));
+  const updMbh=()=>{const m=$('#mobilebar');if(m&&m.offsetHeight)document.documentElement.style.setProperty('--mbh',(m.offsetHeight+6)+'px')};updMbh();addEventListener('resize',updMbh);
+  const updKbd=()=>{const vv=window.visualViewport;const open=innerWidth<=860&&isTyping(document.activeElement)&&!!vv&&vv.height<innerHeight*.78;document.body.classList.toggle('kbd',open)};
+  if(window.visualViewport)visualViewport.addEventListener('resize',updKbd);document.addEventListener('focusin',()=>setTimeout(updKbd,300));document.addEventListener('focusout',()=>setTimeout(updKbd,60));
   $('#power').focus();
 })();
 </script>
