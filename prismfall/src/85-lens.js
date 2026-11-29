@@ -11,8 +11,11 @@ PF.lens = (() => {
     { id: 'silhouette', name: 'SILHOUETTE', sub: 'Flat dusk shapes', color: '#f2a07b', dir: 'W' },
     { id: 'paper', name: 'PAPER', sub: 'Folded cut-outs', color: '#ffb84d' },
     { id: 'toon', name: 'TOON', sub: '1930s rubber-hose', color: '#d9c8a0' },
+    { id: 'blueprint', name: 'BLUEPRINT', sub: 'Construction lines', color: '#7fd8ff' },
+    { id: 'clay', name: 'CLAY', sub: 'Stop-motion plasticine', color: '#ff8f6a' },
+    { id: 'ascii', name: 'ASCII', sub: 'Terminal glyphs', color: '#9bff9b' },
   ];
-  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5 };
+  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5, blueprint: 6, clay: 7, ascii: 8 };
   const ANG = (l) => -Math.PI / 2 + LENSES.indexOf(l) * (Math.PI * 2 / LENSES.length);
   const HALF = Math.PI / LENSES.length - 0.04;
   const DUR = 0.55;

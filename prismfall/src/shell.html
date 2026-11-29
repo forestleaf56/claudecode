@@ -166,6 +166,19 @@ button{font-family:inherit}
 .btn[disabled]{opacity:.4;cursor:default}
 .px::before{content:'';display:inline-block;width:8px;height:8px;background:var(--p3);box-shadow:0 0 6px var(--p3);margin-right:6px;transform:rotate(45deg);vertical-align:1px}
 
+/* ---------- credits ---------- */
+#credits{background:#05050c;z-index:96;overflow:hidden;justify-content:flex-start}
+#creditsRoll{text-align:center;max-width:640px;padding:0 20px;animation:roll 38s linear forwards;transform:translateY(100vh)}
+#creditsRoll .logo{font-size:clamp(30px,8.5vw,64px);letter-spacing:.1em;white-space:nowrap}
+#creditsRoll p{color:var(--text);line-height:1.7;font-size:16px}
+#creditsRoll h3{font-family:'Cinzel',serif;letter-spacing:.3em;color:var(--gold);margin:44px 0 6px;font-size:14px}
+#creditsRoll .ck{letter-spacing:.5em;color:var(--dim);font-size:13px}
+#creditsBtn{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));width:min(320px,80vw)}
+@keyframes roll{from{transform:translateY(100vh)}to{transform:translateY(-110%)}}
+.termout{font:13px/1.55 'JetBrains Mono',monospace;color:#9bff9b;background:#020804;border:1px solid #1a3a1e;border-radius:8px;padding:10px;min-height:220px;max-height:46vh;overflow:auto;white-space:pre-wrap}
+.termin{display:flex;gap:8px;margin-top:8px}.termin input{flex:1;background:#020804;border:1px solid #1a3a1e;border-radius:6px;color:#9bff9b;font:13px 'JetBrains Mono',monospace;padding:8px}
+.termbtns{display:flex;gap:6px;flex-wrap:wrap}.termbtns .btn{width:auto;padding:6px 10px;font-size:12px}
+
 /* ---------- PRISM OS ---------- */
 #os{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;font-family:'Outfit',sans-serif}
 #osBar{display:flex;align-items:center;gap:18px;padding:10px max(18px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:rgba(8,8,20,.75);border-bottom:1px solid var(--line);font-size:13px;color:var(--dim);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -243,7 +256,7 @@ button{font-family:inherit}
 
 <div id="title" class="screen">
   <h1 class="logo">PRISMFALL</h1>
-  <div class="tag">Vertical Slice &middot; Build <span id="ver"></span></div>
+  <div class="tag">Build <span id="ver"></span></div>
   <div class="menu" id="titleMenu"></div>
   <div class="foot" id="titleFoot">Keyboard &amp; mouse &middot; Gamepad &middot; Touch &middot; Four lenses: Prism, Vector, Pixel, Silhouette</div>
 </div>
@@ -255,6 +268,8 @@ button{font-family:inherit}
 </div>
 
 <div id="results" class="screen hidden"><div class="panel sheet" id="resultsBody"></div></div>
+
+<div id="credits" class="screen hidden"><div id="creditsRoll"></div><button class="btn hidden" id="creditsBtn" data-act="toOS">Return to PRISM OS</button></div>
 
 <div id="bootseq" class="screen hidden"><pre id="bootText"></pre><div class="bootskip">press any key to skip</div></div>
 

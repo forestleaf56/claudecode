@@ -3,7 +3,7 @@
    ========================================================================== */
 'use strict';
 const PF = (window.PF = {});
-PF.VERSION = '0.4.0';
+PF.VERSION = '1.0.0';
 PF.STEP = 1 / 60;
 
 /* ---------- math ---------- */
@@ -66,7 +66,7 @@ PF.Save = (() => {
   const newSlot = () => ({
     created: Date.now(), updated: Date.now(), playtime: 0,
     pixels: 0, fragments: [], glyphs: [], lenses: [], abilities: [],
-    shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false, osIntro: false, lastShard: null,
+    shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false, osIntro: false, lastShard: null, finished: false,
   });
   const migrations = {
     1: (d) => {

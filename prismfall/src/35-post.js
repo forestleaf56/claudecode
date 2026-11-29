@@ -257,13 +257,80 @@ PF.post = (() => {
         return col;
       }
 
+      /* ---- 6: BLUEPRINT (cyanotype paper, white construction lines, grid) ---- */
+      vec3 lensBlueprint(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec3 wp = worldPos(uv, z);
+        float up = abs(normalize(cross(dFdx(wp), dFdy(wp))).y);
+        vec3 lin = sceneLin(uv);
+        vec2 px = 1./uRes;
+        vec3 paper = vec3(0.10, 0.30, 0.58);
+        vec2 g = fract(uv*uRes/24.);
+        vec3 col = paper + vec3(0.05,0.09,0.14)*min(1., step(g.x, 1./24.) + step(g.y, 1./24.));
+        if (d < 220.) {
+          col = mix(col, paper*1.3, up > 0.75 ? 0.5 : 0.22);
+          if (up > 0.9) { vec2 gg = abs(fract(wp.xz)-0.5); float w = 0.02 + d*0.001; col += vec3(0.25,0.45,0.7)*(1.-smoothstep(0., w, min(gg.x, gg.y)))*0.5*(1.-clamp(d/70.,0.,1.)); }
+          float e = smoothstep(0.015, 0.06, depthEdge(uv, px*1.3, d));
+          float ll = luma(display(sceneLin(uv-vec2(px.x,0.)))), lr = luma(display(sceneLin(uv+vec2(px.x,0.))));
+          float lu = luma(display(sceneLin(uv+vec2(0.,px.y)))), lb = luma(display(sceneLin(uv-vec2(0.,px.y))));
+          float el = smoothstep(0.12, 0.3, abs(ll-lr)+abs(lu-lb));
+          col = mix(col, vec3(0.92,0.97,1.0), max(e, el*0.7));
+        }
+        col = mix(col, vec3(1.0,0.95,0.7), smoothstep(1.0, 2.0, luma(lin))*0.7);
+        return col + bloom(uv)*0.4;
+      }
+
+      /* ---- 7: CLAY (stop-motion jitter, saturated warm plasticine, fingerprints) ---- */
+      vec3 lensClay(vec2 uv){
+        float ft = floor(uTime*12.)/12.;
+        vec2 u = uv + (vec2(hash(vec2(ft,1.)), hash(vec2(ft,2.)))-0.5)*0.0015;
+        float z = rawDepth(u); float d = linDepth(z);
+        if (d > 220.) return mix(vec3(0.97,0.80,0.62), vec3(0.62,0.78,0.97), clamp(uv.y,0.,1.));
+        vec3 wp = worldPos(u, z);
+        vec3 c = display(sceneLin(u) + bloom(u)*0.3);
+        float l = luma(c); c = mix(vec3(l), c, 1.9)*vec3(1.14,1.0,0.82);
+        c = mix(c, floor(clamp(c,0.,1.)*6.0+0.5)/6.0, 0.55);
+        float n1 = vnoise(wp.xz*3.0 + wp.y*2.0), n2 = vnoise(wp.xy*3.0 + 9.0), n3 = vnoise(wp.yz*3.0 + 4.0);
+        float f = sin((length(fract(wp.xz*0.8 + wp.y*0.3)-0.5) + n1*0.3)*60.)*0.5 + 0.5;
+        c *= 0.82 + 0.42*(n1+n2+n3)/3.0 - 0.1*f;
+        c *= 1.0 - smoothstep(0.015, 0.07, depthEdge(u, 2.5/uRes, d))*0.65;
+        return clamp(c, 0., 1.);
+      }
+
+      /* ---- 8: ASCII (scene re-rendered as phosphor glyphs) ---- */
+      float asciiChar(vec2 p, int n){
+        p = floor(p*vec2(-4.,4.) + 2.5);
+        if (clamp(p.x,0.,4.) == p.x && clamp(p.y,0.,4.) == p.y) { int a = int(round(p.x) + 5.*round(p.y)); if (((n >> a) & 1) == 1) return 1.; }
+        return 0.;
+      }
+      vec3 lensAscii(vec2 uv){
+        vec2 cell = vec2(8., 12.)*max(1., uRes.y/900.);
+        vec2 pix = uv*uRes;
+        vec2 cuv = (floor(pix/cell)*cell + cell*0.5)/uRes;
+        float d = depthAt(cuv);
+        vec3 c = display(sceneLin(cuv) + bloom(cuv)*0.5);
+        float g = luma(c);
+        if (d > 220.) g *= 0.35;
+        int n = 4096;
+        if (g > 0.2) n = 65600; if (g > 0.3) n = 332772; if (g > 0.4) n = 15255086; if (g > 0.5) n = 23385164;
+        if (g > 0.6) n = 15252014; if (g > 0.7) n = 13199452; if (g > 0.8) n = 11512810;
+        vec2 p = mod(pix/cell, 1.0)*2.0 - 1.0;
+        float ch = asciiChar(p, n);
+        vec3 hue = c / max(max(c.r, c.g), max(c.b, 0.05));
+        vec3 col = mix(vec3(0.35,1.0,0.45), hue, 0.35)*ch*(0.35 + g*1.1) + vec3(0.0,0.04,0.01);
+        return col*(0.9 + 0.1*sin(uv.y*uRes.y*1.5));
+      }
+
       vec3 lens(float id, vec2 uv){
         if (id < 0.5) return lensPrism(uv);
         if (id < 1.5) return lensSilhouette(uv);
         if (id < 2.5) return lensPixel(uv);
         if (id < 3.5) return lensVector(uv);
         if (id < 4.5) return lensPaper(uv);
-        return lensToon(uv);
+        if (id < 5.5) return lensToon(uv);
+        if (id < 6.5) return lensBlueprint(uv);
+        if (id < 7.5) return lensClay(uv);
+        return lensAscii(uv);
       }
 
       void main(){

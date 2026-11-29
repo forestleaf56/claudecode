@@ -12,7 +12,7 @@ PF.game = (() => {
     normal: { dmg: 1, hp: 1, windup: 1, cd: 1, parry: 0.16 },
     hard: { dmg: 1.45, hp: 1.2, windup: 0.8, cd: 0.75, parry: 0.11 },
   };
-  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette', 'paper', 'toon'];
+  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette', 'paper', 'toon', 'blueprint', 'clay', 'ascii'];
 
   const G = {
     state: 'boot', mode: 'arena', levelId: null, levelState: {},
@@ -40,7 +40,7 @@ PF.game = (() => {
     PF.Save.save();
     return fresh;
   }
-  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); }
+  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); world.lensChanged(PF.lens.st.to); }
   function hasAbility(id) { if (G.mode === 'arena') return true; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
   function applyStats() {
     const sl = slot();
@@ -302,7 +302,7 @@ PF.game = (() => {
     fade.style.opacity = 1;
     setTimeout(() => { mid && mid(); fade.style.opacity = 0; }, hold * 1000);
   }
-  function hideScreens() { ['title', 'pause', 'sheet', 'results', 'bootseq'].forEach((id) => $(id).classList.add('hidden')); PF.os.hide(); }
+  function hideScreens() { ['title', 'pause', 'sheet', 'results', 'bootseq', 'credits'].forEach((id) => $(id).classList.add('hidden')); PF.os.hide(); }
   function resetRuntime() {
     PF.enemies.clear(); PF.bosses.reset(); fx.clear(); hud.clear(); PF.dialog.clear(); clearOrbs();
     G.wave = 0; G.kills = 0; G.between = 0; G.queue = []; G.deathT = 0; G.hitstopF = 0; G.slowT = 0; G.levelTime = 0; G.levelDeaths = 0; G.fallT = 0;
@@ -379,6 +379,33 @@ PF.game = (() => {
       <button class="btn" data-act="toOS">Return to PRISM OS</button>`;
     $('results').classList.remove('hidden');
     PF.ui.setFocus(0);
+  }
+  /* ---------- ending ---------- */
+  function ending() {
+    const sl = slot();
+    if (sl) { sl.finished = true; const rec = (sl.shards.term = sl.shards.term || { cleared: false, best: null, runs: 1 }); rec.cleared = true; if (!rec.best || G.levelTime < rec.best) rec.best = G.levelTime; }
+    autosave();
+    PF.hud.fanfare('PRISM RESTORED', 'ROOT has been rewritten', '#ffffff', 5);
+    PF.dialog.say(['KERN: …it is quiet. All nine styles are running together. That has never happened before.', 'KERN: ROOT wanted one right way to draw the world. You proved it needs all of them.', 'KERN: Thank you, ECHO. Come home.']);
+    setTimeout(() => {
+      fadeFlash(() => {
+        G.state = 'results';
+        input.unlockPointer(); input.showTouch(false); hud.show(false);
+        const lens = (id, n) => `<span style="color:#${PF.world.LENS_COL[id].toString(16).padStart(6, '0')}">${n}</span>`;
+        const c = sl ? `${sl.glyphs.length}/${Object.keys(PF.lore).length} glyphs · ${sl.fragments.length} heart fragments · ${Math.floor(sl.playtime / 60)} min · ${sl.deaths} reboots` : '';
+        $('creditsRoll').innerHTML = `<h1 class="logo">PRISMFALL</h1><p class="ck">PRISM RESTORED</p>
+          <p>${lens('prism', 'Prism')} · ${lens('silhouette', 'Silhouette')} · ${lens('pixel', 'Pixel')} · ${lens('vector', 'Vector')} · ${lens('paper', 'Paper')} · ${lens('toon', 'Toon')} · ${lens('blueprint', 'Blueprint')} · ${lens('clay', 'Clay')} · ${lens('ascii', 'ASCII')}</p>
+          <h3>Renderers</h3><p>POST · the Sprite King · the Raster Hydra · the Origamist · the Reel Baron · Architect Prime · Gorgo the Unbaked · ROOT</p>
+          <h3>Starring</h3><p>ECHO, a process with no style of its own<br>KERN, what was left of the kernel</p>
+          <h3>Made of</h3><p>One HTML file. Every model, texture, sound and note is generated in code.<br>Rendering by Three.js r158 (MIT).</p>
+          <h3>Your run</h3><p>${c}</p>
+          <p class="ck">Thank you for playing.</p>`;
+        $('credits').classList.remove('hidden');
+        PF.audio.setIntensity(0.3);
+        const roll = $('creditsRoll'); roll.style.animation = 'none'; void roll.offsetWidth; roll.style.animation = '';
+        setTimeout(() => { $('creditsBtn').classList.remove('hidden'); PF.ui.setFocus(0); }, 2500);
+      }, 0.6);
+    }, 6000);
   }
   function pause(on) {
     if (!on || G.state !== 'play') return;
@@ -562,7 +589,7 @@ PF.game = (() => {
   }
 
   Object.assign(G, {
-    startArena, startShard, pause, resume, toTitle, toOS, boot, fixed, completeLevel, restartCheckpoint, openSlots, chooseSlot, showTitle,
+    startArena, startShard, pause, resume, ending, toTitle, toOS, boot, fixed, completeLevel, restartCheckpoint, openSlots, chooseSlot, showTitle,
     unlockLens, grantAbility, hasAbility, applyStats, autosave, ownedLenses, slotLabel,
     startRun: startArena, // used by the M0-M2 tests
     hitstop(f) { G.hitstopF = Math.max(G.hitstopF, Math.round(f)); },

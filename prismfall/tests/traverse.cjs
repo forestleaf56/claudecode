@@ -30,6 +30,20 @@ const ROUTES = {
     [0, -20], [0, -26], [0, -32], [0, -36], [0, -42], [0, -60], [0, -66], [0, -76, 'toon'], [0, -82, 'toon'], [0, -90], [0, -98, 'toon'], [0, -103, 'toon'],
     [0, -108], [0, -113], [0, -121], [0, -133], [0, -140], [0, -163], [0, -168], [0, -175], [0, -180],
   ],
+  draft: [
+    [0, -20], [-3, -26], [3, -34], [0, -41, null, true], [0, -48], [0, -52], [0, -69], [0, -75], [0, -86, 'blueprint'], [0, -90, 'blueprint'],
+    [0, -102, 'blueprint'], [0, -106], [0, -116], [0, -119.5, 'blueprint'], [0, -123.5, 'blueprint'], [2.5, -127.5, 'blueprint'], [0, -131.5, 'blueprint'],
+    [0, -135.5, 'blueprint'], [0, -140], [0, -155], [0, -175], [0, -180], [0, -185], [0, -191],
+  ],
+  kiln: [
+    [3, -24], [3, -28.5], [-3, -29.5], [-3, -33], [0, -36], [0, -42], [0, -50], [0, -69], [0, -74], [0, -81, 'clay', null, 'mold'], [0, -84],
+    [0, -87, 'clay', null, 'mold'], [0, -87], [0, -90], [0, -96], [0, -112], [0, -117], [0, -126], [0, -148], [0, -152], [0, -157], [0, -164],
+  ],
+  term: [
+    [0, -20], [0, -26], [0, -34, null, true], [0, -40, null, true], [0, -50], [0, -69], [0, -75], [3.5, -84, 'ascii', null, 'cmd'], [-3.5, -89, 'ascii', null, 'cmd'],
+    [0, -92], [0, -106], [0, -118], [0, -121, 'vector'], [0, -127], [0, -141, 'paper'], [0, -146, 'paper'], [0, -149], [0, -155, 'toon'], [0, -163],
+    [0, -168, 'blueprint'], [0, -176, 'blueprint'], [0, -180], [0, -186, 'clay', null, 'mold'], [0, -188], [0, -192, 'pixel'], [0, -200], [0, -209], [0, -215],
+  ],
 };
 // what a player would own on arrival at each level
 const SETUP = {
@@ -38,6 +52,9 @@ const SETUP = {
   grid: { lenses: ['prism', 'silhouette', 'pixel'], abilities: ['snap'], cleared: ['boot', 'coast'] },
   fold: { lenses: ['prism', 'silhouette', 'pixel', 'vector'], abilities: ['snap', 'vdash'], cleared: ['boot', 'coast', 'grid'] },
   ink: { lenses: ['prism', 'silhouette', 'pixel', 'vector', 'paper'], abilities: ['snap', 'vdash', 'fold'], cleared: ['boot', 'coast', 'grid', 'fold'] },
+  draft: { lenses: ['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon'], abilities: ['snap', 'vdash', 'fold', 'bounce'], cleared: ['boot', 'coast', 'grid', 'fold', 'ink'] },
+  kiln: { lenses: ['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'blueprint'], abilities: ['snap', 'vdash', 'fold', 'bounce', 'xray'], cleared: ['boot', 'coast', 'grid', 'fold', 'ink', 'draft'] },
+  term: { lenses: ['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'blueprint', 'clay'], abilities: ['snap', 'vdash', 'fold', 'bounce', 'xray', 'mold'], cleared: ['boot', 'coast', 'grid', 'fold', 'ink', 'draft', 'kiln'] },
 };
 
 (async () => {
@@ -50,6 +67,7 @@ const SETUP = {
   let failed = 0;
   for (const level of process.argv[2] ? process.argv[2].split(',') : Object.keys(ROUTES)) {
     const res = await page.evaluate(async ({ level, route, setup, nopower }) => {
+      const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
       PF.Save.startSlot(2, true);
       const sl = PF.Save.slot; sl.intro = true;
       sl.lenses = setup.lenses.slice(); sl.abilities = setup.abilities.slice(); setup.cleared.forEach((c) => (sl.shards[c] = { cleared: true }));
@@ -63,11 +81,11 @@ const SETUP = {
       const origMove = I.move;
       let mv = { x: 0, y: 0 };
       I.move = () => mv; // forward = -z with yaw 0, so move.y=+1 means -z and move.x=+1 means +x
-      const safeLog = [], fallLog = []; let wi = 0, t = 0, jumpHold = 0, best = 0, stuckT = 0, lastBest = 0, falls = 0, log = [];
+      const safeLog = [], fallLog = []; let actState = null; let wi = 0, t = 0, jumpHold = 0, best = 0, stuckT = 0, lastBest = 0, falls = 0, log = [];
       const dt = 1 / 60;
       const groundTopUnder = (x, z, ylo, yhi, lead = 0) => { let top = null; for (const b of W.boxes) { if (!b.active || b.barrier) continue; const ox = b.mover ? b.mover.dx * 60 * lead : 0, oz = b.mover ? b.mover.dz * 60 * lead : 0; if (x < b.min.x + ox - 0.2 || x > b.max.x + ox + 0.2 || z < b.min.z + oz - 0.2 || z > b.max.z + oz + 0.2) continue; if (b.max.y >= ylo && b.max.y <= yhi && (top === null || b.max.y > top)) top = b.max.y; } return top; };
       while (t < 240 && wi < route.length) {
-        const [wx, wz, lens, wait] = route[wi];
+        const [wx, wz, lens, wait, act] = route[wi];
         PF.cam.st.yaw = 0; // the game's fall handler re-aims the camera; keep stick directions fixed
         // switch lens like a player would: not while standing on a platform that needs the current lens
         if (lens && PF.lens.st.to !== lens) {
@@ -88,6 +106,23 @@ const SETUP = {
           if (here === null || d > 7.5) go = false;
         }
         mv = go ? { x: dx / (d || 1), y: -dz / (d || 1) } : { x: 0, y: 0 };
+        // actions: strike a clay column / run a terminal node
+        if (act === 'mold') {
+          const col = W.molds.reduce((b, m) => (Math.hypot((m.min.x + m.max.x) / 2 - wx, (m.min.z + m.max.z) / 2 - wz) < Math.hypot((b.min.x + b.max.x) / 2 - wx, (b.min.z + b.max.z) / 2 - wz) ? m : b), W.molds[0]);
+          if (!actState) actState = { up0: col.mold.up, t: 0 };
+          if (col.mold.up !== actState.up0) { actState = null; wi++; continue; }
+          const cx = clamp(P.pos.x, col.min.x, col.max.x), cz = clamp(P.pos.z, col.min.z, col.max.z);
+          if (Math.hypot(cx - P.pos.x, cz - P.pos.z) > 1.4) mv = { x: dx / (d || 1), y: -dz / (d || 1) };
+          else { mv = { x: 0, y: 0 }; P.facing = Math.atan2(cx - P.pos.x, cz - P.pos.z); actState.t -= dt; if (actState.t <= 0 && P.state === 'ground') { I.press('light'); I.release('light'); actState.t = 0.6; } }
+          PF.game.fixed(dt); t += dt; if (t > 240) break; continue;
+        }
+        if (act === 'cmd') {
+          const node = PF.props.items.filter((i) => i.kind === 'node').reduce((b, n) => (Math.hypot(n.x - wx, n.z - wz) < Math.hypot(b.x - wx, b.z - wz) ? n : b));
+          if (node.used) { wi++; continue; }
+          if (Math.hypot(node.x - P.pos.x, node.z - P.pos.z) > 1.6) mv = { x: dx / (d || 1), y: -dz / (d || 1) };
+          else { mv = { x: 0, y: 0 }; if (Math.random() < 0.1) { I.press('interact'); I.release('interact'); } }
+          PF.game.fixed(dt); t += dt; if (t > 240) break; continue;
+        }
         if (d < 1.0 && P.grounded && tgtTop !== null && Math.abs(tgtTop - P.pos.y) < 0.6) { wi++; continue; }
         if (P.grounded && go && jumpHold <= 0) {
           const higher = tgtTop !== null && tgtTop > P.pos.y + 0.5 && d < 4.5;

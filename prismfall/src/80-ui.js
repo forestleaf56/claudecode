@@ -41,7 +41,7 @@ PF.hud = (() => {
     move: { kbm: 'WASD', pad: 'Left stick', touch: 'Left side' }, look: { kbm: 'Mouse', pad: 'Right stick', touch: 'Right side' },
     jump: { kbm: 'Space', pad: 'A', touch: 'JUMP' }, light: { kbm: 'LMB', pad: 'X', touch: 'ATK' }, heavy: { kbm: 'RMB', pad: 'Y', touch: 'HVY' },
     dodge: { kbm: 'Shift', pad: 'B', touch: 'DODGE' }, parry: { kbm: 'Q', pad: 'LB', touch: 'PARRY' }, lock: { kbm: 'Tab', pad: 'RB', touch: 'LOCK' },
-    lens: { kbm: 'E (hold)', pad: 'L3 (hold)', touch: 'LENS' }, quick: { kbm: '1–4', pad: 'L3', touch: 'LENS' },
+    lens: { kbm: 'E (hold)', pad: 'L3 (hold)', touch: 'LENS' }, interact: { kbm: 'C', pad: 'Back', touch: 'CMD' }, quick: { kbm: '1–9', pad: 'L3', touch: 'LENS' },
   };
   const key = (a) => (KEYS[a] ? KEYS[a][PF.input.device] || KEYS[a].kbm : a);
   function setHint() { el.hint.innerHTML = HINTS[PF.input.device] || HINTS.kbm; }
@@ -188,6 +188,7 @@ PF.ui = (() => {
   function activeMenu() {
     if (!sheet.classList.contains('hidden')) return sheetBody;
     if (!$('pause').classList.contains('hidden')) return $('pauseMenu');
+    if (!$('credits').classList.contains('hidden')) return $('credits');
     if (!$('results').classList.contains('hidden')) return $('resultsBody');
     if (!$('title').classList.contains('hidden')) return $('titleMenu');
     if (PF.os && PF.os.isOpen) return PF.os.container();
@@ -288,10 +289,11 @@ PF.ui = (() => {
       ['Parry (hold: guard)', 'Q / F', 'LB / LT', 'PARRY'],
       ['Lock-on', 'Tab / R / MMB', 'RB / R3', 'LOCK'],
       ['Lens wheel (hold, aim, release)', 'E + mouse/WASD', 'L3 + stick', 'LENS, then tap'],
-      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon', '-', '-'],
+      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon · 7 Blueprint · 8 Clay · 9 ASCII', '-', '-'],
+      ['Run terminal command', 'C', 'Back', 'CMD'],
       ['Ledge: climb / drop', 'Jump / Dodge', 'A / B', 'JUMP / DODGE'],
       ['Pause', 'Esc / P', 'Start', 'II'],
-      ['Debug overlay', '` (then G N B X M H)', 'Back', '-'],
+      ['Debug overlay', '` (then G N B X M H)', '-', '-'],
     ];
     sheetBody.innerHTML = `<h2>CONTROLS</h2><div class="keys"><b></b><span>Keyboard · Mouse</span><span>Gamepad · Touch</span>${rows.map((r) => `<b>${r[0]}</b><span>${r[1]}</span><span>${r[2]} · ${r[3]}</span>`).join('')}</div>
       <p style="color:var(--dim);font-size:13px;line-height:1.5;margin:16px 0 0">Parry just before an attack lands to break the enemy's guard; staggered enemies take 50% more damage. A dodge that slips through an attack at the last moment slows time. Brutes wear armour while they wind up: parry them, or jump over the shockwave.</p>
@@ -316,7 +318,7 @@ PF.ui = (() => {
     if (act === 'slotLoad') PF.game.chooseSlot(+b.dataset.slot, false);
     if (act === 'toOS') PF.game.toOS();
     if (act === 'restartCp') PF.game.restartCheckpoint();
-    if (act === 'enterShard' || act === 'buy' || act === 'saveNow') PF.events.emit('osAct', { act, el: b });
+    if (act === 'enterShard' || act === 'buy' || act === 'saveNow' || act === 'termRun') PF.events.emit('osAct', { act, el: b });
     if (act === 'resume') PF.game.resume();
     if (act === 'quit') PF.game.toTitle();
     if (act === 'settings') openSettings();

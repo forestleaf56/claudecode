@@ -166,6 +166,19 @@ button{font-family:inherit}
 .btn[disabled]{opacity:.4;cursor:default}
 .px::before{content:'';display:inline-block;width:8px;height:8px;background:var(--p3);box-shadow:0 0 6px var(--p3);margin-right:6px;transform:rotate(45deg);vertical-align:1px}
 
+/* ---------- credits ---------- */
+#credits{background:#05050c;z-index:96;overflow:hidden;justify-content:flex-start}
+#creditsRoll{text-align:center;max-width:640px;padding:0 20px;animation:roll 38s linear forwards;transform:translateY(100vh)}
+#creditsRoll .logo{font-size:clamp(30px,8.5vw,64px);letter-spacing:.1em;white-space:nowrap}
+#creditsRoll p{color:var(--text);line-height:1.7;font-size:16px}
+#creditsRoll h3{font-family:'Cinzel',serif;letter-spacing:.3em;color:var(--gold);margin:44px 0 6px;font-size:14px}
+#creditsRoll .ck{letter-spacing:.5em;color:var(--dim);font-size:13px}
+#creditsBtn{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));width:min(320px,80vw)}
+@keyframes roll{from{transform:translateY(100vh)}to{transform:translateY(-110%)}}
+.termout{font:13px/1.55 'JetBrains Mono',monospace;color:#9bff9b;background:#020804;border:1px solid #1a3a1e;border-radius:8px;padding:10px;min-height:220px;max-height:46vh;overflow:auto;white-space:pre-wrap}
+.termin{display:flex;gap:8px;margin-top:8px}.termin input{flex:1;background:#020804;border:1px solid #1a3a1e;border-radius:6px;color:#9bff9b;font:13px 'JetBrains Mono',monospace;padding:8px}
+.termbtns{display:flex;gap:6px;flex-wrap:wrap}.termbtns .btn{width:auto;padding:6px 10px;font-size:12px}
+
 /* ---------- PRISM OS ---------- */
 #os{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;font-family:'Outfit',sans-serif}
 #osBar{display:flex;align-items:center;gap:18px;padding:10px max(18px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:rgba(8,8,20,.75);border-bottom:1px solid var(--line);font-size:13px;color:var(--dim);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -243,7 +256,7 @@ button{font-family:inherit}
 
 <div id="title" class="screen">
   <h1 class="logo">PRISMFALL</h1>
-  <div class="tag">Vertical Slice &middot; Build <span id="ver"></span></div>
+  <div class="tag">Build <span id="ver"></span></div>
   <div class="menu" id="titleMenu"></div>
   <div class="foot" id="titleFoot">Keyboard &amp; mouse &middot; Gamepad &middot; Touch &middot; Four lenses: Prism, Vector, Pixel, Silhouette</div>
 </div>
@@ -255,6 +268,8 @@ button{font-family:inherit}
 </div>
 
 <div id="results" class="screen hidden"><div class="panel sheet" id="resultsBody"></div></div>
+
+<div id="credits" class="screen hidden"><div id="creditsRoll"></div><button class="btn hidden" id="creditsBtn" data-act="toOS">Return to PRISM OS</button></div>
 
 <div id="bootseq" class="screen hidden"><pre id="bootText"></pre><div class="bootskip">press any key to skip</div></div>
 
@@ -288,7 +303,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
    ========================================================================== */
 'use strict';
 const PF = (window.PF = {});
-PF.VERSION = '0.4.0';
+PF.VERSION = '1.0.0';
 PF.STEP = 1 / 60;
 
 /* ---------- math ---------- */
@@ -351,7 +366,7 @@ PF.Save = (() => {
   const newSlot = () => ({
     created: Date.now(), updated: Date.now(), playtime: 0,
     pixels: 0, fragments: [], glyphs: [], lenses: [], abilities: [],
-    shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false, osIntro: false, lastShard: null,
+    shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false, osIntro: false, lastShard: null, finished: false,
   });
   const migrations = {
     1: (d) => {
@@ -436,10 +451,10 @@ PF.input = (() => {
     KeyJ: 'light', KeyK: 'heavy', KeyQ: 'parry', KeyF: 'parry', KeyL: 'parry',
     Tab: 'lock', KeyR: 'lock', Escape: 'pause', KeyP: 'pause', Backquote: 'debug',
     Enter: 'confirm', Backspace: 'back',
-    KeyE: 'lens', Digit1: 'lens1', Digit2: 'lens2', Digit3: 'lens3', Digit4: 'lens4', Digit5: 'lens5', Digit6: 'lens6',
+    KeyE: 'lens', Digit1: 'lens1', Digit2: 'lens2', Digit3: 'lens3', Digit4: 'lens4', Digit5: 'lens5', Digit6: 'lens6', Digit7: 'lens7', Digit8: 'lens8', Digit9: 'lens9', KeyC: 'interact',
   };
   // standard gamepad mapping
-  const PAD = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'debug', 10: 'lens', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const PAD = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'interact', 10: 'lens', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   const padPrev = {};
 
   function setDevice(d) {
@@ -507,6 +522,7 @@ PF.input = (() => {
     ['parry', 'PARRY', 50, 190, 70],
     ['lock', 'LOCK', 44, 104, 196],
     ['lens', 'LENS', 44, 176, 168],
+    ['interact', 'CMD', 40, 236, 128],
   ];
   const tbEls = {};
   TB.forEach(([a, label, s, r, b]) => {
@@ -786,6 +802,9 @@ PF.audio = (() => {
     pixel: { pad: 'square', padV: 0.016, padF: 3200, stab: 1, lead: 'square', leadV: 0.035, leadF: 0, leadDec: 0.3, every: 1, chordArp: true, bass: 'triangle', bassV: 0.17, bassF: 0, bassPat: 'octave', kick: 0.3, hat: 2, snare: 1, delay: 0.19, fb: 0.2 },
     paper: { pad: 'sine', padV: 0.04, padF: 1200, stab: 0, lead: 'triangle', leadV: 0.06, leadF: 0, leadDec: 0.35, every: 2, chordArp: false, bass: 'triangle', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.2, hat: 0, snare: 1, delay: 0.33, fb: 0.3 },
     toon: { pad: 'square', padV: 0.014, padF: 1600, stab: 1, lead: 'triangle', leadV: 0.06, leadF: 0, leadDec: 0.45, every: 1, chordArp: false, bass: 'square', bassV: 0.08, bassF: 0, bassPat: 'oompah', kick: 0.25, hat: 2, snare: 1, delay: 0.12, fb: 0.15 },
+    blueprint: { pad: 'triangle', padV: 0.03, padF: 2000, stab: 0, lead: 'sine', leadV: 0.06, leadF: 0, leadDec: 0.5, every: 1, chordArp: true, bass: 'sine', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.25, hat: 1, snare: 0, delay: 0.25, fb: 0.4 },
+    clay: { pad: 'sawtooth', padV: 0.025, padF: 700, stab: 0, lead: 'triangle', leadV: 0.06, leadF: 1400, leadDec: 0.6, every: 2, chordArp: false, bass: 'triangle', bassV: 0.14, bassF: 0, bassPat: 'octave', kick: 0.3, hat: 0, snare: 1, delay: 0.3, fb: 0.25 },
+    ascii: { pad: 'square', padV: 0.012, padF: 1500, stab: 2, lead: 'square', leadV: 0.03, leadF: 2400, leadDec: 0.3, every: 1, chordArp: true, bass: 'sawtooth', bassV: 0.07, bassF: 600, bassPat: 'eighth', kick: 0.45, hat: 2, snare: 1, delay: 0.19, fb: 0.35 },
     vector: { pad: 'sawtooth', padV: 0.028, padF: 1900, stab: 2, lead: 'sawtooth', leadV: 0.03, leadF: 2800, leadDec: 0.5, every: 2, chordArp: false, bass: 'sawtooth', bassV: 0.07, bassF: 520, bassPat: 'eighth', kick: 0.45, hat: 1, snare: 1, delay: 0.28, fb: 0.42 },
   };
   let patch = PATCH.prism;
@@ -1316,13 +1335,80 @@ PF.post = (() => {
         return col;
       }
 
+      /* ---- 6: BLUEPRINT (cyanotype paper, white construction lines, grid) ---- */
+      vec3 lensBlueprint(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec3 wp = worldPos(uv, z);
+        float up = abs(normalize(cross(dFdx(wp), dFdy(wp))).y);
+        vec3 lin = sceneLin(uv);
+        vec2 px = 1./uRes;
+        vec3 paper = vec3(0.10, 0.30, 0.58);
+        vec2 g = fract(uv*uRes/24.);
+        vec3 col = paper + vec3(0.05,0.09,0.14)*min(1., step(g.x, 1./24.) + step(g.y, 1./24.));
+        if (d < 220.) {
+          col = mix(col, paper*1.3, up > 0.75 ? 0.5 : 0.22);
+          if (up > 0.9) { vec2 gg = abs(fract(wp.xz)-0.5); float w = 0.02 + d*0.001; col += vec3(0.25,0.45,0.7)*(1.-smoothstep(0., w, min(gg.x, gg.y)))*0.5*(1.-clamp(d/70.,0.,1.)); }
+          float e = smoothstep(0.015, 0.06, depthEdge(uv, px*1.3, d));
+          float ll = luma(display(sceneLin(uv-vec2(px.x,0.)))), lr = luma(display(sceneLin(uv+vec2(px.x,0.))));
+          float lu = luma(display(sceneLin(uv+vec2(0.,px.y)))), lb = luma(display(sceneLin(uv-vec2(0.,px.y))));
+          float el = smoothstep(0.12, 0.3, abs(ll-lr)+abs(lu-lb));
+          col = mix(col, vec3(0.92,0.97,1.0), max(e, el*0.7));
+        }
+        col = mix(col, vec3(1.0,0.95,0.7), smoothstep(1.0, 2.0, luma(lin))*0.7);
+        return col + bloom(uv)*0.4;
+      }
+
+      /* ---- 7: CLAY (stop-motion jitter, saturated warm plasticine, fingerprints) ---- */
+      vec3 lensClay(vec2 uv){
+        float ft = floor(uTime*12.)/12.;
+        vec2 u = uv + (vec2(hash(vec2(ft,1.)), hash(vec2(ft,2.)))-0.5)*0.0015;
+        float z = rawDepth(u); float d = linDepth(z);
+        if (d > 220.) return mix(vec3(0.97,0.80,0.62), vec3(0.62,0.78,0.97), clamp(uv.y,0.,1.));
+        vec3 wp = worldPos(u, z);
+        vec3 c = display(sceneLin(u) + bloom(u)*0.3);
+        float l = luma(c); c = mix(vec3(l), c, 1.9)*vec3(1.14,1.0,0.82);
+        c = mix(c, floor(clamp(c,0.,1.)*6.0+0.5)/6.0, 0.55);
+        float n1 = vnoise(wp.xz*3.0 + wp.y*2.0), n2 = vnoise(wp.xy*3.0 + 9.0), n3 = vnoise(wp.yz*3.0 + 4.0);
+        float f = sin((length(fract(wp.xz*0.8 + wp.y*0.3)-0.5) + n1*0.3)*60.)*0.5 + 0.5;
+        c *= 0.82 + 0.42*(n1+n2+n3)/3.0 - 0.1*f;
+        c *= 1.0 - smoothstep(0.015, 0.07, depthEdge(u, 2.5/uRes, d))*0.65;
+        return clamp(c, 0., 1.);
+      }
+
+      /* ---- 8: ASCII (scene re-rendered as phosphor glyphs) ---- */
+      float asciiChar(vec2 p, int n){
+        p = floor(p*vec2(-4.,4.) + 2.5);
+        if (clamp(p.x,0.,4.) == p.x && clamp(p.y,0.,4.) == p.y) { int a = int(round(p.x) + 5.*round(p.y)); if (((n >> a) & 1) == 1) return 1.; }
+        return 0.;
+      }
+      vec3 lensAscii(vec2 uv){
+        vec2 cell = vec2(8., 12.)*max(1., uRes.y/900.);
+        vec2 pix = uv*uRes;
+        vec2 cuv = (floor(pix/cell)*cell + cell*0.5)/uRes;
+        float d = depthAt(cuv);
+        vec3 c = display(sceneLin(cuv) + bloom(cuv)*0.5);
+        float g = luma(c);
+        if (d > 220.) g *= 0.35;
+        int n = 4096;
+        if (g > 0.2) n = 65600; if (g > 0.3) n = 332772; if (g > 0.4) n = 15255086; if (g > 0.5) n = 23385164;
+        if (g > 0.6) n = 15252014; if (g > 0.7) n = 13199452; if (g > 0.8) n = 11512810;
+        vec2 p = mod(pix/cell, 1.0)*2.0 - 1.0;
+        float ch = asciiChar(p, n);
+        vec3 hue = c / max(max(c.r, c.g), max(c.b, 0.05));
+        vec3 col = mix(vec3(0.35,1.0,0.45), hue, 0.35)*ch*(0.35 + g*1.1) + vec3(0.0,0.04,0.01);
+        return col*(0.9 + 0.1*sin(uv.y*uRes.y*1.5));
+      }
+
       vec3 lens(float id, vec2 uv){
         if (id < 0.5) return lensPrism(uv);
         if (id < 1.5) return lensSilhouette(uv);
         if (id < 2.5) return lensPixel(uv);
         if (id < 3.5) return lensVector(uv);
         if (id < 4.5) return lensPaper(uv);
-        return lensToon(uv);
+        if (id < 5.5) return lensToon(uv);
+        if (id < 6.5) return lensBlueprint(uv);
+        if (id < 7.5) return lensClay(uv);
+        return lensAscii(uv);
       }
 
       void main(){
@@ -1402,11 +1488,11 @@ PF.world = (() => {
   const scene = PF.R.scene;
   let group = new THREE.Group();
   scene.add(group);
-  let boxes = [], movers = [], phased = [], anims = [];
+  let boxes = [], movers = [], phased = [], anims = [], molds = [];
   let level = null;
   let time = 0;
   const STEP_H = 0.45;
-  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0 };
+  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0, blueprint: 0x7fd8ff, clay: 0xff8f6a, ascii: 0x9bff9b };
 
   /* ---------- materials (per level theme) ---------- */
   let M = {};
@@ -1442,6 +1528,7 @@ PF.world = (() => {
       barrier: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5f8f).multiplyScalar(1.6), transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
       wire: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5fa8ff).multiplyScalar(2.2), wireframe: true, toneMapped: false }),
       slit: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffb84d, emissiveIntensity: 0.25, roughness: 0.9, transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
+      clay: new THREE.MeshStandardMaterial({ color: 0xd9784a, roughness: 0.85, emissive: 0x501a08, emissiveIntensity: 0.25 }),
       ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false, wireframe: true }),
     };
   }
@@ -1458,7 +1545,8 @@ PF.world = (() => {
         uv.setXY(i, (uv.getX(i) * su) / 2, (uv.getY(i) * sv) / 2);
       }
     }
-    const mat = o.wire ? M.wire : o.slit ? M.slit : o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
+    if (o.plan) o.only = ['blueprint'];
+    const mat = o.mold ? M.clay : o.wire ? M.wire : o.slit ? M.slit : o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
       : o.hazard ? M.hazard : o.barrier ? M.barrier : (M[o.mat || 'base'] || M.base);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y + h / 2, z);
@@ -1473,7 +1561,8 @@ PF.world = (() => {
     const b = { min: { x: x - w / 2, y, z: z - d / 2 }, max: { x: x + w / 2, y: y + h, z: z + d / 2 }, mesh, w, h, d, active: !o.barrier, only: o.only || null, wire: !!o.wire, slit: !!o.slit, hazard: !!o.hazard, barrier: !!o.barrier, tag: o.tag || null };
     if (o.barrier) mesh.visible = false;
     if (!o.noCollide) boxes.push(b);
-    if (o.only) { b.solidMat = mat; phased.push(b); }
+    if (o.only) { b.solidMat = mat; b.plan = !!o.plan; phased.push(b); }
+    if (o.mold) { b.mold = { lo: o.mold.lo ?? 0.3, hi: h, up: o.mold.up !== false, cur: o.mold.up !== false ? h : (o.mold.lo ?? 0.3), base: y }; molds.push(b); setMold(b, b.mold.cur); }
     if (o.move) {
       b.mover = { base: { x, y, z }, to: o.move.to, period: o.move.period || 4, phase: o.move.phase || 0, dx: 0, dy: 0, dz: 0, cur: { x, y, z } };
       movers.push(b);
@@ -1540,7 +1629,7 @@ PF.world = (() => {
     });
     group = new THREE.Group();
     scene.add(group);
-    boxes = []; movers = []; phased = []; anims = [];
+    boxes = []; movers = []; phased = []; anims = []; molds = [];
     level = null; time = 0;
   }
   function load(def) {
@@ -1554,7 +1643,7 @@ PF.world = (() => {
   }
   function lensChanged(id) {
     for (const b of phased) {
-      const on = b.only.includes(id);
+      const on = b.only.includes(id) && (!b.plan || (PF.game && PF.game.hasAbility('xray')));
       b.active = on;
       b.mesh.material = on ? b.solidMat : M.ghost;
       b.mesh.castShadow = on;
@@ -1566,6 +1655,7 @@ PF.world = (() => {
   /* ---------- per-step / per-frame ---------- */
   function fixedUpdate(dt) {
     time += dt;
+    updateMolds(dt);
     const P = PF.player.P;
     for (const b of movers) {
       const m = b.mover;
@@ -1579,6 +1669,23 @@ PF.world = (() => {
     }
   }
   function update(dt, t) { for (const a of anims) a.fn(a.obj, t, dt); }
+  /* ---------- clay columns (Mold) ---------- */
+  function setMold(b, h) {
+    b.mold.cur = h; b.max.y = b.mold.base + h;
+    b.mesh.scale.y = Math.max(0.02, h / b.mold.hi); b.mesh.position.y = b.mold.base + h / 2;
+  }
+  function toggleMold(b) {
+    b.mold.up = !b.mold.up;
+    PF.audio.play('door'); PF.fx.presets.dust(b.mesh.position.x, b.mold.base + b.mold.cur, b.mesh.position.z, 10, 1);
+    if (b.mold.up) PF.events.emit('moldRise', b);
+  }
+  function updateMolds(dt) {
+    for (const b of molds) {
+      const tgt = b.mold.up ? b.mold.hi : b.mold.lo;
+      if (Math.abs(b.mold.cur - tgt) < 1e-3) continue;
+      setMold(b, b.mold.cur + clamp(tgt - b.mold.cur, -14 * dt, 14 * dt));
+    }
+  }
 
   /* ---------- collision queries (entities are vertical cylinders) ---------- */
   let lastGround = null;
@@ -1686,7 +1793,7 @@ PF.world = (() => {
 
   const api = {
     load, clear, fixedUpdate, update, box, slab, add, anim, crystal, palm, water, light,
-    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove,
+    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove, toggleMold, get molds() { return molds; },
     get boxes() { return boxes; }, get level() { return level; }, get lastGround() { return lastGround; },
     get mats() { return M; }, trimColors, LENS_COL,
     get killY() { return level ? (level.killY ?? -10) : -10; },
@@ -1833,6 +1940,26 @@ PF.props = (() => {
     items.push({ kind: 'pickup', sub: kind, id, x, y: y + 1.4, z, g, core, r1, r2, l, color, onCollect, taken: false });
   }
 
+  /* ---------- terminal nodes (Command) ---------- */
+  function node(id, x, y, z, o = {}) {
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 0.7), MAT.base); post.position.y = 0.7; post.castShadow = true; g.add(post);
+    const scr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 0.12), PF.R.mats.glow(0x9bff9b, 2.5)); scr.position.set(0, 1.75, 0); scr.rotation.x = -0.25; g.add(scr);
+    group.add(g);
+    const it = { kind: 'node', id, x, y, z, g, scr, label: o.label || 'run', onRun: o.onRun, once: o.once !== false, used: false, hintT: 0 };
+    items.push(it);
+    return it;
+  }
+  function runNode(it) {
+    it.used = true;
+    it.scr.material.color.setRGB(4, 4, 4);
+    setTimeout(() => it.scr.material.color.set(it.once ? 0x224422 : 0x9bff9b).multiplyScalar(it.once ? 1 : 2.5), 300);
+    sfx('boot'); sfx('uiOk'); fx.ring(it.x, it.y + 1.75, it.z, { color: 0x9bff9b, from: 0.3, to: 2.5, life: 0.35, vertical: true });
+    PF.hud.toast('> ' + it.label, 'command executed', '#9bff9b');
+    if (it.onRun) it.onRun(it);
+    if (!it.once) it.used = false;
+  }
+
   /* ---------- trigger zones ---------- */
   function trigger(o) { triggers.push(Object.assign({ r: 3, h: 6, once: true, fired: false, y: 0 }, o)); }
 
@@ -1931,6 +2058,14 @@ PF.props = (() => {
         fx.presets.shatter(it.x, it.y, it.z, it.color, 24); fx.flash(0.4); PF.cam.shake(0.3);
         sfx('wave');
         if (it.onCollect) it.onCollect();
+      } else if (it.kind === 'node' && !it.used && alive) {
+        it.hintT -= dt;
+        if (Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 2.6 && Math.abs(P.pos.y - it.y) < 2) {
+          if (PF.player.cmdActive()) {
+            if (it.hintT <= 0) { PF.hud.hint(`<span class="mono">&gt; ${it.label}</span> · {interact} to run`, 0.6); it.hintT = 0.5; }
+            if (PF.input.consume('interact')) runNode(it);
+          } else if (it.hintT <= 0) { PF.hud.hint('Terminal node: run it in ASCII with Command', 0.6); it.hintT = 0.5; }
+        }
       } else if (it.kind === 'exit' && it.open && alive && Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 1.6 && Math.abs(P.pos.y - it.y) < 3) {
         it.taken = true;
         PF.game.completeLevel();
@@ -1946,6 +2081,7 @@ PF.props = (() => {
       if (e.state === 'idle' && alive && Math.hypot(P.pos.x - e.x, P.pos.z - e.z) < e.r && Math.abs(P.pos.y - e.y) < 4) startEncounter(e);
       updateEncounter(e, dt);
     }
+    PF.input.consume('interact'); // drop stray presses away from nodes
     // pixels
     for (let i = pixels.length - 1; i >= 0; i--) {
       const p = pixels[i];
@@ -1987,7 +2123,7 @@ PF.props = (() => {
   }
 
   return {
-    clear, fixedUpdate, update, checkpoint: checkpointProp, pixel, pixelLine, pixelRing, dropPixels, glyph, fragment, pickup, trigger, encounter, exit,
+    clear, fixedUpdate, update, node, runNode, checkpoint: checkpointProp, pixel, pixelLine, pixelRing, dropPixels, glyph, fragment, pickup, trigger, encounter, exit,
     resetActiveEncounters, startEncounter,
     get respawnPoint() { return checkpoint; },
     get levelPixels() { return levelPixels; },
@@ -2573,6 +2709,234 @@ Object.assign(PF.lore, {
   Object.assign(S.find((s) => s.id === 'ink'), { level: L0.ink, boss: 'Reel Baron', needs: 'fold', style: 'Toon' });
 })();
 
+/* ---- 49-levels3.js ---- */
+/* ==========================================================================
+   LEVELS (M5): Draftworks (Blueprint), Kiln Hollow (Clay),
+   Terminal Depths (ASCII) and the ROOT finale
+   ========================================================================== */
+Object.assign(PF.lore, {
+  draft1: { title: 'Drawing Office', text: 'Draftworks is the plan PRISM drew before it built anything. Some of it was never built at all.' },
+  draft2: { title: 'X-Ray Plan', text: 'Read the plan closely enough and the unbuilt parts hold your weight. Architects call this faith. PRISM calls it a render pass.' },
+  draft3: { title: 'Compass Rose', text: 'The compasses were drawing tools. Left alone, they decided the only shape worth drawing was a circle around you.' },
+  draft4: { title: 'Revision History', text: 'Every wall here has been redrawn a thousand times. The Architect keeps the oldest version, in case.' },
+  draft5: { title: 'Architect Prime', text: 'It anchors its shield to points in the plan. Break the points and the shield has nothing left to hang from.' },
+  kiln1: { title: 'Kiln Log', text: 'Kiln Hollow was modelled by hand in clay, one frame at a time. Thumbprints are part of the geometry.' },
+  kiln2: { title: 'Mold', text: 'Clay remembers being pushed. Strike it in the right light and it stands up, or lies down, as asked.' },
+  kiln3: { title: 'Mud Census', text: 'Split a mud and you get two smaller muds. The census office has stopped counting.' },
+  kiln4: { title: 'Firing Schedule', text: 'Gorgo was never fired. Unbaked clay can take any blow, unless the ground itself hits back.' },
+  kiln5: { title: 'Gorgo the Unbaked', text: 'Soft enough to swallow a sword. Not soft enough to ignore a pillar arriving from below.' },
+  term1: { title: 'Root Directory', text: 'Terminal Depths is where PRISM keeps itself: every process, every log, every lens, written as plain text.' },
+  term2: { title: 'Command', text: 'At the bottom of the stack there is no drawing at all, only instructions. Learn the right verb and the world complies.' },
+  term3: { title: 'Glitches', text: 'Glitches are what is left when a process forgets its own name. They remember yours.' },
+  term4: { title: 'Process List', text: 'PID 1 is ROOT. PID 2 was KERN. ECHO has no number. It was never supposed to be running.' },
+  term5: { title: 'ROOT', text: 'ROOT believes a single correct style exists and the crash was everything else. It is wrong, and it is very large.' },
+});
+
+(() => {
+  const L0 = PF.levels;
+  const say = (...l) => PF.dialog.say(l);
+  const hint = (t, d) => PF.hud.hint(t, d);
+  const rails = (B, x, z, w, d, y, h = 0.8) => { B.box(x - w / 2 - 0.25, y, z, 0.5, h, d, { mat: 'dark' }); B.box(x + w / 2 + 0.25, y, z, 0.5, h, d, { mat: 'dark' }); };
+  function bossGate(B, L, o) {
+    const door = B.box(o.door[0], o.door[1], o.door[2], o.door[3], 5, 0.6, { barrier: true });
+    const exit = o.noExit ? null : L.exit(o.exit[0], o.exit[1], o.exit[2], { hidden: true });
+    L.trigger({ x: o.trig[0], z: o.trig[1], r: o.r || 4, y: o.y, once: false, onEnter: () => {
+      if (PF.bosses.active || PF.game.levelState.bossDone) return;
+      PF.world.setBarrier(door, true); PF.audio.play('door');
+      PF.bosses.start(o.type, o.at[0], o.y, o.at[1], 0);
+      PF.game.levelState.door = door;
+    } });
+    PF.game.levelState.onBoss = (type) => {
+      if (type !== o.type) return;
+      PF.world.setBarrier(door, false);
+      PF.game.levelState.bossDone = true;
+      if (o.onWin) return o.onWin();
+      exit.show();
+      const first = PF.game.unlockLens(o.lens);
+      PF.hud.fanfare('RENDERER DEFEATED', first ? `${o.lens.toUpperCase()} lens acquired` : `${o.name} restored`, o.color, 4);
+      say(...o.lines);
+    };
+  }
+  function powerPickup(L, id, x, y, z, color, title, sub, line, hintText) {
+    L.pickup('ability', id, x, y, z, color, () => { PF.game.grantAbility(id); PF.hud.fanfare(title, sub, color.toString ? '#' + color.toString(16).padStart(6, '0') : color); say(line); hint(hintText, 6); });
+  }
+
+  /* ---------------- DRAFTWORKS ---------------- */
+  L0.draft = {
+    id: 'draft', name: 'Draftworks', lens: 'blueprint', killY: -10,
+    spawn: { x: 0, y: 0, z: 0, facing: Math.PI },
+    theme: {
+      sky: ['#0b1a33', '#1d3d6b', '#6fa3d6'], fog: ['#16304f', 40, 180], hemi: [0xd0e8ff, 0x1a2a40, 1.1], sun: [0xffffff, 2.2], aurora: 0.1, stars: 0.5,
+      palette: 'prism', sil: 'dawn', mats: { base: 0xdde8f2, alt: 0x9fb4c8, dark: 0x2a3a50, floorBase: '#e8eef4', floorLine: 'rgba(40,90,160,.35)' },
+    },
+    build(B, L) {
+      B.slab(0, -8, 14, 24, 0);
+      L.checkpoint('d0', 0, 0, 3, Math.PI);
+      L.trigger({ x: 0, z: -1, r: 5, onEnter: () => say('KERN: Draftworks, the plan PRISM drew before it built anything. Half of it was never built.', 'KERN: The Architect draws the rules here. Let\'s check its work.') });
+      L.pixelLine(0, 0, -5, 0, 0, -18, 7);
+      L.glyph('draft1', -5, 0, -17);
+      B.slab(-3, -26, 6, 6, 0.8); B.slab(3, -34, 6, 6, 1.6);
+      B.box(0, 1.1, -41, 4, 0.5, 4, { mat: 'alt', trim: 3, move: { to: [0, 0, -4], period: 4 } });
+      B.slab(0, -48, 10, 4, 0.8);
+      B.slab(0, -60, 20, 20, 0); rails(B, 0, -60, 20, 20, 0);
+      const e1 = [B.box(0, 0, -50.3, 20, 4, 0.6, { barrier: true }), B.box(0, 0, -69.7, 20, 4, 0.6, { barrier: true })];
+      L.trigger({ x: 0, z: -52, r: 4, onEnter: () => say('KERN: Compasses! When their legs spread, they spin. Back off, then hit them.') });
+      L.encounter({ id: 'd-e1', x: 0, y: 0, z: -60, r: 7, title: 'TOOLING', sub: 'Compasses spin when they spread', barriers: e1,
+        waves: [[['compass', -4, -64], ['compass', 4, -64]], [['compass', 0, -66], ['shardling', -5, -56], ['shardling', 5, -56]]] });
+      B.slab(0, -78.5, 10, 17, 0);
+      powerPickup(L, 'xray', 0, 0, -76, 0x7fd8ff, 'X-RAY PLAN', 'In BLUEPRINT: plan platforms become solid', 'KERN: X-Ray Plan! In BLUEPRINT you can stand on the parts of the plan that were never built.', 'In BLUEPRINT: walk on the dashed plan outlines');
+      for (let i = 0; i < 3; i++) B.box(0, -0.5, -90 - i * 6, 3, 0.5, 6, { plan: true });
+      B.box(-6, -0.5, -96, 3, 0.5, 3, { plan: true });
+      L.glyph('draft2', -6, 0, -96);
+      B.slab(0, -111, 10, 12, 0);
+      L.checkpoint('d1', 0, 0, -108, Math.PI);
+      [[0, 1.2, -119.5], [0, 2.4, -123.5], [2.5, 3.6, -127.5], [0, 4.8, -131.5], [0, 6, -135.5]].forEach(([x, y, z]) => B.box(x, y - 0.5, z, 3, 0.5, 3, { plan: true }));
+      B.slab(0, -146, 12, 16, 6, 3);
+      B.box(9, 5.5, -142, 3, 0.5, 3, { plan: true });
+      L.fragment('draftF1', 9, 6, -142);
+      B.slab(0, -165, 22, 22, 6, 3); rails(B, 0, -165, 22, 22, 6);
+      const e2 = [B.box(0, 6, -154.3, 22, 4, 0.6, { barrier: true }), B.box(0, 6, -175.7, 22, 4, 0.6, { barrier: true })];
+      L.encounter({ id: 'd-e2', x: 0, y: 6, z: -165, r: 8, title: 'PLAN REVIEW', sub: '', barriers: e2,
+        waves: [[['compass', -5, -170, 6], ['compass', 5, -170, 6], ['drone', 0, -172, 6]], [['brute', 0, -170, 6], ['compass', -6, -160, 6], ['sentry', 7, -173, 6]]] });
+      L.glyph('draft3', -9, 6, -173); L.glyph('draft4', 9, 6, -158);
+      B.slab(0, -180, 8, 8, 6, 3);
+      L.checkpoint('d2', 0, 6, -179, Math.PI);
+      L.glyph('draft5', 3, 6, -182);
+      B.slab(0, -185, 6, 2, 6, 3);
+      B.slab(0, -201, 30, 30, 6, 3); rails(B, 0, -201, 30, 30, 6, 0.6);
+      const nodes = [[-10, -195], [10, -195], [0, -212]];
+      nodes.forEach(([px, pz]) => {
+        B.box(px, 6, pz, 3, 4.2, 3, { mat: 'alt', trim: 3 });
+        const dx = -px, dz = -201 - pz, L2 = Math.hypot(dx, dz) || 1, ux = dx / L2, uz = dz / L2;
+        B.box(px + ux * 4.2, 6.7, pz + uz * 4.2, 2.2, 0.5, 2.2, { plan: true });
+        B.box(px + ux * 2.6, 7.9, pz + uz * 2.6, 2.0, 0.5, 2.0, { plan: true });
+      });
+      PF.game.levelState.archNodes = nodes.map(([x, z]) => [x, 10.2, z]);
+      bossGate(B, L, { type: 'architect', lens: 'blueprint', name: 'Draftworks', color: '#7fd8ff', y: 6, door: [0, 6, -185.7, 6], exit: [0, 6, -201], trig: [0, -191], at: [0, -201],
+        lines: ['KERN: Plan rejected. Draftworks is restored, and BLUEPRINT is yours.', 'KERN: Two Shards left.'] });
+    },
+  };
+
+  /* ---------------- KILN HOLLOW ---------------- */
+  L0.kiln = {
+    id: 'kiln', name: 'Kiln Hollow', lens: 'clay', killY: -10,
+    spawn: { x: 0, y: 0, z: 0, facing: Math.PI },
+    theme: {
+      sky: ['#3a1e14', '#7a3a22', '#e88a4a'], fog: ['#5a2a18', 40, 170], hemi: [0xffd8b0, 0x3a1a10, 1.2], sun: [0xffc890, 2.6], aurora: 0, stars: 0.2,
+      palette: 'coast', sil: 'dusk', mats: { base: 0xd9784a, alt: 0xa8522e, dark: 0x4a2416, sand: 0xe8b07a, floorBase: '#c9794a', floorLine: 'rgba(80,30,10,.25)' },
+    },
+    build(B, L) {
+      B.slab(0, -8, 14, 24, 0);
+      L.checkpoint('k0', 0, 0, 3, Math.PI);
+      L.trigger({ x: 0, z: -1, r: 5, onEnter: () => say('KERN: Kiln Hollow. Everything here was sculpted by hand and animated a frame at a time.', 'KERN: Its Renderer never got fired in the kiln. Gorgo is still soft, and very large.') });
+      L.pixelLine(0, 0, -5, 0, 0, -18, 7);
+      L.glyph('kiln1', 5, 0, -17);
+      B.slab(0, -28, 10, 16, 0);
+      B.box(-2.5, 0, -27, 5, 0.12, 1.4, { hazard: true }); B.box(2.5, 0, -31, 5, 0.12, 1.4, { hazard: true });
+      L.trigger({ x: 0, z: -22, r: 4, onEnter: () => say('KERN: Molten glaze. Don\'t touch the glowing strips.') });
+      B.slab(0, -42, 8, 8, 0);
+      B.slab(0, -60, 20, 22, 0); rails(B, 0, -60, 20, 22, 0);
+      const e1 = [B.box(0, 0, -49.3, 20, 4, 0.6, { barrier: true }), B.box(0, 0, -70.7, 20, 4, 0.6, { barrier: true })];
+      L.trigger({ x: 0, z: -51, r: 4, onEnter: () => say('KERN: Muds. Hit one and it splits in two. Then hit those.') });
+      L.encounter({ id: 'k-e1', x: 0, y: 0, z: -60, r: 7, title: 'CLAY PIT', sub: 'Muds split when they break', barriers: e1,
+        waves: [[['mud', -4, -64], ['mud', 4, -64]], [['mud', 0, -67], ['shardling', -5, -56], ['shardling', 5, -56]]] });
+      B.slab(0, -80, 10, 18, 0);
+      powerPickup(L, 'mold', 0, 0, -75, 0xff8f6a, 'MOLD', 'In CLAY: strike clay columns to raise or lower them', 'KERN: Mold! In CLAY, a strike pushes clay columns up or down. Walls become doors, floors become stairs.', 'In CLAY: {light} a clay column to raise or lower it');
+      B.box(0, 0, -81, 10, 3.5, 1.2, { mold: { lo: 0.2 } });
+      B.box(0, 0, -87, 2.4, 2.4, 2.4, { mold: { lo: 0.25, up: false } });
+      B.box(0, 0, -90, 10, 4.2, 3, { mat: 'alt', trim: 1 });
+      B.slab(0, -102.25, 10, 21.5, 4.2, 4.2);
+      L.checkpoint('k1', 0, 4.2, -98, Math.PI);
+      B.box(-6, 4.2, -104, 2.5, 3.5, 2.5, { mold: { lo: 0.2 } }); B.slab(-8.5, -104, 3, 3, 4.2, 4.2);
+      L.glyph('kiln2', -8.5, 4.2, -104);
+      B.slab(0, -117, 8, 8, 4.2, 4.2);
+      B.slab(0, -137, 22, 24, 0); rails(B, 0, -137, 22, 24, 0);
+      const e2 = [B.box(0, 0, -125.3, 22, 4, 0.6, { barrier: true }), B.box(0, 0, -148.7, 22, 4, 0.6, { barrier: true })];
+      L.encounter({ id: 'k-e2', x: 0, y: 0, z: -137, r: 8, title: 'KILN FLOOR', sub: '', barriers: e2,
+        waves: [[['mud', -5, -142], ['mud', 5, -142], ['compass', 0, -144]], [['brute', 0, -142], ['mud', -6, -132], ['mud', 6, -132]]] });
+      B.box(8, 0, -140, 2.2, 2.4, 2.2, { mold: { lo: 0.25, up: false } });
+      B.box(8, 0, -143, 2.2, 4.8, 2.2, { mold: { lo: 0.25, up: false } });
+      B.box(8, 0, -146.2, 2.4, 6, 2.4, { mat: 'alt', trim: 4 });
+      L.fragment('kilnF1', 8, 6, -146.2);
+      L.glyph('kiln3', -9, 0, -146); L.glyph('kiln4', -9, 0, -129);
+      B.slab(0, -152, 8, 6, 0);
+      L.checkpoint('k2', 0, 0, -151, Math.PI);
+      L.glyph('kiln5', 3, 0, -154);
+      B.slab(0, -157, 6, 4, 0);
+      B.slab(0, -174, 30, 30, 0); rails(B, 0, -174, 30, 30, 0, 0.6);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; B.box(Math.sin(a) * 7.5, 0, -174 + Math.cos(a) * 7.5, 2.4, 3.4, 2.4, { mold: { lo: 0.3, up: false } }); }
+      bossGate(B, L, { type: 'gorgo', lens: 'clay', name: 'Kiln Hollow', color: '#ff8f6a', y: 0, door: [0, 0, -158.7, 6], exit: [0, 0, -174], trig: [0, -164], at: [0, -177],
+        lines: ['KERN: Baked at last, and broken. Kiln Hollow is restored, and CLAY is yours.', 'KERN: One Shard left. The deepest one.'] });
+    },
+  };
+
+  /* ---------------- TERMINAL DEPTHS ---------------- */
+  L0.term = {
+    id: 'term', name: 'Terminal Depths', lens: 'ascii', killY: -10,
+    spawn: { x: 0, y: 0, z: 0, facing: Math.PI },
+    theme: {
+      sky: ['#000000', '#020a04', '#0a2a10'], fog: ['#000000', 30, 150], hemi: [0x9bff9b, 0x001000, 0.9], sun: [0xc8ffc8, 1.6], aurora: 0.2, stars: 1.0,
+      palette: 'prism', sil: 'dawn', mats: { base: 0x2a3a2e, alt: 0x16241a, dark: 0x050a06, floorBase: '#0a160c', floorLine: 'rgba(120,255,140,.45)' },
+    },
+    build(B, L) {
+      B.slab(0, -8, 14, 24, 0);
+      L.checkpoint('t0', 0, 0, 3, Math.PI);
+      L.trigger({ x: 0, z: -1, r: 5, onEnter: () => say('KERN: Terminal Depths, the bottom of PRISM. No drawing here, only text.', 'KERN: ROOT is down here. It started all of this. Everything you have learned, you will need.') });
+      L.pixelLine(0, 0, -5, 0, 0, -18, 7);
+      L.glyph('term1', -5, 0, -17);
+      B.slab(0, -27, 8, 6, 0);
+      B.box(-4, -0.5, -34, 4, 0.5, 4, { mat: 'alt', trim: 2, move: { to: [8, 0, 0], period: 5 } });
+      B.slab(0, -42, 8, 6, 0);
+      B.slab(0, -60, 20, 22, 0); rails(B, 0, -60, 20, 22, 0);
+      const e1 = [B.box(0, 0, -49.3, 20, 4, 0.6, { barrier: true }), B.box(0, 0, -70.7, 20, 4, 0.6, { barrier: true })];
+      L.trigger({ x: 0, z: -51, r: 4, onEnter: () => say('KERN: Glitches. They blink in right beside you. In ASCII you can see them clearly.') });
+      L.encounter({ id: 't-e1', x: 0, y: 0, z: -60, r: 7, title: 'SEGFAULT', sub: 'Glitches blink beside you', barriers: e1,
+        waves: [[['glitch', -4, -64], ['glitch', 4, -64]], [['glitch', 0, -66], ['drone', -5, -62], ['shardling', 5, -56]]] });
+      B.slab(0, -79, 10, 16, 0);
+      powerPickup(L, 'cmd', 0, 0, -75, 0x9bff9b, 'COMMAND', 'In ASCII: run terminal nodes', 'KERN: Command! In ASCII, walk up to a terminal node and run it. The world does what the text says.', 'In ASCII: stand at a terminal node, press {interact}');
+      const gate = B.box(0, 0, -86.7, 10, 5, 0.6, { barrier: true }); PF.world.setBarrier(gate, true);
+      L.node('t-open', 3.5, 0, -84, { label: 'open gate_01', onRun: () => { PF.world.setBarrier(gate, false); PF.audio.play('door'); } });
+      B.slab(0, -89, 10, 4, 0);
+      L.node('t-bridge', -3.5, 0, -89, { label: 'mount /bridge', onRun: () => { for (let i = 0; i < 4; i++) { const b = PF.world.box(0, -0.5, -94 - i * 4, 3, 0.5, 4, { mat: 'alt', trim: 2 }); PF.fx.presets.spawnPillar(0, -94 - i * 4, 0x9bff9b); } } });
+      B.slab(0, -114, 10, 20, 0);
+      L.checkpoint('t1', 0, 0, -110, Math.PI);
+      const vault = B.box(6.5, 0, -118, 0.6, 3, 4, { barrier: true }); PF.world.setBarrier(vault, true);
+      L.node('t-vault', 3, 0, -121, { label: 'chmod +r vault', onRun: () => PF.world.setBarrier(vault, false) });
+      B.slab(9, -118, 4, 4, 0);
+      L.glyph('term2', 9, 0, -118);
+      // the final exam: one gate per lens power
+      L.trigger({ x: 0, z: -119, r: 4, onEnter: () => say('KERN: The last stretch is guarded by everything at once. Wire, paper, ink, plan, clay and pixel. Show me.') });
+      B.box(0, 0, -122, 10, 4, 0.5, { wire: true });
+      B.slab(0, -126, 8, 4, 0);
+      B.slab(0, -145, 8, 10, -1);
+      B.box(0, -1, -144, 8, 4, 0.4, { slit: true });
+      B.box(0, -1, -151.5, 8, 4.2, 3, { mat: 'base', trim: 2 });
+      B.slab(0, -159, 8, 12, 3.2, 4.2);
+      L.glyph('term3', 3, 3.2, -158);
+      for (let i = 0; i < 3; i++) B.box(0, 2.7, -168 - i * 4, 3, 0.5, 4, { plan: true });
+      B.slab(0, -183, 10, 10, 3.2, 4.2);
+      L.checkpoint('t2', 0, 3.2, -180, Math.PI);
+      B.box(0, 3.2, -186, 10, 3.5, 1, { mold: { lo: 0.2 } });
+      B.box(0, 3.2, -190, 10, 3.6, 2, { mat: 'base', trim: 4 });
+      B.slab(0, -199, 10, 16, 6.8, 7.8);
+      B.box(-7, 6.3, -197, 3, 0.5, 3, { plan: true }); B.box(-11, 6.3, -197, 3, 0.5, 3, { plan: true });
+      L.fragment('termF1', -11, 6.8, -197);
+      L.glyph('term4', 3.5, 6.8, -204);
+      L.glyph('term5', -3.5, 6.8, -205);
+      B.slab(0, -209, 6, 4, 6.8, 7.8);
+      B.slab(0, -227, 32, 32, 6.8, 7.8); rails(B, 0, -227, 32, 32, 6.8, 0.6);
+      PF.game.levelState.rootNodes = [[-9, 6.8, -218.5], [9, 6.8, -218.5], [-9, 6.8, -235.5], [9, 6.8, -235.5]];
+      bossGate(B, L, { type: 'root', y: 6.8, door: [0, 6.8, -210.7, 6], noExit: true, trig: [0, -215], r: 3.5, at: [0, -229],
+        onWin: () => PF.game.ending() });
+    },
+  };
+
+  const S = L0.SHARDS;
+  Object.assign(S.find((s) => s.id === 'draft'), { level: L0.draft, boss: 'Architect Prime', needs: 'ink' });
+  Object.assign(S.find((s) => s.id === 'kiln'), { level: L0.kiln, boss: 'Gorgo the Unbaked', needs: 'draft', style: 'Clay' });
+  Object.assign(S.find((s) => s.id === 'term'), { level: L0.term, boss: 'ROOT', needs: 'kiln' });
+})();
+
 /* ---- 50-fx.js ---- */
 /* ==========================================================================
    FX: instanced particles, shockwave rings, weapon trails, telegraphs,
@@ -3030,6 +3394,18 @@ PF.player = (() => {
       P.combo++; P.comboT = 2.6;
       PF.events.emit('combo', P.combo);
     }
+    // Mold: strikes reshape clay columns in CLAY lens
+    if (moldActive()) for (const b of world.molds) {
+      if (P.hitSet.has(b)) continue;
+      const cx = clamp(P.pos.x, b.min.x, b.max.x), cz = clamp(P.pos.z, b.min.z, b.max.z);
+      const dx = cx - P.pos.x, dz = cz - P.pos.z, d = Math.hypot(dx, dz);
+      if (d > a.range) continue;
+      if (b.max.y < P.pos.y + 0.1 || b.min.y > P.pos.y + 2) { if (!(b.max.y >= P.pos.y - 0.2 && b.max.y < P.pos.y + 0.6)) continue; }
+      if (d > 0.3 && Math.abs(wrapAngle(Math.atan2(dx, dz) - P.facing)) > a.arc / 2) continue;
+      P.hitSet.add(b); world.toggleMold(b);
+      fx.presets.hit(cx, P.pos.y + 1, cz, -dx / (d || 1), -dz / (d || 1), 0.6, 0xff8f6a);
+      cam.shake(0.2); any = true; power = Math.max(power, 3);
+    }
     if (any) {
       PF.game.hitstop(power);
       cam.shake(a.shake);
@@ -3350,6 +3726,8 @@ PF.player = (() => {
   function vdashActive() { return lensNow() === 'vector' && has('vdash'); }
   function foldActive() { return lensNow() === 'paper' && has('fold'); }
   function bounceActive() { return lensNow() === 'toon' && has('bounce'); }
+  function moldActive() { return lensNow() === 'clay' && has('mold'); }
+  function cmdActive() { return lensNow() === 'ascii' && has('cmd'); }
   // which special walls the player may pass right now
   function passThrough(b) {
     if (b.wire) return (P.state === 'dodge' || P.state === 'airdash') && vdashActive();
@@ -3498,7 +3876,7 @@ PF.player = (() => {
   }
 
   return {
-    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive, vdashActive, foldActive, bounceActive,
+    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive, vdashActive, foldActive, bounceActive, moldActive, cmdActive,
     setStats({ maxHp = 100, atk = 1 } = {}) { P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
     get alive() { return P.state !== 'dead'; },
     heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); },
@@ -3990,6 +4368,7 @@ PF.enemies = (() => {
     list, shots, TYPES, spawn, update, animate, clear, stagger, shoot, setState, finalize, resolveHitOnPlayer, killWhere,
     tokens: () => tokensInUse(),
     register(type, C) { CUSTOM[type] = C; },
+    custom: (type) => CUSTOM[type],
     killAll() { list.slice().forEach((e) => e.alive && !e.boss && e.takeHit({ dmg: 9999, nx: 0, nz: 1, knock: 0, poise: 0, heavy: true })); },
   };
 })();
@@ -4247,6 +4626,178 @@ PF.enemies = (() => {
     if (dd < 2.2 + 0.42 && Math.abs(p.pos.y - e.pos.y) < 1) E.resolveHitOnPlayer(e, Math.round(14 * diff().dmg), (p.pos.x - e.pos.x) / (dd || 1), (p.pos.z - e.pos.z) / (dd || 1), 7, 5);
     set(e, 'recover');
   }
+})();
+
+/* ---- 73-enemies3.js ---- */
+/* ==========================================================================
+   ENEMIES (M5): Compass (Draftworks), Mud + Mudlet (Kiln Hollow),
+   Glitch (Terminal Depths)
+   ========================================================================== */
+(() => {
+  const E = PF.enemies, { fx, world, cam } = PF;
+  const sfx = (n, ...a) => PF.audio.play(n, ...a);
+  const P = () => PF.player.P;
+  const diff = () => PF.game.difficulty();
+  const set = (e, s) => E.setState(e, s);
+  const glow = (c, k = 3) => PF.R.mats.glow(c, k);
+  function mesh(geo, mat, parent, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
+  function common(e, dt) {
+    if (e.state === 'spawn') { if (e.t > 0.9) set(e, 'chase'); return true; }
+    if (e.state === 'hitstun') { e.vel.x = damp(e.vel.x, 0, 6, dt); e.vel.z = damp(e.vel.z, 0, 6, dt); if (e.t > 0.3) set(e, 'chase'); return true; }
+    if (e.state === 'stagger') { e.vel.x = damp(e.vel.x, 0, 6, dt); e.vel.z = damp(e.vel.z, 0, 6, dt); if (e.t >= e.stagDur) { set(e, 'chase'); e.poise = e.T.poise; } return true; }
+    return false;
+  }
+  function walk(e, dt) {
+    if (!e.grounded || e.vel.y > 0) e.vel.y -= 30 * dt;
+    // never walk off a ledge on purpose
+    if (e.grounded && Math.hypot(e.vel.x, e.vel.z) > 0.5 && e.state === 'chase') {
+      const sp = Math.hypot(e.vel.x, e.vel.z);
+      if (world.groundAt(e.pos.x + (e.vel.x / sp) * (e.R + 0.7), e.pos.z + (e.vel.z / sp) * (e.R + 0.7), 0.2, e.pos.y + 0.3) < e.pos.y - 1.2) { e.vel.x = e.vel.z = 0; }
+    }
+    e.pos.x += e.vel.x * dt; e.pos.z += e.vel.z * dt; e.pos.y += e.vel.y * dt;
+    const g = world.groundAt(e.pos.x, e.pos.z, e.R, e.pos.y);
+    if (e.pos.y <= g + (e.grounded ? 0.3 : 0) && e.vel.y <= 0) { e.pos.y = g; e.vel.y = 0; e.grounded = true; }
+    else if (e.pos.y > g + 0.3) e.grounded = false;
+    world.pushOut(e.pos, e.R, e.H, e.grounded);
+    if (e.pos.y < world.killY) E.finalize(e, true);
+  }
+  function flash(e, dt, base = 0.2) {
+    const m = e.model;
+    if (e.flash > 0) { m.mat.emissive.setRGB(1, 1, 1); m.mat.emissiveIntensity = 2.5; }
+    else { m.mat.emissive.set(e.state === 'windup' ? 0xff2050 : e.T.color); m.mat.emissiveIntensity = damp(m.mat.emissiveIntensity, e.state === 'windup' ? 0.6 + e.t * 3 : base, 12, dt); }
+  }
+
+  /* ---------- COMPASS: walks in, spreads its legs, spins ---------- */
+  E.register('compass', {
+    T: { name: 'Compass', hp: 52, R: 0.7, H: 2.2, poise: 34, color: 0x7fd8ff, knockRes: 0.7, drops: 5 },
+    noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xcfe8ff, metalness: 0.7, roughness: 0.3, emissive: 0x7fd8ff, emissiveIntensity: 0.2 });
+      const hinge = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.3, 14), mat, inner, 0, 2.0, 0); hinge.rotation.x = Math.PI / 2;
+      const legs = [-1, 1].map((sd) => { const p = new THREE.Group(); p.position.y = 2.0; inner.add(p); mesh(new THREE.BoxGeometry(0.12, 2.0, 0.12), mat, p, 0, -1.0, 0); mesh(new THREE.ConeGeometry(0.08, 0.3, 6), glow(0x7fd8ff, 3), p, 0, -2.1, 0).rotation.x = Math.PI; return p; });
+      const eye = mesh(new THREE.SphereGeometry(0.1, 8, 6), glow(0xff5f8f), inner, 0, 2.0, 0.2);
+      PF.R.scene.add(g);
+      return { g, inner, legs, mat, eyeMat: eye.material, shardMat: mat };
+    },
+    update(e, dt, { d, toP, nx, nz }) {
+      walk(e, dt);
+      if (!e.alive || common(e, dt)) return;
+      const p = P();
+      switch (e.state) {
+        case 'chase':
+          e.facing = dampAngle(e.facing, toP, 6, dt);
+          e.vel.x = damp(e.vel.x, d > 2.4 ? nx * 3.6 : 0, 6, dt); e.vel.z = damp(e.vel.z, d > 2.4 ? nz * 3.6 : 0, 6, dt);
+          if (d < 3.2 && e.cd <= 0 && E.tokens() < 2 && e.grounded) { set(e, 'windup'); e.windDur = 0.7 * diff().windup; sfx('telegraph', e.windDur); }
+          break;
+        case 'windup': e.vel.x = damp(e.vel.x, 0, 8, dt); e.vel.z = damp(e.vel.z, 0, 8, dt); if (e.t >= e.windDur) { set(e, 'strike'); e.hitPlayer = false; sfx('heavySwing'); } break;
+        case 'strike':
+          e.spin = (e.spin || 0) + dt * 22;
+          e.vel.x = damp(e.vel.x, nx * 2, 4, dt); e.vel.z = damp(e.vel.z, nz * 2, 4, dt);
+          if (!e.hitPlayer && d < 2.7 && Math.abs(p.pos.y - e.pos.y) < 1.5) { e.hitPlayer = true; E.resolveHitOnPlayer(e, Math.round(14 * diff().dmg), nx, nz, 7, 3); }
+          if (Math.random() < 0.7) { const a = e.spin; fx.emit('spark', { x: e.pos.x + Math.sin(a) * 2.2, y: e.pos.y + 0.2, z: e.pos.z + Math.cos(a) * 2.2, life: 0.2, size: 0.08, color: 0x7fd8ff }); }
+          if (e.t > 0.8) { set(e, 'recover'); }
+          break;
+        case 'recover': e.vel.x = damp(e.vel.x, 0, 8, dt); e.vel.z = damp(e.vel.z, 0, 8, dt); if (e.t > 1.0) { set(e, 'chase'); e.cd = 1.4 + Math.random() * diff().cd; } break;
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model, s = e.state;
+      const spread = s === 'windup' ? lerp(0.25, 1.45, clamp(e.t / (e.windDur || 0.7), 0, 1)) : s === 'strike' ? 1.5 : s === 'recover' ? 0.8 : 0.25;
+      m.legs[0].rotation.z = damp(m.legs[0].rotation.z, spread, 12, dt); m.legs[1].rotation.z = damp(m.legs[1].rotation.z, -spread, 12, dt);
+      m.inner.rotation.y = s === 'strike' ? (e.spin || 0) : damp(m.inner.rotation.y, 0, 8, dt);
+      m.inner.position.y = s === 'strike' ? -0.6 : Math.abs(Math.sin(t * 6)) * 0.1 * Math.min(1, len2(e.vel.x, e.vel.z));
+      m.inner.scale.setScalar(s === 'spawn' ? clamp(e.t / 0.9, 0.01, 1) : 1);
+      flash(e, dt);
+    },
+  });
+
+  /* ---------- MUD + MUDLET: clay hoppers; mud splits in two ---------- */
+  const toon = E.custom('toon');
+  function mudBuild(scale) {
+    return (e) => {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const geo = new THREE.IcosahedronGeometry(0.62, 2);
+      const pos = geo.attributes.position, r = PF.makeRng(7);
+      for (let i = 0; i < pos.count; i++) { const k = 1 + (r() - 0.5) * 0.22; pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * 0.85, pos.getZ(i) * k); }
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({ color: 0xc86a3c, roughness: 0.9, emissive: 0xff8f6a, emissiveIntensity: 0 });
+      mesh(geo, mat, inner, 0, 0.6, 0);
+      const white = new THREE.MeshStandardMaterial({ color: 0xfff0e0 }), black = new THREE.MeshBasicMaterial({ color: 0x1a0d08 });
+      [-1, 1].forEach((sd) => { mesh(new THREE.SphereGeometry(0.13, 10, 8), white, inner, sd * 0.2, 0.8, 0.46); mesh(new THREE.SphereGeometry(0.06, 8, 6), black, inner, sd * 0.2, 0.8, 0.57); });
+      g.scale.setScalar(scale);
+      PF.R.scene.add(g);
+      return { g, inner, mat, eyeMat: white, shardMat: black };
+    };
+  }
+  E.register('mud', Object.assign({}, toon, {
+    T: { name: 'Mud', hp: 40, R: 0.65, H: 1.2, poise: 26, color: 0xff8f6a, knockRes: 0.9, drops: 4 },
+    build: mudBuild(1),
+    onDie(e) {
+      [-1, 1].forEach((sd) => { const m = E.spawn('mudlet', e.pos.x + sd * 0.9, e.pos.z, e.pos.y, { enc: e.enc, quiet: true }); m.state = 'chase'; m.vel.y = 6; m.vel.x = sd * 3; m.grounded = false; });
+      E.finalize(e, false);
+    },
+  }));
+  E.register('mudlet', Object.assign({}, toon, {
+    T: { name: 'Mudlet', hp: 14, R: 0.4, H: 0.7, poise: 8, color: 0xff8f6a, knockRes: 1, drops: 1 },
+    build: mudBuild(0.55),
+  }));
+
+  /* ---------- GLITCH: blinks beside you and slashes ---------- */
+  E.register('glitch', {
+    T: { name: 'Glitch', hp: 34, R: 0.55, H: 1.7, poise: 20, color: 0xff3d9a, knockRes: 1, drops: 4 },
+    noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x220a18, emissive: 0xff3d9a, emissiveIntensity: 0.4, flatShading: true, transparent: true, opacity: 0.9 });
+      const bits = [];
+      for (let i = 0; i < 9; i++) { const b = mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), i % 3 ? mat : glow(0x9bff9b, 2), inner, (Math.random() - 0.5) * 0.7, 0.3 + i * 0.16, (Math.random() - 0.5) * 0.5); bits.push(b); }
+      const eye = mesh(new THREE.BoxGeometry(0.5, 0.08, 0.1), glow(0xff3d9a, 4), inner, 0, 1.45, 0.3);
+      PF.R.scene.add(g);
+      return { g, inner, bits, mat, eyeMat: eye.material, shardMat: mat };
+    },
+    update(e, dt, { d, toP, nx, nz }) {
+      walk(e, dt);
+      if (!e.alive || common(e, dt)) return;
+      const p = P();
+      e.facing = dampAngle(e.facing, toP, 10, dt);
+      switch (e.state) {
+        case 'chase':
+          // hover at mid range, drifting sideways
+          e.vel.x = damp(e.vel.x, (-nz * 2 + nx * (d - 6) * 0.6), 4, dt); e.vel.z = damp(e.vel.z, (nx * 2 + nz * (d - 6) * 0.6), 4, dt);
+          if (e.cd <= 0 && E.tokens() < 2 && PF.player.alive && e.grounded) { set(e, 'blink'); e.blinked = false; sfx('lensShift'); }
+          break;
+        case 'blink':
+          if (e.t > 0.3 && !e.blinked) {
+            // reappear 2.2 m from Echo at a free spot with ground
+            for (let k = 0; k < 8; k++) {
+              const a = p.facing + Math.PI * (0.5 + Math.random()) * (Math.random() < 0.5 ? 1 : -1);
+              const x = p.pos.x + Math.sin(a) * 2.2, z = p.pos.z + Math.cos(a) * 2.2;
+              const g = world.groundAt(x, z, 0.4, p.pos.y + 1);
+              if (Math.abs(g - p.pos.y) < 1) { e.pos.set(x, g, z); e.prev.copy(e.pos); break; }
+            }
+            e.blinked = true; fx.presets.spawnPillar(e.pos.x, e.pos.z, 0xff3d9a);
+          }
+          if (e.t > 0.45) { set(e, 'windup'); e.windDur = 0.5 * diff().windup; sfx('telegraph', e.windDur); }
+          break;
+        case 'windup': e.vel.x = e.vel.z = 0; if (e.t >= e.windDur) { set(e, 'strike'); e.hitPlayer = false; sfx('swing', 1.3); } break;
+        case 'strike':
+          if (!e.hitPlayer && d < 2.9 && Math.abs(p.pos.y - e.pos.y) < 1.5) { e.hitPlayer = true; E.resolveHitOnPlayer(e, Math.round(13 * diff().dmg), nx, nz, 6, 3); }
+          if (e.t > 0.2) set(e, 'recover');
+          break;
+        case 'recover': if (e.t > 0.9) { set(e, 'chase'); e.cd = 2 + Math.random() * diff().cd; } break;
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model, s = e.state;
+      const ascii = PF.lens.st.to === 'ascii';
+      m.g.visible = s !== 'blink' || e.t > 0.3 ? true : Math.floor(t * 30) % 2 === 0;
+      m.mat.opacity = ascii ? 1 : 0.55 + Math.sin(t * 23) * 0.15;
+      m.bits.forEach((b, i) => { b.position.x += (Math.random() - 0.5) * 0.04; b.position.x = clamp(b.position.x, -0.4, 0.4); b.rotation.y = t * (1 + i * 0.3); });
+      m.inner.scale.setScalar(s === 'spawn' ? clamp(e.t / 0.9, 0.01, 1) : s === 'strike' ? 1.25 : 1);
+      flash(e, dt, 0.4);
+    },
+  });
 })();
 
 /* ---- 75-bosses.js ---- */
@@ -5170,6 +5721,402 @@ PF.bosses = (() => {
   }
 })();
 
+/* ---- 77-bosses3.js ---- */
+/* ==========================================================================
+   BOSSES (M5)
+   ARCHITECT PRIME: Draftworks. Shield held up by Plan Nodes that only exist
+                    in BLUEPRINT with X-Ray Plan. T-square sweep, compass
+                    slam, drafting strips.
+   GORGO THE UNBAKED: Kiln Hollow. Too soft to hurt until a clay column is
+                    slammed up under him with Mold. Slam, mud lobs, rolling.
+   ROOT: Terminal Depths. Vulnerable only in a cycling lens, borrows every
+                    Renderer's moves, raises firewalls taken down at terminal
+                    nodes with Command.
+   ========================================================================== */
+(() => {
+  const E = PF.enemies, { fx, cam, world } = PF;
+  const B = PF.bosses;
+  const scene = PF.R.scene;
+  const sfx = (n, ...a) => PF.audio.play(n, ...a);
+  const say = (...l) => PF.dialog.say(l);
+  const P = () => PF.player.P;
+  const wd = (e) => PF.game.difficulty().windup * (e.phase >= 2 ? 0.85 : 1);
+  const set = (e, s) => E.setState(e, s);
+  const glow = (c, k = 3) => PF.R.mats.glow(c, k);
+  function mesh(geo, mat, parent, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
+  function pick(e, seqs) { const seq = seqs[Math.min(e.phase, seqs.length) - 1]; return seq[e.cycle++ % seq.length]; }
+  function initBoss(e, sub) { e.state = 'intro'; e.t = 0; e.phase = 1; e.cycle = 0; e.groundY = e.pos.y; B.setActive(e); PF.hud.bossBar(e, sub); }
+  function base(e, dt) {
+    if (e.state === 'dying') { B.dyingUpdate(e, dt, 3); return true; }
+    if (e.state === 'intro') { if (e.t > 2.4) { set(e, 'idle'); e.onIntro && e.onIntro(); } return true; }
+    if (e.state === 'stagger') { if (e.t >= e.stagDur) { set(e, 'idle'); e.poise = e.T.poise; } return true; }
+    if (e.state === 'recover') { if (e.t > (e.recoverDur || 1.3)) set(e, 'idle'); return true; }
+    return false;
+  }
+  const blockFx = (e, h, c) => { fx.presets.hit(e.pos.x - h.nx * e.R, e.pos.y + 2, e.pos.z - h.nz * e.R, -h.nx, -h.nz, 0.6, c); sfx('guard'); };
+  // circle slam with telegraph
+  function circleSlam(e, tele, x, z, r, W, dmg) {
+    const p = P();
+    tele.show(x, e.groundY, z, clamp(e.t / W, 0, 1));
+    if (e.t < W) return false;
+    tele.hide(); fx.presets.slam(x, z, r); sfx('slam'); cam.shake(0.45);
+    const dd = Math.hypot(p.pos.x - x, p.pos.z - z);
+    B.hitPlayerIf(dd < r + 0.4 && p.pos.y < e.groundY + 1.2, e, dmg, (p.pos.x - x) / (dd || 1), (p.pos.z - z) / (dd || 1), 8, 6);
+    return true;
+  }
+  // lobbed bomb with a landing telegraph
+  function lob(e, tx, tz, color, r = 2.3, dmg = 13) {
+    const ox = e.pos.x, oy = e.pos.y + e.H * 0.8, oz = e.pos.z, T = 1.1, g = 20;
+    const gy = world.groundAt(tx, tz, 0.3, e.groundY + 2), landY = gy > -1e8 ? gy : e.groundY;
+    const tl = fx.telegraph(r, 0xff3060);
+    let t = 0;
+    E.shoot(ox, oy, oz, (tx - ox) / T, (landY - oy) / T + 0.5 * g * T, (tz - oz) / T, {
+      dmg, owner: e, color, size: 0.5, life: 3, noWorld: true,
+      onUpdate: (s, sdt) => {
+        t += sdt; tl.show(tx, landY, tz, clamp(t / T, 0, 1));
+        if (!s.reflected) s.vy -= g * sdt;
+        if (s.reflected || s.life <= sdt) tl.dispose();
+        if (!s.reflected && s.y <= landY + 0.2 && s.vy < 0) {
+          s.life = 0; tl.dispose();
+          const p = P(); fx.presets.slam(s.x, s.z, r); sfx('slam'); cam.shake(0.25);
+          const dd = Math.hypot(p.pos.x - s.x, p.pos.z - s.z);
+          B.hitPlayerIf(dd < r + 0.3 && Math.abs(p.pos.y - landY) < 1.5, e, dmg, (p.pos.x - s.x) / (dd || 1), (p.pos.z - s.z) / (dd || 1), 7, 6);
+        }
+      },
+    });
+  }
+  // ring of projectiles fanned around the boss (jump them)
+  function ringShot(e, n, sp, color, off = 0) {
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + off; E.shoot(e.pos.x + Math.sin(a) * (e.R + 0.5), e.groundY + 0.9, e.pos.z + Math.cos(a) * (e.R + 0.5), Math.sin(a) * sp, 0, Math.cos(a) * sp, { dmg: 10, owner: e, color, size: 0.32, life: 2.8 }); }
+  }
+
+  /* =================== PLAN NODE (Architect's shield anchors) =================== */
+  E.register('plannode', {
+    T: { name: 'Plan Node', hp: 30, R: 0.7, H: 1.6, poise: 999, color: 0x7fd8ff, knockRes: 0, drops: 1 },
+    noPhysics: true,
+    build(e) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 1.5, flatShading: true });
+      const core = mesh(new THREE.OctahedronGeometry(0.5, 0), mat, g, 0, 1.1, 0);
+      const cage = mesh(new THREE.OctahedronGeometry(0.8, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }), g, 0, 1.1, 0);
+      const beam = mesh(new THREE.CylinderGeometry(0.05, 0.05, 30, 6), glow(0x7fd8ff, 2), g, 0, 16, 0);
+      scene.add(g);
+      return { g, core, cage, beam, mat, eyeMat: mat, shardMat: mat };
+    },
+    init(e) { e.state = 'chase'; },
+    onHit(e, h) { if (PF.lens.st.to !== 'blueprint' || !PF.game.hasAbility('xray')) { blockFx(e, h, 0x7fd8ff); return 'blocked'; } return null; },
+    update(e) { e.vel.set(0, 0, 0); if (e.state === 'hitstun' && e.t > 0.2) set(e, 'chase'); },
+    animate(e, dt, t) {
+      const m = e.model, vis = PF.lens.st.to === 'blueprint';
+      m.core.visible = m.cage.visible = vis; m.beam.visible = true;
+      m.core.rotation.y = t * 2; m.cage.rotation.y = -t; m.core.position.y = m.cage.position.y = 1.1 + Math.sin(t * 2) * 0.1;
+      m.mat.emissiveIntensity = e.flash > 0 ? 4 : 1.5;
+    },
+  });
+
+  /* =================== ARCHITECT PRIME =================== */
+  E.register('architect', {
+    T: { name: 'ARCHITECT PRIME', hp: 950, R: 2.2, H: 4, poise: 260, color: 0x7fd8ff, knockRes: 0, drops: 0 },
+    boss: true, noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const steel = new THREE.MeshStandardMaterial({ color: 0xd8ecff, metalness: 0.7, roughness: 0.3, emissive: 0x7fd8ff, emissiveIntensity: 0.15 });
+      const ring = mesh(new THREE.TorusGeometry(2.3, 0.12, 8, 64), steel, inner, 0, 2.6, 0);
+      const tsq = new THREE.Group(); tsq.position.y = 2.6; inner.add(tsq);
+      mesh(new THREE.BoxGeometry(4.4, 0.25, 0.25), steel, tsq); mesh(new THREE.BoxGeometry(0.25, 2.6, 0.25), steel, tsq, 0, -1.3, 0);
+      const core = mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 2, flatShading: true }), inner, 0, 2.6, 0);
+      const shield = mesh(new THREE.IcosahedronGeometry(3.1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7fd8ff).multiplyScalar(2), wireframe: true, transparent: true, opacity: 0.5, toneMapped: false }), g, 0, 2.6, 0);
+      scene.add(g);
+      return { g, inner, ring, tsq, core, shield, mat: steel, eyeMat: core.material, shardMat: steel };
+    },
+    init(e) {
+      initBoss(e, 'Renderer of Draftworks');
+      e.tele = fx.telegraph(3.2, 0xff3060);
+      e.strips = Array.from({ length: 18 }, () => fx.telegraph(1.4, 0xff3060));
+      e.rebuilds = 0; e.shield = true;
+      spawnNodes(e);
+      e.onIntro = () => say('KERN: Architect Prime. Its shield is anchored to Plan Nodes you can only see in BLUEPRINT. Break the nodes, then the Architect.');
+    },
+    dispose(e) { e.tele.dispose(); e.strips.forEach((s) => s.dispose()); PF.enemies.killWhere((m) => m.enc === 'nodes'); },
+    onHit(e, h) {
+      if (e.state === 'dying') return 'none';
+      if (e.shield && !h.reflect) { blockFx(e, h, 0x7fd8ff); if (!e.shHint || e.shHint < performance.now()) { e.shHint = performance.now() + 6000; PF.hud.hint('Shielded: destroy the Plan Nodes in BLUEPRINT', 2.5); } return 'blocked'; }
+      h.dmg = Math.round(h.dmg * (e.shield ? 0.5 : 1.4));
+      if (e.phase === 1 && e.hp - h.dmg < e.maxHp * 0.5) { e.phase = 2; PF.hud.banner('REVISION 2', 'Faster drafts', 1.6); }
+      return null;
+    },
+    onDie(e) { B.startDying(e); e.tele.hide(); e.strips.forEach((s) => s.hide()); PF.enemies.killWhere((m) => m.enc === 'nodes'); },
+    update(e, dt, { toP }) {
+      const p = P();
+      e.pos.y = e.groundY;
+      if (e.state !== 'dying') B.pushPlayerOut(e);
+      // shield bookkeeping
+      if (e.state !== 'intro' && e.state !== 'dying') {
+        const nodes = E.list.filter((m) => m.alive && m.enc === 'nodes').length;
+        if (e.shield && nodes === 0) { e.shield = false; e.exposeT = 11; PF.hud.banner('SHIELD DOWN', 'Strike the Architect!', 1.6); sfx('crit'); fx.flash(0.3); E.stagger(e, 2.5); }
+        if (!e.shield && e.rebuilds < 2) { e.exposeT -= dt; if (e.exposeT <= 0) { e.rebuilds++; e.shield = true; spawnNodes(e); PF.hud.banner('REDRAWN', 'New Plan Nodes', 1.4); } }
+      }
+      if (base(e, dt)) return;
+      e.facing = dampAngle(e.facing, toP, 2, dt);
+      switch (e.state) {
+        case 'idle': if (e.t > 1.0 * wd(e)) { set(e, pick(e, [['tsquare', 'compass', 'draft', 'compass'], ['draft', 'tsquare', 'compass', 'draft', 'compass']])); e.fired = 0; e.target = { x: p.pos.x, z: p.pos.z }; if (e.state === 'draft') e.line = { a: toP }; } break;
+        case 'tsquare': {
+          if (e.t > 0.6 && e.t < 2.6) { const k = Math.floor((e.t - 0.6) / 0.08); while (e.fired <= k) { const a = e.facing + e.fired * 0.25; E.shoot(e.pos.x + Math.sin(a) * 2.6, e.groundY + 0.9, e.pos.z + Math.cos(a) * 2.6, Math.sin(a) * 9, 0, Math.cos(a) * 9, { dmg: 10, owner: e, color: 0x7fd8ff, size: 0.3, life: 2.4 }); e.fired++; } }
+          if (e.t < 0.1 && !e.tHint) { e.tHint = true; PF.hud.hint('T-square sweep: jump the line!', 2); }
+          if (e.t > 3) set(e, 'idle');
+          break;
+        }
+        case 'compass':
+          if (e.t < 0.6 * wd(e)) { e.target.x = p.pos.x; e.target.z = p.pos.z; }
+          if (circleSlam(e, e.tele, e.target.x, e.target.z, 3.2, 1.0 * wd(e), 20)) { set(e, 'recover'); e.recoverDur = 0.9; }
+          break;
+        case 'draft': {
+          const W = 1.1 * wd(e), a = e.line.a, dx = Math.sin(a), dz = Math.cos(a);
+          [-3, 0, 3].forEach((off, j) => { for (let i = 0; i < 6; i++) e.strips[j * 6 + i].show(e.pos.x + dx * (3 + i * 2.6) + dz * off, e.groundY, e.pos.z + dz * (3 + i * 2.6) - dx * off, clamp(e.t / W, 0, 1)); });
+          if (e.t >= W) {
+            e.strips.forEach((s) => s.hide()); sfx('slam'); cam.shake(0.35);
+            const rx = p.pos.x - e.pos.x, rz = p.pos.z - e.pos.z, along = rx * dx + rz * dz, perp = rx * dz - rz * dx;
+            const hit = along > 2 && along < 18.5 && [-3, 0, 3].some((o) => Math.abs(perp - o) < 1.3) && p.pos.y < e.groundY + 1.2;
+            B.hitPlayerIf(hit, e, 18, dz, -dx, 6, 5);
+            set(e, 'recover'); e.recoverDur = 1.0;
+          }
+          break;
+        }
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model;
+      m.g.position.y = e.groundY + 0.6 + Math.sin(t * 1.3) * 0.2 - (e.state === 'intro' ? 6 * (1 - easeOut(clamp(e.t / 2.2, 0, 1))) : 0);
+      m.ring.rotation.x = t * 0.6; m.ring.rotation.y = t * 0.4;
+      m.tsq.rotation.y = e.state === 'tsquare' ? e.facing + (e.fired || 0) * 0.25 - m.g.rotation.y : Math.sin(t) * 0.3;
+      m.core.rotation.y = t * 2;
+      m.shield.visible = e.shield && e.state !== 'dying'; m.shield.rotation.y = t * 0.3;
+      m.mat.emissiveIntensity = e.flash > 0 ? 1.5 : e.shield ? 0.15 : 0.6 + Math.sin(t * 10) * 0.3;
+    },
+  });
+  function spawnNodes(e) {
+    (PF.game.levelState.archNodes || []).forEach(([x, y, z]) => { const n = E.spawn('plannode', x, z, y, { enc: 'nodes', quiet: true }); n.enc = 'nodes'; });
+    fx.flash(0.2); sfx('spawn');
+  }
+
+  /* =================== GORGO THE UNBAKED =================== */
+  E.register('gorgo', {
+    T: { name: 'GORGO THE UNBAKED', hp: 900, R: 2.4, H: 4.4, poise: 99999, color: 0xff8f6a, knockRes: 0, drops: 0 },
+    boss: true, noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const geo = new THREE.IcosahedronGeometry(2.3, 3);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); const k = 1 + Math.sin(x * 2.1) * 0.05 + Math.cos(y * 2.7 + z) * 0.05; pos.setXYZ(i, x * k, y * k * 0.9, z * k); }
+      geo.computeVertexNormals();
+      const clay = new THREE.MeshStandardMaterial({ color: 0xc8643a, roughness: 0.92, emissive: 0xff8f6a, emissiveIntensity: 0 });
+      const body = mesh(geo, clay, inner, 0, 2.1, 0);
+      const white = new THREE.MeshStandardMaterial({ color: 0xfff0e0 }), black = new THREE.MeshBasicMaterial({ color: 0x1a0d08 });
+      [-1, 1].forEach((sd) => { mesh(new THREE.SphereGeometry(0.42, 12, 10), white, inner, sd * 0.75, 2.9, 1.85); mesh(new THREE.SphereGeometry(0.18, 10, 8), black, inner, sd * 0.75, 2.85, 2.2); });
+      const mouth = mesh(new THREE.TorusGeometry(0.6, 0.12, 8, 20, Math.PI), black, inner, 0, 1.9, 2.05); mouth.rotation.z = Math.PI;
+      const arms = [-1, 1].map((sd) => mesh(new THREE.SphereGeometry(0.8, 12, 10), clay, inner, sd * 2.4, 1.5, 0.4));
+      const cracks = mesh(new THREE.IcosahedronGeometry(2.36, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd08a).multiplyScalar(3), wireframe: true, toneMapped: false }), inner, 0, 2.1, 0);
+      scene.add(g);
+      return { g, inner, body, arms, cracks, mat: clay, eyeMat: white, shardMat: black };
+    },
+    init(e) {
+      initBoss(e, 'Renderer of Kiln Hollow');
+      e.tele = fx.telegraph(4.2, 0xff3060);
+      e.onMold = (b) => {
+        if (!e.alive || e.state === 'dying' || e.state === 'intro') return;
+        if (e.pos.x + e.R < b.min.x - 0.6 || e.pos.x - e.R > b.max.x + 0.6 || e.pos.z + e.R < b.min.z - 0.6 || e.pos.z - e.R > b.max.z + 0.6) return;
+        const dmg = Math.round(75 * PF.player.P.atkMult);
+        e.hp -= dmg; e.flash = 0.2; e.bump = 1;
+        fx.number(e.pos.x, e.pos.y + e.H + 0.5, e.pos.z, dmg, 'crit'); fx.presets.shatter(e.pos.x, e.groundY + 1, e.pos.z, 0xc8643a, 18, 1.5);
+        cam.shake(0.6); sfx('crit'); PF.game.hitstop(8); e.tele.hide();
+        PF.hud.banner('CRACKED!', 'Strike while he hardens', 1.4);
+        if (e.hp <= 0) { E.setState(e, 'dying'); B.startDying(e); return; }
+        set(e, 'cracked');
+      };
+      PF.events.on('moldRise', (b) => e.onMold && e.onMold(b));
+      e.onIntro = () => say('KERN: Gorgo the Unbaked. Too soft to hurt! Lure him next to a clay column, then strike the column in CLAY to slam it up under him.');
+    },
+    dispose(e) { e.tele.dispose(); e.onMold = null; },
+    onHit(e, h) {
+      if (e.state === 'dying') return 'none';
+      const cracked = e.state === 'cracked';
+      h.dmg = Math.round(h.dmg * (cracked ? 1.6 : 0.15));
+      if (!cracked && (!e.softT || e.softT < performance.now())) { e.softT = performance.now() + 4000; fx.number(e.pos.x, e.pos.y + e.H + 0.5, e.pos.z, 'TOO SOFT', 'txt'); }
+      if (e.phase === 1 && e.hp - h.dmg < e.maxHp * 0.5) { e.phase = 2; PF.hud.banner('FIRED UP', 'Gorgo rolls faster', 1.6); }
+      return null;
+    },
+    onDie(e) { B.startDying(e); e.tele.hide(); e.onMold = null; },
+    update(e, dt, { d, toP, nx, nz }) {
+      const p = P();
+      e.pos.y = e.groundY;
+      if (e.state !== 'dying') B.pushPlayerOut(e);
+      if (e.state === 'cracked') { if (e.t > 6) set(e, 'idle'); return; }
+      if (base(e, dt)) return;
+      const step = (sp) => { e.pos.x += nx * sp * dt; e.pos.z += nz * sp * dt; world.pushOut(e.pos, e.R, e.H, true); };
+      switch (e.state) {
+        case 'idle':
+          e.facing = dampAngle(e.facing, toP, 3, dt);
+          if (d > 4.5) step(1.8);
+          if (e.t > 1.3 * wd(e)) { set(e, pick(e, [['slam', 'mud', 'slam', 'roll'], ['roll', 'slam', 'mud', 'roll', 'mud']])); e.fired = 0; }
+          break;
+        case 'slam': if (circleSlam(e, e.tele, e.pos.x, e.pos.z, 4.2, 1.1 * wd(e), 22)) { set(e, 'recover'); e.recoverDur = 1.0; } break;
+        case 'mud':
+          if (e.t > 0.5 && e.fired < 3 && e.t > 0.5 + e.fired * 0.35) { const a = Math.random() * 6.28; lob(e, p.pos.x + (e.fired ? Math.sin(a) * 3 : 0), p.pos.z + (e.fired ? Math.cos(a) * 3 : 0), 0xc8643a); e.fired++; sfx('heavySwing'); }
+          if (e.t > 2) set(e, 'idle');
+          break;
+        case 'roll': {
+          const W = 0.8 * wd(e);
+          if (e.t < W) { e.facing = dampAngle(e.facing, toP, 6, dt); e.rollDir = { x: Math.sin(e.facing), z: Math.cos(e.facing) }; break; }
+          const sp = e.phase === 2 ? 11 : 9;
+          const ox = e.pos.x, oz = e.pos.z;
+          e.pos.x += e.rollDir.x * sp * dt; e.pos.z += e.rollDir.z * sp * dt;
+          const wall = world.pushOut(e.pos, e.R, e.H, true);
+          if (Math.random() < 0.5) fx.presets.dust(e.pos.x, e.groundY, e.pos.z, 3, 1);
+          if (!e.hitPlayer && d < e.R + 0.8 && Math.abs(p.pos.y - e.pos.y) < 2) { e.hitPlayer = true; B.hitPlayerIf(true, e, 20, nx, nz, 12, 7); }
+          const stuck = Math.hypot(e.pos.x - ox, e.pos.z - oz) < sp * dt * 0.5;
+          if (e.t > W + 2.2 || wall || stuck) { e.hitPlayer = false; if (wall || stuck) { cam.shake(0.4); sfx('slam'); } set(e, 'recover'); e.recoverDur = 1.4; }
+          break;
+        }
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model, s = e.state;
+      e.bump = damp(e.bump || 0, 0, 3, dt);
+      m.g.position.y = e.groundY + e.bump * 2.5 - (s === 'intro' ? 5 * (1 - easeOut(clamp(e.t / 2.2, 0, 1))) : 0);
+      if (s === 'roll' && e.t > 0.8) m.inner.rotation.x += dt * 8; else m.inner.rotation.x = damp(m.inner.rotation.x % (Math.PI * 2), 0, 6, dt);
+      const sq = s === 'slam' ? clamp(e.t, 0, 1) * 0.25 : 0;
+      m.inner.scale.set(1 + sq * 0.4 + Math.sin(t * 3) * 0.02, 1 - sq + Math.sin(t * 3 + 1) * 0.02, 1 + sq * 0.4);
+      m.arms.forEach((a, i) => (a.position.y = 1.5 + Math.sin(t * 2 + i * 3) * 0.2 + (s === 'mud' ? 1.5 : 0)));
+      m.cracks.visible = s === 'cracked';
+      m.mat.emissiveIntensity = e.flash > 0 ? 1.2 : s === 'cracked' ? 0.35 + Math.sin(t * 8) * 0.15 : 0;
+    },
+  });
+
+  /* =================== ROOT =================== */
+  const LN = (id) => id.toUpperCase();
+  E.register('root', {
+    T: { name: 'ROOT', hp: 1400, R: 2.0, H: 5.6, poise: 320, color: 0xffffff, knockRes: 0, drops: 0 },
+    boss: true, noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const obsidian = new THREE.MeshStandardMaterial({ color: 0x07070c, metalness: 0.9, roughness: 0.15, emissive: 0xffffff, emissiveIntensity: 0 });
+      const mono = mesh(new THREE.BoxGeometry(2, 5, 2), obsidian, inner, 0, 3, 0);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mono.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false }));
+      mono.add(edges);
+      const eye = mesh(new THREE.BoxGeometry(1.4, 0.12, 0.1), glow(0xffffff, 4), inner, 0, 4.4, 1.02);
+      const orbs = Object.keys(PF.world.LENS_COL).map((id) => mesh(new THREE.OctahedronGeometry(0.28, 0), glow(PF.world.LENS_COL[id], 3), g));
+      const aura = mesh(new THREE.TorusGeometry(3, 0.1, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), g, 0, 0.15, 0); aura.rotation.x = Math.PI / 2;
+      const fw = mesh(new THREE.IcosahedronGeometry(3.6, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3d3d).multiplyScalar(2), wireframe: true, transparent: true, opacity: 0.6, toneMapped: false }), g, 0, 3, 0);
+      scene.add(g);
+      return { g, inner, mono, edges, orbs, aura, fw, mat: obsidian, eyeMat: eye.material, shardMat: obsidian };
+    },
+    init(e) {
+      initBoss(e, 'The last process');
+      e.tele = fx.telegraph(3.2, 0xff3060); e.cageTele = fx.telegraph(3.2, 0x5fa8ff); e.cage = [];
+      e.vulnList = PF.game.ownedLenses().filter((l) => l !== 'ascii');
+      e.vi = 0; e.vuln = e.vulnList[0] || 'prism'; e.swapT = 0; e.fwDone = 0;
+      e.onIntro = () => say('ROOT: Process ECHO. You have no style of your own. You are a fault.', 'KERN: ROOT is the core itself. It only takes hits in the lens its aura shows, and it changes. Keep switching!');
+    },
+    dispose(e) { e.tele.dispose(); e.cageTele.dispose(); (e.cage || []).forEach((b) => world.remove(b)); e.cage = []; },
+    onHit(e, h) {
+      if (e.state === 'dying') return 'none';
+      if (e.state === 'firewall') { blockFx(e, h, 0xff3d3d); return 'blocked'; }
+      if (PF.lens.st.to !== e.vuln && !h.reflect) {
+        blockFx(e, h, PF.world.LENS_COL[e.vuln]);
+        if (!e.bh || e.bh < performance.now()) { e.bh = performance.now() + 5000; fx.number(e.pos.x, e.pos.y + e.H + 0.6, e.pos.z, LN(e.vuln) + '!', 'txt'); }
+        return 'blocked';
+      }
+      h.dmg = Math.round(h.dmg * (e.state === 'recover' || e.state === 'stagger' ? 1.4 : 1));
+      const k = (e.hp - h.dmg) / e.maxHp;
+      if ((e.fwDone === 0 && k < 0.7) || (e.fwDone === 1 && k < 0.35)) { startFirewall(e); h.dmg = 0; }
+      return null;
+    },
+    onDie(e) { B.startDying(e); e.tele.hide(); e.cageTele.hide(); (e.cage || []).forEach((b) => world.remove(b)); e.cage = []; },
+    update(e, dt, { d, toP, nx, nz }) {
+      const p = P();
+      e.pos.y = e.groundY;
+      if (e.state !== 'dying') B.pushPlayerOut(e);
+      if (e.state !== 'firewall' && e.state !== 'dying' && e.state !== 'intro') {
+        e.swapT += dt;
+        if (e.swapT > 8) { e.swapT = 0; e.vi = (e.vi + 1) % e.vulnList.length; e.vuln = e.vulnList[e.vi]; sfx('lensShift'); fx.ring(e.pos.x, e.groundY + 0.2, e.pos.z, { color: PF.world.LENS_COL[e.vuln], from: 1, to: 10, life: 0.6 }); PF.hud.hint(`ROOT aura: ${LN(e.vuln)}`, 2); }
+      }
+      if (e.state === 'firewall') {
+        if (e.t > 1 && e.t % 3.2 < dt) ringShot(e, 14, 8, 0xff3d3d, e.t);
+        if (e.nodesRun >= 4) { e.fwDone++; e.model.fw.visible = false; PF.hud.banner('FIREWALL DOWN', '', 1.4); sfx('crit'); fx.flash(0.4); E.stagger(e, 4); }
+        return;
+      }
+      if (base(e, dt)) return;
+      e.facing = dampAngle(e.facing, toP, 3, dt);
+      switch (e.state) {
+        case 'idle':
+          if (e.t > 0.9 * wd(e)) { set(e, pick(e, [['slam', 'volley', 'ring', 'cage', 'gust', 'bombs']])); e.fired = 0; e.target = { x: p.pos.x, z: p.pos.z }; }
+          break;
+        case 'slam':
+          if (e.t < 0.6) { e.target.x = p.pos.x; e.target.z = p.pos.z; }
+          if (circleSlam(e, e.tele, e.target.x, e.target.z, 3.2, 1.0 * wd(e), 22)) { set(e, 'recover'); e.recoverDur = 1.1; }
+          break;
+        case 'volley':
+          if (e.t > 0.6 && e.fired < 3 && e.t > 0.6 + e.fired * 0.45) {
+            for (let i = 0; i < 7; i++) { const a = toP + (i - 3) * 0.15; E.shoot(e.pos.x + Math.sin(a) * 2.2, e.groundY + 3, e.pos.z + Math.cos(a) * 2.2, Math.sin(a) * 12, (p.pos.y + 1 - e.groundY - 3) / Math.max(d, 4) * 12, Math.cos(a) * 12, { dmg: 10, owner: e, color: PF.world.LENS_COL[e.vuln], size: 0.3 }); }
+            e.fired++; sfx('dash');
+          }
+          if (e.t > 2.2) set(e, 'idle');
+          break;
+        case 'ring':
+          if (e.t > 0.7 && e.fired < 2 && e.t > 0.7 + e.fired * 0.8) { ringShot(e, 20, 9, 0xffffff, e.fired * 0.16); e.fired++; sfx('lensShift'); }
+          if (e.t > 2.6) set(e, 'idle');
+          break;
+        case 'cage': {
+          if (!e.cage.length && e.t < 0.1) { e.cageAt = { x: p.pos.x, y: p.pos.y, z: p.pos.z }; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; e.cage.push(world.box(e.cageAt.x + Math.sin(a) * 3.2, e.cageAt.y, e.cageAt.z + Math.cos(a) * 3.2, 0.5, 3, 0.5, { wire: true, edges: false })); } sfx('door'); PF.hud.hint('Cage! VECTOR + {dodge} through the bars', 2); }
+          const k = clamp(e.t / (2.4 * wd(e)), 0, 1);
+          e.cageTele.show(e.cageAt.x, e.cageAt.y, e.cageAt.z, k);
+          if (k >= 1) {
+            const dd = Math.hypot(p.pos.x - e.cageAt.x, p.pos.z - e.cageAt.z);
+            B.hitPlayerIf(dd < 3, e, 24, 0, 1, 2, 8); sfx('crit');
+            e.cage.forEach((b) => world.remove(b)); e.cage = []; e.cageTele.hide();
+            set(e, 'recover'); e.recoverDur = 0.8;
+          }
+          break;
+        }
+        case 'gust':
+          if (e.t > 1.0 * wd(e) && !e.fired) {
+            e.fired = 1; sfx('dash'); fx.ring(e.pos.x, e.groundY + 0.2, e.pos.z, { color: 0xffb84d, from: 1, to: 14, life: 0.6 });
+            if (p.iframes <= 0 && d < 15) { p.vel.x = nx * 15; p.vel.z = nz * 15; p.vel.y = 8; p.grounded = false; p.state = 'air'; p.t = 0; PF.hud.hint('Glide back in PAPER: hold {jump}', 2); }
+          }
+          if (e.t > 1.8) set(e, 'idle');
+          break;
+        case 'bombs':
+          if (e.t > 0.5 && e.fired < 4 && e.t > 0.5 + e.fired * 0.3) { const a = Math.random() * 6.28; lob(e, p.pos.x + (e.fired ? Math.sin(a) * 3.5 : 0), p.pos.z + (e.fired ? Math.cos(a) * 3.5 : 0), 0xd9c8a0); e.fired++; }
+          if (e.t > 2.4) set(e, 'idle');
+          break;
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model;
+      m.g.position.y = e.groundY + 0.4 + Math.sin(t) * 0.2 - (e.state === 'intro' ? 8 * (1 - easeOut(clamp(e.t / 2.2, 0, 1))) : 0);
+      const c = new THREE.Color(PF.world.LENS_COL[e.vuln] || 0xffffff);
+      const open = PF.lens.st.to === e.vuln && e.state !== 'firewall';
+      m.edges.material.color.copy(c).multiplyScalar(open ? 3 : 1.2);
+      m.aura.material.color.copy(c).multiplyScalar(open ? 4 : 1.5);
+      m.orbs.forEach((o, i) => { const a = t * 0.8 + (i / m.orbs.length) * Math.PI * 2; o.position.set(Math.sin(a) * 3.2, 3 + Math.sin(t * 2 + i) * 0.8, Math.cos(a) * 3.2); o.rotation.y = t * 2; });
+      m.fw.visible = e.state === 'firewall'; m.fw.rotation.y = t * 0.6;
+      m.inner.rotation.y = Math.sin(t * 0.3) * 0.2;
+      m.mat.emissiveIntensity = e.flash > 0 ? 0.6 : e.state === 'stagger' ? 0.15 + Math.sin(t * 12) * 0.1 : 0;
+    },
+  });
+  function startFirewall(e) {
+    E.setState(e, 'firewall');
+    e.nodesRun = 0;
+    e.tele.hide(); e.cageTele.hide(); (e.cage || []).forEach((b) => world.remove(b)); e.cage = [];
+    PF.hud.banner('FIREWALL', 'Run the terminal nodes', 2);
+    say(e.fwDone === 0 ? 'KERN: A firewall! Four terminal nodes around the arena. ASCII lens, then run each one.' : 'KERN: Again! Same trick: run all four nodes.');
+    sfx('door'); fx.flash(0.3);
+    const pts = PF.game.levelState.rootNodes || [];
+    pts.forEach(([x, y, z], i) => PF.props.node(`fw${e.fwDone}-${i}`, x, y, z, { label: `kill -9 ${1000 + i * 7 + e.fwDone * 31}`, onRun: () => { e.nodesRun++; sfx('crit'); } }));
+    E.spawn('glitch', e.pos.x + 5, e.pos.z, e.groundY, { enc: 'boss' }); E.spawn('glitch', e.pos.x - 5, e.pos.z, e.groundY, { enc: 'boss' });
+  }
+})();
+
 /* ---- 80-ui.js ---- */
 /* ==========================================================================
    UI: HUD (health, combo, area/pixels, lock reticle, enemy + boss bars,
@@ -5214,7 +6161,7 @@ PF.hud = (() => {
     move: { kbm: 'WASD', pad: 'Left stick', touch: 'Left side' }, look: { kbm: 'Mouse', pad: 'Right stick', touch: 'Right side' },
     jump: { kbm: 'Space', pad: 'A', touch: 'JUMP' }, light: { kbm: 'LMB', pad: 'X', touch: 'ATK' }, heavy: { kbm: 'RMB', pad: 'Y', touch: 'HVY' },
     dodge: { kbm: 'Shift', pad: 'B', touch: 'DODGE' }, parry: { kbm: 'Q', pad: 'LB', touch: 'PARRY' }, lock: { kbm: 'Tab', pad: 'RB', touch: 'LOCK' },
-    lens: { kbm: 'E (hold)', pad: 'L3 (hold)', touch: 'LENS' }, quick: { kbm: '1–4', pad: 'L3', touch: 'LENS' },
+    lens: { kbm: 'E (hold)', pad: 'L3 (hold)', touch: 'LENS' }, interact: { kbm: 'C', pad: 'Back', touch: 'CMD' }, quick: { kbm: '1–9', pad: 'L3', touch: 'LENS' },
   };
   const key = (a) => (KEYS[a] ? KEYS[a][PF.input.device] || KEYS[a].kbm : a);
   function setHint() { el.hint.innerHTML = HINTS[PF.input.device] || HINTS.kbm; }
@@ -5361,6 +6308,7 @@ PF.ui = (() => {
   function activeMenu() {
     if (!sheet.classList.contains('hidden')) return sheetBody;
     if (!$('pause').classList.contains('hidden')) return $('pauseMenu');
+    if (!$('credits').classList.contains('hidden')) return $('credits');
     if (!$('results').classList.contains('hidden')) return $('resultsBody');
     if (!$('title').classList.contains('hidden')) return $('titleMenu');
     if (PF.os && PF.os.isOpen) return PF.os.container();
@@ -5461,10 +6409,11 @@ PF.ui = (() => {
       ['Parry (hold: guard)', 'Q / F', 'LB / LT', 'PARRY'],
       ['Lock-on', 'Tab / R / MMB', 'RB / R3', 'LOCK'],
       ['Lens wheel (hold, aim, release)', 'E + mouse/WASD', 'L3 + stick', 'LENS, then tap'],
-      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon', '-', '-'],
+      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon · 7 Blueprint · 8 Clay · 9 ASCII', '-', '-'],
+      ['Run terminal command', 'C', 'Back', 'CMD'],
       ['Ledge: climb / drop', 'Jump / Dodge', 'A / B', 'JUMP / DODGE'],
       ['Pause', 'Esc / P', 'Start', 'II'],
-      ['Debug overlay', '` (then G N B X M H)', 'Back', '-'],
+      ['Debug overlay', '` (then G N B X M H)', '-', '-'],
     ];
     sheetBody.innerHTML = `<h2>CONTROLS</h2><div class="keys"><b></b><span>Keyboard · Mouse</span><span>Gamepad · Touch</span>${rows.map((r) => `<b>${r[0]}</b><span>${r[1]}</span><span>${r[2]} · ${r[3]}</span>`).join('')}</div>
       <p style="color:var(--dim);font-size:13px;line-height:1.5;margin:16px 0 0">Parry just before an attack lands to break the enemy's guard; staggered enemies take 50% more damage. A dodge that slips through an attack at the last moment slows time. Brutes wear armour while they wind up: parry them, or jump over the shockwave.</p>
@@ -5489,7 +6438,7 @@ PF.ui = (() => {
     if (act === 'slotLoad') PF.game.chooseSlot(+b.dataset.slot, false);
     if (act === 'toOS') PF.game.toOS();
     if (act === 'restartCp') PF.game.restartCheckpoint();
-    if (act === 'enterShard' || act === 'buy' || act === 'saveNow') PF.events.emit('osAct', { act, el: b });
+    if (act === 'enterShard' || act === 'buy' || act === 'saveNow' || act === 'termRun') PF.events.emit('osAct', { act, el: b });
     if (act === 'resume') PF.game.resume();
     if (act === 'quit') PF.game.toTitle();
     if (act === 'settings') openSettings();
@@ -5516,8 +6465,11 @@ PF.lens = (() => {
     { id: 'silhouette', name: 'SILHOUETTE', sub: 'Flat dusk shapes', color: '#f2a07b', dir: 'W' },
     { id: 'paper', name: 'PAPER', sub: 'Folded cut-outs', color: '#ffb84d' },
     { id: 'toon', name: 'TOON', sub: '1930s rubber-hose', color: '#d9c8a0' },
+    { id: 'blueprint', name: 'BLUEPRINT', sub: 'Construction lines', color: '#7fd8ff' },
+    { id: 'clay', name: 'CLAY', sub: 'Stop-motion plasticine', color: '#ff8f6a' },
+    { id: 'ascii', name: 'ASCII', sub: 'Terminal glyphs', color: '#9bff9b' },
   ];
-  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5 };
+  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5, blueprint: 6, clay: 7, ascii: 8 };
   const ANG = (l) => -Math.PI / 2 + LENSES.indexOf(l) * (Math.PI * 2 / LENSES.length);
   const HALF = Math.PI / LENSES.length - 0.04;
   const DUR = 0.55;
@@ -5704,7 +6656,7 @@ PF.os = (() => {
     { id: 'arena', name: 'Arena.exe', glyph: '⬡', color: '#ff5f8f', desc: 'Combat simulation' },
     { id: 'saves', name: 'Saves', glyph: '▣', color: '#5fa8ff', desc: 'Slot and export' },
     { id: 'settings', name: 'Settings', glyph: '⚙', color: '#9aa0c0', desc: 'Options' },
-    { id: 'terminal', name: 'Terminal', glyph: '>_', color: '#9bff9b', desc: 'Locked: restore Terminal Depths', need: () => false },
+    { id: 'terminal', name: 'Terminal', glyph: '>_', color: '#9bff9b', desc: 'PRISM shell', need: () => !!(slot() && slot().finished) },
   ];
   const UPG = [
     { k: 'hp', name: 'Integrity', desc: '+20 maximum health', cost: (l) => 40 + l * 40 },
@@ -5718,6 +6670,9 @@ PF.os = (() => {
     vector: ['VECTOR', 'Neon wireframe. With Vector Dash: dash through wire walls.'],
     paper: ['PAPER', 'Folded cut-outs. With Fold: glide, and pass through slits.'],
     toon: ['TOON', 'Rubber-hose ink. With Squash & Stretch: a much higher jump.'],
+    blueprint: ['BLUEPRINT', 'Construction lines. With X-Ray Plan: stand on unbuilt plans.'],
+    clay: ['CLAY', 'Stop-motion plasticine. With Mold: strike columns up or down.'],
+    ascii: ['ASCII', 'Terminal glyphs. With Command: run terminal nodes.'],
   };
 
   function renderBar() {
@@ -5757,16 +6712,16 @@ PF.os = (() => {
         return `<div class="upg"><div><b>${u.name}</b><span>${u.desc}</span><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div></div>
           <button class="btn" data-act="buy" data-k="${u.k}" ${max || sl.pixels < cost ? 'disabled' : ''}>${max ? 'MAX' : `<span class="px">${cost}</span>`}</button></div>`;
       }).join('')}
-      <h3>Lenses</h3>${['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon'].map((id) => {
+      <h3>Lenses</h3>${['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'blueprint', 'clay', 'ascii'].map((id) => {
         const has = sl.lenses.includes(id);
         return `<div class="lensrow${has ? '' : ' off'}" style="--lc:${hex(PF.world.LENS_COL[id])}"><i></i><b>${has ? LENS_INFO[id][0] : '???'}</b><span>${has ? LENS_INFO[id][1] : 'Not recovered'}</span></div>`;
       }).join('')}
-      <h3>Abilities</h3>${[['snap', 'PIXEL SNAP', 'In PIXEL: double jump, resist knockback.', '#5ff0c8'], ['vdash', 'VECTOR DASH', 'In VECTOR: dash through wire walls.', '#5fa8ff'], ['fold', 'FOLD', 'In PAPER: glide; pass through slits.', '#ffb84d'], ['bounce', 'SQUASH & STRETCH', 'In TOON: much higher jump.', '#d9c8a0']].map(([k, n, d, c]) => `<div class="lensrow${sl.abilities.includes(k) ? '' : ' off'}" style="--lc:${c}"><i></i><b>${sl.abilities.includes(k) ? n : '???'}</b><span>${sl.abilities.includes(k) ? d : 'Not yet found.'}</span></div>`).join('')}`;
+      <h3>Abilities</h3>${[['snap', 'PIXEL SNAP', 'In PIXEL: double jump, resist knockback.', '#5ff0c8'], ['vdash', 'VECTOR DASH', 'In VECTOR: dash through wire walls.', '#5fa8ff'], ['fold', 'FOLD', 'In PAPER: glide; pass through slits.', '#ffb84d'], ['bounce', 'SQUASH & STRETCH', 'In TOON: much higher jump.', '#d9c8a0'], ['xray', 'X-RAY PLAN', 'In BLUEPRINT: plan platforms are solid.', '#7fd8ff'], ['mold', 'MOLD', 'In CLAY: strike clay columns up or down.', '#ff8f6a'], ['cmd', 'COMMAND', 'In ASCII: run terminal nodes.', '#9bff9b']].map(([k, n, d, c]) => `<div class="lensrow${sl.abilities.includes(k) ? '' : ' off'}" style="--lc:${c}"><i></i><b>${sl.abilities.includes(k) ? n : '???'}</b><span>${sl.abilities.includes(k) ? d : 'Not yet found.'}</span></div>`).join('')}`;
   }
   function codex() {
     const sl = slot();
-    const names = { shardling: 'Shardling', brute: 'Brute', sentry: 'Sentry', crab: 'Crab', drone: 'Drone', crane: 'Paper Crane', toon: 'Toon', post: 'POST', spriteKing: 'Sprite King', hydra: 'Raster Hydra', origamist: 'The Origamist', baron: 'Reel Baron' };
-    const notes = { drone: 'Hovers low and keeps its distance. Reflect its shots.', crane: 'Dives from above, then lands dazed. Punish the landing.', toon: 'Hops in and leaps for a slam. Watch for the ring.', hydra: 'Renderer of Gridline. Dash out of its wire cages in VECTOR.', origamist: 'Renderer of Foldwood. Glide back from her gusts in PAPER.', baron: 'Renderer of Inkwell Studio. Bounce up to the gantry in TOON.', shardling: 'Fast lunger. Glows red before it strikes.', brute: 'Armoured during its wind-up. Jump the slam or parry it.', sentry: 'Stationary turret. Parry its shots back.', crab: 'Blocks frontal hits. Flank it or use a heavy attack.', post: 'Renderer of the Boot Sector. Its core opens after a slam.', spriteKing: 'Renderer of Cartridge Coast. Only hurt in the lens his aura shows.' };
+    const names = { shardling: 'Shardling', brute: 'Brute', sentry: 'Sentry', crab: 'Crab', drone: 'Drone', crane: 'Paper Crane', toon: 'Toon', compass: 'Compass', mud: 'Mud', mudlet: 'Mudlet', glitch: 'Glitch', post: 'POST', spriteKing: 'Sprite King', hydra: 'Raster Hydra', origamist: 'The Origamist', baron: 'Reel Baron', architect: 'Architect Prime', gorgo: 'Gorgo the Unbaked', root: 'ROOT' };
+    const notes = { compass: 'Spreads its legs, then spins. Step back first.', mud: 'Splits into two mudlets when broken.', mudlet: 'Small, quick, fragile.', glitch: 'Blinks in beside you. Clearest in ASCII.', architect: 'Renderer of Draftworks. Break its Plan Nodes in BLUEPRINT.', gorgo: 'Renderer of Kiln Hollow. Slam a clay column up under him.', root: 'The core process. Hurt only in its aura lens; firewalls fall to Command.', drone: 'Hovers low and keeps its distance. Reflect its shots.', crane: 'Dives from above, then lands dazed. Punish the landing.', toon: 'Hops in and leaps for a slam. Watch for the ring.', hydra: 'Renderer of Gridline. Dash out of its wire cages in VECTOR.', origamist: 'Renderer of Foldwood. Glide back from her gusts in PAPER.', baron: 'Renderer of Inkwell Studio. Bounce up to the gantry in TOON.', shardling: 'Fast lunger. Glows red before it strikes.', brute: 'Armoured during its wind-up. Jump the slam or parry it.', sentry: 'Stationary turret. Parry its shots back.', crab: 'Blocks frontal hits. Flank it or use a heavy attack.', post: 'Renderer of the Boot Sector. Its core opens after a slam.', spriteKing: 'Renderer of Cartridge Coast. Only hurt in the lens his aura shows.' };
     return `<h3>Glyphs · ${sl.glyphs.length}/${Object.keys(PF.lore).length}</h3>
       ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${L.title}</b><p>${L.text}</p></div>` : `<div class="glyph off"><b>??? </b><p>Undiscovered glyph in ${(PF.levels.SHARDS.find((x) => id.startsWith(x.id)) || { name: '?' }).name}.</p></div>`).join('')}
       <h3>Bestiary</h3>${Object.keys(names).map((k) => k in sl.seen ? `<div class="glyph"><b>${names[k]} <small>${sl.seen[k]} defeated</small></b><p>${notes[k]}</p></div>` : `<div class="glyph off"><b>???</b><p>Not yet encountered.</p></div>`).join('')}`;
@@ -5784,7 +6739,45 @@ PF.os = (() => {
       <button class="btn" data-act="import">Paste save</button>
       <button class="btn" data-act="quit">Quit to title</button>`;
   }
-  const RENDER = { launcher, echo, codex, arena, saves };
+  /* ---------- Terminal: a tiny shell over the save data (post-game) ---------- */
+  let termLog = ['PRISM shell 0.93 (recovery complete)', "type 'help'", ''];
+  function terminal() {
+    return `<div class="termout" id="termOut">${termLog.map(escapeHtml).join('\n')}</div>
+      <div class="termin"><input id="termIn" placeholder="command" autocomplete="off" spellcheck="false"></div>
+      <div class="termbtns">${['help', 'status', 'shards', 'lenses', 'lore', 'ps', 'credits'].map((c) => `<button class="btn" data-act="termRun" data-cmd="${c}">${c}</button>`).join('')}</div>`;
+  }
+  function escapeHtml(s) { return String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
+  function runCmd(line) {
+    const sl = slot(); const [cmd, ...args] = line.trim().split(/\s+/);
+    const out = (t) => termLog.push(...String(t).split('\n'));
+    out('> ' + line);
+    switch ((cmd || '').toLowerCase()) {
+      case '': break;
+      case 'help': out('help, status, shards, lenses, lore [id], ps, credits, whoami, clear'); break;
+      case 'status': out(`shards restored: ${cleared()}/8\npixels: ${sl.pixels}\nglyphs: ${sl.glyphs.length}/${Object.keys(PF.lore).length}\nheart fragments: ${sl.fragments.length}\nplaytime: ${Math.floor(sl.playtime / 60)} min\nreboots: ${sl.deaths}`); break;
+      case 'shards': PF.levels.SHARDS.forEach((s, i) => out(`${i + 1}. ${s.name.padEnd(16)} ${s.style.padEnd(11)} ${sl.shards[s.id] && sl.shards[s.id].cleared ? 'RESTORED  best ' + fmt(sl.shards[s.id].best) : '-'}`)); break;
+      case 'lenses': sl.lenses.forEach((l) => out(`${l.toUpperCase().padEnd(11)} ${(LENS_INFO[l] || ['', ''])[1]}`)); break;
+      case 'lore':
+        if (args[0] && PF.lore[args[0]]) out(sl.glyphs.includes(args[0]) ? `${PF.lore[args[0]].title}\n${PF.lore[args[0]].text}` : 'permission denied: glyph not recovered');
+        else out(Object.keys(PF.lore).map((k) => (sl.glyphs.includes(k) ? k : '?'.repeat(k.length))).join('  '));
+        break;
+      case 'ps': out('PID  NAME\n  1  ROOT      (rewritten)\n  2  KERN      online\n  -  ECHO      running'); break;
+      case 'whoami': out('echo: a process with no style of its own'); break;
+      case 'credits': PF.game.ending(); break;
+      case 'clear': termLog = []; break;
+      case 'sudo': out('nice try'); break;
+      default: out(`${cmd}: command not found`);
+    }
+    if (termLog.length > 300) termLog = termLog.slice(-300);
+    if (open === 'terminal') { winBody.innerHTML = terminal(); bindTerm(); const o = document.getElementById('termOut'); o.scrollTop = o.scrollHeight; }
+  }
+  function bindTerm() {
+    const i = document.getElementById('termIn'); if (!i) return;
+    i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { runCmd(i.value); } });
+    i.addEventListener('keyup', (e) => e.stopPropagation());
+  }
+  PF.events.on('osAct', ({ act, el }) => { if (act === 'termRun') runCmd(el.dataset.cmd); });
+  const RENDER = { launcher, echo, codex, arena, saves, terminal };
 
   function openApp(id) {
     const a = APPS.find((x) => x.id === id);
@@ -5793,6 +6786,7 @@ PF.os = (() => {
     open = id;
     winTitle.innerHTML = `<i style="--ic:${a.color}">${a.glyph}</i>${a.name}`;
     winBody.innerHTML = RENDER[id]();
+    if (id === 'terminal') { bindTerm(); setTimeout(() => { const i = document.getElementById('termIn'); if (i && PF.input.device !== 'pad') i.focus(); }, 50); }
     win.classList.remove('hidden');
     root.classList.add('winopen');
     PF.ui.setFocus(0);
@@ -5857,7 +6851,7 @@ PF.game = (() => {
     normal: { dmg: 1, hp: 1, windup: 1, cd: 1, parry: 0.16 },
     hard: { dmg: 1.45, hp: 1.2, windup: 0.8, cd: 0.75, parry: 0.11 },
   };
-  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette', 'paper', 'toon'];
+  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette', 'paper', 'toon', 'blueprint', 'clay', 'ascii'];
 
   const G = {
     state: 'boot', mode: 'arena', levelId: null, levelState: {},
@@ -5885,7 +6879,7 @@ PF.game = (() => {
     PF.Save.save();
     return fresh;
   }
-  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); }
+  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); world.lensChanged(PF.lens.st.to); }
   function hasAbility(id) { if (G.mode === 'arena') return true; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
   function applyStats() {
     const sl = slot();
@@ -6147,7 +7141,7 @@ PF.game = (() => {
     fade.style.opacity = 1;
     setTimeout(() => { mid && mid(); fade.style.opacity = 0; }, hold * 1000);
   }
-  function hideScreens() { ['title', 'pause', 'sheet', 'results', 'bootseq'].forEach((id) => $(id).classList.add('hidden')); PF.os.hide(); }
+  function hideScreens() { ['title', 'pause', 'sheet', 'results', 'bootseq', 'credits'].forEach((id) => $(id).classList.add('hidden')); PF.os.hide(); }
   function resetRuntime() {
     PF.enemies.clear(); PF.bosses.reset(); fx.clear(); hud.clear(); PF.dialog.clear(); clearOrbs();
     G.wave = 0; G.kills = 0; G.between = 0; G.queue = []; G.deathT = 0; G.hitstopF = 0; G.slowT = 0; G.levelTime = 0; G.levelDeaths = 0; G.fallT = 0;
@@ -6224,6 +7218,33 @@ PF.game = (() => {
       <button class="btn" data-act="toOS">Return to PRISM OS</button>`;
     $('results').classList.remove('hidden');
     PF.ui.setFocus(0);
+  }
+  /* ---------- ending ---------- */
+  function ending() {
+    const sl = slot();
+    if (sl) { sl.finished = true; const rec = (sl.shards.term = sl.shards.term || { cleared: false, best: null, runs: 1 }); rec.cleared = true; if (!rec.best || G.levelTime < rec.best) rec.best = G.levelTime; }
+    autosave();
+    PF.hud.fanfare('PRISM RESTORED', 'ROOT has been rewritten', '#ffffff', 5);
+    PF.dialog.say(['KERN: …it is quiet. All nine styles are running together. That has never happened before.', 'KERN: ROOT wanted one right way to draw the world. You proved it needs all of them.', 'KERN: Thank you, ECHO. Come home.']);
+    setTimeout(() => {
+      fadeFlash(() => {
+        G.state = 'results';
+        input.unlockPointer(); input.showTouch(false); hud.show(false);
+        const lens = (id, n) => `<span style="color:#${PF.world.LENS_COL[id].toString(16).padStart(6, '0')}">${n}</span>`;
+        const c = sl ? `${sl.glyphs.length}/${Object.keys(PF.lore).length} glyphs · ${sl.fragments.length} heart fragments · ${Math.floor(sl.playtime / 60)} min · ${sl.deaths} reboots` : '';
+        $('creditsRoll').innerHTML = `<h1 class="logo">PRISMFALL</h1><p class="ck">PRISM RESTORED</p>
+          <p>${lens('prism', 'Prism')} · ${lens('silhouette', 'Silhouette')} · ${lens('pixel', 'Pixel')} · ${lens('vector', 'Vector')} · ${lens('paper', 'Paper')} · ${lens('toon', 'Toon')} · ${lens('blueprint', 'Blueprint')} · ${lens('clay', 'Clay')} · ${lens('ascii', 'ASCII')}</p>
+          <h3>Renderers</h3><p>POST · the Sprite King · the Raster Hydra · the Origamist · the Reel Baron · Architect Prime · Gorgo the Unbaked · ROOT</p>
+          <h3>Starring</h3><p>ECHO, a process with no style of its own<br>KERN, what was left of the kernel</p>
+          <h3>Made of</h3><p>One HTML file. Every model, texture, sound and note is generated in code.<br>Rendering by Three.js r158 (MIT).</p>
+          <h3>Your run</h3><p>${c}</p>
+          <p class="ck">Thank you for playing.</p>`;
+        $('credits').classList.remove('hidden');
+        PF.audio.setIntensity(0.3);
+        const roll = $('creditsRoll'); roll.style.animation = 'none'; void roll.offsetWidth; roll.style.animation = '';
+        setTimeout(() => { $('creditsBtn').classList.remove('hidden'); PF.ui.setFocus(0); }, 2500);
+      }, 0.6);
+    }, 6000);
   }
   function pause(on) {
     if (!on || G.state !== 'play') return;
@@ -6407,7 +7428,7 @@ PF.game = (() => {
   }
 
   Object.assign(G, {
-    startArena, startShard, pause, resume, toTitle, toOS, boot, fixed, completeLevel, restartCheckpoint, openSlots, chooseSlot, showTitle,
+    startArena, startShard, pause, resume, ending, toTitle, toOS, boot, fixed, completeLevel, restartCheckpoint, openSlots, chooseSlot, showTitle,
     unlockLens, grantAbility, hasAbility, applyStats, autosave, ownedLenses, slotLabel,
     startRun: startArena, // used by the M0-M2 tests
     hitstop(f) { G.hitstopF = Math.max(G.hitstopF, Math.round(f)); },

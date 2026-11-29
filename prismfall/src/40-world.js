@@ -7,11 +7,11 @@ PF.world = (() => {
   const scene = PF.R.scene;
   let group = new THREE.Group();
   scene.add(group);
-  let boxes = [], movers = [], phased = [], anims = [];
+  let boxes = [], movers = [], phased = [], anims = [], molds = [];
   let level = null;
   let time = 0;
   const STEP_H = 0.45;
-  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0 };
+  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0, blueprint: 0x7fd8ff, clay: 0xff8f6a, ascii: 0x9bff9b };
 
   /* ---------- materials (per level theme) ---------- */
   let M = {};
@@ -47,6 +47,7 @@ PF.world = (() => {
       barrier: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5f8f).multiplyScalar(1.6), transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
       wire: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5fa8ff).multiplyScalar(2.2), wireframe: true, toneMapped: false }),
       slit: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffb84d, emissiveIntensity: 0.25, roughness: 0.9, transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
+      clay: new THREE.MeshStandardMaterial({ color: 0xd9784a, roughness: 0.85, emissive: 0x501a08, emissiveIntensity: 0.25 }),
       ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false, wireframe: true }),
     };
   }
@@ -63,7 +64,8 @@ PF.world = (() => {
         uv.setXY(i, (uv.getX(i) * su) / 2, (uv.getY(i) * sv) / 2);
       }
     }
-    const mat = o.wire ? M.wire : o.slit ? M.slit : o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
+    if (o.plan) o.only = ['blueprint'];
+    const mat = o.mold ? M.clay : o.wire ? M.wire : o.slit ? M.slit : o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
       : o.hazard ? M.hazard : o.barrier ? M.barrier : (M[o.mat || 'base'] || M.base);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y + h / 2, z);
@@ -78,7 +80,8 @@ PF.world = (() => {
     const b = { min: { x: x - w / 2, y, z: z - d / 2 }, max: { x: x + w / 2, y: y + h, z: z + d / 2 }, mesh, w, h, d, active: !o.barrier, only: o.only || null, wire: !!o.wire, slit: !!o.slit, hazard: !!o.hazard, barrier: !!o.barrier, tag: o.tag || null };
     if (o.barrier) mesh.visible = false;
     if (!o.noCollide) boxes.push(b);
-    if (o.only) { b.solidMat = mat; phased.push(b); }
+    if (o.only) { b.solidMat = mat; b.plan = !!o.plan; phased.push(b); }
+    if (o.mold) { b.mold = { lo: o.mold.lo ?? 0.3, hi: h, up: o.mold.up !== false, cur: o.mold.up !== false ? h : (o.mold.lo ?? 0.3), base: y }; molds.push(b); setMold(b, b.mold.cur); }
     if (o.move) {
       b.mover = { base: { x, y, z }, to: o.move.to, period: o.move.period || 4, phase: o.move.phase || 0, dx: 0, dy: 0, dz: 0, cur: { x, y, z } };
       movers.push(b);
@@ -145,7 +148,7 @@ PF.world = (() => {
     });
     group = new THREE.Group();
     scene.add(group);
-    boxes = []; movers = []; phased = []; anims = [];
+    boxes = []; movers = []; phased = []; anims = []; molds = [];
     level = null; time = 0;
   }
   function load(def) {
@@ -159,7 +162,7 @@ PF.world = (() => {
   }
   function lensChanged(id) {
     for (const b of phased) {
-      const on = b.only.includes(id);
+      const on = b.only.includes(id) && (!b.plan || (PF.game && PF.game.hasAbility('xray')));
       b.active = on;
       b.mesh.material = on ? b.solidMat : M.ghost;
       b.mesh.castShadow = on;
@@ -171,6 +174,7 @@ PF.world = (() => {
   /* ---------- per-step / per-frame ---------- */
   function fixedUpdate(dt) {
     time += dt;
+    updateMolds(dt);
     const P = PF.player.P;
     for (const b of movers) {
       const m = b.mover;
@@ -184,6 +188,23 @@ PF.world = (() => {
     }
   }
   function update(dt, t) { for (const a of anims) a.fn(a.obj, t, dt); }
+  /* ---------- clay columns (Mold) ---------- */
+  function setMold(b, h) {
+    b.mold.cur = h; b.max.y = b.mold.base + h;
+    b.mesh.scale.y = Math.max(0.02, h / b.mold.hi); b.mesh.position.y = b.mold.base + h / 2;
+  }
+  function toggleMold(b) {
+    b.mold.up = !b.mold.up;
+    PF.audio.play('door'); PF.fx.presets.dust(b.mesh.position.x, b.mold.base + b.mold.cur, b.mesh.position.z, 10, 1);
+    if (b.mold.up) PF.events.emit('moldRise', b);
+  }
+  function updateMolds(dt) {
+    for (const b of molds) {
+      const tgt = b.mold.up ? b.mold.hi : b.mold.lo;
+      if (Math.abs(b.mold.cur - tgt) < 1e-3) continue;
+      setMold(b, b.mold.cur + clamp(tgt - b.mold.cur, -14 * dt, 14 * dt));
+    }
+  }
 
   /* ---------- collision queries (entities are vertical cylinders) ---------- */
   let lastGround = null;
@@ -291,7 +312,7 @@ PF.world = (() => {
 
   const api = {
     load, clear, fixedUpdate, update, box, slab, add, anim, crystal, palm, water, light,
-    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove,
+    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove, toggleMold, get molds() { return molds; },
     get boxes() { return boxes; }, get level() { return level; }, get lastGround() { return lastGround; },
     get mats() { return M; }, trimColors, LENS_COL,
     get killY() { return level ? (level.killY ?? -10) : -10; },

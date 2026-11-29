@@ -198,6 +198,107 @@ const check = (n, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PAS
   r = await page.evaluate(() => { const b = PF.bosses.active; b.hp = 5; b.state = 'idle'; b.takeHit({ dmg: 50, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' }); __run(5); return { done: PF.game.levelState.bossDone }; });
   check('Baron defeat opens the exit', r.done, JSON.stringify(r));
 
+  const ALL9 = ['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'blueprint', 'clay', 'ascii'];
+  const powers9 = () => page.evaluate(() => { PF.Save.slot.abilities = ['snap', 'vdash', 'fold', 'bounce', 'xray', 'mold', 'cmd']; PF.world.lensChanged(PF.lens.st.to); });
+
+  /* ---------------- ARCHITECT PRIME ---------------- */
+  await setup('draft', ALL9, [0, 6, -191]); await powers9();
+  r = await page.evaluate(() => {
+    const s = __run(26); const b = PF.bosses.active;
+    const nodes = PF.enemies.list.filter((m) => m.alive && m.enc === 'nodes');
+    PF.lens.force('prism'); const r1 = b.takeHit({ dmg: 20, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    const r2 = nodes[0].takeHit({ dmg: 20, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    PF.lens.force('blueprint');
+    const r3 = nodes[0].takeHit({ dmg: 99, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    return { type: b && b.type, s, n: nodes.length, r1, r2, r3 };
+  });
+  check('Architect spawns with 3 Plan Nodes and cycles tsquare, compass, draft', r.type === 'architect' && r.n === 3 && ['tsquare', 'compass', 'draft'].every((x) => r.s.includes(x)), JSON.stringify(r));
+  check('shield blocks; nodes only break in BLUEPRINT', r.r1 === 'blocked' && r.r2 === 'blocked' && r.r3 === 'kill', JSON.stringify(r));
+  r = await page.evaluate(() => {
+    const b = PF.bosses.active;
+    PF.enemies.list.filter((m) => m.alive && m.enc === 'nodes').forEach((n) => n.takeHit({ dmg: 99, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' }));
+    __run(0.2);
+    const hp0 = b.hp; const res = b.takeHit({ dmg: 20, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    return { shield: b.shield, res, dmg: hp0 - b.hp };
+  });
+  check('breaking all nodes drops the shield', !r.shield && r.res === 'hit' && r.dmg > 0, JSON.stringify(r));
+  r = await page.evaluate(() => { const b = PF.bosses.active; b.hp = 5; b.state = 'idle'; b.takeHit({ dmg: 50, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' }); __run(5); return { done: PF.game.levelState.bossDone, nodes: PF.enemies.list.filter((m) => m.alive && m.enc === 'nodes').length }; });
+  check('Architect defeat opens the exit', r.done && r.nodes === 0, JSON.stringify(r));
+
+  /* ---------------- GORGO ---------------- */
+  await setup('kiln', ALL9, [0, 0, -164]); await powers9();
+  r = await page.evaluate(() => {
+    const s = __run(30); const b = PF.bosses.active;
+    const hp0 = b.hp; b.state = 'idle'; b.takeHit({ dmg: 40, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    return { type: b && b.type, s, soft: hp0 - b.hp };
+  });
+  check('Gorgo spawns and cycles slam, mud, roll', r.type === 'gorgo' && ['slam', 'mud', 'roll'].every((x) => r.s.includes(x)), r.s.join(','));
+  check('Gorgo shrugs off normal hits', r.soft > 0 && r.soft < 10, 'dmg ' + r.soft);
+  r = await page.evaluate(() => {
+    const b = PF.bosses.active, P = PF.player.P;
+    const col = PF.world.molds.find((m) => !m.mold.up) || PF.world.molds[0];
+    if (col.mold.up) PF.world.toggleMold(col);
+    __run(0.5);
+    const cx = (col.min.x + col.max.x) / 2, cz = (col.min.z + col.max.z) / 2;
+    b.state = 'idle'; b.t = -99; b.pos.set(cx + 0.5, b.groundY, cz + 0.5); b.prev.copy(b.pos);
+    // strike the column in CLAY from beside it
+    PF.lens.force('clay');
+    P.pos.set(cx, b.groundY, cz + 2.0); P.prev.copy(P.pos); P.state = 'ground'; P.grounded = true; P.iframes = 99;
+    P.facing = Math.PI;
+    const hp0 = b.hp;
+    PF.input.press('light'); PF.input.release('light');
+    for (let i = 0; i < 40; i++) { b.t = -99; PF.game.fixed(1 / 60); }
+    return { up: col.mold.up, state: b.state, dmg: hp0 - b.hp };
+  });
+  check('striking a column in CLAY slams it up under Gorgo', r.up && r.state === 'cracked' && r.dmg >= 60, JSON.stringify(r));
+  r = await page.evaluate(() => { const b = PF.bosses.active; const hp0 = b.hp; b.takeHit({ dmg: 40, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' }); return { dmg: hp0 - b.hp }; });
+  check('cracked Gorgo takes full damage', r.dmg >= 60, JSON.stringify(r));
+  r = await page.evaluate(() => { const b = PF.bosses.active; b.hp = 5; b.state = 'cracked'; b.takeHit({ dmg: 50, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' }); __run(5); return { done: PF.game.levelState.bossDone }; });
+  check('Gorgo defeat opens the exit', r.done, JSON.stringify(r));
+
+  /* ---------------- ROOT + ending ---------------- */
+  await setup('term', ALL9, [0, 6.8, -215]); await powers9();
+  r = await page.evaluate(() => {
+    const s = __run(40, () => { PF.player.P.iframes = 1; }); const b = PF.bosses.active;
+    const v = b.vuln; const other = ['prism', 'pixel'].find((x) => x !== v);
+    PF.lens.force(other); const r1 = b.takeHit({ dmg: 10, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    PF.lens.force(v); b.state = 'idle'; const hp0 = b.hp; const r2 = b.takeHit({ dmg: 10, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    return { type: b && b.type, s, r1, r2, dmg: hp0 - b.hp, swaps: b.vi };
+  });
+  check('ROOT spawns and borrows every Renderer move', r.type === 'root' && ['slam', 'volley', 'ring', 'cage', 'gust', 'bombs'].every((x) => r.s.includes(x)), r.s.join(','));
+  check('ROOT is only hurt in its aura lens, which cycles', r.r1 === 'blocked' && r.r2 === 'hit' && r.dmg > 0 && r.swaps >= 1, JSON.stringify(r));
+  r = await page.evaluate(() => {
+    const b = PF.bosses.active, P = PF.player.P;
+    b.hp = Math.round(b.maxHp * 0.72); PF.lens.force(b.vuln); b.state = 'idle';
+    b.takeHit({ dmg: 40, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    const st = b.state;
+    const nodes = PF.props.items.filter((i) => i.kind === 'node' && i.id.startsWith('fw0'));
+    const blocked = b.takeHit({ dmg: 40, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    PF.lens.force('ascii');
+    for (const n of nodes) { P.pos.set(n.x + 1, n.y, n.z); P.prev.copy(P.pos); P.iframes = 99; for (let k = 0; k < 4; k++) { PF.input.press('interact'); PF.input.release('interact'); PF.game.fixed(1 / 60); } }
+    __run(0.2);
+    return { st, nodes: nodes.length, blocked, ran: nodes.filter((n) => n.used).length, after: b.state, fw: b.fwDone };
+  });
+  check('firewall: 4 terminal nodes, invulnerable until all run in ASCII', r.st === 'firewall' && r.nodes === 4 && r.blocked === 'blocked' && r.ran === 4 && r.after === 'stagger' && r.fw === 1, JSON.stringify(r));
+  r = await page.evaluate(async () => {
+    const b = PF.bosses.active; b.hp = 5; b.fwDone = 2; b.state = 'idle'; PF.lens.force(b.vuln);
+    b.takeHit({ dmg: 50, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    __run(6);
+    PF.game.state = 'play';
+    await new Promise((r) => setTimeout(r, 7800));
+    return { finished: PF.Save.slot.finished, credits: !document.getElementById('credits').classList.contains('hidden'), term: PF.Save.slot.shards.term && PF.Save.slot.shards.term.cleared };
+  });
+  check('ROOT defeat rolls the credits and finishes the save', r.finished && r.credits && r.term, JSON.stringify(r));
+  await page.waitForFunction(() => !document.getElementById('creditsBtn').classList.contains('hidden'), null, { timeout: 8000 }).catch(() => {});
+  await page.click('#creditsBtn');
+  await page.waitForFunction(() => PF.game.state === 'os', null, { timeout: 8000 }).catch(() => {});
+  r = await page.evaluate(() => {
+    PF.os.openApp('terminal');
+    const i = document.getElementById('termIn'); i.value = 'status'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    return { os: PF.game.state, out: document.getElementById('termOut').textContent };
+  });
+  check('post-game Terminal app runs commands', r.os === 'os' && /shards restored: \d\/8/.test(r.out), r.out.slice(-120));
+
   check('no page errors', errors.length === 0, errors.slice(0, 4).join(' | '));
   await browser.close();
   const failed = results.filter((x) => !x).length;

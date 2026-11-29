@@ -135,6 +135,26 @@ PF.props = (() => {
     items.push({ kind: 'pickup', sub: kind, id, x, y: y + 1.4, z, g, core, r1, r2, l, color, onCollect, taken: false });
   }
 
+  /* ---------- terminal nodes (Command) ---------- */
+  function node(id, x, y, z, o = {}) {
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 0.7), MAT.base); post.position.y = 0.7; post.castShadow = true; g.add(post);
+    const scr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 0.12), PF.R.mats.glow(0x9bff9b, 2.5)); scr.position.set(0, 1.75, 0); scr.rotation.x = -0.25; g.add(scr);
+    group.add(g);
+    const it = { kind: 'node', id, x, y, z, g, scr, label: o.label || 'run', onRun: o.onRun, once: o.once !== false, used: false, hintT: 0 };
+    items.push(it);
+    return it;
+  }
+  function runNode(it) {
+    it.used = true;
+    it.scr.material.color.setRGB(4, 4, 4);
+    setTimeout(() => it.scr.material.color.set(it.once ? 0x224422 : 0x9bff9b).multiplyScalar(it.once ? 1 : 2.5), 300);
+    sfx('boot'); sfx('uiOk'); fx.ring(it.x, it.y + 1.75, it.z, { color: 0x9bff9b, from: 0.3, to: 2.5, life: 0.35, vertical: true });
+    PF.hud.toast('> ' + it.label, 'command executed', '#9bff9b');
+    if (it.onRun) it.onRun(it);
+    if (!it.once) it.used = false;
+  }
+
   /* ---------- trigger zones ---------- */
   function trigger(o) { triggers.push(Object.assign({ r: 3, h: 6, once: true, fired: false, y: 0 }, o)); }
 
@@ -233,6 +253,14 @@ PF.props = (() => {
         fx.presets.shatter(it.x, it.y, it.z, it.color, 24); fx.flash(0.4); PF.cam.shake(0.3);
         sfx('wave');
         if (it.onCollect) it.onCollect();
+      } else if (it.kind === 'node' && !it.used && alive) {
+        it.hintT -= dt;
+        if (Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 2.6 && Math.abs(P.pos.y - it.y) < 2) {
+          if (PF.player.cmdActive()) {
+            if (it.hintT <= 0) { PF.hud.hint(`<span class="mono">&gt; ${it.label}</span> · {interact} to run`, 0.6); it.hintT = 0.5; }
+            if (PF.input.consume('interact')) runNode(it);
+          } else if (it.hintT <= 0) { PF.hud.hint('Terminal node: run it in ASCII with Command', 0.6); it.hintT = 0.5; }
+        }
       } else if (it.kind === 'exit' && it.open && alive && Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 1.6 && Math.abs(P.pos.y - it.y) < 3) {
         it.taken = true;
         PF.game.completeLevel();
@@ -248,6 +276,7 @@ PF.props = (() => {
       if (e.state === 'idle' && alive && Math.hypot(P.pos.x - e.x, P.pos.z - e.z) < e.r && Math.abs(P.pos.y - e.y) < 4) startEncounter(e);
       updateEncounter(e, dt);
     }
+    PF.input.consume('interact'); // drop stray presses away from nodes
     // pixels
     for (let i = pixels.length - 1; i >= 0; i--) {
       const p = pixels[i];
@@ -289,7 +318,7 @@ PF.props = (() => {
   }
 
   return {
-    clear, fixedUpdate, update, checkpoint: checkpointProp, pixel, pixelLine, pixelRing, dropPixels, glyph, fragment, pickup, trigger, encounter, exit,
+    clear, fixedUpdate, update, node, runNode, checkpoint: checkpointProp, pixel, pixelLine, pixelRing, dropPixels, glyph, fragment, pickup, trigger, encounter, exit,
     resetActiveEncounters, startEncounter,
     get respawnPoint() { return checkpoint; },
     get levelPixels() { return levelPixels; },

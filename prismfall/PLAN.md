@@ -135,7 +135,7 @@ Each milestone ends with a playable build that is committed, plus Playwright scr
 | ✅ **M2: Lens tech** | LensManager, transition shader, 3 lenses (Silhouette, Pixel, Vector), audio re-voicing | Switching a lens mid-fight works with no frame drop over 4 ms |
 | ✅ **M3: Vertical slice** | Boot Sector and Cartridge Coast fully built, including the Sprite King boss, title screen and a first pass of the PRISM OS hub | 45 minutes of polished play from start to finish |
 | ✅ **M4: Shards 3–5** | Gridline, Foldwood, Inkwell, with their powers, enemies and bosses | Each Shard is completable and has a puzzle that uses its power |
-| **M5: Shards 6–8** | Draftworks, Kiln Hollow, Terminal Depths, ROOT finale, ending | The whole campaign can be finished |
+| ✅ **M5: Shards 6–8** | Draftworks, Kiln Hollow, Terminal Depths, ROOT finale, ending | The whole campaign can be finished |
 | **M6: OS & meta** | All hub apps, skill tree, jobs, collectibles, Darkroom, Arcade.exe | 100% completion is achievable and tracked |
 | **M7: Polish** | Adaptive music pass, VFX pass, accessibility, localisation, performance presets, mobile UI | Hits the budgets on low-end hardware; no blocking bugs |
 | **M8: Post-game** | Style Gallery rooms, New Game+, speedrun timer | Ready to release |

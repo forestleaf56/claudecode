@@ -188,11 +188,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const opened = await page.evaluate(() => PF.lens.wheelOpen && PF.game.timeScale < 0.2);
   await page.keyboard.down('KeyS'); await wait(400);
   await page.keyboard.up('KeyS'); await page.keyboard.up('KeyE');
-  await page.waitForFunction(() => PF.lens.current === 'silhouette' && PF.lens.st.t >= 1, null, { timeout: 6000 }).catch(() => {});
+  await page.waitForFunction(() => PF.lens.current === 'paper' && PF.lens.st.t >= 1, null, { timeout: 6000 }).catch(() => {});
   const w = await page.evaluate(() => ({ cur: PF.lens.current, open: PF.lens.wheelOpen }));
   check('lens wheel opens with slowed time', opened);
-  check('lens wheel selects by direction (down = Silhouette on the 6-lens wheel)', w.cur === 'silhouette' && !w.open, JSON.stringify(w));
-  for (const id of ['pixel', 'paper', 'toon', 'prism']) {
+  check('lens wheel selects by direction (down = Paper on the 9-lens wheel)', w.cur === 'paper' && !w.open, JSON.stringify(w));
+  for (const id of ['pixel', 'blueprint', 'clay', 'ascii', 'prism']) {
     await page.evaluate((id) => PF.lens.switchTo(id), id);
     await page.waitForFunction((id) => PF.lens.current === id && PF.lens.st.t >= 1, id, { timeout: 6000 }).catch(() => {});
     await page.screenshot({ path: path.join(OUT, `08-lens-${id}.png`) });

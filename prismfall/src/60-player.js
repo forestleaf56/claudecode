@@ -189,6 +189,18 @@ PF.player = (() => {
       P.combo++; P.comboT = 2.6;
       PF.events.emit('combo', P.combo);
     }
+    // Mold: strikes reshape clay columns in CLAY lens
+    if (moldActive()) for (const b of world.molds) {
+      if (P.hitSet.has(b)) continue;
+      const cx = clamp(P.pos.x, b.min.x, b.max.x), cz = clamp(P.pos.z, b.min.z, b.max.z);
+      const dx = cx - P.pos.x, dz = cz - P.pos.z, d = Math.hypot(dx, dz);
+      if (d > a.range) continue;
+      if (b.max.y < P.pos.y + 0.1 || b.min.y > P.pos.y + 2) { if (!(b.max.y >= P.pos.y - 0.2 && b.max.y < P.pos.y + 0.6)) continue; }
+      if (d > 0.3 && Math.abs(wrapAngle(Math.atan2(dx, dz) - P.facing)) > a.arc / 2) continue;
+      P.hitSet.add(b); world.toggleMold(b);
+      fx.presets.hit(cx, P.pos.y + 1, cz, -dx / (d || 1), -dz / (d || 1), 0.6, 0xff8f6a);
+      cam.shake(0.2); any = true; power = Math.max(power, 3);
+    }
     if (any) {
       PF.game.hitstop(power);
       cam.shake(a.shake);
@@ -509,6 +521,8 @@ PF.player = (() => {
   function vdashActive() { return lensNow() === 'vector' && has('vdash'); }
   function foldActive() { return lensNow() === 'paper' && has('fold'); }
   function bounceActive() { return lensNow() === 'toon' && has('bounce'); }
+  function moldActive() { return lensNow() === 'clay' && has('mold'); }
+  function cmdActive() { return lensNow() === 'ascii' && has('cmd'); }
   // which special walls the player may pass right now
   function passThrough(b) {
     if (b.wire) return (P.state === 'dodge' || P.state === 'airdash') && vdashActive();
@@ -657,7 +671,7 @@ PF.player = (() => {
   }
 
   return {
-    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive, vdashActive, foldActive, bounceActive,
+    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive, vdashActive, foldActive, bounceActive, moldActive, cmdActive,
     setStats({ maxHp = 100, atk = 1 } = {}) { P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
     get alive() { return P.state !== 'dead'; },
     heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); },

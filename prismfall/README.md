@@ -2,7 +2,13 @@
 
 A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M0–M4 are done: five Shards, six lenses and five bosses. The M3 vertical slice is still the opening:
+**Status:** v1.0.0. The full campaign is complete, M0–M5:
+
+- 8 Shards, 9 lenses and 9 boss fights: 7 Renderers, ROOT, and POST in the tutorial.
+- An ending with credits.
+- A post-game Terminal app.
+
+The opening is the M3 vertical slice:
 
 - **New Game** plays a boot sequence and drops you into **Boot Sector**, Shard 1, a tutorial world drawn in the Silhouette lens. Its boss is POST, a self-test golem.
 - Clearing it opens the **PRISM OS** hub, a recovery-mode desktop with these apps:
@@ -21,7 +27,13 @@ A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full
   | **Foldwood** | Paper, a new lens | **Fold**: glide, and pass through paper slits | The Origamist |
   | **Inkwell Studio** | Toon, a new 1930s rubber-hose lens | **Squash & Stretch**: a much higher jump | Reel Baron |
 
-  Each power works only while its lens is active, so you switch lenses between platforms.
+  | **Draftworks** | **Blueprint** (new) | **X-Ray Plan**: stand on unbuilt plan platforms | Architect Prime: shielded by Plan Nodes you break in Blueprint |
+  | **Kiln Hollow** | **Clay** (new) | **Mold**: strike clay columns to raise or lower them | Gorgo the Unbaked: hurt by slamming a column up under him |
+  | **Terminal Depths** | **ASCII** (new) | **Command**: run terminal nodes (C / Back / CMD) | **ROOT**: the finale |
+
+  Each power works only while its lens is active, so you switch lenses between platforms. Terminal Depths ends in a gauntlet that needs every power in turn.
+
+  **ROOT** can only be hurt in its aura lens, which keeps changing. It borrows the other Renderers' attacks, and twice it raises a firewall that you take down by running four terminal nodes. Beating it plays the ending and credits, and unlocks the **Terminal** app in PRISM OS, a small shell for checking your save stats and reading the lore glyphs you've collected.
 - **Proving Ground** on the title screen is the combat sandbox, with all lenses available.
 - Progress is stored in 3 save slots, and Continue resumes from the hub.
 
@@ -40,9 +52,10 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
 | Parry (hold to guard) | Q or F | LB / LT | PARRY |
 | Lock-on | Tab, R or MMB | RB / R3 | LOCK |
 | Lens wheel (hold, aim, release) | E + mouse/WASD | L3 + stick | LENS, then tap |
-| Quick lens | 1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon | – | – |
+| Quick lens | 1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon · 7 Blueprint · 8 Clay · 9 ASCII | – | – |
+| Run terminal command | C | Back | CMD |
 | Pause | Esc or P | Start | II |
-| Debug overlay | ` (then G god, N shardling, B brute, X kill all, M slow-mo, H heal) | Back | – |
+| Debug overlay | ` (then G god, N shardling, B brute, X kill all, M slow-mo, H heal) | – | – |
 
 ## Develop
 
@@ -50,9 +63,9 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
 node build.mjs          # concatenates src/*.js + vendor/three into index.html
 node tests/smoke.cjs     # 26 checks: controller, combat, lenses (arena)
 node tests/story.cjs     # 13 checks: new game, collectibles, checkpoints, death/fall, upgrades, save persistence
-node tests/bosses.cjs    # 29 checks: all five bosses: patterns, phases, reflects, lens shield, tiles, cages, slits, gantry
-node tests/traverse.cjs  # autopilot runs all five levels spawn -> boss gate with real physics
-NOPOWER=1 node tests/traverse.cjs grid,fold,ink   # negative control: each power gate must stop the bot
+node tests/bosses.cjs    # 43 checks: every boss mechanic, the ending, credits and the Terminal app
+node tests/traverse.cjs  # autopilot runs all eight levels spawn -> boss gate with real physics
+NOPOWER=1 node tests/traverse.cjs grid,fold,ink,draft,kiln,term   # negative control: each power gate must stop the bot
 ```
 
 The source lives in `src/` and is numbered by load order:
@@ -71,9 +84,12 @@ The source lives in `src/` and is numbered by load order:
 | `60-player` | Player |
 | `70-enemies` | Enemies (Shardling, Brute, Sentry, Crab) and projectiles |
 | `48-levels2` | Gridline, Foldwood, Inkwell Studio |
+| `49-levels3` | Draftworks, Kiln Hollow, Terminal Depths |
 | `72-enemies2` | Drone, Paper Crane, Toon |
+| `73-enemies3` | Compass, Mud / Mudlet, Glitch |
 | `75-bosses` | POST and Sprite King |
 | `76-bosses2` | Raster Hydra, The Origamist, Reel Baron |
+| `77-bosses3` | Architect Prime (+ Plan Nodes), Gorgo the Unbaked, ROOT |
 | `80-ui` | HUD, KERN dialogue, menus |
 | `85-lens` | Lens manager, wheel and transitions |
 | `88-os` | PRISM OS hub |
@@ -95,6 +111,9 @@ The scene renders into a half-float target with 4× MSAA and a depth texture. A 
 | **Silhouette** | Atmospheric depth bands, a banded dusk sky, rim lines, emissive accents kept bright |
 | **Paper** | Posterized colour, cream cut-out edges from depth, offset drop shadows, paper-fibre grain |
 | **Toon** | Sepia ink tones, outlines that "boil" at 12 fps, film grain, flicker, scratches, vignette |
+| **Blueprint** | Cyanotype paper, white construction lines, screen and world grids |
+| **Clay** | Stop-motion jitter at 12 fps, saturated plasticine, world-space fingerprint lumps |
+| **ASCII** | The scene re-rendered as phosphor glyphs chosen by brightness, keeping a hint of colour |
 
 All lenses live in one compiled shader, so switching only changes uniforms. A transition is a radial wipe from Echo with a prismatic fringe; it takes 0.55 s and briefly slows game time.
 
