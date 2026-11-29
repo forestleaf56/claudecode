@@ -31,7 +31,9 @@ PF.os = (() => {
     prism: ['PRISM', 'Native render. Reveals PRISM-only geometry.'],
     silhouette: ['SILHOUETTE', 'Flat dusk shapes. Reveals shadow bridges.'],
     pixel: ['PIXEL', 'Sixteen colours. With Pixel Snap: double jump, knockback resistance.'],
-    vector: ['VECTOR', 'Neon wireframe. Restore Gridline to recover it.'],
+    vector: ['VECTOR', 'Neon wireframe. With Vector Dash: dash through wire walls.'],
+    paper: ['PAPER', 'Folded cut-outs. With Fold: glide, and pass through slits.'],
+    toon: ['TOON', 'Rubber-hose ink. With Squash & Stretch: a much higher jump.'],
   };
 
   function renderBar() {
@@ -52,7 +54,7 @@ PF.os = (() => {
     return `<div class="shards">${PF.levels.SHARDS.map((s, i) => {
       const rec = sl && sl.shards[s.id];
       const playable = !!s.level && (!s.needs || (sl && sl.shards[s.needs] && sl.shards[s.needs].cleared));
-      const lore = Object.keys(PF.lore).filter((k) => k.startsWith(s.id === 'boot' ? 'boot' : s.id));
+      const lore = Object.keys(PF.lore).filter((k) => k.startsWith(s.id));
       const got = sl ? lore.filter((k) => sl.glyphs.includes(k)).length : 0;
       const status = rec && rec.cleared ? 'RESTORED' : playable ? 'SIGNAL FOUND' : s.level ? 'LOCKED' : 'SIGNAL LOST';
       return `<div class="shard${playable ? '' : ' off'}" style="--sc:${hex(s.color)}">
@@ -71,18 +73,18 @@ PF.os = (() => {
         return `<div class="upg"><div><b>${u.name}</b><span>${u.desc}</span><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div></div>
           <button class="btn" data-act="buy" data-k="${u.k}" ${max || sl.pixels < cost ? 'disabled' : ''}>${max ? 'MAX' : `<span class="px">${cost}</span>`}</button></div>`;
       }).join('')}
-      <h3>Lenses</h3>${['prism', 'silhouette', 'pixel', 'vector'].map((id) => {
+      <h3>Lenses</h3>${['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon'].map((id) => {
         const has = sl.lenses.includes(id);
         return `<div class="lensrow${has ? '' : ' off'}" style="--lc:${hex(PF.world.LENS_COL[id])}"><i></i><b>${has ? LENS_INFO[id][0] : '???'}</b><span>${has ? LENS_INFO[id][1] : 'Not recovered'}</span></div>`;
       }).join('')}
-      <h3>Abilities</h3><div class="lensrow${sl.abilities.includes('snap') ? '' : ' off'}" style="--lc:#5ff0c8"><i></i><b>${sl.abilities.includes('snap') ? 'PIXEL SNAP' : '???'}</b><span>${sl.abilities.includes('snap') ? 'In PIXEL lens: double jump, resist knockback.' : 'Found somewhere on the coast.'}</span></div>`;
+      <h3>Abilities</h3>${[['snap', 'PIXEL SNAP', 'In PIXEL: double jump, resist knockback.', '#5ff0c8'], ['vdash', 'VECTOR DASH', 'In VECTOR: dash through wire walls.', '#5fa8ff'], ['fold', 'FOLD', 'In PAPER: glide; pass through slits.', '#ffb84d'], ['bounce', 'SQUASH & STRETCH', 'In TOON: much higher jump.', '#d9c8a0']].map(([k, n, d, c]) => `<div class="lensrow${sl.abilities.includes(k) ? '' : ' off'}" style="--lc:${c}"><i></i><b>${sl.abilities.includes(k) ? n : '???'}</b><span>${sl.abilities.includes(k) ? d : 'Not yet found.'}</span></div>`).join('')}`;
   }
   function codex() {
     const sl = slot();
-    const names = { shardling: 'Shardling', brute: 'Brute', sentry: 'Sentry', crab: 'Crab', post: 'POST', spriteKing: 'Sprite King' };
-    const notes = { shardling: 'Fast lunger. Glows red before it strikes.', brute: 'Armoured during its wind-up. Jump the slam or parry it.', sentry: 'Stationary turret. Parry its shots back.', crab: 'Blocks frontal hits. Flank it or use a heavy attack.', post: 'Renderer of the Boot Sector. Its core opens after a slam.', spriteKing: 'Renderer of Cartridge Coast. Only hurt in the lens his aura shows.' };
+    const names = { shardling: 'Shardling', brute: 'Brute', sentry: 'Sentry', crab: 'Crab', drone: 'Drone', crane: 'Paper Crane', toon: 'Toon', post: 'POST', spriteKing: 'Sprite King', hydra: 'Raster Hydra', origamist: 'The Origamist', baron: 'Reel Baron' };
+    const notes = { drone: 'Hovers low and keeps its distance. Reflect its shots.', crane: 'Dives from above, then lands dazed. Punish the landing.', toon: 'Hops in and leaps for a slam. Watch for the ring.', hydra: 'Renderer of Gridline. Dash out of its wire cages in VECTOR.', origamist: 'Renderer of Foldwood. Glide back from her gusts in PAPER.', baron: 'Renderer of Inkwell Studio. Bounce up to the gantry in TOON.', shardling: 'Fast lunger. Glows red before it strikes.', brute: 'Armoured during its wind-up. Jump the slam or parry it.', sentry: 'Stationary turret. Parry its shots back.', crab: 'Blocks frontal hits. Flank it or use a heavy attack.', post: 'Renderer of the Boot Sector. Its core opens after a slam.', spriteKing: 'Renderer of Cartridge Coast. Only hurt in the lens his aura shows.' };
     return `<h3>Glyphs · ${sl.glyphs.length}/${Object.keys(PF.lore).length}</h3>
-      ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${L.title}</b><p>${L.text}</p></div>` : `<div class="glyph off"><b>??? </b><p>Undiscovered glyph in ${id.startsWith('boot') ? 'Boot Sector' : 'Cartridge Coast'}.</p></div>`).join('')}
+      ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${L.title}</b><p>${L.text}</p></div>` : `<div class="glyph off"><b>??? </b><p>Undiscovered glyph in ${(PF.levels.SHARDS.find((x) => id.startsWith(x.id)) || { name: '?' }).name}.</p></div>`).join('')}
       <h3>Bestiary</h3>${Object.keys(names).map((k) => k in sl.seen ? `<div class="glyph"><b>${names[k]} <small>${sl.seen[k]} defeated</small></b><p>${notes[k]}</p></div>` : `<div class="glyph off"><b>???</b><p>Not yet encountered.</p></div>`).join('')}`;
   }
   function arena() {

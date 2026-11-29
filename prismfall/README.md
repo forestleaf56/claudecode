@@ -2,7 +2,7 @@
 
 A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M0–M3 are done. This build is the **vertical slice**:
+**Status:** M0–M4 are done: five Shards, six lenses and five bosses. The M3 vertical slice is still the opening:
 
 - **New Game** plays a boot sequence and drops you into **Boot Sector**, Shard 1, a tutorial world drawn in the Silhouette lens. Its boss is POST, a self-test golem.
 - Clearing it opens the **PRISM OS** hub, a recovery-mode desktop with these apps:
@@ -13,6 +13,15 @@ A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full
   - Saves
   - Settings
 - From the hub you can enter **Cartridge Coast**, Shard 2, an 8-bit beach drawn in the Pixel lens. Its boss is the Sprite King. The Coast is also where you find **Pixel Snap**, a double jump in Pixel lens.
+- **M4 adds three more Shards**, each opened by clearing the one before it in the Launcher:
+
+  | Shard | Native lens | Power found there | Renderer (boss) |
+  |---|---|---|---|
+  | **Gridline** | Vector | **Vector Dash**: dash through wire walls | Raster Hydra |
+  | **Foldwood** | Paper, a new lens | **Fold**: glide, and pass through paper slits | The Origamist |
+  | **Inkwell Studio** | Toon, a new 1930s rubber-hose lens | **Squash & Stretch**: a much higher jump | Reel Baron |
+
+  Each power works only while its lens is active, so you switch lenses between platforms.
 - **Proving Ground** on the title screen is the combat sandbox, with all lenses available.
 - Progress is stored in 3 save slots, and Continue resumes from the hub.
 
@@ -31,7 +40,7 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
 | Parry (hold to guard) | Q or F | LB / LT | PARRY |
 | Lock-on | Tab, R or MMB | RB / R3 | LOCK |
 | Lens wheel (hold, aim, release) | E + mouse/WASD | L3 + stick | LENS, then tap |
-| Quick lens | 1 Prism · 2 Vector · 3 Pixel · 4 Silhouette | – | – |
+| Quick lens | 1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon | – | – |
 | Pause | Esc or P | Start | II |
 | Debug overlay | ` (then G god, N shardling, B brute, X kill all, M slow-mo, H heal) | Back | – |
 
@@ -41,8 +50,9 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
 node build.mjs          # concatenates src/*.js + vendor/three into index.html
 node tests/smoke.cjs     # 26 checks: controller, combat, lenses (arena)
 node tests/story.cjs     # 13 checks: new game, collectibles, checkpoints, death/fall, upgrades, save persistence
-node tests/bosses.cjs    # 15 checks: POST and Sprite King patterns, phases, reflects, lens shield, tiles, unlocks
-node tests/traverse.cjs  # autopilot runs both story levels spawn -> boss gate with real physics
+node tests/bosses.cjs    # 29 checks: all five bosses: patterns, phases, reflects, lens shield, tiles, cages, slits, gantry
+node tests/traverse.cjs  # autopilot runs all five levels spawn -> boss gate with real physics
+NOPOWER=1 node tests/traverse.cjs grid,fold,ink   # negative control: each power gate must stop the bot
 ```
 
 The source lives in `src/` and is numbered by load order:
@@ -60,7 +70,10 @@ The source lives in `src/` and is numbered by load order:
 | `50-fx` | Effects |
 | `60-player` | Player |
 | `70-enemies` | Enemies (Shardling, Brute, Sentry, Crab) and projectiles |
+| `48-levels2` | Gridline, Foldwood, Inkwell Studio |
+| `72-enemies2` | Drone, Paper Crane, Toon |
 | `75-bosses` | POST and Sprite King |
+| `76-bosses2` | Raster Hydra, The Origamist, Reel Baron |
 | `80-ui` | HUD, KERN dialogue, menus |
 | `85-lens` | Lens manager, wheel and transitions |
 | `88-os` | PRISM OS hub |
@@ -80,6 +93,8 @@ The scene renders into a half-float target with 4× MSAA and a depth texture. A 
 | **Vector** | Edges from the inverse-depth Laplacian and luminance, a neon world-space floor grid, scanlines |
 | **Pixel** | A screen grid about 320 cells wide, depth outlines, Bayer dithering, an original 16-colour palette |
 | **Silhouette** | Atmospheric depth bands, a banded dusk sky, rim lines, emissive accents kept bright |
+| **Paper** | Posterized colour, cream cut-out edges from depth, offset drop shadows, paper-fibre grain |
+| **Toon** | Sepia ink tones, outlines that "boil" at 12 fps, film grain, flicker, scratches, vignette |
 
 All lenses live in one compiled shader, so switching only changes uniforms. A transition is a radial wipe from Echo with a prismatic fringe; it takes 0.55 s and briefly slows game time.
 

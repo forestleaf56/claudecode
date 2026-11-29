@@ -9,9 +9,12 @@ PF.lens = (() => {
     { id: 'vector', name: 'VECTOR', sub: 'Neon wireframe', color: '#5fa8ff', dir: 'E' },
     { id: 'pixel', name: 'PIXEL', sub: '16-colour grid', color: '#5ff0c8', dir: 'S' },
     { id: 'silhouette', name: 'SILHOUETTE', sub: 'Flat dusk shapes', color: '#f2a07b', dir: 'W' },
+    { id: 'paper', name: 'PAPER', sub: 'Folded cut-outs', color: '#ffb84d' },
+    { id: 'toon', name: 'TOON', sub: '1930s rubber-hose', color: '#d9c8a0' },
   ];
-  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3 };
-  const DIRS = { N: -Math.PI / 2, E: 0, S: Math.PI / 2, W: Math.PI };
+  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5 };
+  const ANG = (l) => -Math.PI / 2 + LENSES.indexOf(l) * (Math.PI * 2 / LENSES.length);
+  const HALF = Math.PI / LENSES.length - 0.04;
   const DUR = 0.55;
 
   const st = {
@@ -29,10 +32,10 @@ PF.lens = (() => {
   };
   // segments first, hub, then every label on top so nothing paints over text
   wheel.innerHTML = `<svg viewBox="-110 -110 220 220">${LENSES.map((l) => {
-    const c = DIRS[l.dir];
-    return `<g class="wseg" data-lens="${l.id}"><path d="${seg(c - 0.74, c + 0.74, 40, 100)}" fill="${l.color}"/></g>`;
+    const c = ANG(l);
+    return `<g class="wseg" data-lens="${l.id}"><path d="${seg(c - HALF, c + HALF, 40, 100)}" fill="${l.color}"/></g>`;
   }).join('')}<circle r="34" class="whub"/>${LENSES.map((l, i) => {
-    const c = DIRS[l.dir], r = l.dir === 'E' || l.dir === 'W' ? 71 : 68;
+    const c = ANG(l), r = 70;
     const lx = Math.cos(c) * r, ly = Math.sin(c) * r;
     return `<g class="wlab" data-for="${l.id}"><text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}"${l.name.length > 7 ? ' class="long"' : ''}>${l.name}</text>
       <text class="ws" x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}">${i + 1}</text></g>`;
@@ -117,7 +120,7 @@ PF.lens = (() => {
     if (Math.hypot(x, y) < 0.35) return null;
     const a = Math.atan2(y, x); // screen space: +y is down
     let best = null, bd = 9;
-    for (const l of LENSES) { const d = Math.abs(wrapAngle(a - DIRS[l.dir])); if (d < bd) { bd = d; best = l.id; } }
+    for (const l of LENSES) { const d = Math.abs(wrapAngle(a - ANG(l))); if (d < bd) { bd = d; best = l.id; } }
     return best;
   }
 
@@ -125,7 +128,7 @@ PF.lens = (() => {
   function update(dt) {
     const playing = PF.game.state === 'play';
     if (playing) {
-      for (let i = 1; i <= 4; i++) if (input.consume('lens' + i)) switchTo(LENSES[i - 1].id);
+      for (let i = 1; i <= LENSES.length; i++) if (input.consume('lens' + i)) switchTo(LENSES[i - 1].id);
       if (input.consume('lens')) openWheel(input.device === 'touch');
       if (st.wheelOpen) {
         // direction from stick/WASD and from mouse/touch-look motion

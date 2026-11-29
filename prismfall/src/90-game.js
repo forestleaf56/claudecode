@@ -12,7 +12,7 @@ PF.game = (() => {
     normal: { dmg: 1, hp: 1, windup: 1, cd: 1, parry: 0.16 },
     hard: { dmg: 1.45, hp: 1.2, windup: 0.8, cd: 0.75, parry: 0.11 },
   };
-  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette'];
+  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette', 'paper', 'toon'];
 
   const G = {
     state: 'boot', mode: 'arena', levelId: null, levelState: {},

@@ -288,7 +288,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
    ========================================================================== */
 'use strict';
 const PF = (window.PF = {});
-PF.VERSION = '0.3.0';
+PF.VERSION = '0.4.0';
 PF.STEP = 1 / 60;
 
 /* ---------- math ---------- */
@@ -436,7 +436,7 @@ PF.input = (() => {
     KeyJ: 'light', KeyK: 'heavy', KeyQ: 'parry', KeyF: 'parry', KeyL: 'parry',
     Tab: 'lock', KeyR: 'lock', Escape: 'pause', KeyP: 'pause', Backquote: 'debug',
     Enter: 'confirm', Backspace: 'back',
-    KeyE: 'lens', Digit1: 'lens1', Digit2: 'lens2', Digit3: 'lens3', Digit4: 'lens4',
+    KeyE: 'lens', Digit1: 'lens1', Digit2: 'lens2', Digit3: 'lens3', Digit4: 'lens4', Digit5: 'lens5', Digit6: 'lens6',
   };
   // standard gamepad mapping
   const PAD = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'debug', 10: 'lens', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
@@ -748,12 +748,16 @@ PF.audio = (() => {
     if (lensId === 'pixel') { tone({ type: 'square', f: 520 * p, f2: 1500 * p, d: 0.07, v: 0.09 }); noise({ type: 'highpass', f: 4000, d: 0.04, v: 0.12 }); }
     else if (lensId === 'vector') { tone({ type: 'sawtooth', f: 260 * p, f2: 2200 * p, d: 0.11, v: 0.08, filter: 3500, q: 4 }); noise({ f: 2000, f2: 6000, d: 0.08, v: 0.1, q: 3 }); }
     else if (lensId === 'silhouette') noise({ type: 'lowpass', f: 500 * p, f2: 1400 * p, d: 0.2, v: 0.22 });
+    else if (lensId === 'toon') { tone({ type: 'sine', f: 300 * p, f2: 900 * p, d: 0.14, v: 0.12 }); noise({ f: 1500, d: 0.08, v: 0.1 }); }
+    else if (lensId === 'paper') noise({ type: 'bandpass', f: 2400 * p, f2: 5200 * p, d: 0.12, v: 0.18, q: 3 });
     else baseSwing(p);
   };
   sfx.hit = (s = 1) => {
     if (lensId === 'pixel') { tone({ type: 'square', f: 440, f2: 70, d: 0.1 + s * 0.04, v: 0.16 + s * 0.06 }); noise({ type: 'highpass', f: 3000, d: 0.05, v: 0.25 * s }); tone({ type: 'square', f: 1760, d: 0.03, v: 0.06 }); }
     else if (lensId === 'vector') { tone({ type: 'sawtooth', f: 1400, f2: 160, d: 0.12, v: 0.14, filter: 5000, q: 6 }); tone({ type: 'sine', f: 110, f2: 40, d: 0.16, v: 0.3 * s }); noise({ type: 'highpass', f: 6000, d: 0.05, v: 0.2 }); }
     else if (lensId === 'silhouette') { tone({ type: 'sine', f: 150, f2: 50, d: 0.22, v: 0.32 + s * 0.1 }); noise({ type: 'lowpass', f: 700, d: 0.14, v: 0.3 * s }); }
+    else if (lensId === 'toon') { tone({ type: 'square', f: 220, f2: 880, d: 0.09, v: 0.1, filter: 2500 }); tone({ type: 'sine', f: 120, f2: 60, d: 0.18, v: 0.3 * s }); noise({ type: 'bandpass', f: 1200, d: 0.06, v: 0.25 }); }
+    else if (lensId === 'paper') { noise({ type: 'bandpass', f: 900, d: 0.09, v: 0.35 * s, q: 2 }); tone({ type: 'triangle', f: 330, f2: 160, d: 0.12, v: 0.15 }); }
     else baseHit(s);
   };
   sfx.lensShift = () => {
@@ -780,6 +784,8 @@ PF.audio = (() => {
     prism: { pad: 'sawtooth', padV: 0.035, padF: 900, stab: 0, lead: 'triangle', leadV: 0.05, leadF: 0, leadDec: 0.85, every: 2, chordArp: false, bass: 'sine', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.35, hat: 1, snare: 1, delay: 0.35, fb: 0.35 },
     silhouette: { pad: 'sine', padV: 0.05, padF: 700, stab: 0, lead: 'sine', leadV: 0.07, leadF: 0, leadDec: 2.0, every: 4, chordArp: false, bass: 'sine', bassV: 0.1, bassF: 0, bassPat: 'hold', kick: 0.18, hat: 0, snare: 0, delay: 0.5, fb: 0.5 },
     pixel: { pad: 'square', padV: 0.016, padF: 3200, stab: 1, lead: 'square', leadV: 0.035, leadF: 0, leadDec: 0.3, every: 1, chordArp: true, bass: 'triangle', bassV: 0.17, bassF: 0, bassPat: 'octave', kick: 0.3, hat: 2, snare: 1, delay: 0.19, fb: 0.2 },
+    paper: { pad: 'sine', padV: 0.04, padF: 1200, stab: 0, lead: 'triangle', leadV: 0.06, leadF: 0, leadDec: 0.35, every: 2, chordArp: false, bass: 'triangle', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.2, hat: 0, snare: 1, delay: 0.33, fb: 0.3 },
+    toon: { pad: 'square', padV: 0.014, padF: 1600, stab: 1, lead: 'triangle', leadV: 0.06, leadF: 0, leadDec: 0.45, every: 1, chordArp: false, bass: 'square', bassV: 0.08, bassF: 0, bassPat: 'oompah', kick: 0.25, hat: 2, snare: 1, delay: 0.12, fb: 0.15 },
     vector: { pad: 'sawtooth', padV: 0.028, padF: 1900, stab: 2, lead: 'sawtooth', leadV: 0.03, leadF: 2800, leadDec: 0.5, every: 2, chordArp: false, bass: 'sawtooth', bassV: 0.07, bassF: 520, bassPat: 'eighth', kick: 0.45, hat: 1, snare: 1, delay: 0.28, fb: 0.42 },
   };
   let patch = PATCH.prism;
@@ -800,6 +806,7 @@ PF.audio = (() => {
     // bass
     if (P.bassPat === 'hold' && step === 0) tone({ type: P.bass, f: mtof(root - 24), a: 0.05, d: SPB * 3.8, v: P.bassV * (0.4 + I * 0.6), t: rel, bus: musicBus, filter: P.bassF || null });
     if (P.bassPat === 'octave' && step % 2 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step % 4 ? 12 : 0)), d: STEP16 * 1.6, v: P.bassV * (0.5 + I * 0.5), t: rel, bus: musicBus });
+    if (P.bassPat === 'oompah' && step % 4 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step % 8 ? 7 : 0)), d: STEP16 * 1.5, v: P.bassV * (0.6 + I * 0.4), t: rel, bus: musicBus, filter: 900 });
     if (P.bassPat === 'eighth' && step % 2 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step === 14 ? 7 : 0)), d: STEP16 * 1.7, v: P.bassV * (0.5 + I * 0.5), t: rel, bus: musicBus, filter: P.bassF + I * 600, q: 5 });
     // lead: the shared melody (density depends on lens + intensity)
     const deg = MEL[bar][step];
@@ -1261,11 +1268,61 @@ PF.post = (() => {
         return col;
       }
 
+      /* ---- 4: PAPER (posterised cut-outs, cream cut edges, drop shadows, fibre grain) ---- */
+      vec3 lensPaper(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.4);
+        float l = luma(c); c = mix(vec3(l), c, 1.35);
+        c = floor(clamp(c,0.,1.)*5.0+0.5)/5.0;
+        c = mix(c, c*vec3(1.05,0.98,0.88), 0.6);
+        vec2 px = 1./uRes;
+        float g = vnoise(uv*uRes*0.35)*0.5 + vnoise(uv*uRes*0.08)*0.5;
+        if (d > 220.) {
+          float t = floor(clamp(uv.y,0.,1.)*6.)/6.;
+          return mix(vec3(0.98,0.86,0.70), vec3(0.62,0.80,0.92), t) * (0.94 + 0.08*g);
+        }
+        float ds = depthAt(uv + vec2(-6., 6.)*px);
+        c *= 1.0 - 0.34*step(0.5, d-ds)*step(ds, 200.);
+        float edge = smoothstep(0.02, 0.08, depthEdge(uv, px*2.2, d));
+        c = mix(c, vec3(0.98,0.95,0.86), edge*0.9);
+        c *= 0.92 + 0.12*g;
+        float acc = smoothstep(1.0, 2.0, luma(sceneLin(uv)));
+        return mix(c, display(sceneLin(uv)), acc*0.6);
+      }
+
+      /* ---- 5: TOON (1930s rubber-hose: boiling ink lines, sepia tones, film grain) ---- */
+      vec3 lensToon(vec2 uv){
+        float ft = floor(uTime*12.)/12.;
+        vec2 u = uv + vec2(vnoise(uv*7.+ft*3.)-0.5, vnoise(uv*7.+ft*3.+17.)-0.5)*0.003;
+        float z = rawDepth(u); float d = linDepth(z);
+        vec3 c = display(sceneLin(u) + bloom(u)*0.3);
+        float l = luma(c);
+        float tone = l < 0.2 ? 0.12 : l < 0.45 ? 0.46 : l < 0.75 ? 0.78 : 0.97;
+        vec3 col = vec3(tone)*vec3(1.0,0.93,0.78);
+        vec2 px = 1./uRes;
+        if (d > 220.) col = vec3(0.93,0.86,0.70)*(0.88 + 0.12*uv.y);
+        else {
+          float e = smoothstep(0.015, 0.05, depthEdge(u, px*1.8, d));
+          float ll = luma(display(sceneLin(u-vec2(px.x*1.5,0.)))), lr = luma(display(sceneLin(u+vec2(px.x*1.5,0.))));
+          float lu = luma(display(sceneLin(u+vec2(0.,px.y*1.5)))), lb = luma(display(sceneLin(u-vec2(0.,px.y*1.5))));
+          float el = smoothstep(0.15, 0.35, abs(ll-lr)+abs(lu-lb));
+          col *= 1.0 - max(e, el)*0.92;
+        }
+        col *= 0.94 + 0.06*sin(ft*41.);
+        col += (hash(uv*uRes*0.5 + ft*91.) - 0.5)*0.09;
+        float sx = hash(vec2(ft, 3.1));
+        col *= 1.0 - 0.6*step(abs(uv.x - sx), 0.0012)*step(0.6, hash(vec2(ft, 7.)));
+        vec2 v = uv - 0.5; col *= 1.0 - dot(v,v)*1.2;
+        return col;
+      }
+
       vec3 lens(float id, vec2 uv){
         if (id < 0.5) return lensPrism(uv);
         if (id < 1.5) return lensSilhouette(uv);
         if (id < 2.5) return lensPixel(uv);
-        return lensVector(uv);
+        if (id < 3.5) return lensVector(uv);
+        if (id < 4.5) return lensPaper(uv);
+        return lensToon(uv);
       }
 
       void main(){
@@ -1349,7 +1406,7 @@ PF.world = (() => {
   let level = null;
   let time = 0;
   const STEP_H = 0.45;
-  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b };
+  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0 };
 
   /* ---------- materials (per level theme) ---------- */
   let M = {};
@@ -1383,6 +1440,8 @@ PF.world = (() => {
       water: new THREE.MeshStandardMaterial({ color: m.water ?? 0x2f8fd1, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 }),
       hazard: new THREE.MeshStandardMaterial({ color: 0x220814, emissive: 0xff2a6a, emissiveIntensity: 1.6, roughness: 0.4 }),
       barrier: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5f8f).multiplyScalar(1.6), transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+      wire: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5fa8ff).multiplyScalar(2.2), wireframe: true, toneMapped: false }),
+      slit: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffb84d, emissiveIntensity: 0.25, roughness: 0.9, transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
       ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false, wireframe: true }),
     };
   }
@@ -1399,7 +1458,7 @@ PF.world = (() => {
         uv.setXY(i, (uv.getX(i) * su) / 2, (uv.getY(i) * sv) / 2);
       }
     }
-    const mat = o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
+    const mat = o.wire ? M.wire : o.slit ? M.slit : o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
       : o.hazard ? M.hazard : o.barrier ? M.barrier : (M[o.mat || 'base'] || M.base);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y + h / 2, z);
@@ -1411,7 +1470,7 @@ PF.world = (() => {
       mesh.add(tr);
     }
     group.add(mesh);
-    const b = { min: { x: x - w / 2, y, z: z - d / 2 }, max: { x: x + w / 2, y: y + h, z: z + d / 2 }, mesh, w, h, d, active: !o.barrier, only: o.only || null, hazard: !!o.hazard, barrier: !!o.barrier, tag: o.tag || null };
+    const b = { min: { x: x - w / 2, y, z: z - d / 2 }, max: { x: x + w / 2, y: y + h, z: z + d / 2 }, mesh, w, h, d, active: !o.barrier, only: o.only || null, wire: !!o.wire, slit: !!o.slit, hazard: !!o.hazard, barrier: !!o.barrier, tag: o.tag || null };
     if (o.barrier) mesh.visible = false;
     if (!o.noCollide) boxes.push(b);
     if (o.only) { b.solidMat = mat; phased.push(b); }
@@ -1534,11 +1593,11 @@ PF.world = (() => {
     return g;
   }
   const nrm = { x: 0, z: 0 };
-  function pushOut(p, r, h, grounded = false) {
+  function pushOut(p, r, h, grounded = false, pass = null) {
     let hitWall = null;
     for (let iter = 0; iter < 2; iter++) {
       for (const b of boxes) {
-        if (!b.active) continue;
+        if (!b.active || (pass && (b.wire || b.slit) && pass(b))) continue;
         if (b.max.y <= p.y + STEP_H * (grounded ? 1 : 0.15) || b.min.y >= p.y + h) continue;
         const cx = clamp(p.x, b.min.x, b.max.x), cz = clamp(p.z, b.min.z, b.max.z);
         const dx = p.x - cx, dz = p.z - cz;
@@ -1622,11 +1681,12 @@ PF.world = (() => {
     const L = Math.hypot(dx, dy, dz) || 1e-6;
     return raycast(a, { x: dx / L, y: dy / L, z: dz / L }, L, true) >= L - 0.05;
   }
+  function remove(b) { const i = boxes.indexOf(b); if (i >= 0) boxes.splice(i, 1); group.remove(b.mesh); b.mesh.geometry.dispose(); }
   function setBarrier(b, on) { b.active = on; b.mesh.visible = on; }
 
   const api = {
     load, clear, fixedUpdate, update, box, slab, add, anim, crystal, palm, water, light,
-    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged,
+    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove,
     get boxes() { return boxes; }, get level() { return level; }, get lastGround() { return lastGround; },
     get mats() { return M; }, trimColors, LENS_COL,
     get killY() { return level ? (level.killY ?? -10) : -10; },
@@ -2248,6 +2308,269 @@ PF.levels = (() => {
     { id: 'term', name: 'Terminal Depths', style: 'ASCII', color: 0x9bff9b },
   ];
   return { arena, hub, boot, coast, SHARDS };
+})();
+
+/* ---- 48-levels2.js ---- */
+/* ==========================================================================
+   LEVELS (M4): Gridline (Vector), Foldwood (Paper), Inkwell Studio (Toon)
+   ========================================================================== */
+Object.assign(PF.lore, {
+  grid1: { title: 'Wireframe Note', text: 'Gridline was the debug view: every surface reduced to the edges that hold it up. It never learned to fill itself in.' },
+  grid2: { title: 'Draw Distance', text: 'Past the last grid line there is nothing at all. Not darkness: nothing. The Shard simply stops being drawn.' },
+  grid3: { title: 'Wire Walls', text: 'A wire wall is all edge and no face. Move fast enough and you pass between its lines before it notices.' },
+  grid4: { title: 'Drone Log', text: 'The drones were meant to measure the world. Now they measure Echo, from a distance, with intent.' },
+  grid5: { title: 'Hydra Source', text: 'One renderer, three viewports. The Hydra still watches all three angles at once and trusts none of them.' },
+  fold1: { title: 'Pulp Forest', text: 'Foldwood was drawn on paper: every tree a cut-out, every hill a crease. Nothing here is thicker than a page.' },
+  fold2: { title: 'Updraft', text: 'Paper falls slowly. A folded process falls slower still, and with some practice it can choose where.' },
+  fold3: { title: 'Slit Walls', text: 'A paper wall has a slit for anything thin enough. Fold yourself flat and the wall forgets you were ever there.' },
+  fold4: { title: 'Crane Census', text: 'One thousand cranes were folded for luck. The luck ran out. The cranes did not.' },
+  fold5: { title: 'The Origamist', text: 'She folds the Shard around herself until there is no way in. Fortunately, there is always a crease.' },
+  ink1: { title: 'Studio Lot', text: 'Inkwell Studio drew in ink and played at twelve frames a second. Everything still bounces between frames.' },
+  ink2: { title: 'Rubber Physics', text: 'In a cartoon, falling is a suggestion. Squash on landing, stretch on take-off, and the floor gives you back.' },
+  ink3: { title: 'Toon Union', text: 'The toons were extras once. Since the crash they have demanded bigger parts, mostly by hitting people.' },
+  ink4: { title: 'Projectionist', text: 'Someone has to run the projector. The Reel Baron insists it was always meant to be him.' },
+  ink5: { title: 'Final Reel', text: 'Every cartoon ends on a circle closing around the star. The Baron is saving that shot for you.' },
+});
+
+(() => {
+  const L0 = PF.levels;
+  const say = (...l) => PF.dialog.say(l);
+  const hint = (t, d) => PF.hud.hint(t, d);
+  const W = () => PF.world;
+
+  // shared boss-stage helper: door, trigger, defeat handler
+  function bossStage(B, L, o) {
+    const door = B.box(o.door[0], o.door[1], o.door[2], o.door[3], 5, 0.6, { barrier: true });
+    const exit = L.exit(o.exit[0], o.exit[1], o.exit[2], { hidden: true });
+    L.trigger({ x: o.trig[0], z: o.trig[1], r: 4, y: o.y, once: false, onEnter: () => {
+      if (PF.bosses.active || PF.game.levelState.bossDone) return;
+      PF.world.setBarrier(door, true); PF.audio.play('door');
+      PF.bosses.start(o.type, o.at[0], o.y, o.at[1], 0);
+      PF.game.levelState.door = door;
+    } });
+    PF.game.levelState.onBoss = (type) => {
+      if (type !== o.type) return;
+      PF.world.setBarrier(door, false);
+      exit.show();
+      PF.game.levelState.bossDone = true;
+      const first = PF.game.unlockLens(o.lens);
+      PF.hud.fanfare('RENDERER DEFEATED', first ? `${o.lens.toUpperCase()} lens acquired` : `${o.name} restored`, o.color, 4);
+      say(...o.lines);
+    };
+  }
+  const rails = (B, x, z, w, d, y, h = 0.8) => { B.box(x - w / 2 - 0.25, y, z, 0.5, h, d, { mat: 'dark' }); B.box(x + w / 2 + 0.25, y, z, 0.5, h, d, { mat: 'dark' }); };
+
+  /* ---------------- GRIDLINE ---------------- */
+  L0.grid = {
+    id: 'grid', name: 'Gridline', lens: 'vector', killY: -10,
+    spawn: { x: 0, y: 0, z: 0, facing: Math.PI },
+    theme: {
+      sky: ['#02030a', '#0a1030', '#2a1a5a'], fog: ['#050818', 40, 180], hemi: [0x8ab4ff, 0x100820, 0.9], sun: [0xbfd8ff, 1.8], aurora: 0.5, stars: 1.5,
+      palette: 'prism', sil: 'dawn', mats: { base: 0x2a3050, alt: 0x1c2240, dark: 0x10142a, floorBase: '#0e1430', floorLine: 'rgba(95,168,255,.5)' },
+    },
+    build(B, L) {
+      B.slab(0, -8, 14, 24, 0);
+      L.checkpoint('g0', 0, 0, 3, Math.PI);
+      L.trigger({ x: 0, z: -1, r: 5, onEnter: () => say('KERN: Gridline, the old debug view. Everything here is edges and light.', 'KERN: The Raster Hydra renders this place. Find its wire, and learn to pass through it.') });
+      L.pixelLine(0, 0, -5, 0, 0, -18, 7);
+      L.glyph('grid1', 5, 0, -16);
+      for (let i = 0; i < 8; i++) B.crystal(-24 + (i % 2) * 48, 6 + (i % 3) * 3, -20 - i * 24, 1.6, 0x5fa8ff);
+      // G1 mover
+      B.slab(0, -27, 8, 6, 0);
+      B.box(0, -0.5, -33, 4, 0.5, 4, { mat: 'alt', trim: 3, move: { to: [0, 0, -8], period: 4.5 } });
+      B.slab(0, -50, 10, 10, 0);
+      // G2 encounter
+      B.slab(0, -66.5, 20, 23, 0); rails(B, 0, -66.5, 20, 23, 0);
+      const e1 = [B.box(0, 0, -55.6, 20, 4, 0.6, { barrier: true }), B.box(0, 0, -77.7, 20, 4, 0.6, { barrier: true })];
+      L.trigger({ x: 0, z: -58, r: 5, onEnter: () => say('KERN: Drones. They keep their distance and shoot. Parry the shots back, or close in fast.') });
+      L.encounter({ id: 'g-e1', x: 0, y: 0, z: -67, r: 7, title: 'DEBUG SWARM', sub: 'Drones keep their distance', barriers: e1,
+        waves: [[['drone', -5, -72], ['drone', 5, -72], ['shardling', 0, -74]], [['drone', 0, -75], ['brute', 0, -71], ['shardling', -6, -63]]] });
+      // G3 vector dash
+      B.slab(0, -85.5, 10, 15, 0);
+      L.pickup('ability', 'vdash', 0, 0, -82, 0x5fa8ff, () => {
+        PF.game.grantAbility('vdash');
+        PF.hud.fanfare('VECTOR DASH', 'In VECTOR: dash through wire walls', '#5fa8ff');
+        say('KERN: Vector Dash! While you see in VECTOR, a dodge or air dash slips right through wire walls.');
+        hint('In VECTOR: {dodge} through wire walls', 6);
+      });
+      B.box(0, 0, -89.5, 10, 4, 0.5, { wire: true });
+      // G4 dash gap with a floating wire wall
+      B.box(0, -2, -97, 6, 7, 0.5, { wire: true });
+      L.trigger({ x: 0, z: -91.5, r: 4, onEnter: () => hint('{jump}, then {dodge} in mid-air: straight through the wall', 4) });
+      B.slab(0, -107, 10, 12, 0);
+      L.checkpoint('g1', 0, 0, -104, Math.PI);
+      B.box(0, -0.5, -116, 3, 0.5, 5, { only: ['vector'] });
+      B.box(0, -0.5, -121.5, 3, 0.5, 6, { only: ['pixel'] });
+      B.box(0, -0.5, -127, 3, 0.5, 5, { only: ['vector'] });
+      B.box(-6, -0.5, -121.5, 3, 0.5, 3, { only: ['vector'] });
+      L.glyph('grid2', -6, 0, -121.5);
+      B.slab(0, -136, 10, 12, 0);
+      B.slab(12.5, -136, 4, 4, 0); B.box(7.5, -2, -136, 0.5, 7, 4, { wire: true });
+      L.glyph('grid3', 12.5, 0, -136);
+      // G5 encounter
+      B.slab(0, -154.5, 22, 25, 0); rails(B, 0, -154.5, 22, 25, 0);
+      B.box(-8, 0, -162, 2.5, 2.5, 2.5, { mat: 'alt', trim: 3 });
+      const e2 = [B.box(0, 0, -142.3, 22, 4, 0.6, { barrier: true }), B.box(0, 0, -166.7, 22, 4, 0.6, { barrier: true })];
+      L.encounter({ id: 'g-e2', x: 0, y: 0, z: -154, r: 8, title: 'RENDER FARM', sub: 'Clear the grid', barriers: e2,
+        waves: [[['drone', -6, -160], ['drone', 6, -160], ['shardling', -3, -158], ['shardling', 3, -158]], [['brute', 0, -160], ['drone', 4, -150], ['sentry', -8, -162, 2.5]]] });
+      L.glyph('grid4', 9, 0, -164);
+      B.slab(17, -150, 3, 3, 0); B.box(13.5, -2, -150, 0.5, 7, 3, { wire: true });
+      L.fragment('gridF1', 17, 0, -150);
+      // G6 boss
+      B.slab(0, -171, 8, 8, 0);
+      L.checkpoint('g2', 0, 0, -170, Math.PI);
+      L.glyph('grid5', 3, 0, -173);
+      B.slab(0, -177, 6, 4, 0);
+      B.slab(0, -194, 30, 30, 0); rails(B, 0, -194, 30, 30, 0, 0.6);
+      bossStage(B, L, { type: 'hydra', lens: 'vector', name: 'Gridline', color: '#5fa8ff', y: 0, door: [0, 0, -179.3, 6], exit: [0, 0, -194], trig: [0, -184], at: [0, -197],
+        lines: ['KERN: The Hydra derezzes. Gridline is restored, and VECTOR is yours anywhere now.', 'KERN: Back to the portal.'] });
+    },
+  };
+
+  /* ---------------- FOLDWOOD ---------------- */
+  function paperTree(B, x, y, z, s = 1) {
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.4 * s, 1.6 * s, 0.4 * s), B.mats.crate); trunk.position.y = 0.8 * s; trunk.castShadow = true; g.add(trunk);
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry((1.6 - i * 0.4) * s, 1.6 * s, 4), B.mats.grass); c.position.y = (1.8 + i * 1.0) * s; c.rotation.y = Math.PI / 4 + i * 0.3; c.castShadow = true; g.add(c); }
+    B.add(g);
+    const ph = Math.random() * 6;
+    B.anim(g, (o, t) => { o.rotation.z = Math.sin(t * 0.9 + ph) * 0.03; });
+  }
+  L0.fold = {
+    id: 'fold', name: 'Foldwood', lens: 'paper', killY: -12,
+    spawn: { x: 0, y: 0, z: 0, facing: Math.PI },
+    theme: {
+      sky: ['#8fc3e8', '#d0e6f2', '#f7e6c8'], fog: ['#efe0c6', 50, 200], hemi: [0xfff4e0, 0x7a6a50, 1.35], sun: [0xfff0d8, 2.6], aurora: 0, stars: 0,
+      palette: 'coast', sil: 'dawn', mats: { base: 0xe8d9b8, alt: 0xc9a87a, dark: 0x6b5a48, grass: 0x7fb069, crate: 0xb07a4a, floorBase: '#a7c77f', floorLine: 'rgba(60,90,40,.22)' },
+    },
+    build(B, L) {
+      B.slab(0, -8, 16, 24, 0, 2, { mat: 'grass' });
+      L.checkpoint('f0', 0, 0, 3, Math.PI);
+      [[-6, -4], [6, -9], [-7, -15], [6.5, -18]].forEach(([x, z]) => paperTree(B, x, 0, z, 1.1));
+      L.trigger({ x: 0, z: -1, r: 5, onEnter: () => say('KERN: Foldwood. A forest cut out of paper, and nothing here is thicker than a page.', 'KERN: Its Renderer is the Origamist. She folds the world around herself.') });
+      L.pixelLine(0, 0, -5, 0, 0, -18, 7);
+      L.glyph('fold1', -5, 0, -19);
+      B.slab(-3, -27, 6, 6, 0.8, 2, { mat: 'grass' }); B.slab(3, -35, 6, 6, 1.6, 2, { mat: 'grass' }); B.slab(0, -44, 8, 8, 1.6, 2, { mat: 'grass' });
+      // F2 cranes
+      B.slab(0, -60, 20, 22, 1.6, 2, { mat: 'grass' });
+      [[-8, -52], [8, -56], [-8, -68]].forEach(([x, z]) => paperTree(B, x, 1.6, z));
+      const e1 = [B.box(0, 1.6, -49.3, 20, 4, 0.6, { barrier: true }), B.box(0, 1.6, -70.7, 20, 4, 0.6, { barrier: true })];
+      L.trigger({ x: 0, z: -51, r: 5, y: 1.6, onEnter: () => say('KERN: Paper cranes! They dive at you, then land dazed. That is your opening.') });
+      L.encounter({ id: 'f-e1', x: 0, y: 1.6, z: -60, r: 7, title: 'FLOCK', sub: 'Punish the landing', barriers: e1,
+        waves: [[['crane', -4, -64, 1.6], ['crane', 4, -64, 1.6]], [['crane', 0, -68, 1.6], ['shardling', -5, -58, 1.6], ['shardling', 5, -58, 1.6], ['crane', 0, -62, 1.6]]] });
+      // F3 fold + glide gap + slit wall
+      B.slab(0, -78, 10, 12, 1.6, 2, { mat: 'grass' });
+      L.pickup('ability', 'fold', 0, 1.6, -76, 0xffb84d, () => {
+        PF.game.grantAbility('fold');
+        PF.hud.fanfare('FOLD', 'In PAPER: hold jump to glide · pass through slits', '#ffb84d');
+        say('KERN: Fold! In PAPER you are thin as a page: hold jump while falling to glide, and walk through paper slits.');
+        hint('In PAPER: hold {jump} while falling to glide', 6);
+      });
+      L.trigger({ x: 0, z: -82, r: 4, y: 1.6, onEnter: () => hint('Long gap: {jump} and keep holding it to glide', 4) });
+      B.slab(0, -106, 10, 12, 0.6, 2, { mat: 'grass' });
+      L.checkpoint('f1', 0, 0.6, -103, Math.PI);
+      B.box(0, 0.6, -110, 10, 4, 0.4, { slit: true });
+      B.slab(12, -95, 4, 4, 0.6, 2, { mat: 'grass' });
+      L.glyph('fold2', 12, 0.6, -95);
+      // F4 descending glides
+      B.slab(0, -124, 6, 6, -1, 2, { mat: 'grass' }); B.slab(0, -138, 6, 6, -2.5, 2, { mat: 'grass' });
+      B.slab(-12, -136, 4, 4, -2.5, 2, { mat: 'grass' });
+      L.fragment('foldF1', -12, -2.5, -136);
+      B.slab(0, -158, 22, 24, -2.5, 2, { mat: 'grass' });
+      [[-9, -150], [9, -152]].forEach(([x, z]) => paperTree(B, x, -2.5, z, 1.2));
+      const e2 = [B.box(0, -2.5, -146.3, 22, 4, 0.6, { barrier: true }), B.box(0, -2.5, -169.7, 22, 4, 0.6, { barrier: true })];
+      L.encounter({ id: 'f-e2', x: 0, y: -2.5, z: -158, r: 8, title: 'PAPER STORM', sub: '', barriers: e2,
+        waves: [[['crane', -5, -163, -2.5], ['crane', 5, -163, -2.5], ['shardling', 0, -165, -2.5]], [['brute', 0, -163, -2.5], ['crane', -6, -155, -2.5], ['crane', 6, -155, -2.5]]] });
+      // glyph in a paper box (slit walls all round)
+      [[8, -164.6, 3, 0.3], [8, -167.4, 3, 0.3], [6.6, -166, 0.3, 3], [9.4, -166, 0.3, 3]].forEach(([x, z, w, d]) => B.box(x, -2.5, z, w, 2.6, d, { slit: true }));
+      L.glyph('fold3', 8, -2.5, -166);
+      L.glyph('fold4', -9, -2.5, -167);
+      // F6 boss
+      B.slab(0, -175, 8, 8, -2.5, 2, { mat: 'grass' });
+      L.checkpoint('f2', 0, -2.5, -174, Math.PI);
+      B.slab(0, -182, 6, 6, -2.5, 2, { mat: 'grass' });
+      L.glyph('fold5', 2.5, -2.5, -181);
+      B.slab(0, -200, 28, 28, -2.5, 2, { mat: 'grass' });
+      [[-12, -188], [12, -212], [-12, -212]].forEach(([x, z]) => paperTree(B, x, -2.5, z, 1.4));
+      bossStage(B, L, { type: 'origamist', lens: 'paper', name: 'Foldwood', color: '#ffb84d', y: -2.5, door: [0, -2.5, -185.3, 6], exit: [0, -2.5, -200], trig: [0, -190], at: [0, -202],
+        lines: ['KERN: Unfolded at last. Foldwood is restored, and PAPER is yours.', 'KERN: Portal\'s open.'] });
+      for (let i = 0; i < 14; i++) paperTree(B, -28 + (i % 2) * 56 + Math.random() * 4, -8, -10 - i * 15, 2.2);
+    },
+  };
+
+  /* ---------------- INKWELL STUDIO ---------------- */
+  function reelProp(B, x, y, z, s = 2) {
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    const t = new THREE.Mesh(new THREE.TorusGeometry(s, s * 0.15, 8, 28), B.mats.dark); g.add(t);
+    for (let i = 0; i < 3; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(s * 2, s * 0.12, s * 0.12), B.mats.alt); sp.rotation.z = (i * Math.PI) / 3; g.add(sp); }
+    B.add(g); B.anim(g, (o, tt, dt) => { o.rotation.z += dt * 0.4; });
+  }
+  L0.ink = {
+    id: 'ink', name: 'Inkwell Studio', lens: 'toon', killY: -10,
+    spawn: { x: 0, y: 0, z: 0, facing: Math.PI },
+    theme: {
+      sky: ['#2a2420', '#5a4a3a', '#c9b48a'], fog: ['#3a3028', 40, 170], hemi: [0xfff0d0, 0x3a3028, 1.2], sun: [0xfff0d8, 2.4], aurora: 0, stars: 0.3,
+      palette: 'prism', sil: 'dusk', mats: { base: 0xd8cbb0, alt: 0x8a7a60, dark: 0x2a2420, crate: 0x6a4a30, floorBase: '#cdbf9e', floorLine: 'rgba(60,40,20,.3)' },
+    },
+    build(B, L) {
+      B.slab(0, -8, 16, 24, 0);
+      L.checkpoint('i0', 0, 0, 3, Math.PI);
+      reelProp(B, -12, 6, -10, 3); reelProp(B, 13, 8, -30, 4);
+      L.trigger({ x: 0, z: -1, r: 5, onEnter: () => say('KERN: Inkwell Studio, a cartoon lot from the thirties. Twelve frames a second, and everything bounces.', 'KERN: The Reel Baron runs the projector here. Let\'s cancel his screening.') });
+      L.pixelLine(0, 0, -5, 0, 0, -18, 7);
+      L.glyph('ink1', 6, 0, -17);
+      B.slab(0, -26, 8, 8, 0);
+      B.box(0, 0, -32, 4, 1.2, 4, { mat: 'crate', trim: 1 }); B.box(0, 0, -36, 4, 2.4, 4, { mat: 'crate', trim: 1 });
+      // I2 toons
+      B.slab(0, -50, 20, 22, 0); rails(B, 0, -50, 20, 22, 0);
+      const e1 = [B.box(0, 0, -39.3, 20, 4, 0.6, { barrier: true }), B.box(0, 0, -60.7, 20, 4, 0.6, { barrier: true })];
+      L.trigger({ x: 0, z: -41, r: 5, onEnter: () => say('KERN: Toons! They hop in, then leap for a slam. Watch for the ring.') });
+      L.encounter({ id: 'i-e1', x: 0, y: 0, z: -50, r: 7, title: 'CASTING CALL', sub: 'Toons slam where they land', barriers: e1,
+        waves: [[['toon', -4, -55], ['toon', 4, -55], ['toon', 0, -58]], [['toon', -5, -56], ['toon', 5, -56], ['shardling', -2, -44], ['shardling', 2, -44]]] });
+      // I3 bounce + tall stage blocks
+      B.slab(0, -69.5, 10, 17, 0);
+      L.pickup('ability', 'bounce', 0, 0, -66, 0xd9c8a0, () => {
+        PF.game.grantAbility('bounce');
+        PF.hud.fanfare('SQUASH & STRETCH', 'In TOON: jump much higher', '#d9c8a0');
+        say('KERN: Squash and stretch! In TOON your jump stretches way up. Combine it with a ledge grab to reach high stages.');
+        hint('In TOON: {jump} reaches ledges twice as high', 6);
+      });
+      B.box(0, 0, -79.5, 10, 4.2, 3, { mat: 'base', trim: 1 });
+      B.slab(0, -90, 10, 18, 4.2, 4.2);
+      L.checkpoint('i1', 0, 4.2, -86, Math.PI);
+      B.box(0, 4.2, -100.5, 10, 4.2, 3, { mat: 'base', trim: 1 });
+      B.slab(0, -108, 10, 12, 8.4, 8.4);
+      B.box(6.5, 8.4, -110, 3, 4.2, 3, { mat: 'crate', trim: 4 });
+      L.glyph('ink2', 6.5, 12.6, -110);
+      reelProp(B, -9, 12, -104, 3);
+      // I4 descend + encounter
+      B.slab(0, -122, 8, 8, 4.2, 4.2); B.slab(0, -134, 8, 8, 0);
+      B.slab(0, -152, 24, 26, 0); rails(B, 0, -152, 24, 26, 0);
+      B.box(10, 0, -158, 3, 4.2, 3, { mat: 'crate', trim: 1 }); B.box(10, 0, -161.5, 3, 8.4, 3, { mat: 'crate', trim: 4 });
+      L.glyph('ink4', 10, 4.2, -158);
+      L.fragment('inkF1', 10, 8.4, -161.5);
+      const e2 = [B.box(0, 0, -139.3, 24, 4, 0.6, { barrier: true }), B.box(0, 0, -164.7, 24, 4, 0.6, { barrier: true })];
+      L.encounter({ id: 'i-e2', x: 0, y: 0, z: -150, r: 8, title: 'SOUND STAGE', sub: '', barriers: e2,
+        waves: [[['toon', -5, -156], ['toon', 5, -156], ['drone', 0, -158]], [['brute', 0, -158], ['toon', -6, -148], ['crane', 6, -150]]] });
+      L.glyph('ink3', -10, 0, -162);
+      // I5 boss stage
+      B.slab(0, -169, 8, 8, 0);
+      L.checkpoint('i2', 0, 0, -168, Math.PI);
+      L.glyph('ink5', 3, 0, -172);
+      B.slab(0, -174, 6, 2, 0);
+      B.slab(0, -190, 30, 30, 0); rails(B, 0, -190, 30, 30, 0, 0.6);
+      [[-4, -186], [4, -186], [-4, -194], [4, -194]].forEach(([x, z]) => B.box(x, 0, z, 2.5, 4.2, 2.5, { mat: 'crate', trim: 1 }));
+      reelProp(B, -16, 9, -205, 5); reelProp(B, 16, 9, -205, 5);
+      bossStage(B, L, { type: 'baron', lens: 'toon', name: 'Inkwell Studio', color: '#d9c8a0', y: 0, door: [0, 0, -175.3, 6], exit: [0, 0, -180], trig: [0, -180], at: [0, -192],
+        lines: ['KERN: That\'s all, folks. Inkwell Studio is restored and TOON is yours.', 'KERN: Five Shards down. Three to go.'] });
+    },
+  };
+
+  // wire the new Shards into the launcher list
+  const S = L0.SHARDS;
+  Object.assign(S.find((s) => s.id === 'grid'), { level: L0.grid, boss: 'Raster Hydra', needs: 'coast' });
+  Object.assign(S.find((s) => s.id === 'fold'), { level: L0.fold, boss: 'The Origamist', needs: 'grid', style: 'Paper' });
+  Object.assign(S.find((s) => s.id === 'ink'), { level: L0.ink, boss: 'Reel Baron', needs: 'fold', style: 'Toon' });
 })();
 
 /* ---- 50-fx.js ---- */
@@ -2879,7 +3202,8 @@ PF.player = (() => {
         // jump (with coyote time + buffer)
         if (P.jumpBuf > 0 && (P.grounded || P.coyote > 0)) {
           P.jumpBuf = 0; P.coyote = 0;
-          P.vel.y = 12; P.grounded = false; setState('air');
+          P.vel.y = bounceActive() ? 15.5 : 12; P.grounded = false; setState('air');
+          if (bounceActive()) { P.squash = -0.45; PF.audio.play('jump'); fx.ring(P.pos.x, P.pos.y + 0.1, P.pos.z, { color: 0xd9c8a0, from: 0.4, to: 2.2, life: 0.3 }); }
           P.squash = -0.22; sfx('jump');
           fx.presets.dust(P.pos.x, P.pos.y, P.pos.z, 5, 0.5);
         } else if (P.jumpBuf > 0 && !P.grounded && P.airJumps > 0 && snapActive()) {
@@ -2892,6 +3216,9 @@ PF.player = (() => {
         }
         if (!P.grounded) {
           gravityScale = P.vel.y < 0 ? 1.65 : input.held('jump') ? 1 : 2.0; // variable jump height
+          // Fold: hold jump while falling in PAPER lens to glide
+          P.gliding = P.vel.y < 0 && input.held('jump') && foldActive();
+          if (P.gliding) { gravityScale = 0.25; P.vel.y = Math.max(P.vel.y, -2.4); if (Math.random() < 0.3) fx.emit('spark', { x: P.pos.x, y: P.pos.y + 1.2, z: P.pos.z, vy: 1, life: 0.3, size: 0.08, color: 0xffb84d }); }
           // ledge grab
           if (P.vel.y < 0 && mv.mag > 0.3 && P.ledgeCooldown <= 0) {
             const L = world.findLedge(P.pos, R, mv.x / mv.mag, mv.z / mv.mag);
@@ -2913,7 +3240,7 @@ PF.player = (() => {
         break;
       }
       case 'dodge': {
-        const D = 0.38, k = P.t / D;
+        const D = vdashActive() ? 0.46 : 0.38, k = P.t / D;
         const sp = lerp(17, 3, easeOut(k));
         P.vel.x = P.dodgeDir.x * sp; P.vel.z = P.dodgeDir.z * sp;
         if (P.t < 0.26) P.iframes = Math.max(P.iframes, 0.02);
@@ -2927,7 +3254,7 @@ PF.player = (() => {
         P.vel.x = P.dodgeDir.x * 19; P.vel.z = P.dodgeDir.z * 19; P.vel.y = 0; gravityScale = 0;
         P.iframes = Math.max(P.iframes, 0.02);
         fx.presets.afterimage(P.pos.x, P.pos.y, P.pos.z);
-        if (P.t >= 0.2) { P.vel.x *= 0.45; P.vel.z *= 0.45; setState('air'); }
+        if (P.t >= (vdashActive() ? 0.3 : 0.2)) { P.vel.x *= 0.45; P.vel.z *= 0.45; setState('air'); }
         break;
       }
       case 'attack':
@@ -3002,7 +3329,7 @@ PF.player = (() => {
       } else if (!P.grounded && P.state === 'ground') setState('air');
       P.landVy = P.vel.y;
       if (P.pos.y > g + 0.01 && P.vel.y === 0 && P.grounded) P.pos.y = g;
-      world.pushOut(P.pos, R, H, P.grounded);
+      world.pushOut(P.pos, R, H, P.grounded, passThrough);
       P.groundBox = P.grounded ? world.lastGround : null;
       // remember a safe spot to return to after falls
       const gb = P.groundBox;
@@ -3016,6 +3343,18 @@ PF.player = (() => {
       }
     }
     if (P.pos.y < world.killY && P.state !== 'dead') PF.events.emit('playerFell');
+  }
+  // powers: each works only while its lens is active
+  const lensNow = () => (PF.lens ? PF.lens.st.to : 'prism');
+  const has = (a) => PF.game && PF.game.hasAbility(a);
+  function vdashActive() { return lensNow() === 'vector' && has('vdash'); }
+  function foldActive() { return lensNow() === 'paper' && has('fold'); }
+  function bounceActive() { return lensNow() === 'toon' && has('bounce'); }
+  // which special walls the player may pass right now
+  function passThrough(b) {
+    if (b.wire) return (P.state === 'dodge' || P.state === 'airdash') && vdashActive();
+    if (b.slit) return foldActive();
+    return false;
   }
   function snapActive() {
     const L = PF.lens ? PF.lens.st.to : 'prism';
@@ -3159,7 +3498,7 @@ PF.player = (() => {
   }
 
   return {
-    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive,
+    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive, vdashActive, foldActive, bounceActive,
     setStats({ maxHp = 100, atk = 1 } = {}) { P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
     get alive() { return P.state !== 'dead'; },
     heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); },
@@ -3649,9 +3988,265 @@ PF.enemies = (() => {
 
   return {
     list, shots, TYPES, spawn, update, animate, clear, stagger, shoot, setState, finalize, resolveHitOnPlayer, killWhere,
+    tokens: () => tokensInUse(),
     register(type, C) { CUSTOM[type] = C; },
     killAll() { list.slice().forEach((e) => e.alive && !e.boss && e.takeHit({ dmg: 9999, nx: 0, nz: 1, knock: 0, poise: 0, heavy: true })); },
   };
+})();
+
+/* ---- 72-enemies2.js ---- */
+/* ==========================================================================
+   ENEMIES (M4): Drone (Gridline), Paper Crane (Foldwood), Toon (Inkwell).
+   Registered as custom types; they share the base hit/poise/drop logic and
+   use 'windup'/'strike' states so the attack-token budget applies.
+   ========================================================================== */
+(() => {
+  const E = PF.enemies, { fx, world, cam } = PF;
+  const sfx = (n, ...a) => PF.audio.play(n, ...a);
+  const P = () => PF.player.P;
+  const diff = () => PF.game.difficulty();
+  const set = (e, s) => E.setState(e, s);
+
+  function common(e, dt) {
+    // shared states; returns true when the state was handled here
+    if (e.state === 'spawn') { if (e.t > 0.9) set(e, 'chase'); return true; }
+    if (e.state === 'hitstun') { e.vel.x = damp(e.vel.x, 0, 6, dt); e.vel.z = damp(e.vel.z, 0, 6, dt); if (e.t > 0.3) set(e, 'chase'); return true; }
+    if (e.state === 'stagger') { e.vel.x = damp(e.vel.x, 0, 6, dt); e.vel.z = damp(e.vel.z, 0, 6, dt); if (e.t >= e.stagDur) { set(e, 'chase'); e.poise = e.T.poise; } return true; }
+    return false;
+  }
+  function fly(e, dt, targetY) {
+    e.pos.y = damp(e.pos.y, targetY, 3, dt);
+    e.pos.x += e.vel.x * dt; e.pos.z += e.vel.z * dt;
+    world.pushOut(e.pos, e.R, e.H, false);
+  }
+  function walk(e, dt) {
+    if (!e.grounded || e.vel.y > 0) e.vel.y -= 30 * dt;
+    e.pos.x += e.vel.x * dt; e.pos.z += e.vel.z * dt; e.pos.y += e.vel.y * dt;
+    const g = world.groundAt(e.pos.x, e.pos.z, e.R, e.pos.y);
+    const was = e.grounded;
+    if (e.pos.y <= g + (e.grounded ? 0.3 : 0) && e.vel.y <= 0) { e.pos.y = g; e.vel.y = 0; e.grounded = true; }
+    else if (e.pos.y > g + 0.3) e.grounded = false;
+    world.pushOut(e.pos, e.R, e.H, e.grounded);
+    if (e.pos.y < world.killY) E.finalize(e, true);
+    return !was && e.grounded;
+  }
+  function flash(e, dt, emis) {
+    const m = e.model;
+    if (e.flash > 0) { m.mat.emissive.setRGB(1, 1, 1); m.mat.emissiveIntensity = 2.5; }
+    else { m.mat.emissive.set(e.state === 'windup' ? 0xff2050 : e.T.color); m.mat.emissiveIntensity = damp(m.mat.emissiveIntensity, e.state === 'windup' ? 0.6 + e.t * 3 : emis, 12, dt); }
+  }
+  const glow = (c, k = 3) => PF.R.mats.glow(c, k);
+  const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.5, flatShading: true }, o));
+  function mesh(geo, mat, parent, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
+
+  /* ---------- DRONE ---------- */
+  E.register('drone', {
+    T: { name: 'Drone', hp: 30, R: 0.6, H: 0.8, poise: 18, color: 0x5fa8ff, knockRes: 0.8, drops: 4 },
+    noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const mat = std(0x1a2440, { emissive: 0x5fa8ff, emissiveIntensity: 0.3, metalness: 0.5 });
+      const body = mesh(new THREE.OctahedronGeometry(0.55, 0), mat, inner); body.scale.set(1, 0.45, 1);
+      const eye = mesh(new THREE.BoxGeometry(0.3, 0.08, 0.08), glow(0x5fa8ff), inner, 0, 0, 0.45);
+      const ring = mesh(new THREE.TorusGeometry(0.75, 0.03, 6, 32), glow(0x5fa8ff, 2), inner); ring.rotation.x = Math.PI / 2;
+      const rotors = [0, 1, 2, 3].map((i) => { const a = i * Math.PI / 2 + Math.PI / 4; const r = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 12), glow(0xbfe0ff, 1.5), inner, Math.cos(a) * 0.7, 0.12, Math.sin(a) * 0.7); return r; });
+      PF.R.scene.add(g);
+      return { g, inner, mat, eyeMat: eye.material, shardMat: ring.material, rotors };
+    },
+    init(e) { e.orbit = Math.random() < 0.5 ? 1 : -1; },
+    update(e, dt, { d, toP, nx, nz }) {
+      const p = P();
+      if (!common(e, dt)) switch (e.state) {
+        case 'chase': {
+          e.facing = dampAngle(e.facing, toP, 5, dt);
+          const want = 6.5;
+          const tx = -nz * e.orbit + nx * (d - want) * 0.5, tz = nx * e.orbit + nz * (d - want) * 0.5;
+          const L = Math.hypot(tx, tz) || 1;
+          e.vel.x = damp(e.vel.x, (tx / L) * 4, 3, dt); e.vel.z = damp(e.vel.z, (tz / L) * 4, 3, dt);
+          if (Math.random() < dt * 0.25) e.orbit *= -1;
+          if (e.cd <= 0 && d < 18 && PF.player.alive && E.tokens() < 3 && world.clearLine({ x: e.pos.x, y: e.pos.y + 0.4, z: e.pos.z }, { x: p.pos.x, y: p.pos.y + 1.1, z: p.pos.z })) { set(e, 'windup'); e.windDur = 0.7 * diff().windup; sfx('telegraph', e.windDur); }
+          break;
+        }
+        case 'windup':
+          e.facing = dampAngle(e.facing, toP, 8, dt);
+          e.vel.x = damp(e.vel.x, 0, 5, dt); e.vel.z = damp(e.vel.z, 0, 5, dt);
+          if (e.t >= e.windDur) {
+            const ox = e.pos.x + Math.sin(e.facing) * 0.6, oy = e.pos.y + 0.4, oz = e.pos.z + Math.cos(e.facing) * 0.6;
+            const dx = p.pos.x - ox, dy = p.pos.y + 1.1 - oy, dz = p.pos.z - oz, L = Math.hypot(dx, dy, dz) || 1;
+            E.shoot(ox, oy, oz, dx / L * 13, dy / L * 13, dz / L * 13, { dmg: 9, owner: e, color: 0x5fa8ff, homing: 0.4 });
+            sfx('dash'); set(e, 'strike');
+          }
+          break;
+        case 'strike': if (e.t > 0.15) set(e, 'recover'); break;
+        case 'recover': if (e.t > 0.9) { set(e, 'chase'); e.cd = 1.6 + Math.random() * diff().cd; } break;
+      }
+      const ty = (e.state === 'stagger' ? p.pos.y + 0.6 : p.pos.y + 1.9);
+      fly(e, dt, Math.max(ty, world.groundAt(e.pos.x, e.pos.z, 0.3, e.pos.y + 1) + 1.2));
+    },
+    animate(e, dt, t) {
+      const m = e.model;
+      m.inner.position.y = Math.sin(t * 3 + e.pos.x) * 0.12;
+      m.inner.rotation.z = damp(m.inner.rotation.z, -e.vel.x * 0.04, 6, dt);
+      m.rotors.forEach((r) => (r.rotation.y += dt * 30));
+      m.inner.scale.setScalar(e.state === 'spawn' ? clamp(e.t / 0.9, 0.01, 1) : 1);
+      flash(e, dt, 0.3);
+    },
+  });
+
+  /* ---------- PAPER CRANE ---------- */
+  E.register('crane', {
+    T: { name: 'Paper Crane', hp: 36, R: 0.6, H: 0.9, poise: 20, color: 0xffb84d, knockRes: 0.8, drops: 4 },
+    noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffb84d, emissiveIntensity: 0.2, side: THREE.DoubleSide, flatShading: true, roughness: 0.9 });
+      const tri = (a, b, c) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); geo.computeVertexNormals(); return geo; };
+      mesh(tri([0, 0, 0.7], [0.25, 0, -0.4], [-0.25, 0, -0.4]), mat, inner);
+      mesh(tri([0, 0, 0.7], [0, 0.35, -0.2], [0, 0, -0.4]), mat, inner);
+      const wings = [-1, 1].map((sd) => { const w = new THREE.Group(); inner.add(w); mesh(tri([0, 0, 0.3], [sd * 1.1, 0.1, -0.1], [0, 0, -0.3]), mat, w); return w; });
+      const neck = mesh(new THREE.BoxGeometry(0.06, 0.06, 0.6), mat, inner, 0, 0.25, 0.75); neck.rotation.x = -0.7;
+      mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), mat, inner, 0, 0.2, -0.6).rotation.x = 0.6;
+      const eye = mesh(new THREE.SphereGeometry(0.05, 6, 4), glow(0xff5f8f), inner, 0, 0.47, 0.98);
+      PF.R.scene.add(g);
+      return { g, inner, mat, eyeMat: eye.material, shardMat: mat, wings };
+    },
+    init(e) { e.orbit = Math.random() < 0.5 ? 1 : -1; e.ang = Math.random() * 6; },
+    update(e, dt, { d, toP }) {
+      const p = P();
+      let ty = p.pos.y + 3.4;
+      if (!common(e, dt)) switch (e.state) {
+        case 'chase': {
+          e.ang += dt * 0.7 * e.orbit;
+          const tx = p.pos.x + Math.sin(e.ang) * 5, tz = p.pos.z + Math.cos(e.ang) * 5;
+          e.vel.x = damp(e.vel.x, (tx - e.pos.x) * 1.5, 3, dt); e.vel.z = damp(e.vel.z, (tz - e.pos.z) * 1.5, 3, dt);
+          e.facing = Math.atan2(e.vel.x, e.vel.z);
+          if (e.cd <= 0 && PF.player.alive && E.tokens() < 2 && d < 9) { set(e, 'windup'); e.windDur = 0.75 * diff().windup; sfx('telegraph', e.windDur); }
+          break;
+        }
+        case 'windup':
+          e.vel.x = damp(e.vel.x, 0, 6, dt); e.vel.z = damp(e.vel.z, 0, 6, dt);
+          e.facing = dampAngle(e.facing, toP, 8, dt);
+          ty = p.pos.y + 4.2;
+          if (e.t >= e.windDur) {
+            set(e, 'strike'); e.hitPlayer = false;
+            const dx = p.pos.x - e.pos.x, dy = p.pos.y + 0.6 - e.pos.y, dz = p.pos.z - e.pos.z, L = Math.hypot(dx, dy, dz) || 1;
+            e.dive = { x: dx / L * 17, y: dy / L * 17, z: dz / L * 17 };
+            sfx('dash');
+          }
+          break;
+        case 'strike': {
+          e.pos.x += e.dive.x * dt; e.pos.y += e.dive.y * dt; e.pos.z += e.dive.z * dt;
+          fx.presets.afterimage(e.pos.x, e.pos.y - 0.5, e.pos.z);
+          const dd = Math.hypot(p.pos.x - e.pos.x, p.pos.y + 1 - e.pos.y, p.pos.z - e.pos.z);
+          if (!e.hitPlayer && dd < 1.3) { e.hitPlayer = true; const n = Math.hypot(e.dive.x, e.dive.z) || 1; E.resolveHitOnPlayer(e, Math.round(13 * diff().dmg), e.dive.x / n, e.dive.z / n, 6, 3); }
+          const g = world.groundAt(e.pos.x, e.pos.z, 0.3, e.pos.y + 0.5);
+          if (e.pos.y <= g + 0.05 || e.t > 0.7) { e.pos.y = Math.max(e.pos.y, g); set(e, 'recover'); fx.presets.dust(e.pos.x, e.pos.y, e.pos.z, 6, 0.6); e.groundY = g > -1e8 ? g : e.pos.y; }
+          return;
+        }
+        case 'recover':
+          // grounded and dazed: the moment to punish it
+          e.vel.x = e.vel.z = 0;
+          e.pos.y = damp(e.pos.y, e.groundY, 10, dt);
+          if (e.t > 1.5) { set(e, 'chase'); e.cd = 1.8 + Math.random() * diff().cd; }
+          return;
+      }
+      if (e.state === 'stagger') ty = Math.max(world.groundAt(e.pos.x, e.pos.z, 0.3, e.pos.y + 0.5), p.pos.y);
+      fly(e, dt, ty);
+    },
+    animate(e, dt, t) {
+      const m = e.model;
+      const flap = e.state === 'strike' ? -0.2 : e.state === 'recover' ? 0.5 : Math.sin(t * 9 + e.pos.x) * 0.6;
+      m.wings[0].rotation.z = flap; m.wings[1].rotation.z = -flap;
+      m.inner.rotation.x = e.state === 'strike' ? 0.6 : e.state === 'windup' ? -0.4 : 0;
+      m.inner.position.y = e.state === 'recover' ? 0.3 : 0;
+      m.inner.scale.setScalar(e.state === 'spawn' ? clamp(e.t / 0.9, 0.01, 1) : 1.2);
+      flash(e, dt, 0.2);
+    },
+  });
+
+  /* ---------- TOON ---------- */
+  E.register('toon', {
+    T: { name: 'Toon', hp: 48, R: 0.65, H: 1.4, poise: 30, color: 0xd9c8a0, knockRes: 0.9, drops: 5 },
+    noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.4, emissive: 0xd9c8a0, emissiveIntensity: 0 });
+      const white = new THREE.MeshStandardMaterial({ color: 0xf6f0e0, roughness: 0.6 });
+      const black = new THREE.MeshBasicMaterial({ color: 0x050505 });
+      const body = mesh(new THREE.SphereGeometry(0.6, 18, 14), mat, inner, 0, 0.75, 0);
+      [-1, 1].forEach((sd) => {
+        const eye = mesh(new THREE.SphereGeometry(0.17, 12, 8), white, inner, sd * 0.2, 0.98, 0.48); eye.scale.set(0.8, 1.25, 0.5);
+        mesh(new THREE.SphereGeometry(0.07, 8, 6), black, inner, sd * 0.2, 0.95, 0.58);
+        mesh(new THREE.SphereGeometry(0.2, 10, 8), white, inner, sd * 0.78, 0.6, 0.15);
+        mesh(new THREE.CapsuleGeometry(0.12, 0.25, 4, 8), mat, inner, sd * 0.25, 0.12, 0.05).rotation.x = Math.PI / 2;
+      });
+      const mouth = mesh(new THREE.TorusGeometry(0.16, 0.035, 6, 16, Math.PI), white, inner, 0, 0.7, 0.55); mouth.rotation.z = Math.PI;
+      const eyeMat = glow(0xd9c8a0, 1);
+      PF.R.scene.add(g);
+      return { g, inner, body, mat, eyeMat, shardMat: white };
+    },
+    init(e) { e.hopT = Math.random() * 0.5; },
+    update(e, dt, { d, toP, nx, nz }) {
+      const p = P();
+      const landed = walk(e, dt);
+      if (!e.alive) return;
+      if (landed) { e.squash = 0.35; if (e.state === 'strike') slam(e); }
+      if (common(e, dt)) return;
+      e.facing = dampAngle(e.facing, toP, 6, dt);
+      switch (e.state) {
+        case 'chase':
+          e.hopT -= dt;
+          if (e.grounded) { e.vel.x = damp(e.vel.x, 0, 10, dt); e.vel.z = damp(e.vel.z, 0, 10, dt); }
+          if (e.grounded && e.hopT <= 0 && PF.player.alive) {
+            const side = Math.sin(e.t * 1.3) * 0.5;
+            const hx = nx - nz * side, hz = nz + nx * side, L = Math.hypot(hx, hz) || 1;
+            const tx = e.pos.x + (hx / L) * 2.4, tz = e.pos.z + (hz / L) * 2.4;
+            if (world.groundAt(tx, tz, 0.3, e.pos.y + 0.5) > e.pos.y - 1.2) { e.vel.x = (hx / L) * 4.5; e.vel.z = (hz / L) * 4.5; e.vel.y = 6; e.grounded = false; }
+            e.hopT = 0.55;
+          }
+          if (e.grounded && d < 5.5 && e.cd <= 0 && E.tokens() < 2 && Math.abs(p.pos.y - e.pos.y) < 2) { set(e, 'windup'); e.windDur = 0.5 * diff().windup; sfx('telegraph', e.windDur); e.tele = e.tele || fx.telegraph(2.2, 0xff3060); }
+          break;
+        case 'windup':
+          e.vel.x = e.vel.z = 0;
+          e.target = { x: p.pos.x, z: p.pos.z };
+          if (e.t >= e.windDur) {
+            set(e, 'strike');
+            const dx = e.target.x - e.pos.x, dz = e.target.z - e.pos.z;
+            if (world.groundAt(e.target.x, e.target.z, 0.3, e.pos.y + 0.5) < e.pos.y - 1.2) { set(e, 'recover'); break; }
+            e.vel.x = dx / 0.8; e.vel.z = dz / 0.8; e.vel.y = 12; e.grounded = false;
+            sfx('jump');
+          }
+          break;
+        case 'strike':
+          if (e.tele) e.tele.show(e.target.x, p.pos.y, e.target.z, clamp(e.t / 0.8, 0, 1));
+          if (e.t > 2) set(e, 'recover');
+          break;
+        case 'recover':
+          if (e.tele) e.tele.hide();
+          e.vel.x = damp(e.vel.x, 0, 8, dt); e.vel.z = damp(e.vel.z, 0, 8, dt);
+          if (e.t > 0.8) { set(e, 'chase'); e.cd = 1.5 + Math.random() * diff().cd; }
+          break;
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model;
+      e.squash = damp(e.squash || 0, 0, 7, dt);
+      const st = e.state === 'windup' ? 0.3 : e.grounded ? 0 : -0.2;
+      const k = e.squash + st;
+      m.inner.scale.set(1 + k * 0.5, 1 - k, 1 + k * 0.5);
+      m.inner.rotation.z = Math.sin(t * 8) * 0.08;
+      if (e.state === 'spawn') m.inner.scale.multiplyScalar(clamp(e.t / 0.9, 0.01, 1));
+      if (e.flash > 0) { m.mat.emissive.setRGB(1, 1, 1); m.mat.emissiveIntensity = 1.5; } else m.mat.emissiveIntensity = damp(m.mat.emissiveIntensity, e.state === 'windup' ? 0.5 : 0, 10, dt);
+    },
+  });
+  function slam(e) {
+    const p = P();
+    if (e.tele) e.tele.hide();
+    fx.presets.slam(e.pos.x, e.pos.z, 2.2); sfx('slam'); cam.shake(0.25);
+    const dd = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+    if (dd < 2.2 + 0.42 && Math.abs(p.pos.y - e.pos.y) < 1) E.resolveHitOnPlayer(e, Math.round(14 * diff().dmg), (p.pos.x - e.pos.x) / (dd || 1), (p.pos.z - e.pos.z) / (dd || 1), 7, 5);
+    set(e, 'recover');
+  }
 })();
 
 /* ---- 75-bosses.js ---- */
@@ -4151,6 +4746,7 @@ PF.bosses = (() => {
   }
 
   return {
+    setActive(e) { active = e; }, dyingUpdate, startDying, hitPlayerIf, pushPlayerOut,
     get active() { return active; },
     start(type, x, y, z, facing = 0) {
       if (active && active.alive) return active;
@@ -4161,10 +4757,417 @@ PF.bosses = (() => {
     },
     reset() {
       if (active) { PF.enemies.killWhere((m) => m === active || m.enc === 'boss'); }
+      PF.enemies.shots.slice().forEach(() => {});
       active = null;
       PF.hud.bossBar(null);
     },
   };
+})();
+
+/* ---- 76-bosses2.js ---- */
+/* ==========================================================================
+   BOSSES (M4)
+   RASTER HYDRA: Gridline. Three wire heads: bites, laser bursts, ring sweeps,
+                 and wire cages you escape with Vector Dash.
+   THE ORIGAMIST: Foldwood. Homing paper cranes, falling sheets, a gust that
+                 throws you off the edge (glide back), slit walls (Fold through).
+   REEL BARON: Inkwell Studio. Hops with shockwaves, lobbed reel bombs, toon
+                 summons, and an intermission up on the gantry (Bounce up).
+   ========================================================================== */
+(() => {
+  const E = PF.enemies, { fx, cam, world } = PF;
+  const B = PF.bosses;
+  const scene = PF.R.scene;
+  const sfx = (n, ...a) => PF.audio.play(n, ...a);
+  const say = (...l) => PF.dialog.say(l);
+  const P = () => PF.player.P;
+  const wd = (e) => PF.game.difficulty().windup * (e.phase >= 2 ? 0.85 : 1);
+  const set = (e, s) => E.setState(e, s);
+  const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.5, flatShading: true }, o));
+  const glow = (c, k = 3) => PF.R.mats.glow(c, k);
+  function mesh(geo, mat, parent, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
+  function pick(e, seqs) { const seq = seqs[Math.min(e.phase, seqs.length) - 1]; return seq[e.cycle++ % seq.length]; }
+  function common(e, dt) {
+    if (e.state === 'dying') { B.dyingUpdate(e, dt); return true; }
+    if (e.state === 'intro') { if (e.t > 2.4) { set(e, 'idle'); e.onIntro && e.onIntro(); } return true; }
+    if (e.state === 'stagger') { if (e.t >= e.stagDur) { set(e, 'idle'); e.poise = e.T.poise; } return true; }
+    if (e.state === 'recover') { if (e.t > (e.recoverDur || 1.3)) set(e, 'idle'); return true; }
+    return false;
+  }
+  function exposedMult(e, h) { h.dmg = Math.round(h.dmg * (e.state === 'recover' || e.state === 'stagger' ? 1.5 : 0.85)); }
+  function phaseCheck(e, h, at, fn) { if (e.phase === 1 && e.hp - h.dmg <= e.maxHp * at) { e.phase = 2; fn(); } }
+  function initBoss(e, sub) { e.state = 'intro'; e.t = 0; e.phase = 1; e.cycle = 0; e.groundY = e.pos.y; B.setActive(e); PF.hud.bossBar(e, sub); }
+  function ring(e, r, color) { fx.ring(e.pos.x, e.groundY + 0.15, e.pos.z, { color, from: 1, to: r, life: 0.6 }); }
+
+  /* =================== RASTER HYDRA =================== */
+  E.register('hydra', {
+    T: { name: 'RASTER HYDRA', hp: 900, R: 3.0, H: 5.2, poise: 240, color: 0x5fa8ff, knockRes: 0, drops: 0 },
+    boss: true, noPhysics: true,
+    build(e) {
+      const g = new THREE.Group();
+      const wire = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5fa8ff).multiplyScalar(2), wireframe: true, toneMapped: false });
+      const core = std(0x0a1430, { emissive: 0x5fa8ff, emissiveIntensity: 1.2, metalness: 0.6 });
+      mesh(new THREE.IcosahedronGeometry(2.6, 1), wire, g, 0, 2.4, 0);
+      const heart = mesh(new THREE.OctahedronGeometry(1.2, 0), core, g, 0, 2.4, 0);
+      const heads = [0, 1, 2].map((i) => {
+        const neck = [0, 1, 2, 3].map(() => mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), core, g));
+        const head = new THREE.Group(); g.add(head);
+        const skull = mesh(new THREE.OctahedronGeometry(0.9, 0), core, head); skull.scale.set(0.8, 0.6, 1.6);
+        mesh(new THREE.OctahedronGeometry(0.95, 0), wire, head).scale.set(0.85, 0.65, 1.7);
+        [-1, 1].forEach((sd) => mesh(new THREE.BoxGeometry(0.12, 0.12, 0.3), glow(0xff5f8f, 4), head, sd * 0.35, 0.2, 0.9));
+        return { neck, head, pos: new THREE.Vector3(), lunge: 0 };
+      });
+      scene.add(g);
+      return { g, heart, heads, mat: core, eyeMat: wire, shardMat: core };
+    },
+    init(e) {
+      initBoss(e, 'Renderer of Gridline');
+      e.tele = fx.telegraph(2.2, 0xff3060); e.cageTele = fx.telegraph(3.2, 0x5fa8ff);
+      e.cage = [];
+      e.onIntro = () => say('KERN: The Raster Hydra. Three heads, one core. Hit the core while a head is stuck after biting.');
+    },
+    dispose(e) { e.tele.dispose(); e.cageTele.dispose(); clearCage(e); },
+    onHit(e, h) {
+      if (e.state === 'dying') return 'none';
+      exposedMult(e, h);
+      phaseCheck(e, h, 0.55, () => { PF.hud.banner('RECOMPILING', 'The Hydra builds cages now', 1.8); say('KERN: Wire cages! In VECTOR, dash straight through the bars.'); });
+      return null;
+    },
+    onDie(e) { B.startDying(e); e.tele.hide(); e.cageTele.hide(); clearCage(e); },
+    update(e, dt, { d, toP }) {
+      const p = P();
+      e.pos.y = e.groundY;
+      if (e.state !== 'dying') B.pushPlayerOut(e);
+      if (common(e, dt)) return;
+      if (e.state !== 'bite') e.facing = dampAngle(e.facing, toP, 1.5, dt);
+      switch (e.state) {
+        case 'idle':
+          if (e.t > 1.0 * wd(e)) {
+            const next = pick(e, [['bite', 'laser', 'bite', 'sweep'], ['cage', 'bite', 'laser', 'sweep', 'cage', 'bite']]);
+            set(e, next); e.shotN = 0;
+            if (next === 'bite') { e.head = e.model.heads.reduce((best, hd, i) => (hd.pos.distanceTo(p.pos) < e.model.heads[best].pos.distanceTo(p.pos) ? i : best), 0); e.target = { x: p.pos.x, z: p.pos.z }; sfx('telegraph', 0.8 * wd(e)); }
+          }
+          break;
+        case 'bite': {
+          const W = 0.85 * wd(e);
+          if (e.t < W - 0.3) { e.target.x = p.pos.x; e.target.z = p.pos.z; }
+          e.tele.show(e.target.x, e.groundY, e.target.z, clamp(e.t / W, 0, 1));
+          if (e.t >= W) {
+            e.tele.hide(); sfx('heavySwing'); fx.presets.slam(e.target.x, e.target.z, 2.2); cam.shake(0.35);
+            const dd = Math.hypot(p.pos.x - e.target.x, p.pos.z - e.target.z);
+            B.hitPlayerIf(dd < 2.6 && p.pos.y < e.groundY + 1.5, e, 22, (p.pos.x - e.pos.x) / (d || 1), (p.pos.z - e.pos.z) / (d || 1), 8, 5);
+            set(e, 'recover'); e.recoverDur = 1.4;
+          }
+          break;
+        }
+        case 'laser': {
+          const n = Math.floor((e.t - 0.6) / 0.22);
+          if (e.t > 0.6 && n >= e.shotN && e.shotN < 9) {
+            const hd = e.model.heads[e.shotN % 3];
+            const o = hd.pos, dx = p.pos.x - o.x, dy = p.pos.y + 1.1 - o.y, dz = p.pos.z - o.z, L = Math.hypot(dx, dy, dz) || 1;
+            E.shoot(o.x, o.y, o.z, dx / L * 14, dy / L * 14, dz / L * 14, { dmg: 9, owner: e, color: 0x5fa8ff, size: 0.3 });
+            sfx('dash'); e.shotN++;
+          }
+          if (e.t > 3) set(e, 'idle');
+          break;
+        }
+        case 'sweep':
+          if (e.t > 0.7 && e.shotN < 2 && e.t > 0.7 + e.shotN * 0.7) {
+            for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + e.shotN * 0.17; E.shoot(e.pos.x + Math.sin(a) * 3, e.groundY + 0.9, e.pos.z + Math.cos(a) * 3, Math.sin(a) * 9, 0, Math.cos(a) * 9, { dmg: 10, owner: e, color: 0xff5f8f, size: 0.32, life: 2.6 }); }
+            sfx('lensShift'); e.shotN++;
+            if (!e.sweepHint) { e.sweepHint = true; PF.hud.hint('Jump or dodge through the ring!', 2); }
+          }
+          if (e.t > 2.4) set(e, 'idle');
+          break;
+        case 'cage': {
+          if (e.t < 0.05 && !e.cage.length) buildCage(e, p.pos.x, p.pos.y, p.pos.z);
+          const k = clamp(e.t / (2.4 * wd(e)), 0, 1);
+          e.cageTele.show(e.cageAt.x, e.cageAt.y, e.cageAt.z, k);
+          if (k >= 1) {
+            const dd = Math.hypot(p.pos.x - e.cageAt.x, p.pos.z - e.cageAt.z);
+            fx.presets.parry(e.cageAt.x, e.cageAt.y + 1, e.cageAt.z); sfx('crit'); cam.shake(0.4);
+            B.hitPlayerIf(dd < 3.0, e, 26, 0, 1, 2, 8);
+            clearCage(e); e.cageTele.hide();
+            set(e, 'recover'); e.recoverDur = 1.0;
+          }
+          break;
+        }
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model;
+      m.g.position.y = e.groundY + (e.state === 'intro' ? -4 * (1 - easeOut(clamp(e.t / 2.2, 0, 1))) : 0);
+      m.g.rotation.y = 0;
+      m.heart.rotation.y = t * 0.8;
+      m.heart.material.emissiveIntensity = e.flash > 0 ? 4 : e.state === 'recover' || e.state === 'stagger' ? 3 + Math.sin(t * 12) : 1.2;
+      m.heads.forEach((hd, i) => {
+        const a = e.facing + (i - 1) * 0.9;
+        let hx = Math.sin(a) * 3.4, hy = 4.4 + Math.sin(t * 1.7 + i * 2) * 0.35, hz = Math.cos(a) * 3.4;
+        if (e.state === 'bite' && e.head === i && e.target) {
+          const k = clamp(e.t / (0.85 * wd(e)), 0, 1);
+          const kk = k < 0.7 ? -0.25 * k : easeOut((k - 0.7) / 0.3);
+          hx = lerp(hx, e.target.x - e.pos.x, kk); hz = lerp(hz, e.target.z - e.pos.z, kk); hy = lerp(hy, 0.9, kk);
+        } else if (e.state === 'recover' && e.head === i && e.target) { hx = e.target.x - e.pos.x; hz = e.target.z - e.pos.z; hy = 0.9 + e.t * 0.5; }
+        hd.head.position.set(hx, hy, hz);
+        hd.head.lookAt(m.g.position.x + hx * 2, m.g.position.y + hy - 0.5, m.g.position.z + hz * 2);
+        hd.neck.forEach((n, j) => { const k = (j + 1) / 5; n.position.set(hx * k, 2.4 + (hy - 2.4) * k + Math.sin(k * Math.PI) * 0.6, hz * k); });
+        hd.pos.set(e.pos.x + hx, e.groundY + hy, e.pos.z + hz);
+      });
+    },
+  });
+  function buildCage(e, x, y, z) {
+    e.cageAt = { x, y, z };
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; e.cage.push(world.box(x + Math.sin(a) * 3.2, y, z + Math.cos(a) * 3.2, 0.5, 3, 0.5, { wire: true, edges: false })); }
+    sfx('door');
+  }
+  function clearCage(e) { (e.cage || []).forEach((b) => world.remove(b)); e.cage = []; }
+
+  /* =================== THE ORIGAMIST =================== */
+  E.register('origamist', {
+    T: { name: 'THE ORIGAMIST', hp: 850, R: 1.5, H: 3.8, poise: 220, color: 0xffb84d, knockRes: 0, drops: 0 },
+    boss: true, noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const paper = std(0xfff6e0, { emissive: 0xffb84d, emissiveIntensity: 0.15, side: THREE.DoubleSide, roughness: 0.9 });
+      const ink = std(0x2a2033);
+      mesh(new THREE.ConeGeometry(1.3, 3, 6, 1), paper, inner, 0, 1.5, 0);
+      const head = mesh(new THREE.OctahedronGeometry(0.55, 0), paper, inner, 0, 3.4, 0);
+      mesh(new THREE.ConeGeometry(0.7, 1.4, 4), ink, inner, 0, 4.3, 0).rotation.y = Math.PI / 4;
+      const eye = mesh(new THREE.BoxGeometry(0.5, 0.08, 0.08), glow(0xff5f8f, 4), inner, 0, 3.45, 0.45);
+      const sheets = [0, 1, 2, 3].map((i) => mesh(new THREE.PlaneGeometry(0.9, 1.2), paper, g));
+      scene.add(g);
+      return { g, inner, head, sheets, mat: paper, eyeMat: eye.material, shardMat: ink };
+    },
+    init(e) {
+      initBoss(e, 'Renderer of Foldwood');
+      e.center = { x: e.pos.x, z: e.pos.z }; e.walls = []; e.wallT = 0;
+      e.teles = [0, 1, 2, 3, 4, 5, 6].map(() => fx.telegraph(1.6, 0xff3060));
+      e.onIntro = () => say('KERN: The Origamist folds the world around her. Her gusts throw you off the edge: in PAPER, hold jump to glide back.');
+    },
+    dispose(e) { e.teles.forEach((t) => t.dispose()); clearWalls(e); },
+    onHit(e, h) {
+      if (e.state === 'dying' || e.state === 'blink') return 'none';
+      exposedMult(e, h);
+      phaseCheck(e, h, 0.55, () => { PF.hud.banner('FOLD', 'She hides behind paper walls', 1.8); say('KERN: Slit walls. Fold yourself flat in PAPER and walk right through.'); });
+      return null;
+    },
+    onDie(e) { B.startDying(e); e.teles.forEach((t) => t.hide()); clearWalls(e); },
+    update(e, dt, { d, toP }) {
+      const p = P();
+      e.pos.y = e.groundY;
+      if (e.wallT > 0) { e.wallT -= dt; if (e.wallT <= 0) clearWalls(e); }
+      if (e.state !== 'dying') B.pushPlayerOut(e);
+      if (common(e, dt)) return;
+      e.facing = dampAngle(e.facing, toP, 4, dt);
+      switch (e.state) {
+        case 'idle':
+          if (e.t > 1.0 * wd(e)) { set(e, pick(e, [['cranes', 'sheet', 'blink', 'gust', 'cranes', 'sheet'], ['walls', 'cranes', 'sheet', 'gust', 'blink', 'cranes']])); e.fired = 0; }
+          break;
+        case 'cranes':
+          if (e.t > 0.6 && !e.fired) {
+            e.fired = 1;
+            const n = e.phase === 2 ? 7 : 5;
+            for (let i = 0; i < n; i++) { const a = e.facing + (i - (n - 1) / 2) * 0.45; E.shoot(e.pos.x + Math.sin(a), e.groundY + 3, e.pos.z + Math.cos(a), Math.sin(a) * 6, 4, Math.cos(a) * 6, { dmg: 9, owner: e, color: 0xffb84d, homing: 1.1, life: 5, size: 0.3 }); }
+            sfx('heavySwing');
+            if (!e.craneHint) { e.craneHint = true; PF.hud.hint('Parry the cranes to send them back!', 2); }
+          }
+          if (e.t > 1.6) set(e, 'idle');
+          break;
+        case 'sheet': {
+          const W = 1.1 * wd(e);
+          if (e.t < 0.05) e.line = { ax: e.pos.x, az: e.pos.z, dx: Math.sin(toP), dz: Math.cos(toP) };
+          const L = e.line;
+          e.teles.forEach((tl, i) => tl.show(L.ax + L.dx * (2 + i * 2.2), e.groundY, L.az + L.dz * (2 + i * 2.2), clamp(e.t / W, 0, 1)));
+          if (e.t >= W) {
+            e.teles.forEach((tl, i) => { tl.hide(); fx.presets.dust(L.ax + L.dx * (2 + i * 2.2), e.groundY, L.az + L.dz * (2 + i * 2.2), 5, 1); });
+            sfx('slam'); cam.shake(0.4);
+            const rx = p.pos.x - L.ax, rz = p.pos.z - L.az, along = rx * L.dx + rz * L.dz, perp = Math.abs(rx * L.dz - rz * L.dx);
+            B.hitPlayerIf(along > 1 && along < 16.5 && perp < 1.7 && p.pos.y < e.groundY + 1.2, e, 22, L.dz, -L.dx, 6, 6);
+            set(e, 'recover'); e.recoverDur = 1.3;
+          }
+          break;
+        }
+        case 'gust': {
+          if (e.t < 1.0 * wd(e)) { if (Math.random() < 0.6) { const a = Math.random() * 6.28, r = 8; fx.emit('spark', { x: e.pos.x + Math.cos(a) * r, y: e.groundY + 1 + Math.random() * 2, z: e.pos.z + Math.sin(a) * r, vx: -Math.cos(a) * 9, vz: -Math.sin(a) * 9, life: 0.8, size: 0.07, color: 0xfff6e0, stretch: 4, drag: 0 }); } }
+          else if (!e.gusted) {
+            e.gusted = true; sfx('dash'); sfx('slam'); cam.shake(0.3);
+            if (p.iframes <= 0 && PF.player.alive && d < 16) {
+              const nx = (p.pos.x - e.pos.x) / (d || 1), nz = (p.pos.z - e.pos.z) / (d || 1);
+              p.vel.x = nx * 17; p.vel.z = nz * 17; p.vel.y = 8; p.grounded = false; p.state = 'air'; p.t = 0;
+              if (!e.gustHint) { e.gustHint = true; PF.hud.hint('Hold {jump} in PAPER to glide back', 3); }
+            }
+            ring(e, 14, 0xfff6e0);
+          }
+          if (e.t > 1.8) { e.gusted = false; set(e, 'idle'); }
+          break;
+        }
+        case 'walls':
+          if (e.t < 0.05) { buildWalls(e); }
+          if (e.t > 0.8) set(e, 'cranes');
+          break;
+        case 'blink':
+          if (e.t > 0.45 && !e.moved) {
+            e.moved = true;
+            const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 6;
+            e.pos.x = e.center.x + Math.sin(a) * r; e.pos.z = e.center.z + Math.cos(a) * r; e.prev.copy(e.pos);
+            fx.presets.spawnPillar(e.pos.x, e.pos.z, 0xffb84d);
+          }
+          if (e.t > 0.9) { e.moved = false; clearWalls(e); set(e, 'idle'); }
+          break;
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model, s = e.state;
+      let sc = 1;
+      if (s === 'intro') sc = easeOut(clamp(e.t / 2.2, 0.01, 1));
+      if (s === 'blink') sc = e.t < 0.45 ? 1 - e.t / 0.45 : (e.t - 0.45) / 0.45;
+      m.inner.scale.set(Math.max(0.02, sc), 1, Math.max(0.02, sc));
+      m.g.position.y = e.groundY + 0.3 + Math.sin(t * 1.5) * 0.15;
+      m.inner.rotation.z = s === 'gust' ? Math.sin(t * 20) * 0.05 : 0;
+      m.sheets.forEach((sh, i) => { const a = t * 1.2 + (i * Math.PI) / 2; sh.position.set(Math.sin(a) * 2, 2.2 + Math.sin(t * 2 + i) * 0.4, Math.cos(a) * 2); sh.rotation.set(Math.sin(t + i) * 0.4, -a, 0); sh.visible = sc > 0.3; });
+      m.mat.emissiveIntensity = e.flash > 0 ? 1.5 : s === 'recover' || s === 'stagger' ? 0.6 + Math.sin(t * 10) * 0.2 : 0.15;
+    },
+  });
+  function buildWalls(e) {
+    clearWalls(e);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, r = 3.6;
+      const b = world.box(e.pos.x + Math.sin(a) * r, e.groundY, e.pos.z + Math.cos(a) * r, 2.9, 3.2, 0.3, { slit: true });
+      b.mesh.rotation.y = a; // visual only: collision box stays axis-aligned and is widened below
+      const diag = i % 2 === 1;
+      const w = diag ? 2.0 : Math.abs(Math.sin(a)) > 0.7 ? 0.3 : 2.9, dd = diag ? 2.0 : Math.abs(Math.sin(a)) > 0.7 ? 2.9 : 0.3;
+      b.min.x = b.mesh.position.x - w / 2; b.max.x = b.mesh.position.x + w / 2; b.min.z = b.mesh.position.z - dd / 2; b.max.z = b.mesh.position.z + dd / 2;
+      e.walls.push(b);
+    }
+    e.wallT = 9; sfx('door');
+  }
+  function clearWalls(e) { (e.walls || []).forEach((b) => world.remove(b)); e.walls = []; e.wallT = 0; }
+
+  /* =================== REEL BARON =================== */
+  E.register('baron', {
+    T: { name: 'REEL BARON', hp: 1000, R: 2.0, H: 4.4, poise: 260, color: 0xd9c8a0, knockRes: 0, drops: 0 },
+    boss: true, noPhysics: true,
+    build(e) {
+      const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+      const black = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.4, emissive: 0xd9c8a0, emissiveIntensity: 0 });
+      const grey = std(0x3a3a3a, { roughness: 0.5 });
+      const white = std(0xf6f0e0, { flatShading: false });
+      mesh(new THREE.SphereGeometry(1.35, 20, 14), black, inner, 0, 1.7, 0);
+      const head = new THREE.Group(); head.position.y = 3.3; inner.add(head);
+      mesh(new THREE.BoxGeometry(1.7, 1.15, 1.4), grey, head);
+      const lens = mesh(new THREE.CylinderGeometry(0.35, 0.42, 0.5, 16), glow(0xfff2c0, 3), head, 0, 0, 0.85); lens.rotation.x = Math.PI / 2;
+      const reels = [-0.5, 0.5].map((x) => { const r = new THREE.Group(); r.position.set(x, 0.95, 0); head.add(r); mesh(new THREE.TorusGeometry(0.42, 0.08, 6, 20), black, r); mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 6), grey, r).rotation.x = Math.PI / 2; return r; });
+      const hands = [-1, 1].map((sd) => mesh(new THREE.SphereGeometry(0.42, 12, 10), white, inner, sd * 1.6, 1.9, 0.3));
+      [-1, 1].forEach((sd) => { const f = mesh(new THREE.SphereGeometry(0.45, 12, 8), black, inner, sd * 0.6, 0.25, 0.25); f.scale.set(1, 0.6, 1.6); });
+      mesh(new THREE.OctahedronGeometry(0.3, 0), std(0xe84a4a), inner, 0, 2.75, 1.15).scale.set(1.6, 0.8, 0.5);
+      scene.add(g);
+      return { g, inner, head, reels, hands, lens, mat: black, eyeMat: lens.material, shardMat: grey };
+    },
+    init(e) {
+      initBoss(e, 'Renderer of Inkwell Studio');
+      e.tele = fx.telegraph(4.2, 0xff3060); e.bombs = [];
+      e.onIntro = () => say('KERN: The Reel Baron! Jump his shockwaves. If he takes to the gantry, bounce up after him in TOON.');
+    },
+    dispose(e) { e.tele.dispose(); e.bombs.forEach((b) => b.tl.dispose()); e.bombs = []; },
+    onHit(e, h) {
+      if (e.state === 'dying') return 'none';
+      exposedMult(e, h);
+      phaseCheck(e, h, 0.6, () => { e.intermission = true; });
+      if (e.state === 'gantry') e.gantryDmg = (e.gantryDmg || 0) + h.dmg;
+      return null;
+    },
+    onDie(e) { B.startDying(e); e.tele.hide(); },
+    update(e, dt, { d, toP }) {
+      const p = P();
+      updateBombs(e, dt);
+      if (e.state === 'dying') { e.pos.y = damp(e.pos.y, e.groundY, 4, dt); B.dyingUpdate(e, dt); return; }
+      if (e.state !== 'hop' && e.state !== 'gantry') { e.pos.y = e.groundY; B.pushPlayerOut(e); }
+      if (common(e, dt)) return;
+      e.facing = dampAngle(e.facing, toP, 4, dt);
+      switch (e.state) {
+        case 'idle':
+          if (e.intermission) { e.intermission = false; set(e, 'gantry'); PF.hud.banner('INTERMISSION', 'The Baron takes the gantry', 2); sfx('fanfare'); e.home = { x: e.pos.x, z: e.pos.z }; break; }
+          if (e.t > 1.0 * wd(e)) { set(e, pick(e, [['hop', 'bombs', 'hop', 'toons'], ['hop', 'bombs', 'bombs', 'hop', 'toons']])); e.fired = 0; }
+          break;
+        case 'hop': {
+          const crouch = 0.45 * wd(e), air = 1.2 * wd(e);
+          if (e.t < crouch) e.target = { x: p.pos.x, z: p.pos.z };
+          else if (e.t < crouch + air) {
+            const k = (e.t - crouch) / air;
+            if (k < 0.7) { e.target.x = damp(e.target.x, p.pos.x, 3, dt); e.target.z = damp(e.target.z, p.pos.z, 3, dt); }
+            e.pos.x = damp(e.pos.x, e.target.x, 3, dt); e.pos.z = damp(e.pos.z, e.target.z, 3, dt);
+            e.pos.y = e.groundY + Math.sin(k * Math.PI) * 8;
+            e.tele.show(e.target.x, e.groundY, e.target.z, k);
+          } else if (!e.wave) {
+            e.pos.y = e.groundY; e.tele.hide();
+            fx.presets.slam(e.pos.x, e.pos.z, 4.2); sfx('slam'); cam.shake(0.6);
+            const dd = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+            B.hitPlayerIf(dd < 4.4 && p.pos.y < e.groundY + 1.2, e, 22, (p.pos.x - e.pos.x) / (dd || 1), (p.pos.z - e.pos.z) / (dd || 1), 10, 7);
+            e.wave = { r: 2, hit: false };
+            fx.ring(e.pos.x, e.groundY + 0.15, e.pos.z, { color: 0xd9c8a0, from: 2, to: 15, life: 1.0 });
+          } else {
+            const w = e.wave; w.r += dt * 13;
+            const dd = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+            if (!w.hit && Math.abs(dd - w.r) < 0.7 && p.pos.y < e.groundY + 0.7) { w.hit = true; B.hitPlayerIf(true, e, 12, (p.pos.x - e.pos.x) / (dd || 1), (p.pos.z - e.pos.z) / (dd || 1), 6, 6); }
+            if (w.r > 15) { e.wave = null; set(e, 'recover'); e.recoverDur = 1.4; }
+          }
+          break;
+        }
+        case 'bombs':
+          if (e.t > 0.5 && e.fired < 4 && e.t > 0.5 + e.fired * 0.3) { lob(e, p.pos.x + (Math.random() - 0.5) * 6 * (e.fired ? 1 : 0), p.pos.y, p.pos.z + (Math.random() - 0.5) * 6 * (e.fired ? 1 : 0)); e.fired++; }
+          if (e.t > 2.6) set(e, 'idle');
+          break;
+        case 'toons':
+          if (e.t > 0.7 && !e.fired) { e.fired = 1; [-1, 1].forEach((sd) => E.spawn('toon', e.pos.x + Math.sin(e.facing + sd * 1.2) * 5, e.pos.z + Math.cos(e.facing + sd * 1.2) * 5, e.groundY, { enc: 'boss' })); }
+          if (e.t > 1.4) set(e, 'idle');
+          break;
+        case 'gantry': {
+          // float above the stage; reachable from the 4.2m pillars (Bounce + ledge grab)
+          e.pos.x = damp(e.pos.x, e.home.x, 2, dt); e.pos.z = damp(e.pos.z, e.home.z, 2, dt);
+          e.pos.y = damp(e.pos.y, e.groundY + 4.4, 2, dt);
+          if (e.t > 1.5 && (e.fired = e.fired || 0) < 20 && e.t > 1.5 + e.fired * 2.0) { lob(e, p.pos.x, p.pos.y, p.pos.z); e.fired++; }
+          if (e.t > 16 || (e.gantryDmg || 0) > e.maxHp * 0.15) { e.gantryDmg = 0; e.phase = 2; set(e, 'recover'); e.recoverDur = 1.2; e.pos.y = e.groundY; fx.presets.slam(e.pos.x, e.pos.z, 4); sfx('slam'); }
+          break;
+        }
+      }
+    },
+    animate(e, dt, t) {
+      const m = e.model, s = e.state;
+      m.g.position.y = e.pos.y + (s === 'intro' ? -5 * (1 - easeOut(clamp(e.t / 2.2, 0, 1))) : 0);
+      m.reels.forEach((r, i) => (r.rotation.z += dt * (s === 'bombs' || s === 'gantry' ? 12 : 4) * (i ? -1 : 1)));
+      const sq = s === 'hop' && e.t < 0.45 ? 0.25 : s === 'recover' ? Math.max(0, 0.2 - e.t * 0.3) : 0;
+      m.inner.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+      m.inner.rotation.z = Math.sin(t * 6) * 0.05;
+      m.hands.forEach((h, i) => (h.position.y = 1.9 + Math.sin(t * 6 + i * 3) * 0.25 + (s === 'bombs' ? 1.2 : 0)));
+      if (e.flash > 0) { m.mat.emissive.setRGB(1, 1, 1); m.mat.emissiveIntensity = 1.5; } else m.mat.emissiveIntensity = damp(m.mat.emissiveIntensity, s === 'recover' || s === 'stagger' ? 0.4 : 0, 8, dt);
+    },
+  });
+  function lob(e, tx, ty, tz) {
+    const ox = e.pos.x, oy = e.pos.y + 4.3, oz = e.pos.z, T = 1.15, g = 20;
+    const gy = world.groundAt(tx, tz, 0.3, ty + 0.5);
+    const landY = gy > -1e8 ? gy : ty;
+    const tl = fx.telegraph(2.4, 0xff3060);
+    const s = E.shoot(ox, oy, oz, (tx - ox) / T, (landY - oy) / T + 0.5 * g * T, (tz - oz) / T, {
+      dmg: 12, owner: e, color: 0xd9c8a0, size: 0.45, life: 3, noWorld: true,
+      onUpdate: (sh, sdt) => { if (!sh.reflected) sh.vy -= g * sdt; if (!sh.reflected && sh.y <= landY + 0.2 && sh.vy < 0) { sh.life = 0; boom(e, sh.x, landY, sh.z); } },
+    });
+    e.bombs.push({ s, tl, x: tx, y: landY, z: tz, t: 0 });
+    sfx('heavySwing');
+  }
+  function boom(e, x, y, z) {
+    const p = P();
+    fx.presets.slam(x, z, 2.4); sfx('slam'); cam.shake(0.3);
+    fx.presets.shatter(x, y + 0.5, z, 0x141414, 10, 0.8);
+    const dd = Math.hypot(p.pos.x - x, p.pos.z - z);
+    B.hitPlayerIf(dd < 2.6 && Math.abs(p.pos.y - y) < 1.5, e, 14, (p.pos.x - x) / (dd || 1), (p.pos.z - z) / (dd || 1), 7, 6);
+  }
+  function updateBombs(e, dt) {
+    for (let i = e.bombs.length - 1; i >= 0; i--) {
+      const b = e.bombs[i]; b.t += dt;
+      b.tl.show(b.x, b.y, b.z, clamp(b.t / 1.15, 0, 1));
+      if (!E.shots.includes(b.s) || b.t > 3) { b.tl.dispose(); e.bombs.splice(i, 1); }
+    }
+  }
 })();
 
 /* ---- 80-ui.js ---- */
@@ -4458,7 +5461,7 @@ PF.ui = (() => {
       ['Parry (hold: guard)', 'Q / F', 'LB / LT', 'PARRY'],
       ['Lock-on', 'Tab / R / MMB', 'RB / R3', 'LOCK'],
       ['Lens wheel (hold, aim, release)', 'E + mouse/WASD', 'L3 + stick', 'LENS, then tap'],
-      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette', '-', '-'],
+      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon', '-', '-'],
       ['Ledge: climb / drop', 'Jump / Dodge', 'A / B', 'JUMP / DODGE'],
       ['Pause', 'Esc / P', 'Start', 'II'],
       ['Debug overlay', '` (then G N B X M H)', 'Back', '-'],
@@ -4511,9 +5514,12 @@ PF.lens = (() => {
     { id: 'vector', name: 'VECTOR', sub: 'Neon wireframe', color: '#5fa8ff', dir: 'E' },
     { id: 'pixel', name: 'PIXEL', sub: '16-colour grid', color: '#5ff0c8', dir: 'S' },
     { id: 'silhouette', name: 'SILHOUETTE', sub: 'Flat dusk shapes', color: '#f2a07b', dir: 'W' },
+    { id: 'paper', name: 'PAPER', sub: 'Folded cut-outs', color: '#ffb84d' },
+    { id: 'toon', name: 'TOON', sub: '1930s rubber-hose', color: '#d9c8a0' },
   ];
-  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3 };
-  const DIRS = { N: -Math.PI / 2, E: 0, S: Math.PI / 2, W: Math.PI };
+  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5 };
+  const ANG = (l) => -Math.PI / 2 + LENSES.indexOf(l) * (Math.PI * 2 / LENSES.length);
+  const HALF = Math.PI / LENSES.length - 0.04;
   const DUR = 0.55;
 
   const st = {
@@ -4531,10 +5537,10 @@ PF.lens = (() => {
   };
   // segments first, hub, then every label on top so nothing paints over text
   wheel.innerHTML = `<svg viewBox="-110 -110 220 220">${LENSES.map((l) => {
-    const c = DIRS[l.dir];
-    return `<g class="wseg" data-lens="${l.id}"><path d="${seg(c - 0.74, c + 0.74, 40, 100)}" fill="${l.color}"/></g>`;
+    const c = ANG(l);
+    return `<g class="wseg" data-lens="${l.id}"><path d="${seg(c - HALF, c + HALF, 40, 100)}" fill="${l.color}"/></g>`;
   }).join('')}<circle r="34" class="whub"/>${LENSES.map((l, i) => {
-    const c = DIRS[l.dir], r = l.dir === 'E' || l.dir === 'W' ? 71 : 68;
+    const c = ANG(l), r = 70;
     const lx = Math.cos(c) * r, ly = Math.sin(c) * r;
     return `<g class="wlab" data-for="${l.id}"><text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}"${l.name.length > 7 ? ' class="long"' : ''}>${l.name}</text>
       <text class="ws" x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}">${i + 1}</text></g>`;
@@ -4619,7 +5625,7 @@ PF.lens = (() => {
     if (Math.hypot(x, y) < 0.35) return null;
     const a = Math.atan2(y, x); // screen space: +y is down
     let best = null, bd = 9;
-    for (const l of LENSES) { const d = Math.abs(wrapAngle(a - DIRS[l.dir])); if (d < bd) { bd = d; best = l.id; } }
+    for (const l of LENSES) { const d = Math.abs(wrapAngle(a - ANG(l))); if (d < bd) { bd = d; best = l.id; } }
     return best;
   }
 
@@ -4627,7 +5633,7 @@ PF.lens = (() => {
   function update(dt) {
     const playing = PF.game.state === 'play';
     if (playing) {
-      for (let i = 1; i <= 4; i++) if (input.consume('lens' + i)) switchTo(LENSES[i - 1].id);
+      for (let i = 1; i <= LENSES.length; i++) if (input.consume('lens' + i)) switchTo(LENSES[i - 1].id);
       if (input.consume('lens')) openWheel(input.device === 'touch');
       if (st.wheelOpen) {
         // direction from stick/WASD and from mouse/touch-look motion
@@ -4709,7 +5715,9 @@ PF.os = (() => {
     prism: ['PRISM', 'Native render. Reveals PRISM-only geometry.'],
     silhouette: ['SILHOUETTE', 'Flat dusk shapes. Reveals shadow bridges.'],
     pixel: ['PIXEL', 'Sixteen colours. With Pixel Snap: double jump, knockback resistance.'],
-    vector: ['VECTOR', 'Neon wireframe. Restore Gridline to recover it.'],
+    vector: ['VECTOR', 'Neon wireframe. With Vector Dash: dash through wire walls.'],
+    paper: ['PAPER', 'Folded cut-outs. With Fold: glide, and pass through slits.'],
+    toon: ['TOON', 'Rubber-hose ink. With Squash & Stretch: a much higher jump.'],
   };
 
   function renderBar() {
@@ -4730,7 +5738,7 @@ PF.os = (() => {
     return `<div class="shards">${PF.levels.SHARDS.map((s, i) => {
       const rec = sl && sl.shards[s.id];
       const playable = !!s.level && (!s.needs || (sl && sl.shards[s.needs] && sl.shards[s.needs].cleared));
-      const lore = Object.keys(PF.lore).filter((k) => k.startsWith(s.id === 'boot' ? 'boot' : s.id));
+      const lore = Object.keys(PF.lore).filter((k) => k.startsWith(s.id));
       const got = sl ? lore.filter((k) => sl.glyphs.includes(k)).length : 0;
       const status = rec && rec.cleared ? 'RESTORED' : playable ? 'SIGNAL FOUND' : s.level ? 'LOCKED' : 'SIGNAL LOST';
       return `<div class="shard${playable ? '' : ' off'}" style="--sc:${hex(s.color)}">
@@ -4749,18 +5757,18 @@ PF.os = (() => {
         return `<div class="upg"><div><b>${u.name}</b><span>${u.desc}</span><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div></div>
           <button class="btn" data-act="buy" data-k="${u.k}" ${max || sl.pixels < cost ? 'disabled' : ''}>${max ? 'MAX' : `<span class="px">${cost}</span>`}</button></div>`;
       }).join('')}
-      <h3>Lenses</h3>${['prism', 'silhouette', 'pixel', 'vector'].map((id) => {
+      <h3>Lenses</h3>${['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon'].map((id) => {
         const has = sl.lenses.includes(id);
         return `<div class="lensrow${has ? '' : ' off'}" style="--lc:${hex(PF.world.LENS_COL[id])}"><i></i><b>${has ? LENS_INFO[id][0] : '???'}</b><span>${has ? LENS_INFO[id][1] : 'Not recovered'}</span></div>`;
       }).join('')}
-      <h3>Abilities</h3><div class="lensrow${sl.abilities.includes('snap') ? '' : ' off'}" style="--lc:#5ff0c8"><i></i><b>${sl.abilities.includes('snap') ? 'PIXEL SNAP' : '???'}</b><span>${sl.abilities.includes('snap') ? 'In PIXEL lens: double jump, resist knockback.' : 'Found somewhere on the coast.'}</span></div>`;
+      <h3>Abilities</h3>${[['snap', 'PIXEL SNAP', 'In PIXEL: double jump, resist knockback.', '#5ff0c8'], ['vdash', 'VECTOR DASH', 'In VECTOR: dash through wire walls.', '#5fa8ff'], ['fold', 'FOLD', 'In PAPER: glide; pass through slits.', '#ffb84d'], ['bounce', 'SQUASH & STRETCH', 'In TOON: much higher jump.', '#d9c8a0']].map(([k, n, d, c]) => `<div class="lensrow${sl.abilities.includes(k) ? '' : ' off'}" style="--lc:${c}"><i></i><b>${sl.abilities.includes(k) ? n : '???'}</b><span>${sl.abilities.includes(k) ? d : 'Not yet found.'}</span></div>`).join('')}`;
   }
   function codex() {
     const sl = slot();
-    const names = { shardling: 'Shardling', brute: 'Brute', sentry: 'Sentry', crab: 'Crab', post: 'POST', spriteKing: 'Sprite King' };
-    const notes = { shardling: 'Fast lunger. Glows red before it strikes.', brute: 'Armoured during its wind-up. Jump the slam or parry it.', sentry: 'Stationary turret. Parry its shots back.', crab: 'Blocks frontal hits. Flank it or use a heavy attack.', post: 'Renderer of the Boot Sector. Its core opens after a slam.', spriteKing: 'Renderer of Cartridge Coast. Only hurt in the lens his aura shows.' };
+    const names = { shardling: 'Shardling', brute: 'Brute', sentry: 'Sentry', crab: 'Crab', drone: 'Drone', crane: 'Paper Crane', toon: 'Toon', post: 'POST', spriteKing: 'Sprite King', hydra: 'Raster Hydra', origamist: 'The Origamist', baron: 'Reel Baron' };
+    const notes = { drone: 'Hovers low and keeps its distance. Reflect its shots.', crane: 'Dives from above, then lands dazed. Punish the landing.', toon: 'Hops in and leaps for a slam. Watch for the ring.', hydra: 'Renderer of Gridline. Dash out of its wire cages in VECTOR.', origamist: 'Renderer of Foldwood. Glide back from her gusts in PAPER.', baron: 'Renderer of Inkwell Studio. Bounce up to the gantry in TOON.', shardling: 'Fast lunger. Glows red before it strikes.', brute: 'Armoured during its wind-up. Jump the slam or parry it.', sentry: 'Stationary turret. Parry its shots back.', crab: 'Blocks frontal hits. Flank it or use a heavy attack.', post: 'Renderer of the Boot Sector. Its core opens after a slam.', spriteKing: 'Renderer of Cartridge Coast. Only hurt in the lens his aura shows.' };
     return `<h3>Glyphs · ${sl.glyphs.length}/${Object.keys(PF.lore).length}</h3>
-      ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${L.title}</b><p>${L.text}</p></div>` : `<div class="glyph off"><b>??? </b><p>Undiscovered glyph in ${id.startsWith('boot') ? 'Boot Sector' : 'Cartridge Coast'}.</p></div>`).join('')}
+      ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${L.title}</b><p>${L.text}</p></div>` : `<div class="glyph off"><b>??? </b><p>Undiscovered glyph in ${(PF.levels.SHARDS.find((x) => id.startsWith(x.id)) || { name: '?' }).name}.</p></div>`).join('')}
       <h3>Bestiary</h3>${Object.keys(names).map((k) => k in sl.seen ? `<div class="glyph"><b>${names[k]} <small>${sl.seen[k]} defeated</small></b><p>${notes[k]}</p></div>` : `<div class="glyph off"><b>???</b><p>Not yet encountered.</p></div>`).join('')}`;
   }
   function arena() {
@@ -4849,7 +5857,7 @@ PF.game = (() => {
     normal: { dmg: 1, hp: 1, windup: 1, cd: 1, parry: 0.16 },
     hard: { dmg: 1.45, hp: 1.2, windup: 0.8, cd: 0.75, parry: 0.11 },
   };
-  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette'];
+  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette', 'paper', 'toon'];
 
   const G = {
     state: 'boot', mode: 'arena', levelId: null, levelState: {},

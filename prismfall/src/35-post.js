@@ -209,11 +209,61 @@ PF.post = (() => {
         return col;
       }
 
+      /* ---- 4: PAPER (posterised cut-outs, cream cut edges, drop shadows, fibre grain) ---- */
+      vec3 lensPaper(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.4);
+        float l = luma(c); c = mix(vec3(l), c, 1.35);
+        c = floor(clamp(c,0.,1.)*5.0+0.5)/5.0;
+        c = mix(c, c*vec3(1.05,0.98,0.88), 0.6);
+        vec2 px = 1./uRes;
+        float g = vnoise(uv*uRes*0.35)*0.5 + vnoise(uv*uRes*0.08)*0.5;
+        if (d > 220.) {
+          float t = floor(clamp(uv.y,0.,1.)*6.)/6.;
+          return mix(vec3(0.98,0.86,0.70), vec3(0.62,0.80,0.92), t) * (0.94 + 0.08*g);
+        }
+        float ds = depthAt(uv + vec2(-6., 6.)*px);
+        c *= 1.0 - 0.34*step(0.5, d-ds)*step(ds, 200.);
+        float edge = smoothstep(0.02, 0.08, depthEdge(uv, px*2.2, d));
+        c = mix(c, vec3(0.98,0.95,0.86), edge*0.9);
+        c *= 0.92 + 0.12*g;
+        float acc = smoothstep(1.0, 2.0, luma(sceneLin(uv)));
+        return mix(c, display(sceneLin(uv)), acc*0.6);
+      }
+
+      /* ---- 5: TOON (1930s rubber-hose: boiling ink lines, sepia tones, film grain) ---- */
+      vec3 lensToon(vec2 uv){
+        float ft = floor(uTime*12.)/12.;
+        vec2 u = uv + vec2(vnoise(uv*7.+ft*3.)-0.5, vnoise(uv*7.+ft*3.+17.)-0.5)*0.003;
+        float z = rawDepth(u); float d = linDepth(z);
+        vec3 c = display(sceneLin(u) + bloom(u)*0.3);
+        float l = luma(c);
+        float tone = l < 0.2 ? 0.12 : l < 0.45 ? 0.46 : l < 0.75 ? 0.78 : 0.97;
+        vec3 col = vec3(tone)*vec3(1.0,0.93,0.78);
+        vec2 px = 1./uRes;
+        if (d > 220.) col = vec3(0.93,0.86,0.70)*(0.88 + 0.12*uv.y);
+        else {
+          float e = smoothstep(0.015, 0.05, depthEdge(u, px*1.8, d));
+          float ll = luma(display(sceneLin(u-vec2(px.x*1.5,0.)))), lr = luma(display(sceneLin(u+vec2(px.x*1.5,0.))));
+          float lu = luma(display(sceneLin(u+vec2(0.,px.y*1.5)))), lb = luma(display(sceneLin(u-vec2(0.,px.y*1.5))));
+          float el = smoothstep(0.15, 0.35, abs(ll-lr)+abs(lu-lb));
+          col *= 1.0 - max(e, el)*0.92;
+        }
+        col *= 0.94 + 0.06*sin(ft*41.);
+        col += (hash(uv*uRes*0.5 + ft*91.) - 0.5)*0.09;
+        float sx = hash(vec2(ft, 3.1));
+        col *= 1.0 - 0.6*step(abs(uv.x - sx), 0.0012)*step(0.6, hash(vec2(ft, 7.)));
+        vec2 v = uv - 0.5; col *= 1.0 - dot(v,v)*1.2;
+        return col;
+      }
+
       vec3 lens(float id, vec2 uv){
         if (id < 0.5) return lensPrism(uv);
         if (id < 1.5) return lensSilhouette(uv);
         if (id < 2.5) return lensPixel(uv);
-        return lensVector(uv);
+        if (id < 3.5) return lensVector(uv);
+        if (id < 4.5) return lensPaper(uv);
+        return lensToon(uv);
       }
 
       void main(){

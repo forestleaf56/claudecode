@@ -46,7 +46,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // movement
   const p0 = await page.evaluate(() => ({ ...PF.player.P.pos }));
-  await page.keyboard.down('KeyW'); await wait(900); await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction((p0) => Math.hypot(PF.player.P.pos.x - p0.x, PF.player.P.pos.z - p0.z) > 2, p0, { timeout: 4000 }).catch(() => {});
+  await page.keyboard.up('KeyW');
   const p1 = await page.evaluate(() => ({ ...PF.player.P.pos }));
   const moved = Math.hypot(p1.x - p0.x, p1.z - p0.z);
   check('moves with keyboard', moved > 2, moved.toFixed(2) + 'm');
@@ -75,9 +77,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     e.prev.copy(e.pos); e.state = 'chase'; e.cd = 5;
     window.__e = e; window.__hp = e.hp;
   });
-  for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyJ'); await wait(140); }
-  await wait(300);
-  const dmg = await page.evaluate(() => window.__hp - (window.__e.alive ? window.__e.hp : 0));
+  // drive fixed steps directly so the check does not depend on headless frame timing
+  const dmg = await page.evaluate(() => {
+    const st = PF.game.state; PF.game.state = 'pause';
+    const P = PF.player.P; P.state = 'ground'; P.atk = null; P.iframes = 0;
+    for (let i = 0; i < 3; i++) { PF.input.press('light'); PF.input.release('light'); for (let k = 0; k < 18; k++) PF.game.fixed(1 / 60); }
+    PF.game.state = st;
+    return window.__hp - (window.__e.alive ? window.__e.hp : 0);
+  });
   check('light combo damages enemy', dmg > 0, 'dmg=' + dmg);
   await page.screenshot({ path: path.join(OUT, '03-combat.png') });
 
@@ -107,12 +114,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   check('parry: input enters parry, window parries, late press guards', parry === 'entered parry guard', parry);
 
-  // dodge
-  await wait(600);
+  // dodge (deterministic: no enemies, grounded, read the per-step log)
+  await page.evaluate(() => { PF.enemies.clear(); PF.game.queue.length = 0; const P = PF.player.P; P.state = 'ground'; P.atk = null; P.iframes = 0; P.vel.set(0, 0, 0); P.pos.y = 0; P.grounded = true; });
+  await wait(300);
+  const md = await mark();
   await page.keyboard.press('ShiftLeft');
-  await wait(60);
-  const dodging = await page.evaluate(() => PF.player.P.state);
-  check('dodge', dodging === 'dodge', dodging);
+  await wait(500);
+  const dseq = await since(md);
+  check('dodge', dseq.includes('dodge'), dseq.join(' > '));
 
   // heavy charge -> spin
   await wait(600);
@@ -136,8 +145,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.screenshot({ path: path.join(OUT, '04-brute.png') });
 
   // kill everything, wave clears and next wave starts
-  await page.evaluate(() => { PF.game.queue.length = 0; PF.enemies.killAll(); PF.game.between = 0; });
-  await page.waitForFunction(() => PF.game.wave >= 2, null, { timeout: 20000 }).then(() => check('next wave starts', true), () => check('next wave starts', false));
+  const nw = await page.evaluate(() => {
+    const st = PF.game.state; PF.game.state = 'pause';
+    PF.game.queue.length = 0; PF.enemies.killAll(); PF.game.between = 0;
+    for (let i = 0; i < 900 && PF.game.wave < 2; i++) PF.game.fixed(1 / 60);
+    PF.game.state = st;
+    return PF.game.wave;
+  });
+  check('next wave starts', nw >= 2, 'wave ' + nw);
 
   // ledge grab + climb: record every physics step (headless frames are slow)
   const ledge = await page.evaluate(async () => {
@@ -147,12 +162,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     P.pos.set(-11, 0, 6.9); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.facing = 0; P.state = 'ground'; P.atk = null;
     PF.cam.snapBehind(0);
     const seen = new Set(); let topY = 0;
-    const orig = PF.player.update;
-    PF.player.update = (dt) => { orig(dt); seen.add(P.state); if (P.grounded) topY = Math.max(topY, P.pos.y); if (P.state === 'ground' && seen.has('climb')) PF.input.release('up'); };
+    const st = PF.game.state; PF.game.state = 'pause';
     PF.input.press('up'); PF.input.press('jump');
-    await new Promise((r) => setTimeout(r, 1800));
+    for (let i = 0; i < 200; i++) {
+      PF.game.fixed(1 / 60);
+      seen.add(P.state); if (P.grounded) topY = Math.max(topY, P.pos.y);
+      if (P.state === 'ground' && seen.has('climb')) PF.input.release('up');
+    }
     PF.input.release('jump'); PF.input.release('up');
-    PF.player.update = orig;
+    PF.game.state = st;
     return { hang: seen.has('hang'), climb: seen.has('climb'), topY };
   });
   check('ledge grab', ledge.hang);
@@ -170,11 +188,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const opened = await page.evaluate(() => PF.lens.wheelOpen && PF.game.timeScale < 0.2);
   await page.keyboard.down('KeyS'); await wait(400);
   await page.keyboard.up('KeyS'); await page.keyboard.up('KeyE');
-  await page.waitForFunction(() => PF.lens.current === 'pixel' && PF.lens.st.t >= 1, null, { timeout: 6000 }).catch(() => {});
+  await page.waitForFunction(() => PF.lens.current === 'silhouette' && PF.lens.st.t >= 1, null, { timeout: 6000 }).catch(() => {});
   const w = await page.evaluate(() => ({ cur: PF.lens.current, open: PF.lens.wheelOpen }));
   check('lens wheel opens with slowed time', opened);
-  check('lens wheel selects by direction', w.cur === 'pixel' && !w.open, JSON.stringify(w));
-  for (const id of ['silhouette', 'prism']) {
+  check('lens wheel selects by direction (down = Silhouette on the 6-lens wheel)', w.cur === 'silhouette' && !w.open, JSON.stringify(w));
+  for (const id of ['pixel', 'paper', 'toon', 'prism']) {
     await page.evaluate((id) => PF.lens.switchTo(id), id);
     await page.waitForFunction((id) => PF.lens.current === id && PF.lens.st.t >= 1, id, { timeout: 6000 }).catch(() => {});
     await page.screenshot({ path: path.join(OUT, `08-lens-${id}.png`) });
@@ -183,7 +201,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // rapid switching mid-transition must not break state
   const rapid = await page.evaluate(async () => {
     for (const id of ['vector', 'pixel', 'silhouette', 'vector']) { PF.lens.switchTo(id); await new Promise((r) => setTimeout(r, 30)); }
-    await new Promise((r) => setTimeout(r, 2500));
+    for (let i = 0; i < 80 && PF.lens.st.t < 1; i++) await new Promise((r) => setTimeout(r, 100));
     return PF.lens.current + ' ' + PF.post.U.uLensA.value + ' ' + PF.post.U.uMix.value;
   });
   check('rapid re-switching settles cleanly', rapid === 'vector 3 0', rapid);

@@ -494,6 +494,7 @@ PF.bosses = (() => {
   }
 
   return {
+    setActive(e) { active = e; }, dyingUpdate, startDying, hitPlayerIf, pushPlayerOut,
     get active() { return active; },
     start(type, x, y, z, facing = 0) {
       if (active && active.alive) return active;
@@ -504,6 +505,7 @@ PF.bosses = (() => {
     },
     reset() {
       if (active) { PF.enemies.killWhere((m) => m === active || m.enc === 'boss'); }
+      PF.enemies.shots.slice().forEach(() => {});
       active = null;
       PF.hud.bossBar(null);
     },

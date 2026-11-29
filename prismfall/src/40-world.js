@@ -11,7 +11,7 @@ PF.world = (() => {
   let level = null;
   let time = 0;
   const STEP_H = 0.45;
-  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b };
+  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0 };
 
   /* ---------- materials (per level theme) ---------- */
   let M = {};
@@ -45,6 +45,8 @@ PF.world = (() => {
       water: new THREE.MeshStandardMaterial({ color: m.water ?? 0x2f8fd1, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 }),
       hazard: new THREE.MeshStandardMaterial({ color: 0x220814, emissive: 0xff2a6a, emissiveIntensity: 1.6, roughness: 0.4 }),
       barrier: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5f8f).multiplyScalar(1.6), transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+      wire: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5fa8ff).multiplyScalar(2.2), wireframe: true, toneMapped: false }),
+      slit: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffb84d, emissiveIntensity: 0.25, roughness: 0.9, transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
       ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false, wireframe: true }),
     };
   }
@@ -61,7 +63,7 @@ PF.world = (() => {
         uv.setXY(i, (uv.getX(i) * su) / 2, (uv.getY(i) * sv) / 2);
       }
     }
-    const mat = o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
+    const mat = o.wire ? M.wire : o.slit ? M.slit : o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
       : o.hazard ? M.hazard : o.barrier ? M.barrier : (M[o.mat || 'base'] || M.base);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y + h / 2, z);
@@ -73,7 +75,7 @@ PF.world = (() => {
       mesh.add(tr);
     }
     group.add(mesh);
-    const b = { min: { x: x - w / 2, y, z: z - d / 2 }, max: { x: x + w / 2, y: y + h, z: z + d / 2 }, mesh, w, h, d, active: !o.barrier, only: o.only || null, hazard: !!o.hazard, barrier: !!o.barrier, tag: o.tag || null };
+    const b = { min: { x: x - w / 2, y, z: z - d / 2 }, max: { x: x + w / 2, y: y + h, z: z + d / 2 }, mesh, w, h, d, active: !o.barrier, only: o.only || null, wire: !!o.wire, slit: !!o.slit, hazard: !!o.hazard, barrier: !!o.barrier, tag: o.tag || null };
     if (o.barrier) mesh.visible = false;
     if (!o.noCollide) boxes.push(b);
     if (o.only) { b.solidMat = mat; phased.push(b); }
@@ -196,11 +198,11 @@ PF.world = (() => {
     return g;
   }
   const nrm = { x: 0, z: 0 };
-  function pushOut(p, r, h, grounded = false) {
+  function pushOut(p, r, h, grounded = false, pass = null) {
     let hitWall = null;
     for (let iter = 0; iter < 2; iter++) {
       for (const b of boxes) {
-        if (!b.active) continue;
+        if (!b.active || (pass && (b.wire || b.slit) && pass(b))) continue;
         if (b.max.y <= p.y + STEP_H * (grounded ? 1 : 0.15) || b.min.y >= p.y + h) continue;
         const cx = clamp(p.x, b.min.x, b.max.x), cz = clamp(p.z, b.min.z, b.max.z);
         const dx = p.x - cx, dz = p.z - cz;
@@ -284,11 +286,12 @@ PF.world = (() => {
     const L = Math.hypot(dx, dy, dz) || 1e-6;
     return raycast(a, { x: dx / L, y: dy / L, z: dz / L }, L, true) >= L - 0.05;
   }
+  function remove(b) { const i = boxes.indexOf(b); if (i >= 0) boxes.splice(i, 1); group.remove(b.mesh); b.mesh.geometry.dispose(); }
   function setBarrier(b, on) { b.active = on; b.mesh.visible = on; }
 
   const api = {
     load, clear, fixedUpdate, update, box, slab, add, anim, crystal, palm, water, light,
-    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged,
+    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove,
     get boxes() { return boxes; }, get level() { return level; }, get lastGround() { return lastGround; },
     get mats() { return M; }, trimColors, LENS_COL,
     get killY() { return level ? (level.killY ?? -10) : -10; },

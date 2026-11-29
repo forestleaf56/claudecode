@@ -361,7 +361,8 @@ PF.player = (() => {
         // jump (with coyote time + buffer)
         if (P.jumpBuf > 0 && (P.grounded || P.coyote > 0)) {
           P.jumpBuf = 0; P.coyote = 0;
-          P.vel.y = 12; P.grounded = false; setState('air');
+          P.vel.y = bounceActive() ? 15.5 : 12; P.grounded = false; setState('air');
+          if (bounceActive()) { P.squash = -0.45; PF.audio.play('jump'); fx.ring(P.pos.x, P.pos.y + 0.1, P.pos.z, { color: 0xd9c8a0, from: 0.4, to: 2.2, life: 0.3 }); }
           P.squash = -0.22; sfx('jump');
           fx.presets.dust(P.pos.x, P.pos.y, P.pos.z, 5, 0.5);
         } else if (P.jumpBuf > 0 && !P.grounded && P.airJumps > 0 && snapActive()) {
@@ -374,6 +375,9 @@ PF.player = (() => {
         }
         if (!P.grounded) {
           gravityScale = P.vel.y < 0 ? 1.65 : input.held('jump') ? 1 : 2.0; // variable jump height
+          // Fold: hold jump while falling in PAPER lens to glide
+          P.gliding = P.vel.y < 0 && input.held('jump') && foldActive();
+          if (P.gliding) { gravityScale = 0.25; P.vel.y = Math.max(P.vel.y, -2.4); if (Math.random() < 0.3) fx.emit('spark', { x: P.pos.x, y: P.pos.y + 1.2, z: P.pos.z, vy: 1, life: 0.3, size: 0.08, color: 0xffb84d }); }
           // ledge grab
           if (P.vel.y < 0 && mv.mag > 0.3 && P.ledgeCooldown <= 0) {
             const L = world.findLedge(P.pos, R, mv.x / mv.mag, mv.z / mv.mag);
@@ -395,7 +399,7 @@ PF.player = (() => {
         break;
       }
       case 'dodge': {
-        const D = 0.38, k = P.t / D;
+        const D = vdashActive() ? 0.46 : 0.38, k = P.t / D;
         const sp = lerp(17, 3, easeOut(k));
         P.vel.x = P.dodgeDir.x * sp; P.vel.z = P.dodgeDir.z * sp;
         if (P.t < 0.26) P.iframes = Math.max(P.iframes, 0.02);
@@ -409,7 +413,7 @@ PF.player = (() => {
         P.vel.x = P.dodgeDir.x * 19; P.vel.z = P.dodgeDir.z * 19; P.vel.y = 0; gravityScale = 0;
         P.iframes = Math.max(P.iframes, 0.02);
         fx.presets.afterimage(P.pos.x, P.pos.y, P.pos.z);
-        if (P.t >= 0.2) { P.vel.x *= 0.45; P.vel.z *= 0.45; setState('air'); }
+        if (P.t >= (vdashActive() ? 0.3 : 0.2)) { P.vel.x *= 0.45; P.vel.z *= 0.45; setState('air'); }
         break;
       }
       case 'attack':
@@ -484,7 +488,7 @@ PF.player = (() => {
       } else if (!P.grounded && P.state === 'ground') setState('air');
       P.landVy = P.vel.y;
       if (P.pos.y > g + 0.01 && P.vel.y === 0 && P.grounded) P.pos.y = g;
-      world.pushOut(P.pos, R, H, P.grounded);
+      world.pushOut(P.pos, R, H, P.grounded, passThrough);
       P.groundBox = P.grounded ? world.lastGround : null;
       // remember a safe spot to return to after falls
       const gb = P.groundBox;
@@ -498,6 +502,18 @@ PF.player = (() => {
       }
     }
     if (P.pos.y < world.killY && P.state !== 'dead') PF.events.emit('playerFell');
+  }
+  // powers: each works only while its lens is active
+  const lensNow = () => (PF.lens ? PF.lens.st.to : 'prism');
+  const has = (a) => PF.game && PF.game.hasAbility(a);
+  function vdashActive() { return lensNow() === 'vector' && has('vdash'); }
+  function foldActive() { return lensNow() === 'paper' && has('fold'); }
+  function bounceActive() { return lensNow() === 'toon' && has('bounce'); }
+  // which special walls the player may pass right now
+  function passThrough(b) {
+    if (b.wire) return (P.state === 'dodge' || P.state === 'airdash') && vdashActive();
+    if (b.slit) return foldActive();
+    return false;
   }
   function snapActive() {
     const L = PF.lens ? PF.lens.st.to : 'prism';
@@ -641,7 +657,7 @@ PF.player = (() => {
   }
 
   return {
-    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive,
+    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive, vdashActive, foldActive, bounceActive,
     setStats({ maxHp = 100, atk = 1 } = {}) { P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
     get alive() { return P.state !== 'dead'; },
     heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); },

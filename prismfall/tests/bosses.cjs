@@ -98,6 +98,106 @@ const check = (n, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PAS
   });
   check('King defeat unlocks PIXEL, restores tiles, opens exit', !r.alive && r.done && r.lenses.includes('pixel') && r.tilesUp, JSON.stringify(r));
 
+  const ALL = ['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon'];
+  const powers = () => page.evaluate(() => { PF.Save.slot.abilities = ['snap', 'vdash', 'fold', 'bounce']; });
+
+  /* ---------------- RASTER HYDRA ---------------- */
+  await setup('grid', ALL, [0, 0, -184]); await powers();
+  r = await page.evaluate(() => { const s = __run(28); const b = PF.bosses.active; return { type: b && b.type, s }; });
+  check('Hydra spawns and cycles bite, laser, sweep', r.type === 'hydra' && ['bite', 'laser', 'sweep'].every((x) => r.s.includes(x)), r.s.join(','));
+  r = await page.evaluate(() => {
+    const b = PF.bosses.active, P = PF.player.P;
+    b.hp = Math.round(b.maxHp * 0.57); b.takeHit({ dmg: 30, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    b.state = 'idle'; b.t = 5; b.cycle = 0;
+    P.pos.set(6, 0, -190); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.state = 'ground';
+    let built = 0; __run(0.3, () => { built = Math.max(built, PF.world.boxes.filter((x) => x.wire).length); });
+    const at = b.cageAt;
+    // escape: VECTOR + dash outward through the bars
+    PF.lens.force('vector'); P.facing = 0; P.state = 'ground';
+    const mv = PF.input.move; PF.input.move = () => ({ x: 1, y: 0 }); PF.cam.st.yaw = 0;
+    PF.input.press('dodge'); PF.input.release('dodge');
+    __run(0.7);
+    PF.input.move = mv;
+    const out = Math.hypot(P.pos.x - at.x, P.pos.z - at.z);
+    __run(3);
+    return { phase: b.phase, built, out: out.toFixed(1), left: PF.world.boxes.filter((x) => x.wire).length };
+  });
+  check('phase 2 builds a 12-bar wire cage', r.phase === 2 && r.built - r.left === 12, JSON.stringify(r));
+  check('Vector Dash escapes the cage through the bars', +r.out > 3.3 && r.left === r.built - 12, JSON.stringify(r));
+  r = await page.evaluate(() => { const b = PF.bosses.active; b.hp = 5; b.state = 'idle'; b.takeHit({ dmg: 50, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' }); __run(4); return { done: PF.game.levelState.bossDone, lenses: PF.Save.slot.lenses.join('+') }; });
+  check('Hydra defeat opens the exit', r.done, JSON.stringify(r));
+
+  /* ---------------- THE ORIGAMIST ---------------- */
+  await setup('fold', ALL, [0, -2.5, -190]); await powers();
+  r = await page.evaluate(() => {
+    const P = PF.player.P; let pushed = 0;
+    const s = __run(30, () => { pushed = Math.max(pushed, Math.hypot(P.vel.x, P.vel.z)); P.iframes = 0; });
+    const b = PF.bosses.active; return { type: b && b.type, s, pushed: pushed.toFixed(1) };
+  });
+  check('Origamist spawns and cycles cranes, sheet, gust, blink', r.type === 'origamist' && ['cranes', 'sheet', 'gust', 'blink'].every((x) => r.s.includes(x)), r.s.join(','));
+  check('gust throws Echo outward', +r.pushed > 12, 'speed ' + r.pushed);
+  r = await page.evaluate(() => {
+    const b = PF.bosses.active, P = PF.player.P;
+    b.hp = Math.round(b.maxHp * 0.57); b.takeHit({ dmg: 30, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    b.state = 'idle'; b.t = 5; b.cycle = 0;
+    const base = PF.world.boxes.filter((x) => x.slit).length;
+    __run(0.2);
+    const walls = PF.world.boxes.filter((x) => x.slit).length - base;
+    window.__slitBase = base;
+    const tryWalk = (lens) => {
+      PF.lens.force(lens);
+      P.pos.set(b.pos.x + 6, b.groundY, b.pos.z); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.state = 'ground';
+      const mv = PF.input.move; PF.input.move = () => ({ x: -1, y: 0 }); PF.cam.st.yaw = 0;
+      for (let i = 0; i < 50; i++) { b.state = 'recover'; b.t = 0; PF.game.fixed(1 / 60); }
+      PF.input.move = mv;
+      return Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
+    };
+    const blocked = tryWalk('prism'), folded = tryWalk('paper');
+    return { walls, blocked: blocked.toFixed(1), folded: folded.toFixed(1) };
+  });
+  check('phase 2 raises slit walls that block normally', r.walls >= 8 && +r.blocked > 3.3, JSON.stringify(r));
+  check('Fold walks through the slit walls', +r.folded < 3.3, JSON.stringify(r));
+  r = await page.evaluate(() => { const b = PF.bosses.active; b.hp = 5; b.state = 'idle'; b.takeHit({ dmg: 50, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' }); __run(4); return { done: PF.game.levelState.bossDone, slits: PF.world.boxes.filter((x) => x.slit).length - __slitBase }; });
+  check('Origamist defeat opens the exit and clears walls', r.done && r.slits === 0, JSON.stringify(r));
+
+  /* ---------------- REEL BARON ---------------- */
+  await setup('ink', ALL, [0, 0, -180]); await powers();
+  r = await page.evaluate(() => { const s = __run(30); const b = PF.bosses.active; return { type: b && b.type, s }; });
+  check('Baron spawns and cycles hop, bombs, toons', r.type === 'baron' && ['hop', 'bombs', 'toons'].every((x) => r.s.includes(x)), r.s.join(','));
+  r = await page.evaluate(() => {
+    const b = PF.bosses.active, P = PF.player.P;
+    PF.enemies.killWhere((m) => m.enc === 'boss');
+    b.state = 'idle'; b.t = 0; b.pos.set(0, 0, -190); b.prev.copy(b.pos);
+    b.hp = Math.round(b.maxHp * 0.62); b.takeHit({ dmg: 30, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
+    __run(3);
+    const st = b.state, y = (b.pos.y - b.groundY).toFixed(1);
+    // stand on a pillar and swing
+    P.pos.set(-2.9, 4.2, -187.1); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.state = 'ground'; P.grounded = true; P.iframes = 0;
+    PF.lens.force('toon');
+    const hp0 = b.hp;
+    for (let i = 0; i < 4; i++) { P.facing = Math.atan2(b.pos.x - P.pos.x, b.pos.z - P.pos.z); PF.input.press('light'); PF.input.release('light'); for (let k = 0; k < 24; k++) PF.game.fixed(1 / 60); }
+    return { st, y, dmg: hp0 - b.hp, onPillar: P.pos.y.toFixed(1) };
+  });
+  check('intermission lifts the Baron onto the gantry', r.st === 'gantry' && +r.y > 3.5, JSON.stringify(r));
+  check('Baron is hittable from the 4.2m pillars', r.dmg > 0, JSON.stringify(r));
+  r = await page.evaluate(() => {
+    // the pillars need Bounce: a normal jump cannot reach the ledge, a TOON jump can
+    const P = PF.player.P, b = PF.bosses.active; b.state = 'recover'; b.t = -99;
+    const tryClimb = (lens) => {
+      PF.lens.force(lens);
+      P.pos.set(-4, 0, -183.6); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.state = 'ground'; P.grounded = true;
+      const mv = PF.input.move; PF.input.move = () => ({ x: 0, y: 1 }); PF.cam.st.yaw = 0;
+      PF.input.press('jump'); let top = 0;
+      for (let i = 0; i < 150; i++) { if (i === 20) PF.input.release('jump'); PF.game.fixed(1 / 60); if (P.grounded) top = Math.max(top, P.pos.y); }
+      PF.input.move = mv;
+      return top;
+    };
+    return { normal: tryClimb('prism').toFixed(1), toon: tryClimb('toon').toFixed(1) };
+  });
+  check('pillars need Squash & Stretch', +r.normal < 1 && +r.toon > 4, JSON.stringify(r));
+  r = await page.evaluate(() => { const b = PF.bosses.active; b.hp = 5; b.state = 'idle'; b.takeHit({ dmg: 50, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' }); __run(5); return { done: PF.game.levelState.bossDone }; });
+  check('Baron defeat opens the exit', r.done, JSON.stringify(r));
+
   check('no page errors', errors.length === 0, errors.slice(0, 4).join(' | '));
   await browser.close();
   const failed = results.filter((x) => !x).length;

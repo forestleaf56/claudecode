@@ -480,6 +480,7 @@ PF.enemies = (() => {
 
   return {
     list, shots, TYPES, spawn, update, animate, clear, stagger, shoot, setState, finalize, resolveHitOnPlayer, killWhere,
+    tokens: () => tokensInUse(),
     register(type, C) { CUSTOM[type] = C; },
     killAll() { list.slice().forEach((e) => e.alive && !e.boss && e.takeHit({ dmg: 9999, nx: 0, nz: 1, knock: 0, poise: 0, heavy: true })); },
   };

@@ -288,7 +288,7 @@ PF.ui = (() => {
       ['Parry (hold: guard)', 'Q / F', 'LB / LT', 'PARRY'],
       ['Lock-on', 'Tab / R / MMB', 'RB / R3', 'LOCK'],
       ['Lens wheel (hold, aim, release)', 'E + mouse/WASD', 'L3 + stick', 'LENS, then tap'],
-      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette', '-', '-'],
+      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon', '-', '-'],
       ['Ledge: climb / drop', 'Jump / Dodge', 'A / B', 'JUMP / DODGE'],
       ['Pause', 'Esc / P', 'Start', 'II'],
       ['Debug overlay', '` (then G N B X M H)', 'Back', '-'],

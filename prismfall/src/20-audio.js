@@ -117,12 +117,16 @@ PF.audio = (() => {
     if (lensId === 'pixel') { tone({ type: 'square', f: 520 * p, f2: 1500 * p, d: 0.07, v: 0.09 }); noise({ type: 'highpass', f: 4000, d: 0.04, v: 0.12 }); }
     else if (lensId === 'vector') { tone({ type: 'sawtooth', f: 260 * p, f2: 2200 * p, d: 0.11, v: 0.08, filter: 3500, q: 4 }); noise({ f: 2000, f2: 6000, d: 0.08, v: 0.1, q: 3 }); }
     else if (lensId === 'silhouette') noise({ type: 'lowpass', f: 500 * p, f2: 1400 * p, d: 0.2, v: 0.22 });
+    else if (lensId === 'toon') { tone({ type: 'sine', f: 300 * p, f2: 900 * p, d: 0.14, v: 0.12 }); noise({ f: 1500, d: 0.08, v: 0.1 }); }
+    else if (lensId === 'paper') noise({ type: 'bandpass', f: 2400 * p, f2: 5200 * p, d: 0.12, v: 0.18, q: 3 });
     else baseSwing(p);
   };
   sfx.hit = (s = 1) => {
     if (lensId === 'pixel') { tone({ type: 'square', f: 440, f2: 70, d: 0.1 + s * 0.04, v: 0.16 + s * 0.06 }); noise({ type: 'highpass', f: 3000, d: 0.05, v: 0.25 * s }); tone({ type: 'square', f: 1760, d: 0.03, v: 0.06 }); }
     else if (lensId === 'vector') { tone({ type: 'sawtooth', f: 1400, f2: 160, d: 0.12, v: 0.14, filter: 5000, q: 6 }); tone({ type: 'sine', f: 110, f2: 40, d: 0.16, v: 0.3 * s }); noise({ type: 'highpass', f: 6000, d: 0.05, v: 0.2 }); }
     else if (lensId === 'silhouette') { tone({ type: 'sine', f: 150, f2: 50, d: 0.22, v: 0.32 + s * 0.1 }); noise({ type: 'lowpass', f: 700, d: 0.14, v: 0.3 * s }); }
+    else if (lensId === 'toon') { tone({ type: 'square', f: 220, f2: 880, d: 0.09, v: 0.1, filter: 2500 }); tone({ type: 'sine', f: 120, f2: 60, d: 0.18, v: 0.3 * s }); noise({ type: 'bandpass', f: 1200, d: 0.06, v: 0.25 }); }
+    else if (lensId === 'paper') { noise({ type: 'bandpass', f: 900, d: 0.09, v: 0.35 * s, q: 2 }); tone({ type: 'triangle', f: 330, f2: 160, d: 0.12, v: 0.15 }); }
     else baseHit(s);
   };
   sfx.lensShift = () => {
@@ -149,6 +153,8 @@ PF.audio = (() => {
     prism: { pad: 'sawtooth', padV: 0.035, padF: 900, stab: 0, lead: 'triangle', leadV: 0.05, leadF: 0, leadDec: 0.85, every: 2, chordArp: false, bass: 'sine', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.35, hat: 1, snare: 1, delay: 0.35, fb: 0.35 },
     silhouette: { pad: 'sine', padV: 0.05, padF: 700, stab: 0, lead: 'sine', leadV: 0.07, leadF: 0, leadDec: 2.0, every: 4, chordArp: false, bass: 'sine', bassV: 0.1, bassF: 0, bassPat: 'hold', kick: 0.18, hat: 0, snare: 0, delay: 0.5, fb: 0.5 },
     pixel: { pad: 'square', padV: 0.016, padF: 3200, stab: 1, lead: 'square', leadV: 0.035, leadF: 0, leadDec: 0.3, every: 1, chordArp: true, bass: 'triangle', bassV: 0.17, bassF: 0, bassPat: 'octave', kick: 0.3, hat: 2, snare: 1, delay: 0.19, fb: 0.2 },
+    paper: { pad: 'sine', padV: 0.04, padF: 1200, stab: 0, lead: 'triangle', leadV: 0.06, leadF: 0, leadDec: 0.35, every: 2, chordArp: false, bass: 'triangle', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.2, hat: 0, snare: 1, delay: 0.33, fb: 0.3 },
+    toon: { pad: 'square', padV: 0.014, padF: 1600, stab: 1, lead: 'triangle', leadV: 0.06, leadF: 0, leadDec: 0.45, every: 1, chordArp: false, bass: 'square', bassV: 0.08, bassF: 0, bassPat: 'oompah', kick: 0.25, hat: 2, snare: 1, delay: 0.12, fb: 0.15 },
     vector: { pad: 'sawtooth', padV: 0.028, padF: 1900, stab: 2, lead: 'sawtooth', leadV: 0.03, leadF: 2800, leadDec: 0.5, every: 2, chordArp: false, bass: 'sawtooth', bassV: 0.07, bassF: 520, bassPat: 'eighth', kick: 0.45, hat: 1, snare: 1, delay: 0.28, fb: 0.42 },
   };
   let patch = PATCH.prism;
@@ -169,6 +175,7 @@ PF.audio = (() => {
     // bass
     if (P.bassPat === 'hold' && step === 0) tone({ type: P.bass, f: mtof(root - 24), a: 0.05, d: SPB * 3.8, v: P.bassV * (0.4 + I * 0.6), t: rel, bus: musicBus, filter: P.bassF || null });
     if (P.bassPat === 'octave' && step % 2 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step % 4 ? 12 : 0)), d: STEP16 * 1.6, v: P.bassV * (0.5 + I * 0.5), t: rel, bus: musicBus });
+    if (P.bassPat === 'oompah' && step % 4 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step % 8 ? 7 : 0)), d: STEP16 * 1.5, v: P.bassV * (0.6 + I * 0.4), t: rel, bus: musicBus, filter: 900 });
     if (P.bassPat === 'eighth' && step % 2 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step === 14 ? 7 : 0)), d: STEP16 * 1.7, v: P.bassV * (0.5 + I * 0.5), t: rel, bus: musicBus, filter: P.bassF + I * 600, q: 5 });
     // lead: the shared melody (density depends on lens + intensity)
     const deg = MEL[bar][step];

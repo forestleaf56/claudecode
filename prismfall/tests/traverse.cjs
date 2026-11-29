@@ -18,6 +18,26 @@ const ROUTES = {
     [0, -108, 'pixel'], [-5, -112.5, 'pixel'], [0, -117, 'pixel'], [0, -124], [0, -132], [0, -137, 'pixel'], [0, -144, 'prism'],
     [0, -151, 'pixel'], [0, -158, 'silhouette'], [3, -164, 'prism'], [0, -170], [0, -188], [0, -196], [0, -205],
   ],
+  grid: [
+    [0, -20], [0, -30], [0, -33, null, true], [0, -46, null, true], [0, -56], [0, -77], [0, -82], [0, -88, 'vector'], [0, -92, 'vector'], [0, -103, 'vector'],
+    [0, -112], [0, -116, 'vector'], [0, -121.5, 'pixel'], [0, -127, 'vector'], [0, -131], [0, -166], [0, -170], [0, -177], [0, -184],
+  ],
+  fold: [
+    [0, -20], [-3, -27], [3, -35], [0, -44], [0, -50], [0, -70], [0, -76], [0, -83, 'paper'], [0, -101, 'paper'], [0, -108], [0, -111, 'paper'], [0, -112],
+    [0, -122, 'paper'], [0, -136, 'paper'], [0, -147], [0, -169], [0, -174], [0, -182], [0, -190],
+  ],
+  ink: [
+    [0, -20], [0, -26], [0, -32], [0, -36], [0, -42], [0, -60], [0, -66], [0, -76, 'toon'], [0, -82, 'toon'], [0, -90], [0, -98, 'toon'], [0, -103, 'toon'],
+    [0, -108], [0, -113], [0, -121], [0, -133], [0, -140], [0, -163], [0, -168], [0, -175], [0, -180],
+  ],
+};
+// what a player would own on arrival at each level
+const SETUP = {
+  boot: { lenses: [], abilities: [], cleared: [] },
+  coast: { lenses: ['prism', 'silhouette'], abilities: [], cleared: ['boot'] },
+  grid: { lenses: ['prism', 'silhouette', 'pixel'], abilities: ['snap'], cleared: ['boot', 'coast'] },
+  fold: { lenses: ['prism', 'silhouette', 'pixel', 'vector'], abilities: ['snap', 'vdash'], cleared: ['boot', 'coast', 'grid'] },
+  ink: { lenses: ['prism', 'silhouette', 'pixel', 'vector', 'paper'], abilities: ['snap', 'vdash', 'fold'], cleared: ['boot', 'coast', 'grid', 'fold'] },
 };
 
 (async () => {
@@ -28,11 +48,12 @@ const ROUTES = {
   await page.goto(url);
   await page.waitForFunction(() => window.PF && PF.game.state === 'title');
   let failed = 0;
-  for (const level of ['boot', 'coast']) {
-    const res = await page.evaluate(async ({ level, route }) => {
+  for (const level of process.argv[2] ? process.argv[2].split(',') : Object.keys(ROUTES)) {
+    const res = await page.evaluate(async ({ level, route, setup, nopower }) => {
       PF.Save.startSlot(2, true);
       const sl = PF.Save.slot; sl.intro = true;
-      if (level === 'coast') { sl.lenses = ['prism', 'silhouette']; sl.shards.boot = { cleared: true }; }
+      sl.lenses = setup.lenses.slice(); sl.abilities = setup.abilities.slice(); setup.cleared.forEach((c) => (sl.shards[c] = { cleared: true }));
+      if (nopower) PF.game.grantAbility = () => {}; // negative control: pickups grant nothing
       PF.game.startShard(level);
       await new Promise((r) => setTimeout(r, 900));
       PF.game.state = 'pause'; // freeze the real-time loop; we drive fixed steps ourselves
@@ -78,6 +99,15 @@ const ROUTES = {
           if ((below === null || needUp) && P.airJumps > 0 && PF.player.snapActive()) { I.release('jump'); I.press('jump'); jumpHold = 0.3; }
           else if (below === null && P.airDash && d > 2) { I.press('dodge'); I.release('dodge'); }
         }
+        // wire wall ahead: Vector Dash through it
+        const dirx = dx / (d || 1), dirz = dz / (d || 1);
+        const wireAhead = W.boxes.some((b) => b.wire && b.active && b.max.y > P.pos.y + 0.3 && b.min.y < P.pos.y + 1.5 && [0.6, 1.2, 1.8, 2.4].some((k) => { const px = P.pos.x + dirx * k, pz = P.pos.z + dirz * k; return px > b.min.x - 0.4 && px < b.max.x + 0.4 && pz > b.min.z - 0.4 && pz < b.max.z + 0.4; }));
+        if (wireAhead && go) {
+          if (PF.lens.st.to !== 'vector') PF.lens.switchTo('vector', { quiet: true });
+          if (P.state !== 'dodge' && P.state !== 'airdash' && (P.grounded || P.airDash)) { I.press('dodge'); I.release('dodge'); }
+        }
+        // glide: keep holding jump while falling over a gap in PAPER
+        if (!P.grounded && P.vel.y < 0 && PF.player.foldActive() && groundTopUnder(P.pos.x, P.pos.z, P.pos.y - 8, P.pos.y + 0.2) === null) { I.press('jump'); jumpHold = Math.max(jumpHold, 0.2); }
         if (jumpHold > 0) { jumpHold -= dt; if (jumpHold <= 0) I.release('jump'); }
         // falls: respawn synchronously at the last safe spot (the game's own fade uses timers)
         if (P.pos.y < W.killY + 0.5) {
@@ -97,7 +127,7 @@ const ROUTES = {
       }
       I.move = origMove; I.release('jump');
       return { done: wi >= route.length, wi, of: route.length, t: t.toFixed(1), falls, pos: [P.pos.x, P.pos.y, P.pos.z].map((v) => v.toFixed(1)).join(','), lenses: PF.Save.slot.lenses.join('+'), fallLog, ability: PF.Save.slot.abilities.join('+'), log };
-    }, { level, route: ROUTES[level] });
+    }, { level, route: ROUTES[level], setup: SETUP[level], nopower: !!process.env.NOPOWER });
     console.log(`${res.done ? 'PASS' : 'FAIL'}  ${level} route ${res.wi}/${res.of} in ${res.t}s game time, ${res.falls} falls, end ${res.pos}, lenses ${res.lenses}, abilities ${res.ability || '-'} ${res.log.join(' ')}`);
     console.log('  falls: ' + res.fallLog.join(' | '));
     if (!res.done) failed++;
