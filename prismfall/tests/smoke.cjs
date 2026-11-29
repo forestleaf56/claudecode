@@ -117,8 +117,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await wait(600);
   await page.evaluate(() => { PF.enemies.clear(); PF.game.queue.length = 0; PF.game.between = 99; PF.player.P.iframes = 0; });
   const m1 = await mark();
-  await page.keyboard.down('KeyK'); await wait(1000); await page.keyboard.up('KeyK');
-  await wait(400);
+  await page.keyboard.down('KeyK');
+  // hold until the charge completes in game time (headless frames are slow and uneven)
+  await page.waitForFunction(() => PF.player.P.charged || PF.player.P.atkKey === 'spin', null, { timeout: 8000 }).catch(() => {});
+  await page.keyboard.up('KeyK');
+  await wait(600);
   const seq = await since(m1);
   check('charged heavy becomes spin', seq.includes('attack:spin'), seq.join(' > '));
 
