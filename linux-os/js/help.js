@@ -80,7 +80,10 @@ Connect a game controller (USB or Bluetooth) and press any button — a pointer 
 | LB | Switch window |
 | Start / Back | App menu / overview |
 
-While the keyboard is open, the **D-pad** moves between keys, **A** presses, **B** is backspace, **Y** is space and **LB** is shift. Clicking a text box with the controller opens the keyboard automatically.
+While the keyboard is open, **A** is Enter, **B** is backspace, **Y** is space and **LB** is shift. Press the **D-pad** to pick keys — then **A** presses the chosen key and **Start** is Enter. The keyboard has **Ctrl** and **Alt** (tap, then the letter: Ctrl then X exits nano) and arrow keys.
+Clicking a text box with the controller opens the keyboard automatically, and on the lock and setup screens it appears as soon as you use the controller. Drop-down lists open a picker, sliders follow the stick while RB is held, and pressing RB twice quickly double-clicks.
+
+**On phones**, the system keyboard only opens when you tap a text field — not when an app opens.
 The **keyboard button** in the panel opens the same keyboard for touch and mouse. Adjust everything in *Settings → Controllers & keyboard*.
 
 ## Locking and power
@@ -652,7 +655,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 5; if (upd) OS.store.set('help-ver', 5);
+    const upd = OS.store.get('help-ver', 1) < 6; if (upd) OS.store.set('help-ver', 6);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;

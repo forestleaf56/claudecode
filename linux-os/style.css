@@ -1260,3 +1260,13 @@ body.mobile .vk{height:42px;font-size:16px}
 body.mobile .vk-row{gap:4px}
 .gp-key{display:inline-block;min-width:92px;font-weight:700;font-size:12.5px;padding:3px 8px;border-radius:8px;background:var(--surface2);border:1px solid var(--border2);text-align:center;margin-right:12px}
 body.mobile .vk.mod{font-size:12px;white-space:nowrap}
+.vk.enter{background:color-mix(in srgb,var(--accent) 30%,var(--surface2))}
+/* make room for the on-screen keyboard */
+body.mobile.vkbd-open #workspace{bottom:calc(var(--panel-h) + var(--vkbd-h,0px))}
+body.vkbd-open #oobe{padding-bottom:calc(var(--vkbd-h,0px) + 16px);transition:padding .2s}
+body.vkbd-open .ob-card{max-height:calc(100dvh - var(--vkbd-h,0px) - 32px)}
+body.vkbd-open #lock{justify-content:flex-start;padding-top:4vh}
+body.vkbd-open #lock .ltime{font-size:clamp(40px,9vw,64px)}
+body.vkbd-open #lock .ldate{margin-bottom:12px}
+body.vkbd-open #vkbd{bottom:8px}
+body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h,56px) + 8px)}
