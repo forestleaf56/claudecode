@@ -246,6 +246,23 @@ html[data-theme=amber] .sdh b,html[data-theme=neon] .sdh b{color:var(--line)}
 .unitbtn.on b{background:var(--line);color:#04070f}
 .gpdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-left:4px}
 .gpdot.on{background:#2c3;box-shadow:0 0 6px #2c3}
+/* terminal */
+.app-terminal{background:rgba(0,0,0,.35)}
+.tout{flex:1;overflow:auto;padding:10px 12px;font:13.5px/1.45 var(--mono);white-space:pre-wrap;word-break:break-word;color:var(--line);user-select:text;-webkit-user-select:text;overscroll-behavior:contain}
+.tout>div{min-height:1.45em}
+.tlink{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.tlink.dir{color:var(--acc);font-weight:600}
+.tcmd{cursor:pointer;color:var(--gold);text-decoration:underline dotted;text-underline-offset:3px}
+.tlink:hover,.tcmd:hover{background:rgba(255,255,255,.1)}
+.ttut{border:1px dashed var(--gold);padding:6px 8px;margin:4px 0;background:rgba(217,196,107,.08)}
+.tin{display:flex;align-items:center;gap:6px;padding:8px 10px;border-top:2px solid var(--line);flex:none;min-width:0}
+.tprompt{font:13.5px var(--mono);white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis;flex:none}
+.tin input{flex:1;border:0;background:none;padding:4px 0;font:14px var(--mono);min-width:40px}
+.tkeys{display:flex;gap:4px;padding:6px 8px;overflow-x:auto;flex:none;border-top:1px solid rgba(200,220,255,.2);scrollbar-width:none}
+.tkeys::-webkit-scrollbar{display:none}
+.tkeys .btn{flex:none;min-width:42px;font-family:var(--mono);text-transform:none}
+.modal.wide{width:min(820px,100%)}
+@media (pointer:fine) and (min-width:861px){.tkeys{display:none}}
 @media (max-width:860px){
   #device{gap:5px;padding:4px}
   #frame{grid-template-columns:minmax(0,1fr)}
@@ -264,7 +281,39 @@ html[data-theme=amber] .sdh b,html[data-theme=neon] .sdh b{color:var(--line)}
   .mb.hidesm{display:none}
   .homehead{grid-template-columns:1fr}
   .bigclock b{font-size:36px}
+  .app{padding:10px}
+  input,select,textarea,.tin input{font-size:16px}
+  .tprompt{font-size:12px;max-width:45%}
+  .tout{font-size:13px;padding:8px}
+  .ghud{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 6px 0}
+  .ghud::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+  .ghud>*{flex:none}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .tabs .tab{flex:none}
+  .btn,.tab{min-height:40px}
+  .btn.sm{min-height:36px}
+  .split{grid-template-columns:1fr!important;grid-template-rows:auto minmax(0,1fr)}
+  .split>.list{max-height:30vh}
+  .widgets{grid-template-columns:1fr 1fr}
+  .kv{font-size:12px;gap:3px 10px}
+  .pane{padding:8px}
+  .cvwrap{padding:4px}
+  .statgrid{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+  .stat b{font-size:18px}
+  .modal{padding:5px;max-height:calc(100dvh - 20px)}
+  .modal .mi{padding:10px}
+  .menu{max-width:calc(100vw - 12px)}
+  body.kbd #titlebar,body.kbd #mobilebar{display:none}
+  #sidecol{overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  #statuspanel{flex:none;height:min(400px,62dvh)}
+  #eventpanel{flex:none;height:260px}
+  .ctrl,#sysicons{flex:none}
+  #toast{top:34px}
+  .mono[style*="font-size:52px"],.mono[style*="font-size:64px"]{font-size:40px!important}
 }
+@media (max-width:420px){#mb-gp{display:none}.mb{padding:3px 7px}.tiles{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}.tile svg{width:34px;height:34px}.bigclock b{font-size:30px}.lockin .ltime{font-size:40px}.keypad button{padding:9px 0}}
+@media (max-height:520px) and (max-width:1000px){#titlebar{display:none}#mobilebar .cbtn{padding:6px 0}.lockcard{transform:scale(.8)}}
+
 @media (max-height:560px) and (min-width:861px){#screenbar{display:none}#titlebar{padding:3px}.lvl b{font-size:20px}#t-main{font-size:18px}}
 </style>
 </head>
@@ -383,7 +432,7 @@ const Store={d:{},load(){try{this.d=JSON.parse(localStorage.getItem('nx93')||'{}
   save(){try{localStorage.setItem('nx93',JSON.stringify(this.d))}catch(e){}},
   get(k,def){return k in this.d?this.d[k]:def},set(k,v){this.d[k]=v;this.save()}};
 Store.load();
-const DEF={theme:'blueprint',sound:true,volume:.6,crt:true,fs:true,autolock:5,saver:2,h24:true,owner:'Field Operator',loc:'Field Station 7, Outer Reach',pin:null,zoom:1,bright:1,boot:true,clicks:true,rails:true,gpHints:true,unlocked:[]};
+const DEF={theme:'blueprint',sound:true,volume:.6,crt:true,fs:true,autolock:5,saver:2,h24:true,owner:'Field Operator',loc:'Field Station 7, Outer Reach',pin:null,zoom:1,bright:1,boot:true,clicks:true,rails:true,gpHints:true,unlocked:[],spack:'chip',keys:true,music:false,musicVol:.35,track:0};
 const S=Object.assign({},DEF,Store.get('settings',{}));
 function saveS(){Store.set('settings',S)}
 
@@ -655,8 +704,8 @@ const MENUS={
   sys:[['About NX-93',()=>OS.open('settings','about')],['Help & Controls',()=>OS.open('help')],'-',['Settings…',()=>OS.open('settings')],['Diagnostics',()=>OS.open('diag')],'-',['Lock',()=>Lock.lock(),'L'],['Reboot',()=>reboot()]],
   file:[['New Note',()=>OS.open('notes','new')],['New Task',()=>OS.open('tasks','new')],['New Sketch',()=>OS.open('sketch')],'-',['Export Data…',()=>exportData()],['Import Data…',()=>importData()],'-',['Lock Terminal',()=>Lock.lock()]],
   edit:[['Clear Event Log',()=>{EV.length=0;renderEv()}],['Quick Panel',()=>quickPanel(),'Select'],['Change Access Code…',()=>changePin()]],
-  go:[['Home',()=>OS.home(),'Start'],'-',...['clock','calc','notes','tasks','calendar','map','terminal'].map(id=>[()=>APPS[id].name,()=>OS.open(id)]),'-',['Games ▸',()=>OS.open('home','game')]],
-  control:[['Toggle Fullscreen',()=>toggleFS(),'F2'],[()=>'Sound: '+(S.sound?'ON':'OFF'),()=>{S.sound=!S.sound;saveS();toast('Sound '+(S.sound?'enabled':'muted'))}],[()=>'CRT Scanlines: '+(S.crt?'ON':'OFF'),()=>{S.crt=!S.crt;saveS();applyS()}],['Cycle Theme',()=>cycleTheme()],'-',['Start Screensaver',()=>Saver.show()]]};
+  go:[['Home',()=>OS.home(),'Start'],'-',...['clock','calc','notes','tasks','calendar','map','terminal','synth'].map(id=>[()=>APPS[id].name,()=>OS.open(id)]),'-',['Games ▸',()=>OS.open('home','game')]],
+  control:[['Toggle Fullscreen',()=>toggleFS(),'F2'],[()=>'Sound: '+(S.sound?'ON':'OFF'),()=>{S.sound=!S.sound;saveS();toast('Sound '+(S.sound?'enabled':'muted'))}],[()=>'CRT Scanlines: '+(S.crt?'ON':'OFF'),()=>{S.crt=!S.crt;saveS();applyS()}],['Cycle Theme',()=>cycleTheme()],[()=>'Music: '+(Music.on?'ON':'OFF'),()=>Music.toggle()],['Next Track',()=>Music.play(Music.i+1)],'-',['Start Screensaver',()=>Saver.show()]]};
 function closeMenus(){$$('.menu').forEach(m=>m.remove());$$('.mb.open').forEach(b=>b.classList.remove('open'))}
 function openMenu(btn){const k=btn.dataset.menu;const was=btn.classList.contains('open');closeMenus();if(was)return;btn.classList.add('open');
   const m=document.createElement('div');m.className='menu';m.style.left=(btn.offsetLeft)+'px';
@@ -678,10 +727,11 @@ $('#mb-fs').onclick=toggleFS;
 function quickPanel(){const m=Modal.open(`<h3>Quick Panel</h3><div class="col">
   <div class="row"><button class="btn ${S.sound?'grn':''}" data-q="sound">Sound ${S.sound?'ON':'OFF'}</button><button class="btn ${S.crt?'grn':''}" data-q="crt">CRT ${S.crt?'ON':'OFF'}</button><button class="btn" data-q="fs">Fullscreen</button></div>
   <div class="row"><button class="btn" data-q="theme">Theme ▸</button><button class="btn" data-q="saver">Screensaver</button><button class="btn red" data-q="lock">Lock</button></div>
+  <div class="row"><button class="btn ${Music.on?'grn':''}" data-q="music">Music ${Music.on?'ON':'OFF'}</button><button class="btn" data-q="next">Next Track ▸</button><button class="btn" data-q="jukebox">Jukebox</button></div>
   <label class="row">Brightness <input type="range" min="0.3" max="1" step="0.05" value="${S.bright}" data-q="bright" class="grow"></label>
   <label class="row">Volume <input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-q="vol" class="grow"></label></div><div class="mbtns"><button class="btn dk" data-q="close">Close</button></div>`);
   m.querySelectorAll('button[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q;Snd.click();
-    if(q==='sound'){S.sound=!S.sound}else if(q==='crt'){S.crt=!S.crt}else if(q==='fs'){toggleFS()}else if(q==='theme'){cycleTheme()}else if(q==='saver'){Modal.close();Saver.show();return}else if(q==='lock'){Modal.close();Lock.lock();return}else if(q==='close'){Modal.close();return}
+    if(q==='sound'){S.sound=!S.sound}else if(q==='crt'){S.crt=!S.crt}else if(q==='fs'){toggleFS()}else if(q==='theme'){cycleTheme()}else if(q==='saver'){Modal.close();Saver.show();return}else if(q==='lock'){Modal.close();Lock.lock();return}else if(q==='close'){Modal.close();return}else if(q==='music'){Music.toggle()}else if(q==='next'){Music.play(Music.i+1)}else if(q==='jukebox'){Modal.close();OS.open('synth','jukebox');return}
     saveS();applyS();Modal.close();quickPanel()});
   m.querySelector('[data-q=bright]').oninput=e=>{S.bright=+e.target.value;saveS();applyS()};m.querySelector('[data-q=vol]').oninput=e=>{S.volume=+e.target.value;saveS()};m.querySelector('[data-q=vol]').onchange=()=>Snd.ok()}
 
@@ -696,7 +746,7 @@ async function removePin(){if(!S.pin)return;const c=await mPin('Remove Access Co
 
 /* ---------- lock screen ---------- */
 const Lock={v:'',fails:Store.get('lockfails',0),until:Store.get('lockuntil',0),
-  lock(){if(!S.pin){Saver.show();return}this.v='';this.render();$('#lock').classList.add('show');log('info','Terminal locked','system');Snd.tone(440,.1);Snd.tone(220,.15,'square',.12,.1);
+  lock(){if(!S.pin){Saver.show();return}this.v='';this.render();$('#lock').classList.add('show');log('info','Terminal locked','system');Snd.sfx('lock');
     setTimeout(()=>{const b=$('#lock [data-k="1"]');b&&Input.gpMode&&b.focus()},50)},
   get locked(){return $('#lock').classList.contains('show')},
   render(){const d=new Date();const lk=Date.now()<this.until;
@@ -711,7 +761,7 @@ const Lock={v:'',fails:Store.get('lockfails',0),until:Store.get('lockuntil',0),
     if(!explicit)return;this.fails++;Store.set('lockfails',this.fails);Snd.err();log('check','Access denied ('+this.fails+')','system');
     const m=$('#lmsg');m.textContent='ACCESS DENIED';m.classList.add('bad');const c=$('#lockcard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');this.v='';this.dots();
     if(this.fails>=5){this.until=Date.now()+30000;Store.set('lockuntil',this.until);log('failed','Security lockout 30s','system');this.fails=0;Store.set('lockfails',0)}},
-  unlockAnim(){const c=$('#lockcard');const s=document.createElement('div');s.className='secured';s.innerHTML='<span class="l">SYSTEM SECURED</span><span class="r">SYSTEM SECURED</span>';c.appendChild(s);$('#lmsg').textContent='ACCESS GRANTED';$('#lmsg').classList.remove('bad');Snd.ok();
+  unlockAnim(){const c=$('#lockcard');const s=document.createElement('div');s.className='secured';s.innerHTML='<span class="l">SYSTEM SECURED</span><span class="r">SYSTEM SECURED</span>';c.appendChild(s);$('#lmsg').textContent='ACCESS GRANTED';$('#lmsg').classList.remove('bad');Snd.sfx('unlock');
     setTimeout(()=>{$('#lock').classList.remove('show');log('clear','Access granted · '+S.owner,'system');lastInput=Date.now();if(S.fs&&!isFS())enterFS();if(Input.gpMode){const f=$$(FOCUSABLE,$('#screen'))[0];f&&focusEl(f)}},750)},
   key(e){if(/^\d$/.test(e.key)){this.press(e.key);return true}if(e.key==='Backspace'){this.press('del');return true}if(e.key==='Enter'){if(document.activeElement&&$('#lock').contains(document.activeElement)&&document.activeElement.dataset.k)return false;this.press('ok');return true}
     const a=KEYMAP[e.key];if(a&&['up','down','left','right'].includes(a)){navMove(a);return true}return false},
@@ -768,7 +818,7 @@ async function powerOn(){if(booted||$('#power').dataset.on)return;$('#power').da
   for(let i=0;i<=10;i++){bar.style.width=i*10+'%';await new Promise(r=>setTimeout(r,S.boot?110:30))}
   Snd.boot();B.classList.remove('show');booted=true;lastInput=Date.now();
   log('clear','Boot successful','system');log('clear','Modules loaded: '+ORDER.length,'system');log(navigator.onLine?'clear':'check','Network '+(navigator.onLine?'link up':'offline'),'system');
-  OS.home();
+  OS.home();if(S.music)Music.play(S.track);
   if(!Store.get('setup')){firstRun()}else if(S.pin){Lock.lock()}}
 async function reboot(){if(!await mConfirm('Reboot','Restart the terminal? Unsaved input may be lost.','Reboot'))return;location.reload()}
 async function firstRun(){const name=await mPrompt('Welcome, Operator','','Your name / callsign');if(name){S.owner=name.trim().slice(0,32)||S.owner}
@@ -776,6 +826,97 @@ async function firstRun(){const name=await mPrompt('Welcome, Operator','','Your 
   if(want){const a=await mPin('New Access Code','4–8 digits');if(a){const b=await mPin('Confirm Access Code','Re-enter');if(a===b){S.pin=hashPin(a);toast('Access code set','clear')}else{await mAlert('Mismatch','Codes did not match — no access code set. Use Settings ▸ Security later.')}}}
   saveS();Store.set('setup',1);log('clear','Operator registered: '+S.owner,'system');OS.home()}
 $('#power').addEventListener('pointerdown',e=>{e.preventDefault();powerOn()});
+</script>
+<script>
+/* ================= RETRO SOUND ENGINE + CHIPTUNE PLAYER ================= */
+(function(){const _tone=Snd.tone.bind(Snd);
+  Snd.tone=(f,d,type='square',vol,when,slide)=>{if(S.spack==='soft'&&type!=='sine')type='triangle';else if(S.spack==='beeper'){type='square';f*=1.5;if(slide)slide*=1.5}return _tone(f,d,type,vol,when,slide)}})();
+const SFX={
+  click:()=>Snd.tone(1500,.025,'square',.05),
+  nav:()=>Snd.tone(900,.02,'square',.035),
+  open:()=>[523,659,784,1047].forEach((f,i)=>Snd.tone(f,.06,'square',.07,i*.04)),
+  back:()=>[784,587,440].forEach((f,i)=>Snd.tone(f,.06,'square',.07,i*.045)),
+  home:()=>{Snd.tone(392,.07,'square',.08);Snd.tone(784,.12,'square',.08,.07)},
+  modal:()=>Snd.tone(500,.06,'square',.06,0,1000),
+  notify:()=>{Snd.tone(1319,.07,'square',.08);Snd.tone(1760,.12,'square',.08,.08)},
+  alert:()=>{for(let i=0;i<3;i++)Snd.tone(1100,.05,'square',.1,i*.09)},
+  on:()=>{Snd.tone(660,.04,'square',.07);Snd.tone(990,.06,'square',.07,.045)},
+  off:()=>{Snd.tone(990,.04,'square',.07);Snd.tone(660,.06,'square',.07,.045)},
+  key:()=>Snd.tone(1700+rnd(700),.012,'square',.028),
+  enter:()=>Snd.tone(700,.05,'square',.06,0,1400),
+  coin:()=>{Snd.tone(988,.06,'square',.1);Snd.tone(1319,.25,'square',.1,.06)},
+  power:()=>Snd.tone(180,.4,'square',.1,0,1600),
+  jump:()=>Snd.tone(300,.15,'square',.1,0,800),
+  hit:()=>Snd.noise(.07,.12),
+  boom:()=>{Snd.noise(.5,.3);Snd.tone(140,.5,'sawtooth',.15,0,30)},
+  lose:()=>[494,466,440,392].forEach((f,i)=>Snd.tone(f,.2,'square',.1,i*.19)),
+  win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>Snd.tone(f,.1,'square',.1,i*.09)),
+  lock:()=>[880,660,440].forEach((f,i)=>Snd.tone(f,.08,'square',.1,i*.08)),
+  unlock:()=>[440,554,659,880].forEach((f,i)=>Snd.tone(f,.08,'square',.1,i*.07)),
+  deny:()=>{Snd.tone(150,.25,'sawtooth',.14);Snd.tone(110,.3,'sawtooth',.14,.12)},
+  laser:()=>Snd.tone(1800,.18,'square',.08,0,200),
+  warp:()=>{Snd.tone(100,.6,'sawtooth',.08,0,2000);Snd.tone(2000,.6,'square',.05,.1,80)},
+  boot:()=>[[262,0],[330,.1],[392,.2],[523,.3],[659,.42],[784,.54]].forEach(([f,t])=>Snd.tone(f,.22,'square',.09,t)),
+};
+Snd.sfx=n=>{Snd.init();(SFX[n]||SFX.click)()};
+Snd.click=()=>{if(S.clicks)SFX.click()};Snd.nav=()=>{if(S.clicks)SFX.nav()};
+Snd.ok=()=>SFX.coin();Snd.err=()=>SFX.deny();Snd.boot=()=>SFX.boot();
+
+/* hooks: app open/back, toasts, modals, toggles, typing */
+(function(){const _open=OS.open.bind(OS);let fromBack=false;
+  OS.open=function(id,arg){if(booted)Snd.sfx(fromBack||id==='home'&&this.curId&&this.curId!=='home'?'back':'open');fromBack=false;return _open(id,arg)};
+  const _back=OS.back.bind(OS);OS.back=function(){fromBack=true;_back();fromBack=false};
+  const _toast=toast;toast=(m,t)=>{Snd.sfx(t==='check'||t==='failed'?'alert':'notify');_toast(m,t)};
+  const _mo=Modal.open.bind(Modal);Modal.open=(h,o)=>{Snd.sfx('modal');return _mo(h,o)};
+  document.addEventListener('change',e=>{const t=e.target;if(t.type==='checkbox')Snd.sfx(t.checked?'on':'off')});
+  document.addEventListener('input',e=>{if(S.keys&&isTyping(e.target))SFX.key()});
+  document.addEventListener('keydown',e=>{if(S.keys&&e.key==='Enter'&&isTyping(e.target))SFX.enter()})})();
+
+/* ---------- chiptune music ---------- */
+const NI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function nfreq(t){const m=/^([A-G])(#|b)?(\d)$/.exec(t);if(!m)return 0;const n=NI[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)+(+m[3]+1)*12;return 440*Math.pow(2,(n-69)/12)}
+const SONGS=[
+ {name:'Perimeter Patrol',bpm:140,lw:'square',bw:'triangle',
+  lead:'A4 . C5 . E5 . A5 - G5 . E5 . C5 . D5 . E5 - - - . . A4 . C5 . E5 . G5 - F5 . E5 . D5 . C5 - D5 . E5 - - - . . . . A5 . G5 . E5 . C5 . D5 - E5 - A4 - - -',
+  bass:'A2 . A3 . A2 . A3 . A2 . A3 . A2 . A3 . F2 . F3 . F2 . F3 . G2 . G3 . G2 . G3 . C3 . C4 . C3 . C4 . G2 . G3 . G2 . G3 . A2 . A3 . A2 . A3 . E2 . E3 . E2 . G#2 .',
+  drum:'k.h.s.hkk.h.s.hh'},
+ {name:'Rover Dawn',bpm:112,lw:'square',bw:'triangle',
+  lead:'C5 - E5 - G5 - E5 . F5 - A5 - G5 - - . E5 - G5 - C6 - B5 . A5 - G5 - F5 - E5 . D5 - F5 - A5 - G5 . E5 - C5 - D5 - - . E5 - D5 - C5 - - - . . G4 . C5 - - -',
+  bass:'C3 . G3 . C3 . G3 . F2 . C3 . F2 . C3 . C3 . G3 . C3 . G3 . F2 . C3 . G2 . D3 . D3 . A3 . D3 . A3 . G2 . D3 . G2 . D3 . C3 . G3 . E3 . G3 . G2 . B2 . G2 . B2 .',
+  drum:'k...s...k.k.s..h'},
+ {name:'Night Shift',bpm:88,lw:'triangle',bw:'sine',
+  lead:'D5 - - - F5 - - - A5 - - - G5 - F5 - E5 - - - C5 - - - D5 - - - - - . . F5 - - - A5 - - - C6 - - - A5 - G5 - A5 - - - E5 - - - D5 - - - - - - -',
+  bass:'D2 - - - D3 - - - Bb1 - - - Bb2 - - - C2 - - - C3 - - - D2 - - - A1 - - - F2 - - - F3 - - - Bb1 - - - Bb2 - - - A1 - - - A2 - - - D2 - - - D3 - - -',
+  drum:'k...h...k.k.h...'},
+ {name:'Lockdown',bpm:168,lw:'sawtooth',bw:'square',
+  lead:'E5 E5 . E5 G5 . E5 . D5 . E5 . B4 . D5 . E5 E5 . E5 G5 . A5 . B5 . A5 . G5 . F#5 . E5 . B4 . G4 . B4 . E5 . F#5 . G5 . F#5 . E5 - - - B4 - - - E4 - - - . . . .',
+  bass:'E2 E3 E2 E3 E2 E3 E2 E3 C2 C3 C2 C3 D2 D3 D2 D3 E2 E3 E2 E3 E2 E3 E2 E3 C2 C3 C2 C3 D2 D3 D2 D3 E2 E3 E2 E3 G2 G3 G2 G3 A2 A3 A2 A3 B2 B3 B2 B3 E2 E3 E2 E3 E2 E3 E2 E3 E2 . . . . . . .',
+  drum:'k.h.s.h.k.k.s.hh'},
+ {name:'Tidepool Arcade',bpm:126,lw:'square',bw:'triangle',
+  lead:'G5 . E5 . C5 . E5 . G5 . A5 . G5 - - . F5 . D5 . B4 . D5 . F5 . G5 . F5 - - . E5 . G5 . C6 . G5 . A5 . F5 . D5 . G5 . C5 - E5 - G5 - C6 - - - . . . .',
+  bass:'C3 . C3 . E3 . E3 . F3 . F3 . G3 . G3 . G2 . G2 . B2 . B2 . C3 . C3 . D3 . D3 . A2 . A2 . C3 . C3 . F2 . F2 . G2 . G2 . C3 . G2 . C3 . G2 . C3 . . . . . . .',
+  drum:'k.hhs.hhk.hks.h.'}];
+const Music={on:false,i:S.track||0,step:0,next:0,timer:null,gain:null,tr:null,len:16,
+  play(i){Snd.init();if(!Snd.ctx)return;this.stop(true);if(i!=null)this.i=((i%SONGS.length)+SONGS.length)%SONGS.length;const c=Snd.ctx,s=SONGS[this.i];
+    this.gain=c.createGain();this.gain.gain.value=S.musicVol;this.gain.connect(c.destination);const sp=x=>x.trim().split(/\s+/);
+    this.tr={lead:sp(s.lead),bass:sp(s.bass),drum:s.drum.replace(/\s/g,'').split('')};this.len=Math.max(this.tr.lead.length,this.tr.bass.length);
+    this.step=0;this.next=c.currentTime+.06;this.on=true;this.timer=setInterval(()=>this.sched(),25);S.music=true;S.track=this.i;saveS();log('info','Now playing: '+s.name,'music');this.ui()},
+  stop(keep){clearInterval(this.timer);this.timer=null;const was=this.on;this.on=false;if(this.gain){const g=this.gain;try{g.gain.setTargetAtTime(0,Snd.ctx.currentTime,.04)}catch(e){}setTimeout(()=>{try{g.disconnect()}catch(e){}},400);this.gain=null}if(!keep){S.music=false;saveS();this.ui()}},
+  toggle(){this.on?this.stop():this.play()},
+  setVol(v){S.musicVol=v;saveS();if(this.gain)this.gain.gain.value=v},
+  hold(a,k){let n=1;while(a[(k+n)%a.length]==='-'&&n<16)n++;return n},
+  sched(){const c=Snd.ctx,s=SONGS[this.i],dt=60/s.bpm/4;if(this.next<c.currentTime-.5)this.next=c.currentTime+.05;
+    while(this.next<c.currentTime+.12){const t=this.next,L=this.tr.lead,B=this.tr.bass,D=this.tr.drum,kl=this.step%L.length,kb=this.step%B.length;
+      if(L[kl]!=='.'&&L[kl]!=='-')this.voice(nfreq(L[kl]),this.hold(L,kl)*dt*.95,s.lw,.075,t);
+      if(B[kb]!=='.'&&B[kb]!=='-')this.voice(nfreq(B[kb]),this.hold(B,kb)*dt*.9,s.bw,.14,t);
+      const d=D[this.step%D.length];if(d==='k')this.kick(t);else if(d==='s')this.nz(t,.12,1800,'bandpass',.35);else if(d==='h')this.nz(t,.03,7000,'highpass',.16);
+      this.next+=dt;this.step++}
+    if(this.step%4===0){const b=$$('.mus-bar');b.forEach(x=>x.style.height=(15+Math.random()*85)+'%')}},
+  voice(f,d,type,vol,t){if(!f)return;const c=Snd.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol*.7,t+Math.min(d,.05));g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(this.gain);o.start(t);o.stop(t+d+.02)},
+  kick(t){const c=Snd.ctx,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g).connect(this.gain);o.start(t);o.stop(t+.2)},
+  nz(t,len,fq,ft,vol){const c=Snd.ctx;if(!this._nb){this._nb=c.createBuffer(1,c.sampleRate*.2,c.sampleRate);const d=this._nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+    const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this._nb;f.type=ft;f.frequency.value=fq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(f).connect(g).connect(this.gain);s.start(t);s.stop(t+len+.01)},
+  ui(){$$('[data-musicui]').forEach(e=>e.dispatchEvent(new Event('musicchange')))}};
 </script>
 <script>
 /* ================= APPS · core tools ================= */
@@ -845,7 +986,7 @@ const fmtNum=n=>!isFinite(n)?(isNaN(n)?'Error':'∞'):Math.abs(n)>=1e15||(Math.a
 app({id:'calc',name:'Calculator',icon:'calc',cat:'tool',title:'Computation Unit',desc:'Scientific calculator with history. Type expressions directly.',
   mount(el,api){let expr='',deg=api.load('deg',true),hist=api.load('hist',[]),sci=api.load('sci',false);
     const keys=sci?['sin','cos','tan','√','^','ln','log','π','(',')','7','8','9','÷','C','4','5','6','×','⌫','1','2','3','−','ans','0','.','%','+','=']:['C','(',')','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','⌫','='];
-    el.innerHTML=`<div class="row" style="align-items:stretch;gap:12px"><div class="col grow" style="max-width:460px"><div class="pane" style="text-align:right;min-height:96px"><div class="mono muted" id="cx" style="min-height:20px;word-break:break-all"></div><div class="mono" id="cr" style="font-size:38px;color:#fff;word-break:break-all">0</div></div>
+    el.innerHTML=`<div class="row" style="align-items:stretch;gap:12px"><div class="col grow" style="max-width:460px;min-width:min(100%,270px)"><div class="pane" style="text-align:right;min-height:96px"><div class="mono muted" id="cx" style="min-height:20px;word-break:break-all"></div><div class="mono" id="cr" style="font-size:38px;color:#fff;word-break:break-all">0</div></div>
       <div class="row"><button class="btn sm ${sci?'on':''}" id="csci">Scientific</button><button class="btn sm" id="cdeg">${deg?'DEG':'RAD'}</button><span class="grow"></span><button class="btn sm dk" id="ccp">Copy</button></div>
       <div style="display:grid;grid-template-columns:repeat(${sci?5:4},1fr);gap:6px">${keys.map(k=>`<button class="btn ${/^[\d.]$/.test(k)?'dk':k==='='?'grn':k==='C'?'red':''}" style="padding:13px 0;font-size:17px" data-k="${k}">${k}</button>`).join('')}</div></div>
       <div class="pane grow" style="min-width:200px"><div class="row"><span class="hdr">history</span><span class="grow"></span><button class="btn sm red" id="chc">Clear</button></div><div class="list" id="ch" style="margin-top:8px"></div></div></div>`;
@@ -869,7 +1010,7 @@ app({id:'notes',name:'Field Notes',icon:'notes',cat:'tool',title:'Field Notes / 
     el.classList.add('full');
     const R=()=>{const f=notes.filter(n=>!q||n.text.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.t-a.t);
       el.innerHTML=`<div class="row" style="padding:10px;gap:6px"><button class="btn grn" id="nn">+ New</button><input id="nq" placeholder="Search…" value="${esc(q)}" class="grow"><button class="btn sm" id="nx">Export</button><button class="btn sm red" id="nd">Delete</button></div>
-      <div style="flex:1;display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:8px;padding:0 10px 10px;min-height:0"><div class="list" style="overflow:auto">${f.map(n=>`<button class="li ${cur&&n.id===cur.id?'on':''}" data-id="${n.id}" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%">${esc(n.text.split('\n')[0]||'Untitled')}</b><small class="mono" style="color:var(--dim)">${new Date(n.t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')||'<span class="muted">No matches</span>'}</div>
+      <div class="split" style="flex:1;display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:8px;padding:0 10px 10px;min-height:0"><div class="list" style="overflow:auto">${f.map(n=>`<button class="li ${cur&&n.id===cur.id?'on':''}" data-id="${n.id}" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%">${esc(n.text.split('\n')[0]||'Untitled')}</b><small class="mono" style="color:var(--dim)">${new Date(n.t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')||'<span class="muted">No matches</span>'}</div>
       <textarea id="ne" style="width:100%;height:100%;font:15px/1.5 var(--mono)" placeholder="Select or create a note…" ${cur?'':'disabled'}>${cur?esc(cur.text):''}</textarea></div>`;
       $('#nn',el).onclick=()=>{cur={id:uid(),text:'',t:Date.now()};notes.push(cur);save();R();$('#ne',el).focus()};
       $('#nq',el).oninput=e=>{q=e.target.value;const p=e.target.selectionStart;R();const i=$('#nq',el);i.focus();i.setSelectionRange(p,p)};
@@ -977,41 +1118,310 @@ app({id:'sketch',name:'Sketchpad',icon:'sketch',cat:'tool',full:true,title:'Sche
       if(a==='down'&&inHud){document.activeElement.blur();drawOv();return true}
       if(a==='x'){doUndo();return true}if(a==='y'){const t=['pen','line','rect','ellipse','eraser'];tool=t[(t.indexOf(tool)+1)%t.length];el.querySelectorAll('[data-tl]').forEach(x=>x.classList.toggle('on',x.dataset.tl===tool));toast('Tool: '+tool);return true}return false}}});
 
-/* ---------- TERMINAL ---------- */
-app({id:'terminal',name:'Terminal',icon:'terminal',cat:'sys',full:true,title:'Command Line Interface',desc:'Unix-style shell for the terminal. Type "help".',
+</script>
+<script>
+/* ================= TERMINAL · fsh (field shell) with persistent virtual filesystem ================= */
+const HOME='/home/operator';
+const README=`NX-93 TERMINAL — QUICK START
+============================
+This is a working Unix-style shell. Files you create are saved
+on this device and survive reboots.
+
+FIRST STEPS
+  tutorial            guided 10-step walkthrough (recommended)
+  help                list every command
+  man <command>       manual page, e.g.  man grep
+
+MOVING AROUND
+  pwd                 print current directory
+  ls   /  ls -l       list files (tap a name to open it)
+  cd projects         enter a directory
+  cd ..   cd ~   cd - go up / go home / go back
+
+FILES
+  cat file.txt        show a file
+  edit file.txt       open the editor (also: nano, vi)
+  touch f · mkdir d   create file / directory (mkdir -p a/b/c)
+  cp a b · mv a b     copy / move or rename
+  rm f · rm -r dir    delete
+  tree · find . -name '*.txt'
+
+TEXT TOOLS
+  grep -in word file  search    head/tail -n 5 file
+  wc · sort · uniq -c · rev · seq 1 10 · base64
+
+SHELL POWER
+  echo hi > f.txt     write to a file (>> appends)
+  cat f | grep x      pipe output into another command
+  ls *.txt            wildcards  * and ?
+  a && b ; c          run b only if a succeeds; then c
+  export NAME=value   variables: echo $NAME  (see: env)
+  alias ll='ls -l'    shortcuts
+  sh script.sh        run a script (or ./script.sh)
+
+DEVICE
+  download file       save a file to your device
+  upload              import a file from your device
+  open calc · music play 2 · theme amber · lock
+
+KEYS
+  Tab completes · ↑/↓ history · Ctrl+C cancels · Ctrl+L clears
+  On touch screens use the key bar under the prompt.
+`;
+function defaultFS(){const n=Date.now(),f=d=>({t:'f',d,m:n}),D=(c={})=>({t:'d',c,m:n});
+  return D({home:D({operator:D({'README.txt':f(README),'todo.txt':f('- inspect fence S-82\n- refuel unit 6\n- calibrate climate sensors\n- back up field notes\n'),
+    projects:D({'hello.sh':f('# demo script — run it with:  sh hello.sh\necho "Hello, $USER!"\necho "Today is:"\ndate\necho "Files in this folder:"\nls\n'),
+      'units.csv':f('unit,status,fuel,sector\n4,en route,79,S-81\n5,en route,64,S-83\n6,hold,12,S-85\n7,hold,90,S-82\n'),
+      'backup.sh':f('# copies todo.txt into a dated backup folder\nmkdir -p ~/backups\ncp ~/todo.txt ~/backups/todo.bak\necho "backup complete:"\nls -l ~/backups\n')}),
+    docs:D({'manual.txt':f('FIELD MANUAL v4.2\nAlways log fence inspections.\nNever leave a gate unlocked.\nReport lock failures to control.\nRefuel rovers below 20 percent.\nCheck the climate feed before field trips.\n'),'contacts.txt':f('control    ch 1   10.0.0.1\nstation7   ch 7   10.0.0.7\nmedical    ch 9   10.0.0.9\n')})})}),
+    etc:D({motd:f('Welcome to FIELD-OS 4.2 — type "tutorial" to begin.\n'),hostname:f('nx93\n'),hosts:f('127.0.0.1  localhost\n10.0.0.1   control\n10.0.0.7   station7\n'),shells:f('/bin/fsh\n')}),
+    tmp:D(),var:D({log:D()})})}
+let FS=Store.get('vfs',null);if(!FS||FS.t!=='d')FS=defaultFS();
+const saveFS=()=>Store.set('vfs',FS);
+const SH=Object.assign({cwd:HOME,old:HOME,env:{},alias:{ll:'ls -l',la:'ls -la','..':'cd ..',cls:'clear',nano:'edit',vi:'edit',vim:'edit',dir:'ls'},status:0,tut:-1},Store.get('shell',{}));
+const saveSH=()=>Store.set('shell',{cwd:SH.cwd,old:SH.old,env:SH.env,alias:SH.alias,tut:SH.tut});
+const TERMBUF=[];let termJobs=[];
+const parentOf=p=>p.replace(/\/[^/]*$/,'')||'/',baseOf=p=>p.split('/').pop()||'/';
+function norm(p,cwd=SH.cwd){if(p==null||p==='')return cwd;p=String(p).replace(/^~(?=\/|$)/,HOME);const out=[];for(const s of (p.startsWith('/')?p:cwd+'/'+p).split('/')){if(!s||s==='.')continue;if(s==='..')out.pop();else out.push(s)}return '/'+out.join('/')}
+const VDIRS={'/proc':['uptime','cpuinfo','meminfo','version'],'/dev':['null','random','zero'],'/bin':()=>Object.keys(CMDS).sort()};
+const VFILES={'/proc/uptime':()=>((Date.now()-T0)/1000).toFixed(2)+'\n','/proc/cpuinfo':()=>`processor : RX-4000\ncores     : ${navigator.hardwareConcurrency||1}\nclock     : 66 MHz (emulated)\n`,
+  '/proc/meminfo':()=>`MemTotal: 16384 kB\nStorage:  ${(JSON.stringify(Store.d).length/1024).toFixed(1)} kB used\n`,'/proc/version':()=>'FIELD-OS 4.2 (fsh 1.3) build 93.11\n',
+  '/dev/null':()=>'','/dev/zero':()=>'0000000000000000\n','/dev/random':()=>Array.from({length:4},()=>Math.random().toString(36).slice(2)).join('')+'\n','/var/log/events':()=>EV.slice().reverse().map(e=>`${new Date(e.t).toLocaleTimeString()} [${e.type.toUpperCase()}] ${e.cat}: ${e.msg}`).join('\n')+'\n'};
+const isVirt=p=>!!(VFILES[p]||VDIRS[p]||/^\/(proc|dev|bin)(\/|$)/.test(p));
+function node(p){if(VFILES[p])return{t:'f',d:VFILES[p](),v:1,m:Date.now()};if(VDIRS[p]){const ns=typeof VDIRS[p]==='function'?VDIRS[p]():VDIRS[p];return{t:'d',v:1,c:Object.fromEntries(ns.map(x=>[x,{t:'f',d:''}]))}}
+  if(p.startsWith('/bin/'))return CMDS[baseOf(p)]?{t:'f',d:'builtin: '+baseOf(p)+'\n',v:1}:null;let n=FS;for(const s of p.split('/').filter(Boolean)){if(n.t!=='d'||!n.c[s])return null;n=n.c[s]}return n}
+function children(p){const n=node(p);if(!n||n.t!=='d')return null;const s=new Set(Object.keys(n.c));for(const k of [...Object.keys(VDIRS),...Object.keys(VFILES)])if(k!==p&&parentOf(k)===p)s.add(baseOf(k));return [...s].sort((a,b)=>a.localeCompare(b))}
+function writeFile(p,data,append){if(p==='/dev/null')return;if(isVirt(p))throw Error(p+': read-only file system');const par=node(parentOf(p));if(!par||par.t!=='d')throw Error(p+': No such file or directory');
+  const name=baseOf(p),ex=par.c[name];if(ex&&ex.t==='d')throw Error(p+': Is a directory');par.c[name]={t:'f',d:append&&ex?ex.d+data:data,m:Date.now()};par.m=Date.now();saveFS()}
+function mkdirP(p,parents){if(isVirt(p))throw Error(p+': read-only file system');let n=FS,cur='';const parts=p.split('/').filter(Boolean);
+  parts.forEach((s,i)=>{cur+='/'+s;if(!n.c[s]){if(!parents&&i<parts.length-1)throw Error(`cannot create '${p}': No such file or directory`);n.c[s]={t:'d',c:{},m:Date.now()}}else if(n.c[s].t!=='d')throw Error(cur+': Not a directory');else if(i===parts.length-1&&!parents)throw Error(`cannot create directory '${p}': File exists`);n=n.c[s]});saveFS()}
+function unlink(p){if(p==='/'||p===HOME)throw Error(`refusing to remove '${p}'`);if(isVirt(p))throw Error(p+': read-only file system');const par=node(parentOf(p));delete par.c[baseOf(p)];saveFS()}
+const sq=s=>/^[\w@%+=:,./~-]+$/.test(s)?s:"'"+s.replace(/'/g,"'\\''")+"'";
+const tpath=p=>p===HOME?'~':p.startsWith(HOME+'/')?'~'+p.slice(HOME.length):p;
+function opts(a,valued=''){const fl={},args=[];let stop=false;for(let i=0;i<a.length;i++){const x=a[i];if(!stop&&x==='--'){stop=true;continue}
+  if(!stop&&/^-[a-zA-Z]+$/.test(x)){for(const ch of x.slice(1)){if(valued.includes(ch)){fl[ch]=a[++i];}else fl[ch]=true}}else if(!stop&&/^-\d+$/.test(x)&&valued.includes('n'))fl.n=x.slice(1);else args.push(x)}return{fl,args}}
+function readIn(files,input,cmd){if(!files.length)return input;return files.map(f=>{const P=norm(f),n=node(P);if(!n)throw Error(f+': No such file or directory');if(n.t==='d')throw Error(f+': Is a directory');return n.d}).join('')}
+const lines=s=>{const l=s.split('\n');if(l.length&&l[l.length-1]==='')l.pop();return l};
+
+/* ---------- commands ---------- */
+function hlm(l,re){const g=new RegExp(re.source,re.flags.replace('g','')+'g');let o='',last=0;for(const m of l.matchAll(g)){if(!m[0])break;o+=esc(l.slice(last,m.index))+'<b style="color:var(--gold)">'+esc(m[0])+'</b>';last=m.index+m[0].length}return o+esc(l.slice(last))}
+const CMDS={};const CMDGROUP={};
+function C(group,name,desc,usage,ex,f){CMDS[name]={d:desc,u:usage,ex,f};(CMDGROUP[group]=CMDGROUP[group]||[]).push(name)}
+const tlink=(nm,full,isD)=>`<span class="tlink ${isD?'dir':''}" data-cmd="${esc((isD?'cd ':'cat ')+sq(full))}">${esc(nm)}${isD?'/':''}</span>`;
+const tcmd=(c,label)=>`<span class="tcmd" data-cmd="${esc(c)}">${esc(label||c)}</span>`;
+
+C('Files','ls','list directory contents','ls [-l] [-a] [path...]',['ls','ls -l ~/projects','ls -a /'],a=>{const{fl,args}=opts(a);const ps=args.length?args:['.'];const T=[],H=[];
+  ps.forEach((p,pi)=>{const P=norm(p),n=node(P);if(!n)throw Error(`cannot access '${p}': No such file or directory`);
+    const items=n.t==='d'?children(P).filter(x=>fl.a||!x.startsWith('.')).map(x=>[x,P==='/'?'/'+x:P+'/'+x]):[[p,P]];
+    if(ps.length>1&&n.t==='d'){if(pi){T.push('');H.push('')}T.push(p+':');H.push(esc(p)+':')}const row=[],hrow=[];
+    for(const[nm,full]of items){const k=node(full),isD=k&&k.t==='d';if(fl.l){const sz=isD?Object.keys(k.c||{}).length:(k?k.d.length:0),d=new Date(k&&k.m||T0);
+        const pre=`${isD?'d':'-'}${k&&k.v?'r--r--r--':'rw-r--r--'} ${String(sz).padStart(6)} ${d.toLocaleDateString('en',{month:'short',day:'2-digit'})} ${pad(d.getHours())}:${pad(d.getMinutes())}  `;T.push(pre+nm+(isD?'/':''));H.push(esc(pre)+tlink(nm,full,isD))}
+      else{row.push(nm+(isD?'/':''));hrow.push(tlink(nm,full,isD))}}
+    if(!fl.l&&row.length){T.push(row.join('\n'));H.push(hrow.join('   '))}});
+  return{text:T.join('\n'),html:H.join('\n')}});
+C('Files','cd','change directory','cd [dir]   (cd .. · cd ~ · cd -)',['cd projects','cd ..','cd -'],a=>{let t=a[0]==null?HOME:a[0]==='-'?SH.old:a[0];const P=norm(t),n=node(P);if(!n)throw Error(t+': No such file or directory');if(n.t!=='d')throw Error(t+': Not a directory');SH.old=SH.cwd;SH.cwd=P;saveSH();return a[0]==='-'?tpath(P):''});
+C('Files','pwd','print working directory','pwd',['pwd'],()=>SH.cwd);
+C('Files','mkdir','make directories','mkdir [-p] dir...',['mkdir lab','mkdir -p a/b/c'],a=>{const{fl,args}=opts(a);if(!args.length)throw Error('missing operand');args.forEach(d=>mkdirP(norm(d),fl.p));return''});
+C('Files','rmdir','remove empty directories','rmdir dir...',['rmdir lab'],a=>{a.forEach(d=>{const P=norm(d),n=node(P);if(!n)throw Error(d+': No such file or directory');if(n.t!=='d')throw Error(d+': Not a directory');if(Object.keys(n.c).length)throw Error(d+': Directory not empty');unlink(P)});return''});
+C('Files','touch','create empty file / update time','touch file...',['touch notes.txt'],a=>{if(!a.length)throw Error('missing file operand');a.forEach(f=>{const P=norm(f),n=node(P);if(n){n.m=Date.now();saveFS()}else writeFile(P,'')});return''});
+C('Files','cat','print files','cat [-n] [file...]',['cat README.txt','cat a.txt b.txt > both.txt'],(a,inp)=>{const{fl,args}=opts(a);const s=readIn(args,inp);return fl.n?lines(s).map((l,i)=>String(i+1).padStart(5)+'  '+l).join('\n'):s});
+C('Files','edit','open the text editor','edit file   (aliases: nano, vi)',['edit todo.txt','edit new-file.txt'],a=>{if(!a[0])throw Error('usage: edit <file>');const P=norm(a[0]),n=node(P);if(n&&n.t==='d')throw Error(a[0]+': Is a directory');if(n&&n.v)throw Error(a[0]+': read-only');openEditor(P);return''});
+C('Files','rm','remove files or directories','rm [-r] [-f] path...',['rm old.txt','rm -r lab'],a=>{const{fl,args}=opts(a);if(!args.length)throw Error('missing operand');args.forEach(p=>{const P=norm(p),n=node(P);if(!n){if(fl.f)return;throw Error(`cannot remove '${p}': No such file or directory`)}if(n.t==='d'&&!fl.r)throw Error(`cannot remove '${p}': Is a directory (use -r)`);if(SH.cwd===P||SH.cwd.startsWith(P+'/'))SH.cwd=parentOf(P);unlink(P)});return''});
+const clone=o=>JSON.parse(JSON.stringify(o));
+function cpmv(a,move){const{fl,args}=opts(a);if(args.length<2)throw Error('missing destination');const dst=norm(args.pop());const dn=node(dst);if(args.length>1&&(!dn||dn.t!=='d'))throw Error(`target '${tpath(dst)}' is not a directory`);
+  args.forEach(s=>{const S2=norm(s),sn=node(S2);if(!sn)throw Error(`cannot stat '${s}': No such file or directory`);if(sn.t==='d'&&!move&&!fl.r)throw Error(`-r not specified; omitting directory '${s}'`);
+    const target=dn&&dn.t==='d'?(dst==='/'?'':dst)+'/'+baseOf(S2):dst;if(target===S2||target.startsWith(S2+'/'))throw Error(`cannot ${move?'move':'copy'} '${s}' into itself`);if(isVirt(target))throw Error('read-only file system');
+    const par=node(parentOf(target));if(!par||par.t!=='d')throw Error(`'${tpath(target)}': No such directory`);const c=sn.v?{t:'f',d:sn.d,m:Date.now()}:clone(sn);c.m=Date.now();par.c[baseOf(target)]=c;if(move)unlink(S2)});saveFS();return''}
+C('Files','cp','copy files and directories','cp [-r] src... dest',['cp todo.txt todo.bak','cp -r projects projects2'],a=>cpmv(a,false));
+C('Files','mv','move or rename','mv src... dest',['mv todo.bak old/','mv a.txt b.txt'],a=>cpmv(a,true));
+C('Files','tree','show directory tree','tree [dir]',['tree','tree ~/projects'],a=>{const P=norm(a[0]);if(!node(P))throw Error((a[0]||P)+': No such directory');let nd=0,nf=0;const out=[tpath(P)];
+  const walk=(p,pre)=>{const ch=children(p)||[];ch.forEach((c,i)=>{const full=(p==='/'?'':p)+'/'+c,k=node(full),last=i===ch.length-1;out.push(pre+(last?'└── ':'├── ')+c+(k&&k.t==='d'?'/':''));if(k&&k.t==='d'){nd++;if(!VDIRS[full])walk(full,pre+(last?'    ':'│   '))}else nf++})};walk(P,'');return out.join('\n')+`\n\n${nd} directories, ${nf} files`});
+C('Files','find','search for files','find [path] [-name pattern] [-type f|d]',["find . -name '*.txt'",'find ~ -type d'],a=>{let p='.',name=null,type=null;for(let i=0;i<a.length;i++){if(a[i]==='-name')name=a[++i];else if(a[i]==='-type')type=a[++i];else p=a[i]}
+  const re=name?new RegExp('^'+name.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$'):null;const out=[];const P=norm(p);if(!node(P))throw Error(p+': No such file or directory');
+  const walk=(full,disp)=>{const k=node(full);if((!re||re.test(baseOf(full)))&&(!type||(type==='d')===(k.t==='d')))out.push(disp);if(k.t==='d'&&!VDIRS[full])(children(full)||[]).forEach(c=>walk((full==='/'?'':full)+'/'+c,disp.replace(/\/$/,'')+'/'+c))};walk(P,p);return out.join('\n')});
+C('Files','download','save a file to this device','download file',['download todo.txt'],a=>{const P=norm(a[0]),n=node(P);if(!n||n.t!=='f')throw Error((a[0]||'')+': No such file');download(baseOf(P),new Blob([n.d],{type:'text/plain'}));return 'downloading '+baseOf(P)+'…'});
+C('Files','upload','import a text file from this device','upload',['upload'],()=>{const i=document.createElement('input');i.type='file';i.onchange=()=>{const f=i.files[0];if(!f)return;if(f.size>500000){termOut('upload: file too large (500 KB max)','var(--bad)');return}f.text().then(t=>{try{writeFile(norm(f.name),t);termOut(`uploaded ${f.name} (${t.length} bytes) to ${tpath(SH.cwd)}`)}catch(e){termOut('upload: '+e.message,'var(--bad)')}})};i.click();return 'select a file…'});
+
+C('Text','echo','print text','echo [-n] text...',['echo hello','echo "$USER at $PWD"','echo note >> log.txt'],a=>{const{fl,args}=opts(a);return args.join(' ')+(fl.n?'':'\n')});
+C('Text','grep','search text for a pattern','grep [-i] [-v] [-n] [-c] [-r] pattern [file...]',['grep fuel docs/manual.txt','cat units.csv | grep hold','grep -rn unit ~'],(a,inp)=>{const{fl,args}=opts(a);if(!args.length)throw Error('usage: grep pattern [file...]');const pat=args.shift();let re;try{re=new RegExp(pat,fl.i?'i':'')}catch(e){re=new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),fl.i?'i':'')}
+  let srcs=[];if(!args.length)srcs=[['',inp]];else args.forEach(f=>{const P=norm(f),n=node(P);if(!n)throw Error(f+': No such file or directory');if(n.t==='d'){if(!fl.r)throw Error(f+': Is a directory');const walk=p=>(children(p)||[]).forEach(c=>{const full=(p==='/'?'':p)+'/'+c,k=node(full);if(k.t==='d'){if(!VDIRS[full])walk(full)}else srcs.push([tpath(full),k.d])});walk(P)}else srcs.push([f,n.d])});
+  const multi=srcs.length>1;const T=[],H=[];let cnt=0;srcs.forEach(([f,txt])=>{lines(txt).forEach((l,i)=>{if(re.test(l)!==!!fl.v){cnt++;const pre=(multi?f+':':'')+(fl.n?(i+1)+':':'');T.push(pre+l);const gre=new RegExp(re.source,re.flags+'g');H.push(`<span style="color:var(--dim)">${esc(pre)}</span>`+(fl.v?esc(l):hlm(l,re)))}})});
+  SH.status=cnt?0:1;if(fl.c)return String(cnt);return{text:T.join('\n'),html:H.join('\n')}});
+C('Text','head','first lines of input','head [-n N] [file...]',['head -n 3 units.csv','ls | head -2'],(a,inp)=>{const{fl,args}=opts(a,'n');return lines(readIn(args,inp)).slice(0,+(fl.n||10)).join('\n')});
+C('Text','tail','last lines of input','tail [-n N] [file...]',['tail -n 2 todo.txt','cat /var/log/events | tail'],(a,inp)=>{const{fl,args}=opts(a,'n');const l=lines(readIn(args,inp));return l.slice(Math.max(0,l.length-(+(fl.n||10)))).join('\n')});
+C('Text','wc','count lines, words, chars','wc [-l] [-w] [-c] [file...]',['wc README.txt','ls | wc -l'],(a,inp)=>{const{fl,args}=opts(a);const s=readIn(args,inp),r=[];const all=!fl.l&&!fl.w&&!fl.c;if(all||fl.l)r.push(lines(s).length);if(all||fl.w)r.push((s.match(/\S+/g)||[]).length);if(all||fl.c)r.push(s.length);return r.map(x=>String(x).padStart(6)).join(' ')+(args.length===1?' '+args[0]:'')});
+C('Text','sort','sort lines','sort [-r] [-n] [-u] [file...]',['sort todo.txt','cat units.csv | sort -r'],(a,inp)=>{const{fl,args}=opts(a);let l=lines(readIn(args,inp));l.sort(fl.n?(x,y)=>parseFloat(x)-parseFloat(y):(x,y)=>x.localeCompare(y));if(fl.r)l.reverse();if(fl.u)l=[...new Set(l)];return l.join('\n')});
+C('Text','uniq','drop repeated adjacent lines','uniq [-c] [file...]',['sort list.txt | uniq -c'],(a,inp)=>{const{fl,args}=opts(a);const out=[];let prev=null,n=0;for(const l of [...lines(readIn(args,inp)),'\u0000']){if(l===prev)n++;else{if(prev!==null)out.push(fl.c?String(n).padStart(4)+' '+prev:prev);prev=l;n=1}}return out.join('\n')});
+C('Text','rev','reverse each line','rev [file...]',['echo stressed | rev'],(a,inp)=>lines(readIn(a,inp)).map(l=>[...l].reverse().join('')).join('\n'));
+C('Text','seq','print a sequence of numbers','seq [first] last  ·  seq first step last',['seq 5','seq 0 5 50'],a=>{let[f,s,l]=a.length===1?[1,1,+a[0]]:a.length===2?[+a[0],1,+a[1]]:[+a[0],+a[1],+a[2]];if([f,s,l].some(isNaN)||!s)throw Error('invalid number');const o=[];for(let x=f;s>0?x<=l:x>=l;x+=s){o.push(x);if(o.length>5000)break}return o.join('\n')});
+C('Text','base64','encode / decode base64','base64 [-d] [file...]',['echo hello | base64','echo aGVsbG8K | base64 -d'],(a,inp)=>{const{fl,args}=opts(a);const s=readIn(args,inp);try{return fl.d?decodeURIComponent(escape(atob(s.trim()))):btoa(unescape(encodeURIComponent(s)))}catch(e){throw Error('invalid input')}});
+C('Text','tr','translate characters (a-z ranges)','tr set1 set2',["echo hello | tr a-z A-Z"],(a,inp)=>{const ex=s=>s.replace(/(.)-(.)/g,(m,x,y)=>{let r='';for(let c=x.charCodeAt(0);c<=y.charCodeAt(0);c++)r+=String.fromCharCode(c);return r});if(a.length<2)throw Error('usage: tr set1 set2');const A=ex(a[0]),B=ex(a[1]);return[...inp].map(c=>{const i=A.indexOf(c);return i<0?c:B[Math.min(i,B.length-1)]}).join('')});
+
+C('Shell','help','list all commands','help',['help'],()=>{const H=[`<b style="color:#fff">fsh — field shell commands</b>  (tap a command for its manual)`];const T=['fsh commands'];
+  for(const g in CMDGROUP){H.push(`\n<span style="color:var(--gold)">${g.toUpperCase()}</span>`);T.push('\n'+g.toUpperCase());CMDGROUP[g].forEach(c=>{H.push('  '+tcmd('man '+c,c.padEnd(9))+' '+esc(CMDS[c].d));T.push('  '+c.padEnd(9)+' '+CMDS[c].d)})}
+  H.push(`\nNew here? ${tcmd('tutorial')} · read ${tcmd('cat ~/README.txt','README.txt')} · aliases: ${esc(Object.keys(SH.alias).join(' '))}`);return{text:T.join('\n'),html:H.join('\n')}});
+C('Shell','man','show the manual for a command','man command',['man grep','man ls'],a=>{const c=CMDS[a[0]];if(!a[0])throw Error('what manual page do you want? try: man ls');if(!c){if(SH.alias[a[0]])return `${a[0]} is an alias for '${SH.alias[a[0]]}'`;throw Error('no manual entry for '+a[0])}
+  return{text:`NAME\n    ${a[0]} - ${c.d}\n\nUSAGE\n    ${c.u}\n\nEXAMPLES\n${c.ex.map(e=>'    '+e).join('\n')}`,html:`<b style="color:var(--gold)">NAME</b>\n    <b>${esc(a[0])}</b> - ${esc(c.d)}\n\n<b style="color:var(--gold)">USAGE</b>\n    ${esc(c.u)}\n\n<b style="color:var(--gold)">EXAMPLES</b> <span style="color:var(--dim)">(tap to run)</span>\n${c.ex.map(e=>'    '+tcmd(e)).join('\n')}`}});
+C('Shell','tutorial','guided walkthrough','tutorial [stop]',['tutorial','tutorial stop'],a=>{if(a[0]==='stop'){SH.tut=-1;saveSH();return 'tutorial stopped. type "tutorial" to restart.'}SH.tut=0;saveSH();return{text:'',html:tutStep()}});
+C('Shell','clear','clear the screen','clear   (or Ctrl+L)',['clear'],()=>{TERMBUF.length=0;const o=$('#to');if(o)o.innerHTML='';return''});
+C('Shell','history','command history','history [-c]',['history','history | grep ls'],a=>{const h=Store.get('a_terminal_hist',[]);if(a[0]==='-c'){Store.set('a_terminal_hist',[]);return''}return h.map((x,i)=>String(i+1).padStart(4)+'  '+x).join('\n')});
+C('Shell','alias','create a command shortcut','alias [name=\'command\']',["alias ll='ls -l'",'alias'],a=>{if(!a.length)return Object.entries(SH.alias).map(([k,v])=>`alias ${k}='${v}'`).join('\n');const o=[];a.forEach(x=>{const m=/^([\w.-]+)=(.*)$/.exec(x);if(!m){if(SH.alias[x]){o.push(`alias ${x}='${SH.alias[x]}'`);return}throw Error(x+': not found')}SH.alias[m[1]]=m[2]});saveSH();return o.join('\n')});
+C('Shell','unalias','remove an alias','unalias name',['unalias ll'],a=>{a.forEach(x=>delete SH.alias[x]);saveSH();return''});
+C('Shell','export','set an environment variable','export NAME=value',['export CALLSIGN=Echo7','echo $CALLSIGN'],a=>{if(!a.length)return CMDS.env.f([]);a.forEach(x=>{const m=/^(\w+)=(.*)$/.exec(x);if(!m)throw Error('usage: export NAME=value');SH.env[m[1]]=m[2]});saveSH();return''});
+C('Shell','unset','remove a variable','unset NAME',['unset CALLSIGN'],a=>{a.forEach(x=>delete SH.env[x]);saveSH();return''});
+C('Shell','env','list environment variables','env',['env'],()=>Object.entries(envAll()).map(([k,v])=>k+'='+v).join('\n'));
+C('Shell','which','locate a command','which command',['which ls'],a=>a.map(x=>CMDS[x]?'/bin/'+x:SH.alias[x]?`${x}: aliased to ${SH.alias[x]}`:(SH.status=1,x+' not found')).join('\n'));
+C('Shell','sh','run a shell script','sh file [args]   (or ./file)',['sh projects/hello.sh','cd projects && ./backup.sh'],a=>{const P=norm(a[0]),n=node(P);if(!n||n.t!=='f')throw Error((a[0]||'')+': No such file');runScript(n.d,a.slice(1));return''});
+C('Shell','basename','strip directory from path','basename path',['basename /home/operator/todo.txt'],a=>baseOf(a[0]||''));
+C('Shell','dirname','strip last path part','dirname path',['dirname /home/operator/todo.txt'],a=>parentOf(a[0]||'.'));
+C('Shell','exit','close the terminal','exit',['exit'],()=>{setTimeout(()=>OS.home(),150);return 'logout'});
+
+C('System','date','current date and time','date [-u]',['date','date -u'],a=>a[0]==='-u'?new Date().toUTCString():new Date().toString());
+C('System','cal','calendar of this month','cal [month] [year]',['cal','cal 12 2026'],a=>{const n=new Date(),m=a[0]?+a[0]-1:n.getMonth(),y=a[1]?+a[1]:n.getFullYear();const f=new Date(y,m,1),days=new Date(y,m+1,0).getDate();const t=f.toLocaleDateString('en',{month:'long',year:'numeric'});
+  let o=' '.repeat(Math.max(0,Math.floor((20-t.length)/2)))+t+'\nSu Mo Tu We Th Fr Sa\n'+'   '.repeat(f.getDay());for(let d=1;d<=days;d++){o+=String(d).padStart(2)+((f.getDay()+d)%7?' ':'\n')}return o});
+C('System','uptime','time since power-on','uptime',['uptime'],()=>'up '+fmtDur(Date.now()-T0)+', 1 user, modules: '+(ORDER.length-1));
+C('System','whoami','current user','whoami',['whoami'],()=>envAll().USER);
+C('System','uname','system information','uname [-a]',['uname -a'],a=>a[0]==='-a'?'FIELD-OS nx93 4.2.0 #93 RX-4000 fsh':'FIELD-OS');
+C('System','hostname','terminal host name','hostname',['hostname'],()=>'nx93');
+C('System','ps','running processes','ps',['ps'],()=>{const p=[[1,'init'],[7,'field-os'],[42,'rover-sim (4 units)'],[64,'event-logger'],[101,'fsh']];if(Timers.timer&&Timers.timer.run)p.push([210,'timer: '+Timers.timer.label]);if(Music.on)p.push([220,'music: '+SONGS[Music.i].name]);termJobs.forEach((j,i)=>p.push([300+i,j.name]));return '  PID  COMMAND\n'+p.map(([a,b])=>String(a).padStart(5)+'  '+b).join('\n')});
+C('System','df','storage usage','df',['df'],()=>{const u=JSON.stringify(Store.d).length;return `Filesystem   Size    Used    Avail  Use%\nvolume-hd    5.0M  ${(u/1024).toFixed(0).padStart(5)}K  ${((5120*1024-u)/1024).toFixed(0).padStart(6)}K  ${(u/(5120*1024)*100).toFixed(1)}%\nfs-tree      —     ${(JSON.stringify(FS).length/1024).toFixed(1)}K`});
+C('System','free','memory usage','free',['free'],()=>{const m=performance.memory;return m?`heap used ${(m.usedJSHeapSize/1048576).toFixed(1)} MB of ${(m.jsHeapSizeLimit/1048576).toFixed(0)} MB`:'memory: 16384K (emulated)'});
+C('System','neofetch','system summary','neofetch',['neofetch'],()=>`     /\\        ${envAll().USER}@nx93\n    /  \\       ---------------\n   / /\\ \\      OS: FIELD-OS 4.2\n  / /  \\ \\     Shell: fsh 1.3\n / /____\\ \\    Display: ${screen.width}x${screen.height} @${devicePixelRatio}x\n/__________\\   Theme: ${S.theme}\n               Uptime: ${fmtDur(Date.now()-T0)}\n               Files: ${JSON.stringify(FS).match(/"t":"f"/g).length}`);
+C('System','theme','change color theme','theme [name]',['theme amber','theme'],a=>CMDS_old.theme(a));
+C('System','open','launch a module','open <app>',['open calc','open map'],a=>{if(!a[0])return 'usage: open <app>   apps: '+ORDER.filter(i=>i!=='home').join(' ');if(!APPS[a[0]])throw Error(a[0]+': no such module (try: apps)');setTimeout(()=>OS.open(a[0]),200);return 'launching '+APPS[a[0]].name+'…'});
+C('System','apps','list modules','apps',['apps'],()=>ORDER.filter(i=>i!=='home').map(i=>i.padEnd(10)+APPS[i].name).join('\n'));
+C('System','music','chiptune player','music [play N|stop|next|list|vol 0-100]',['music list','music play 1','music stop'],a=>{const c=a[0]||'list';if(c==='list')return SONGS.map((s,i)=>`${i+1}. ${s.name.padEnd(18)} ${s.bpm} bpm${Music.on&&Music.i===i?'  ♪ playing':''}`).join('\n');
+  if(c==='play'){Music.play(a[1]?+a[1]-1:Music.i);return '♪ '+SONGS[Music.i].name}if(c==='next'){Music.play(Music.i+1);return '♪ '+SONGS[Music.i].name}if(c==='stop'){Music.stop();return 'music stopped'}if(c==='vol'){Music.setVol(clamp(+a[1]/100,0,1));return 'music volume '+Math.round(S.musicVol*100)+'%'}throw Error('unknown option '+c)});
+C('System','play','play a retro sound effect','play [name]',['play coin','play'],a=>{if(!a[0]||!SFX[a[0]])return 'sounds: '+Object.keys(SFX).join(' ');Snd.sfx(a[0]);return '♪ '+a[0]});
+C('System','lock','lock the terminal','lock',['lock'],()=>{setTimeout(()=>Lock.lock(),300);return 'locking…'});
+C('System','reboot','restart the system','reboot',['reboot'],()=>{setTimeout(()=>location.reload(),500);return 'rebooting…'});
+C('System','fsreset','restore the default file system','fsreset',['fsreset'],()=>{FS=defaultFS();saveFS();SH.cwd=HOME;saveSH();return 'file system restored to factory defaults'});
+
+const CMDS_old={};
+function fieldCmds(){const fortunes=['Always check the perimeter twice.','A fence is only as strong as its weakest lock.','The best backup is the one you made yesterday.','When in doubt, reboot.','Never trust a system with only one power grid.','Fuel the rovers before the storm, not during.','The map is not the territory.','Every glitch is a feature waiting for documentation.'];
+  CMDS_old.theme=a=>{const t=THEMES.find(x=>x[0]===a[0]);if(!t)return 'themes: '+THEMES.map(x=>x[0]).join(', ');if(t[0]==='neon'&&!S.unlocked.includes('neon'))return 'theme locked. hint: ↑↑↓↓←→←→BA';S.theme=t[0];saveS();applyS();return 'theme set: '+t[1]};
+  C('Field','calc','calculator (alias: bc)','calc expression',['calc 2^10','calc sqrt(2)*pi'],(a,inp)=>{const e=(a.join(' ')||inp).trim();try{return fmtNum(calcEval(e,true))}catch(x){throw Error(x.message)}});CMDS.bc=CMDS.calc;
+  C('Field','note','save a Field Note','note text',['note perimeter check done'],a=>{const l=Store.get('a_notes_list',[]);l.push({id:uid(),text:a.join(' '),t:Date.now()});Store.set('a_notes_list',l);return 'note saved'});
+  C('Field','notes','list Field Notes','notes',['notes'],()=>Store.get('a_notes_list',[]).map(n=>'• '+(n.text.split('\n')[0]||'untitled')).join('\n')||'no notes');
+  C('Field','task','add a task','task text',['task refuel unit 5'],a=>{const l=Store.get('a_tasks_list',[]);l.push({id:uid(),text:a.join(' '),p:'med',done:false});Store.set('a_tasks_list',l);return 'task added'});
+  C('Field','tasks','list tasks','tasks',['tasks'],()=>Store.get('a_tasks_list',[]).map(t=>(t.done?'[CLEAR] ':'[CHECK] ')+t.text).join('\n')||'no tasks');
+  C('Field','fleet','rover fleet status','fleet',['fleet'],()=>Rover.units.map(u=>`UNIT ${u.n}  ${u.hold?'HOLD    ':'EN ROUTE'}  ${String(Math.round(u.spd)).padStart(3)} km/h  fuel ${Math.round(u.fuel)}%`).join('\n'));
+  C('Field','hold','stop a rover','hold unit',['hold 4'],a=>{const u=Rover.units.find(x=>x.n==a[0]);if(!u)throw Error('usage: hold 4');u.hold=true;log('check','Unit '+u.n+' hold','fleet');return 'unit '+u.n+' holding'});
+  C('Field','go','resume a rover','go unit',['go 4'],a=>{const u=Rover.units.find(x=>x.n==a[0]);if(!u)throw Error('usage: go 4');if(u.fuel<=0)throw Error('unit '+u.n+' has no fuel');u.hold=false;log('clear','Unit '+u.n+' resumed','fleet');return 'unit '+u.n+' resuming'});
+  C('Field','secure','engage all door locks','secure',['secure'],()=>{secureAllDoors();Snd.sfx('unlock');return 'all doors secured'});
+  C('Field','roll','roll dice','roll [NdM]',['roll','roll 3d20'],a=>{const m=/^(\d*)d(\d+)$/i.exec(a[0]||'1d6');if(!m)throw Error('usage: roll 2d6');const n=Math.min(50,+m[1]||1),s=+m[2];const r=Array.from({length:n},()=>1+rnd(s));return r.join(' ')+'  = '+r.reduce((x,y)=>x+y,0)});
+  C('Field','flip','flip a coin','flip',['flip'],()=>Math.random()<.5?'HEADS':'TAILS');
+  C('Field','fortune','field wisdom','fortune',['fortune'],()=>fortunes[rnd(fortunes.length)]);
+  C('Field','rover','rover says something','rover [text]',['rover hello world','fortune | rover'],(a,inp)=>{const t=(a.join(' ')||inp.trim()||'Beep boop.').slice(0,60);return ` ${'_'.repeat(t.length+2)}\n< ${t} >\n ${'-'.repeat(t.length+2)}\n    \\\n     \\   ___________\n        |[] [] |  ]_\\__\n        |______|______|\n         (o)      (o)`});
+  C('Field','ping','test a network link (simulated)','ping host',['ping control'],a=>{if(!a[0])throw Error('usage: ping <host>');let n=0;const j=job('ping '+a[0],setInterval(()=>{termOut(`64 bytes from ${a[0]}: seq=${n} ttl=54 time=${(12+Math.random()*30).toFixed(1)} ms`);if(++n>=4){endJob(j);termOut('--- 4 packets transmitted, 4 received, 0% loss (simulated)')}},400));return 'PING '+a[0]});
+  C('Field','scan','sweep the sector grid','scan',['scan'],()=>{let p=0;const j=job('scan',setInterval(()=>{p+=10;termOut('scanning sector grid … '+'█'.repeat(p/10)+'░'.repeat(10-p/10)+' '+p+'%');Snd.tone(1200+p*8,.02);if(p>=100){endJob(j);termOut('scan complete: '+rnd(3)+' anomalies, perimeter integrity '+(90+rnd(10))+'%','var(--acc)')}},250));return''});
+  C('Field','matrix','digital rain (Ctrl+C to stop)','matrix',['matrix'],()=>{const host=$('.app-terminal');const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:3';host.appendChild(cv);cv.width=host.clientWidth;cv.height=host.clientHeight;const x=cv.getContext('2d');const ys=Array(Math.floor(cv.width/14)).fill(0),col=colors().acc;let f=0;
+    const j=job('matrix',setInterval(()=>{x.fillStyle='rgba(0,0,0,.08)';x.fillRect(0,0,cv.width,cv.height);x.fillStyle=col;x.font='14px monospace';ys.forEach((y,i)=>{x.fillText(String.fromCharCode(0x30A0+rnd(96)),i*14,y);ys[i]=y>cv.height&&Math.random()>.97?0:y+14});if(++f>300)endJob(j)},33),()=>cv.remove());cv.onclick=()=>endJob(j);return''});}
+fieldCmds();
+function envAll(){return Object.assign({USER:(S.owner.split(' ')[0]||'operator').toLowerCase(),HOME,PWD:SH.cwd,OLDPWD:SH.old,SHELL:'/bin/fsh',PATH:'/bin',TERM:'nx93-vt',HOSTNAME:'nx93','?':String(SH.status)},SH.env)}
+function job(name,iv,cleanup){const j={name,iv,cleanup};termJobs.push(j);return j}
+function endJob(j){clearInterval(j.iv);j.cleanup&&j.cleanup();termJobs=termJobs.filter(x=>x!==j)}
+function stopJobs(){const n=termJobs.length;termJobs.slice().forEach(endJob);return n}
+
+/* ---------- lexer / executor ---------- */
+function expandVars(s){const E=envAll();return s.replace(/\$\{(\w+)\}|\$(\w+|\?)/g,(m,a,b)=>E[a||b]??'')}
+function lex(s){const T=[];let i=0,cur=null,q=false;const push=()=>{if(cur!==null){T.push({w:cur,q});cur=null;q=false}};
+  while(i<s.length){const c=s[i];
+    if(c===' '||c==='\t'){push();i++;continue}
+    if(c==='|'||c===';'){push();T.push({op:c});i++;continue}
+    if(c==='&'&&s[i+1]==='&'){push();T.push({op:'&&'});i+=2;continue}
+    if(c==='>'){push();if(s[i+1]==='>'){T.push({op:'>>'});i+=2}else{T.push({op:'>'});i++}continue}
+    if(c==='<'){push();T.push({op:'<'});i++;continue}
+    if(c==="'"){const j=s.indexOf("'",i+1);if(j<0)throw Error('unterminated quote');cur=(cur||'')+s.slice(i+1,j);q=true;i=j+1;continue}
+    if(c==='"'){let j=i+1,b='';while(j<s.length&&s[j]!=='"'){if(s[j]==='\\'&&j+1<s.length&&'"\\$'.includes(s[j+1])){b+=s[j+1];j+=2;continue}b+=s[j];j++}if(j>=s.length)throw Error('unterminated quote');cur=(cur||'')+expandVars(b);q=true;i=j+1;continue}
+    if(c==='\\'&&i+1<s.length){cur=(cur||'')+s[i+1];i+=2;continue}
+    if(c==='#'&&cur===null)break;
+    let j=i;while(j<s.length&&!/[\s|;&><'"\\]/.test(s[j]))j++;if(j===i){cur=(cur||'')+c;i++;continue}
+    let seg=s.slice(i,j);if(cur===null)seg=seg.replace(/^~(?=\/|$)/,HOME);cur=(cur||'')+expandVars(seg);i=j}
+  push();return T}
+function glob(t){if(t.w==null)return[];if(t.q||!/[*?]/.test(t.w))return[t.w];const w=t.w,i=w.lastIndexOf('/'),dp=i>=0?w.slice(0,i+1):'',pat=w.slice(i+1);const ch=children(norm(dp||'.'))||[];
+  const re=new RegExp('^'+pat.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$');const m=ch.filter(n=>re.test(n)&&(pat.startsWith('.')||!n.startsWith('.')));return m.length?m.map(n=>dp+n):[w]}
+let scriptDepth=0;
+function runScript(src,args){if(scriptDepth>8)throw Error('script nesting too deep');scriptDepth++;const saved={...SH.env};args.forEach((a,i)=>SH.env[String(i+1)]=a);SH.env['#']=String(args.length);
+  try{for(const l of src.split('\n')){if(l.trim()&&!l.trim().startsWith('#'))execLine(l)}}finally{scriptDepth--;SH.env=saved;saveSH()}}
+function splitTop(line){const out=[];let cur='',q=null,cond=null;for(let i=0;i<line.length;i++){const c=line[i];
+    if(q){cur+=c;if(c==='\\'&&q==='"'&&i+1<line.length){cur+=line[++i];continue}if(c===q)q=null;continue}
+    if(c==="'"||c==='"'){q=c;cur+=c;continue}if(c==='\\'&&i+1<line.length){cur+=c+line[++i];continue}
+    if(c==='#'&&(!cur.trim()||/\s$/.test(cur)))break;
+    if(c===';'||(c==='&'&&line[i+1]==='&')){out.push({src:cur,cond});cond=c===';'?null:'and';if(c==='&')i++;cur='';continue}cur+=c}
+  if(q)throw Error('unterminated quote');out.push({src:cur,cond});return out}
+function execLine(line){let segs;try{segs=splitTop(line)}catch(e){termErr('fsh: '+e.message);SH.status=2;return}
+  for(const s of segs){if(s.cond==='and'&&SH.status!==0)continue;if(!s.src.trim())continue;let T;try{T=lex(s.src)}catch(e){termErr('fsh: '+e.message);SH.status=2;return}if(T.length)runPipeline(T)}}
+function runPipeline(toks){const stages=[[]];for(const t of toks){if(t.op==='|')stages.push([]);else stages[stages.length-1].push(t)}
+  let input='',result=null;
+  for(let si=0;si<stages.length;si++){const st=stages[si];let args=[],outF=null,app=false,inF=null;
+    for(let i=0;i<st.length;i++){const t=st[i];if(t.op==='>'||t.op==='>>'){const n=st[++i];if(!n||n.op){termErr('fsh: syntax error near '+t.op);SH.status=2;return}outF=n.w;app=t.op==='>>'}else if(t.op==='<'){const n=st[++i];if(!n||n.op){termErr('fsh: syntax error near <');SH.status=2;return}inF=n.w}else args.push(...glob(t))}
+    if(!args.length){termErr('fsh: syntax error');SH.status=2;return}
+    if(SH.alias[args[0]]){try{args=[...lex(SH.alias[args[0]]).flatMap(glob),...args.slice(1)]}catch(e){}}
+    if(inF!=null){const n=node(norm(inF));if(!n||n.t!=='f'){termErr('fsh: '+inF+': No such file');SH.status=1;return}input=n.d}
+    const name=args[0],cm=CMDS[name];let r;SH.status=0;
+    try{if(cm)r=cm.f(args.slice(1),input,{piped:si<stages.length-1||outF!=null});
+      else if(name.includes('/')){const n=node(norm(name));if(n&&n.t==='f'){runScript(n.d,args.slice(1));r=''}else{termErr(`fsh: ${name}: No such file or directory`);SH.status=127;return}}
+      else{termErr(`fsh: ${name}: command not found — try "help"`);SH.status=127;Snd.sfx('deny');return}}
+    catch(e){termErr(name+': '+e.message);SH.status=1;return}
+    const text=r==null?'':typeof r==='string'?r:r.text;
+    if(outF!=null){try{writeFile(norm(outF),text&&!text.endsWith('\n')?text+'\n':text,app)}catch(e){termErr('fsh: '+e.message);SH.status=1;return}input='';result=null;continue}
+    input=text;result=r}
+  if(result!=null&&result!==''){if(typeof result==='object'){if(result.html!=='')termHTML(result.html)}else termOut(String(result).replace(/\n$/,''))}}
+
+/* ---------- tutorial ---------- */
+const TUT=[['pwd','See where you are. <b>pwd</b> prints the working directory.'],['ls','List the files here.'],['cat README.txt','Read a file with <b>cat</b>.'],['cd projects','Enter the projects directory with <b>cd</b>.'],['ls -l','List with details using the <b>-l</b> flag.'],
+  ['sh hello.sh','Run a script. Scripts are plain files with one command per line.'],['cd ~','Go back home. <b>~</b> always means your home directory.'],['mkdir lab','Create a new directory.'],["echo 'fence ok' > lab/report.txt",'Write text into a file with <b>&gt;</b> (redirection).'],
+  ['cat lab/report.txt | grep fence','Pipe one command into another with <b>|</b>. Here grep filters the lines.'],['edit lab/report.txt','Open the editor. Change the text, then press Save.'],['man find','Every command has a manual. You\'re ready — explore with <b>help</b>!']];
+function tutStep(){const i=SH.tut;if(i<0||i>=TUT.length)return'';return `<div class="ttut"><b style="color:var(--gold)">TUTORIAL ${i+1}/${TUT.length}</b>  ${TUT[i][1]}\n   type: ${tcmd(TUT[i][0])}   <span style="color:var(--dim)">(tap it, or</span> ${tcmd('tutorial stop','stop')}<span style="color:var(--dim)">)</span></div>`}
+function tutCheck(line){if(SH.tut<0||SH.tut>=TUT.length)return;const n=s=>s.trim().replace(/\s+/g,' ').replace(/"/g,"'");if(n(line)===n(TUT[SH.tut][0])){SH.tut++;saveSH();Snd.sfx('coin');if(SH.tut>=TUT.length){SH.tut=-1;saveSH();termHTML(`<b style="color:var(--ok)">★ TUTORIAL COMPLETE</b> — try ${tcmd('help')}, ${tcmd('tree ~')} or ${tcmd('rover I did it!')}`);Snd.sfx('win')}else termHTML(tutStep())}}
+
+/* ---------- output ---------- */
+function termPush(html){TERMBUF.push(html);if(TERMBUF.length>500)TERMBUF.shift();const o=$('#to');if(o){const d=document.createElement('div');d.innerHTML=html;o.appendChild(d);while(o.childNodes.length>500)o.firstChild.remove();o.scrollTop=o.scrollHeight}}
+function termOut(t,color){termPush(color?`<span style="color:${color}">${esc(t)}</span>`:esc(t))}
+function termHTML(h){termPush(h)}
+function termErr(t){termOut(t,'var(--bad)')}
+const promptHTML=()=>`<span style="color:var(--ok)">${esc(envAll().USER)}@nx93</span>:<span style="color:var(--acc)">${esc(tpath(SH.cwd))}</span>$ `;
+
+function openEditor(path){const n=node(path);const m=Modal.open(`<h3 style="display:flex;gap:8px;align-items:center">✎ ${esc(tpath(path))}${n?'':' <span class="badge info">new</span>'}</h3><textarea id="edta" spellcheck="false" autocapitalize="off" style="width:100%;height:min(52vh,420px);font:14px/1.45 var(--mono);white-space:pre;overflow:auto"></textarea>
+  <div class="mbtns"><span class="mono" id="edst" style="margin-right:auto;font-size:12px;color:var(--dim);align-self:center"></span><button class="btn dk" data-e="0">Cancel</button><button class="btn grn" data-e="1">Save</button></div>`,{cls:'wide'});
+  const ta=m.querySelector('#edta');ta.value=n?n.d:'';const st=()=>{m.querySelector('#edst').textContent=`${lines(ta.value+'\n').length} lines · ${ta.value.length} chars · Ctrl+S saves`};st();ta.oninput=st;
+  const save=()=>{try{writeFile(path,ta.value);termOut(`saved ${tpath(path)} (${ta.value.length} bytes)`,'var(--ok)');Snd.sfx('coin');Modal.close()}catch(e){toast(e.message,'check')}};
+  ta.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart;ta.setRangeText('  ',s,ta.selectionEnd,'end');st()}};
+  m._key=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){save();return true}};
+  m.querySelector('[data-e="1"]').onclick=save;m.querySelector('[data-e="0"]').onclick=()=>Modal.close();setTimeout(()=>{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)},60)}
+
+function complete(inp){const v=inp.value.slice(0,inp.selectionStart),rest=inp.value.slice(inp.selectionStart);const m=/(\S*)$/.exec(v),word=m[1],before=v.slice(0,v.length-word.length);
+  const first=!/\S/.test(before.replace(/.*(\||;|&&)/,''));let cands=[];
+  if(first&&!word.includes('/')){cands=[...Object.keys(CMDS),...Object.keys(SH.alias)].filter(c=>c.startsWith(word)).map(c=>c+' ')}
+  else{const raw=word.replace(/^~(?=\/|$)/,HOME),i=raw.lastIndexOf('/'),dp=i>=0?raw.slice(0,i+1):'',pre=raw.slice(i+1),shownDp=i>=0?word.slice(0,word.lastIndexOf('/')+1):'';
+    cands=(children(norm(dp||'.'))||[]).filter(n=>n.startsWith(pre)&&(pre.startsWith('.')||!n.startsWith('.'))).map(n=>{const k=node(norm(dp+n));return shownDp+n+(k&&k.t==='d'?'/':' ')})}
+  if(!cands.length){Snd.sfx('deny');return}
+  let common=cands[0];for(const c of cands)while(!c.startsWith(common))common=common.slice(0,-1);
+  if(cands.length>1&&common.length<=word.length){termHTML(promptHTML()+esc(inp.value));termOut(cands.map(c=>c.trim()).join('   '),'var(--dim)')}
+  const nv=before+(cands.length===1?cands[0]:common);inp.value=nv+rest;inp.setSelectionRange(nv.length,nv.length)}
+
+app({id:'terminal',name:'Terminal',icon:'terminal',cat:'sys',full:true,title:'Command Line Interface',desc:'Unix-style shell with a saved file system, pipes, scripts and an editor.',
+  help:`<b>Terminal (fsh)</b><br>A Unix-style shell with a persistent file system.<br><br><span class="mono" style="font-size:12px">tutorial · help · man &lt;cmd&gt;<br>ls · cd · cat · edit · mkdir · rm<br>cmd | grep x · cmd &gt; file<br>Tab = complete · ↑↓ = history<br>Ctrl+C = cancel · Ctrl+L = clear</span><br><br>Tap underlined names to run them. On touch screens use the key bar.`,
   mount(el,api){const hist=api.load('hist',[]);let hi=hist.length;
-    el.innerHTML=`<div id="to" class="mono" style="flex:1;overflow:auto;padding:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word;color:var(--line)"></div><div class="row" style="padding:8px;gap:6px;border-top:2px solid var(--line)"><span class="mono" style="color:var(--acc)">${esc(S.owner.split(' ')[0].toLowerCase())}@nx93:~$</span><input id="ti" class="grow" autocomplete="off" spellcheck="false" style="border:0;background:none;font-size:14px"></div>`;
-    const O=$('#to',el),I=$('#ti',el);const out=(t,cls)=>{const d=document.createElement('div');if(cls)d.style.color=cls;d.textContent=t;O.appendChild(d);O.scrollTop=O.scrollHeight};
-    const fortunes=['Always check the perimeter twice.','A fence is only as strong as its weakest lock.','The best backup is the one you made yesterday.','When in doubt, reboot.','Never trust a system with only one power grid.','Fuel the rovers before the storm, not during.','The map is not the territory.','Every glitch is a feature waiting for documentation.'];
-    const C={help:()=>'Commands:\n  help clear date time echo whoami uptime apps open <app> theme <name>\n  calc <expr> note <text> task <text> tasks notes roll [NdM] flip\n  fortune sysinfo matrix scan ping <host> beep lock reboot history\n  fleet  hold <unit>  go <unit>  secure  color',
-      clear:()=>{O.innerHTML='';return null},date:()=>new Date().toString(),time:()=>fmtTime(new Date(),true),echo:a=>a.join(' '),whoami:()=>S.owner+' (clearance: '+(S.pin?'SECURED':'OPEN')+')',
-      uptime:()=>'up '+fmtDur(Date.now()-T0),apps:()=>ORDER.filter(i=>i!=='home').map(i=>i.padEnd(10)+APPS[i].name).join('\n'),
-      open:a=>{if(APPS[a[0]]){setTimeout(()=>OS.open(a[0]),200);return 'launching '+a[0]+'…'}return 'open: no such module'},
-      theme:a=>{const t=THEMES.find(x=>x[0]===a[0]);if(!t)return 'themes: '+THEMES.map(x=>x[0]).join(', ');if(t[0]==='neon'&&!S.unlocked.includes('neon'))return 'theme locked. hint: ↑↑↓↓←→←→BA';S.theme=t[0];saveS();applyS();return 'theme set: '+t[1]},
-      calc:a=>{try{return fmtNum(calcEval(a.join(' '),true))}catch(e){return 'calc: '+e.message}},
-      note:a=>{const l=Store.get('a_notes_list',[]);l.push({id:uid(),text:a.join(' '),t:Date.now()});Store.set('a_notes_list',l);return 'note saved'},
-      task:a=>{const l=Store.get('a_tasks_list',[]);l.push({id:uid(),text:a.join(' '),p:'med',done:false});Store.set('a_tasks_list',l);return 'task added'},
-      tasks:()=>Store.get('a_tasks_list',[]).map(t=>(t.done?'[CLEAR] ':'[CHECK] ')+t.text).join('\n')||'no tasks',
-      notes:()=>Store.get('a_notes_list',[]).map(n=>'• '+(n.text.split('\n')[0]||'untitled')).join('\n')||'no notes',
-      roll:a=>{const m=/^(\d*)d(\d+)$/i.exec(a[0]||'1d6');if(!m)return 'usage: roll 2d6';const n=Math.min(50,+m[1]||1),s=+m[2];const r=Array.from({length:n},()=>1+rnd(s));return r.join(' ')+'  = '+r.reduce((x,y)=>x+y,0)},
-      flip:()=>Math.random()<.5?'HEADS':'TAILS',fortune:()=>fortunes[rnd(fortunes.length)],
-      sysinfo:()=>`  ◆◆◆      NX-93 FIELD TERMINAL\n ◆◆ ◆◆     OS: FIELD-OS 4.2\n◆◆   ◆◆    Host: ${navigator.platform||'unknown'}\n ◆◆ ◆◆     Display: ${screen.width}x${screen.height} @${devicePixelRatio}x\n  ◆◆◆      Cores: ${navigator.hardwareConcurrency||'?'}  Mem: ${navigator.deviceMemory||'?'}GB\n           Theme: ${S.theme}  Modules: ${ORDER.length}\n           Uptime: ${fmtDur(Date.now()-T0)}`,
-      history:()=>hist.slice(-20).map((h,i)=>pad(i+1,3)+'  '+h).join('\n'),beep:()=>{Snd.ok();return 'beep'},lock:()=>{setTimeout(()=>Lock.lock(),300);return 'locking…'},reboot:()=>{setTimeout(()=>location.reload(),500);return 'rebooting…'},
-      fleet:()=>Rover.units.map(u=>`UNIT ${u.n}  ${u.hold?'HOLD    ':'EN ROUTE'}  ${Math.round(u.spd).toString().padStart(3)} km/h  fuel ${Math.round(u.fuel)}%`).join('\n'),
-      hold:a=>{const u=Rover.units.find(x=>x.n==a[0]);if(!u)return 'usage: hold 4';u.hold=true;log('check','Unit '+u.n+' hold','fleet');return 'unit '+u.n+' holding'},
-      go:a=>{const u=Rover.units.find(x=>x.n==a[0]);if(!u)return 'usage: go 4';if(u.fuel<=0)return 'unit '+u.n+': no fuel';u.hold=false;log('clear','Unit '+u.n+' resumed','fleet');return 'unit '+u.n+' resuming'},
-      secure:()=>{secureAllDoors();return 'all doors secured'},
-      color:()=>THEMES.map(t=>t[0]).join('  '),
-      ping:a=>{if(!a[0])return 'usage: ping <host>';let n=0;const iv=setInterval(()=>{out(`64 bytes from ${a[0]}: seq=${n} ttl=54 time=${(12+Math.random()*30).toFixed(1)} ms`);if(++n>=4){clearInterval(iv);out('--- 4 packets transmitted, 4 received, 0% loss (simulated)')}},400);OS.clean.push(()=>clearInterval(iv));return 'PING '+a[0]},
-      scan:()=>{let p=0;const iv=setInterval(()=>{p+=10;out('scanning sector grid … '+'█'.repeat(p/10)+'░'.repeat(10-p/10)+' '+p+'%');if(p>=100){clearInterval(iv);out('scan complete: '+(rnd(3))+' anomalies, perimeter integrity '+(90+rnd(10))+'%','var(--acc)')}},250);OS.clean.push(()=>clearInterval(iv));return null},
-      matrix:()=>{const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:3';el.appendChild(cv);cv.width=el.clientWidth;cv.height=el.clientHeight;const x=cv.getContext('2d');const cols=Math.floor(cv.width/14),ys=Array(cols).fill(0);const col=colors().acc;let f=0;
-        const iv=setInterval(()=>{x.fillStyle='rgba(0,0,0,.08)';x.fillRect(0,0,cv.width,cv.height);x.fillStyle=col;x.font='14px monospace';ys.forEach((y,i)=>{x.fillText(String.fromCharCode(0x30A0+rnd(96)),i*14,y);ys[i]=y>cv.height&&Math.random()>.97?0:y+14});if(++f>180){clearInterval(iv);cv.remove()}},33);OS.clean.push(()=>clearInterval(iv));return null}};
-    const run=line=>{out((S.owner.split(' ')[0].toLowerCase())+'@nx93:~$ '+line,'var(--acc)');const [cmd,...args]=line.trim().split(/\s+/);if(!cmd)return;hist.push(line);if(hist.length>100)hist.shift();api.save('hist',hist);hi=hist.length;
-      const f=C[cmd.toLowerCase()];if(!f){out(cmd+': command not found. Try "help".','var(--bad)');return}try{const r=f(args);if(r!=null)out(r)}catch(e){out('error: '+e.message,'var(--bad)')}};
-    out('FIELD-OS 4.2 shell · type "help" for commands');out('');
-    I.onkeydown=e=>{if(e.key==='Enter'){run(I.value);I.value=''}else if(e.key==='ArrowUp'){hi=Math.max(0,hi-1);I.value=hist[hi]||'';e.preventDefault()}else if(e.key==='ArrowDown'){hi=Math.min(hist.length,hi+1);I.value=hist[hi]||''}
-      else if(e.key==='Tab'){e.preventDefault();const m=Object.keys(C).filter(k=>k.startsWith(I.value));if(m.length===1)I.value=m[0]+' ';else if(m.length)out(m.join('  '))}};
-    el.onclick=()=>{if(!getSelection().toString())I.focus()};setTimeout(()=>I.focus(),50)}});
+    el.innerHTML=`<div id="to" class="tout"></div><div class="tin"><span id="tp" class="tprompt"></span><input id="ti" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="command"></div>
+      <div class="tkeys">${[['Tab','tab'],['↑','up'],['↓','down'],['⏎ Run','run'],['^C','cc'],['|','|'],['>','>'],['~','~'],['/','/'],['-','-'],['*','*'],['"','"'],['$','$'],['..',' ..'],['Clear','clear'],['Help','help']].map(([l,k])=>`<button class="btn sm dk" data-tk="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+    const O=$('#to',el),I=$('#ti',el),P=$('#tp',el);const setP=()=>{P.innerHTML=promptHTML()};setP();
+    O.innerHTML=TERMBUF.map(h=>`<div>${h}</div>`).join('');
+    if(!TERMBUF.length){termHTML(`<b style="color:#fff">FIELD-OS 4.2</b> · fsh 1.3 · ${new Date().toLocaleString()}\nNew here? Try ${tcmd('tutorial')}, ${tcmd('help')}, ${tcmd('ls')} or ${tcmd('cat README.txt')}. Underlined text can be tapped.`);if(SH.tut>=0)termHTML(tutStep())}
+    O.scrollTop=O.scrollHeight;
+    const run=line=>{termHTML(promptHTML()+esc(line));if(line.trim()){hist.push(line);if(hist.length>200)hist.shift();api.save('hist',hist)}hi=hist.length;execLine(line);tutCheck(line);setP()};
+    const cancel=()=>{const n=stopJobs();termHTML(promptHTML()+esc(I.value)+'<span style="color:var(--bad)">^C</span>');I.value='';if(n)termOut(`stopped ${n} job${n>1?'s':''}`,'var(--dim)')};
+    I.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=I.value;I.value='';run(v)}else if(e.key==='ArrowUp'){e.preventDefault();hi=Math.max(0,hi-1);I.value=hist[hi]||'';setTimeout(()=>I.setSelectionRange(I.value.length,I.value.length))}
+      else if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(hist.length,hi+1);I.value=hist[hi]||''}else if(e.key==='Tab'){e.preventDefault();complete(I)}
+      else if(e.ctrlKey&&e.key.toLowerCase()==='c'&&I.selectionStart===I.selectionEnd){e.preventDefault();cancel()}else if(e.ctrlKey&&e.key.toLowerCase()==='l'){e.preventDefault();CMDS.clear.f([])}};
+    el.querySelectorAll('[data-tk]').forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{const k=b.dataset.tk;Snd.click();
+      if(k==='tab')complete(I);else if(k==='up'){hi=Math.max(0,hi-1);I.value=hist[hi]||''}else if(k==='down'){hi=Math.min(hist.length,hi+1);I.value=hist[hi]||''}
+      else if(k==='run'){const v=I.value;I.value='';run(v)}else if(k==='cc')cancel();else if(k==='clear'){CMDS.clear.f([])}else if(k==='help')run('help');
+      else{const s=I.selectionStart??I.value.length;I.setRangeText(k,s,I.selectionEnd??s,'end')}if(!Input.gpMode)I.focus()}});
+    O.addEventListener('click',e=>{const c=e.target.closest('[data-cmd]');if(c){run(c.dataset.cmd);if(matchMedia('(pointer:fine)').matches)I.focus();return}if(!getSelection().toString()&&matchMedia('(pointer:fine)').matches)I.focus()});
+    if(matchMedia('(pointer:fine)').matches)setTimeout(()=>I.focus(),60);
+    OS.clean.push(()=>{stopJobs()})}});
 </script>
 <script>
 /* ================= APPS · field & system ================= */
@@ -1117,9 +1527,9 @@ app({id:'perimeter',name:'Security',icon:'shield',cat:'tool',full:true,title:'Se
 /* ---------- SOUND LAB ---------- */
 app({id:'synth',name:'Sound Lab',icon:'synth',cat:'tool',title:'Audio Synthesis Lab',desc:'Playable synthesizer and 16-step sequencer.',
   help:'<b>Sound Lab</b><br>KEYS: click keys or use keyboard <span class="mono">A W S E D F T G Y H U J K</span>. Z/X shift octave.<br>SEQUENCER: toggle steps, press Play.',
-  mount(el,api){Snd.init();const ac=Snd.ctx;if(!ac){el.innerHTML='<div class="pane">Audio unavailable on this device.</div>';return}
+  mount(el,api,arg){Snd.init();const ac=Snd.ctx;if(!ac){el.innerHTML='<div class="pane">Audio unavailable on this device.</div>';return}
     const master=ac.createGain();master.gain.value=.5*S.volume;const comp=ac.createDynamicsCompressor();master.connect(comp).connect(ac.destination);OS.clean.push(()=>{try{master.disconnect()}catch(e){}});
-    let tab=api.load('tab','keys'),wave=api.load('wave','sawtooth'),oct=4,cut=api.load('cut',2400);const voices={};
+    let tab=arg==='jukebox'?'jukebox':api.load('tab','keys'),wave=api.load('wave','sawtooth'),oct=4,cut=api.load('cut',2400);const voices={};
     const freq=n=>440*Math.pow(2,(n-69)/12);
     const noteOn=(n,vel=1)=>{if(voices[n])return;const o=ac.createOscillator(),o2=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type=wave;o2.type=wave;o.frequency.value=freq(n);o2.frequency.value=freq(n)*1.005;f.type='lowpass';f.frequency.value=cut;f.Q.value=4;
       const t=ac.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.25*vel,t+.01);g.gain.linearRampToValueAtTime(.16*vel,t+.2);o.connect(f);o2.connect(f);f.connect(g).connect(master);o.start();o2.start();voices[n]={o,o2,g};const k=el.querySelector(`[data-n="${n}"]`);k&&k.classList.add('on')};
@@ -1134,7 +1544,7 @@ app({id:'synth',name:'Sound Lab',icon:'synth',cat:'tool',title:'Audio Synthesis 
     let bpm=api.load('bpm',118),playing=false,step=0,nextT=0,timer=null;
     const sched=()=>{while(nextT<ac.currentTime+.1){ROWS.forEach((r,i)=>{if(pat[i][step])r[1](nextT)});const s=step;setTimeout(()=>{el.querySelectorAll('.stepcol').forEach(c=>c.style.background='');el.querySelectorAll(`[data-c="${s}"]`).forEach(c=>c.style.boxShadow='0 0 0 2px var(--gold)');el.querySelectorAll(`[data-c="${(s+15)%16}"]`).forEach(c=>c.style.boxShadow='')},Math.max(0,(nextT-ac.currentTime)*1000));nextT+=60/bpm/4;step=(step+1)%16}};
     const stop=()=>{playing=false;clearInterval(timer);el.querySelectorAll('[data-c]').forEach(c=>c.style.boxShadow='')};OS.clean.push(stop);
-    const R=()=>{stop();el.innerHTML=`<div class="tabs">${['keys','sequencer'].map(t=>`<button class="tab ${t===tab?'on':''}" data-t="${t}">${t}</button>`).join('')}</div><div class="sp"></div><div id="sl"></div>`;
+    const R=()=>{stop();el.innerHTML=`<div class="tabs">${['keys','sequencer','jukebox'].map(t=>`<button class="tab ${t===tab?'on':''}" data-t="${t}">${t}</button>`).join('')}</div><div class="sp"></div><div id="sl"></div>`;
       el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;api.save('tab',tab);R();el.querySelector(`[data-t=${tab}]`).focus()});const B=$('#sl',el);
       if(tab==='keys'){const base=oct*12+12;const whites=[0,2,4,5,7,9,11,12,14,16,17,19,21,23,24];const blacks={1:0,3:1,6:3,8:4,10:5,13:7,15:8,18:10,20:11,22:12};
         B.innerHTML=`<div class="row"><span class="hdr">oscillator</span>${['sine','triangle','square','sawtooth'].map(w=>`<button class="btn sm ${w===wave?'on':''}" data-w="${w}">${w}</button>`).join('')}<span class="grow"></span><button class="btn sm" id="od">Oct −</button><span class="mono">C${oct}</span><button class="btn sm" id="ou">Oct +</button></div>
@@ -1144,6 +1554,13 @@ app({id:'synth',name:'Sound Lab',icon:'synth',cat:'tool',title:'Audio Synthesis 
         <style>.pk.on{background:var(--acc)!important}</style><div class="sp"></div><div class="pane mono" style="font-size:12px">Keyboard: A W S E D F T G Y H U J K (one octave) · Z/X octave down/up · Gamepad: D-pad selects key, A plays</div>`;
         B.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{wave=b.dataset.w;api.save('wave',wave);R()});$('#od',B).onclick=()=>{oct=Math.max(1,oct-1);R()};$('#ou',B).onclick=()=>{oct=Math.min(6,oct+1);R()};$('#fc',B).oninput=e=>{cut=+e.target.value;api.save('cut',cut)};
         B.querySelectorAll('[data-n]').forEach(k=>{const n=+k.dataset.n;k.onpointerdown=e=>{e.preventDefault();noteOn(n)};k.onpointerup=k.onpointerleave=()=>noteOff(n);k.onpointerenter=e=>{if(e.buttons)noteOn(n)};k.onclick=e=>{if(e.detail===0){noteOn(n);setTimeout(()=>noteOff(n),300)}}})}
+      else if(tab==='jukebox'){const J=()=>{B.innerHTML=`<div class="pane" data-musicui style="text-align:center"><div class="muted" style="font:700 11px var(--font);letter-spacing:2px">${Music.on?'NOW PLAYING':'STOPPED'}</div><div style="font:700 26px var(--font);color:#fff;margin:4px 0">${esc(SONGS[Music.i].name)}</div>
+        <div style="display:flex;gap:3px;height:60px;align-items:flex-end;justify-content:center;margin:8px 0">${Array.from({length:16},()=>`<i class="mus-bar" style="width:12px;height:${Music.on?40:4}%;background:var(--acc);transition:height .12s"></i>`).join('')}</div>
+        <div class="row" style="justify-content:center"><button class="btn" id="jp">◀◀</button><button class="btn ${Music.on?'red':'grn'}" id="jt">${Music.on?'■ Stop':'▶ Play'}</button><button class="btn" id="jn">▶▶</button></div>
+        <label class="row" style="margin-top:10px">Music volume <input type="range" min="0" max="1" step="0.05" value="${S.musicVol}" id="jv" class="grow"></label><div class="muted mono" style="font-size:12px;color:var(--dim)">Music keeps playing in the background while you use other modules.</div></div><div class="sp"></div>
+        <div class="list">${SONGS.map((s,i)=>`<button class="li ${i===Music.i?'on':''}" data-song="${i}"><span class="badge ${Music.on&&i===Music.i?'clear':'info'}">${Music.on&&i===Music.i?'♪ play':'track '+(i+1)}</span><b class="grow">${esc(s.name)}</b><span class="mono muted" style="color:var(--dim)">${s.bpm} BPM · ${s.lw}</span></button>`).join('')}</div>`;
+        $('#jt',B).onclick=()=>{Music.toggle();J();$('#jt',B).focus()};$('#jn',B).onclick=()=>{Music.play(Music.i+1);J();$('#jn',B).focus()};$('#jp',B).onclick=()=>{Music.play(Music.i-1);J();$('#jp',B).focus()};$('#jv',B).oninput=e=>Music.setVol(+e.target.value);
+        B.querySelectorAll('[data-song]').forEach(b=>b.onclick=()=>{Music.play(+b.dataset.song);J();B.querySelector(`[data-song="${Music.i}"]`).focus()})};J()}
       else{B.innerHTML=`<div class="row"><button class="btn grn" id="sp">▶ Play</button><span class="muted">Tempo</span><input type="range" min="60" max="200" value="${bpm}" id="sb"><span class="mono" id="sbv">${bpm} BPM</span><span class="grow"></span><button class="btn sm" id="srnd">Random</button><button class="btn sm red" id="sclr">Clear</button></div><div class="sp"></div>
         <div style="overflow:auto"><table style="border-collapse:separate;border-spacing:3px">${ROWS.map((r,ri)=>`<tr><td class="mono" style="font-size:11px;padding-right:6px;white-space:nowrap">${r[0]}</td>${pat[ri].map((on,ci)=>`<td><button data-r="${ri}" data-c="${ci}" class="stepcol" style="width:26px;height:26px;border:1px solid var(--line);background:${on?(ci%4===0?'var(--gold)':'var(--acc)'):ci%4===0?'#162036':'#070b16'}"></button></td>`).join('')}</tr>`).join('')}</table></div>`;
         const sp=$('#sp',B);sp.onclick=()=>{if(playing){stop();sp.textContent='▶ Play'}else{Snd.init();playing=true;step=0;nextT=ac.currentTime+.05;timer=setInterval(sched,25);sp.textContent='■ Stop'}};
@@ -1276,7 +1693,11 @@ app({id:'settings',name:'Settings',icon:'gear',cat:'sys',title:'System Configura
         <label class="row">Brightness <input type="range" min="0.3" max="1" step="0.05" value="${S.bright}" data-r="bright" class="grow"></label>
         ${tg('crt','CRT scanlines','Scanline and vignette overlay on the main screen')}${tg('rails','Side rails','Show the narrow data rails beside the screen')}${tg('h24','24-hour clock')}${tg('gpHints','Controller hints','Show control hints in the Info tab')}
         <label class="row">Screensaver after <select data-s="saver">${[0,1,2,5,10,30].map(n=>`<option value="${n}" ${S.saver==n?'selected':''}>${n?n+' min':'never'}</option>`).join('')}</select></label>`}
-      else if(tab==='sound'){B.innerHTML=`${tg('sound','Sound enabled','Master switch for interface sounds')}${tg('clicks','Key clicks','Click on button presses & navigation')}<label class="row">Volume <input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-r="volume" class="grow"></label><div class="row"><button class="btn" id="stt">Test Sound</button><button class="btn" id="sta">Test Alarm</button></div>`}
+      else if(tab==='sound'){B.innerHTML=`${tg('sound','Sound effects','Master switch for retro interface sounds')}${tg('clicks','Button clicks','Blip on button presses & navigation')}${tg('keys','Typing sounds','Keyboard clicks when typing in text fields')}<label class="row">Effects volume <input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-r="volume" class="grow"></label>
+        <label class="row">Sound chip <select id="spk">${[['chip','8-bit Chip (square)'],['soft','Soft Synth (triangle)'],['beeper','1-bit Beeper (high)']].map(([v,l])=>`<option value="${v}" ${S.spack===v?'selected':''}>${l}</option>`).join('')}</select></label>
+        <div class="hdr">sound test board</div><div class="row" style="gap:5px">${Object.keys(SFX).map(k=>`<button class="btn sm dk" data-sfx="${k}">${k}</button>`).join('')}<button class="btn sm" id="sta">alarm</button></div>
+        <div class="hdr">music</div><div class="row"><button class="btn ${Music.on?'red':'grn'}" id="smu">${Music.on?'■ Stop Music':'▶ Play Music'}</button><button class="btn" id="sjb">Open Jukebox</button></div><label class="row">Music volume <input type="range" min="0" max="1" step="0.05" value="${S.musicVol}" id="smv" class="grow"></label>`;
+        $('#spk',B).onchange=e=>{S.spack=e.target.value;saveS();Snd.sfx('coin')};B.querySelectorAll('[data-sfx]').forEach(b=>b.onclick=()=>Snd.sfx(b.dataset.sfx));$('#smu',B).onclick=()=>{Music.toggle();R()};$('#sjb',B).onclick=()=>OS.open('synth','jukebox');$('#smv',B).oninput=e=>Music.setVol(+e.target.value)}
       else if(tab==='security'){B.innerHTML=`<div class="row"><span class="badge ${S.pin?'clear':'check'}">${S.pin?'armed':'open'}</span><b>Access code ${S.pin?'is set':'not set'}</b></div><div class="row"><button class="btn grn" id="spc">${S.pin?'Change':'Set'} Access Code</button>${S.pin?'<button class="btn red" id="spr">Remove Code</button>':''}<button class="btn" id="slk">Lock Now</button></div>
         <label class="row">Auto-lock after <select data-s="autolock">${[0,1,2,5,10,15,30].map(n=>`<option value="${n}" ${S.autolock==n?'selected':''}>${n?n+' min idle':'never'}</option>`).join('')}</select></label><div class="muted mono" style="font-size:12px;color:var(--dim)">5 wrong attempts trigger a 30 second lockout. Without an access code, LOCK starts the screensaver.</div>`}
       else if(tab==='system'){B.innerHTML=`<label class="row">Operator name <input data-t2="owner" value="${esc(S.owner)}" class="grow"></label><label class="row">Station label <input data-t2="loc" value="${esc(S.loc)}" class="grow"></label>
@@ -1299,7 +1720,7 @@ app({id:'help',name:'Manual',icon:'help',cat:'sys',title:'Operator Manual',desc:
     <div class="kv"><b>Action</b><span><b style="color:var(--line)">Keyboard</b></span><b>Navigate</b><span>Arrow keys (WASD in games)</span><b>Select</b><span>Enter / Space / Z</span><b>Back</b><span>Esc</span><b>Alt action</b><span>X · C</span><b>Pause</b><span>P</span><b>Tabs</b><span>Q / E</span><b>Fullscreen</b><span>F2</span></div>
     <div class="kv"><b>Action</b><span><b style="color:var(--line)">Gamepad</b></span><b>Navigate</b><span>D-pad / left stick</span><b>Select</b><span>A</span><b>Back</b><span>B</span><b>Alt action</b><span>X · Y</span><b>Home / Pause</b><span>START</span><b>Quick panel</b><span>SELECT</span><b>Tabs</b><span>LB / RB</span><b>Text entry</b><span>A on a field opens on-screen keyboard</span></div></div>
     <p style="margin-top:10px">Touch: use the panel buttons (◀ ▲ ▼ ▶ OK) or the bottom bar on small screens. ☰ opens the status drawer. Swipe in puzzle games.</p></div><div class="sp"></div>
-    <div class="pane"><div class="hdr">modules</div><div class="list" style="margin-top:8px">${ORDER.filter(i=>i!=='home').map(i=>`<button class="li" data-go="${i}"><svg viewBox="0 0 32 32" style="width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8">${IC[APPS[i].icon]}</svg><b style="min-width:110px">${APPS[i].name}</b><span class="muted" style="color:var(--dim)">${esc(APPS[i].desc||'')}</span></button>`).join('')}</div></div>`;
+    <div class="pane"><div class="hdr">terminal quick start</div><p style="margin:8px 0">The Terminal is a Unix-style shell with a file system saved on this device. Type <span class="mono">tutorial</span> for a guided walkthrough, <span class="mono">help</span> for all commands and <span class="mono">man &lt;command&gt;</span> for details. Underlined words in the terminal can be tapped.</p><div class="kv"><b>ls · cd · pwd</b><span>list, change and show directory</span><b>cat · edit</b><span>view and edit files</span><b>mkdir · touch · cp · mv · rm</b><span>manage files</span><b>grep · head · tail · wc · sort</b><span>text tools</span><b>a | b · a &gt; f · a &gt;&gt; f</b><span>pipes and redirection</span><b>Tab · ↑ ↓ · Ctrl+C</b><span>complete · history · cancel</span></div><div class="row" style="margin-top:8px"><button class="btn grn" data-go="terminal">Open Terminal</button></div></div><div class="sp"></div><div class="pane"><div class="hdr">sound &amp; music</div><p style="margin:8px 0">Retro sound effects play throughout the system. Choose a sound chip in Settings ▸ Sound. Five chiptune tracks are in Sound Lab ▸ Jukebox, and can play in the background (Control menu or Quick Panel).</p></div><div class="sp"></div><div class="pane"><div class="hdr">modules</div><div class="list" style="margin-top:8px">${ORDER.filter(i=>i!=='home').map(i=>`<button class="li" data-go="${i}"><svg viewBox="0 0 32 32" style="width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8">${IC[APPS[i].icon]}</svg><b style="min-width:110px">${APPS[i].name}</b><span class="muted" style="color:var(--dim)">${esc(APPS[i].desc||'')}</span></button>`).join('')}</div></div>`;
     el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>OS.open(b.dataset.go))}});
 </script>
 <script>
@@ -1323,9 +1744,9 @@ app({id:'snake',name:'Serpent',icon:'snake',cat:'game',game:true,title:'Serpent 
   mount(el,api){const G=gameShell(api,480,360,['score','high','length']);const C=24,R=18,S=20;let sn,dir,q,food,score,st,acc,spd,bonus;
     const reset=()=>{sn=[{x:8,y:9},{x:7,y:9},{x:6,y:9}];dir={x:1,y:0};q=[];score=0;spd=7;acc=0;st='ready';bonus=null;place()};
     const free=()=>{let p;do p={x:rnd(C),y:rnd(R)};while(sn.some(s=>s.x===p.x&&s.y===p.y));return p};const place=()=>{food=free()};
-    const over=()=>{st='over';Snd.err();api.hs(score)};
+    const over=()=>{st='over';Snd.sfx('boom');setTimeout(()=>Snd.sfx('lose'),300);api.hs(score)};
     const step=()=>{if(q.length)dir=q.shift();const h={x:sn[0].x+dir.x,y:sn[0].y+dir.y};if(h.x<0||h.y<0||h.x>=C||h.y>=R||sn.some(s=>s.x===h.x&&s.y===h.y))return over();sn.unshift(h);
-      if(h.x===food.x&&h.y===food.y){score+=10;spd=Math.min(18,spd+.3);Snd.tone(880,.05);place();if(!bonus&&Math.random()<.2)bonus={...free(),t:8}}else if(bonus&&h.x===bonus.x&&h.y===bonus.y){score+=50;bonus=null;Snd.ok()}else sn.pop()};
+      if(h.x===food.x&&h.y===food.y){score+=10;spd=Math.min(18,spd+.3);Snd.sfx('coin');place();if(!bonus&&Math.random()<.2)bonus={...free(),t:8}}else if(bonus&&h.x===bonus.x&&h.y===bonus.y){score+=50;bonus=null;Snd.ok()}else sn.pop()};
     const turn=d=>{const v={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}}[d];const l=q.length?q[q.length-1]:dir;if(v.x===-l.x&&v.y===-l.y||v.x===l.x&&v.y===l.y)return;if(q.length<3)q.push(v);if(st==='ready')st='play'};
     reset();stdBtns(G,()=>st=st==='play'?'pause':st==='pause'?'play':st,()=>reset());onSwipe(G.cv,turn,()=>{if(st!=='play'){if(st==='over')reset();st='play'}});
     this.busy=()=>st==='play';
@@ -1346,9 +1767,9 @@ app({id:'stack',name:'Stackfall',icon:'blocks',cat:'game',game:true,title:'Stack
     const mk=k=>({k,m:PIECES[k].map(r=>r.slice()),x:k==='O'?4:3,y:k==='I'?-1:0});
     const fits=(m,x,y)=>m.every((r,j)=>r.every((v,i)=>!v||(x+i>=0&&x+i<BW&&y+j<BH&&(y+j<0||!B[y+j][x+i]))));
     const reset=()=>{B=Array.from({length:BH},()=>Array(BW).fill(0));bag=[];nxt=take();hold=null;canHold=true;score=0;lines=0;level=1;st='ready';acc=0;lockT=0;flash=[];spawn()};
-    const spawn=()=>{cur=mk(nxt);nxt=take();canHold=true;if(!fits(cur.m,cur.x,cur.y)){st='over';Snd.err();api.hs(score)}};
+    const spawn=()=>{cur=mk(nxt);nxt=take();canHold=true;if(!fits(cur.m,cur.x,cur.y)){st='over';Snd.sfx('lose');api.hs(score)}};
     const lock=()=>{cur.m.forEach((r,j)=>r.forEach((v,i)=>{if(v&&cur.y+j>=0)B[cur.y+j][cur.x+i]=cur.k}));const full=[];B.forEach((r,j)=>{if(r.every(Boolean))full.push(j)});
-      if(full.length){flash=full.map(j=>({j,t:.2}));full.forEach(j=>{B.splice(j,1);B.unshift(Array(BW).fill(0))});lines+=full.length;score+=[0,100,300,500,800][full.length]*level;level=1+Math.floor(lines/10);Snd.tone(600+full.length*200,.12,'square',.14);if(full.length===4)Snd.ok()}else Snd.tone(220,.04);spawn()};
+      if(full.length){flash=full.map(j=>({j,t:.2}));full.forEach(j=>{B.splice(j,1);B.unshift(Array(BW).fill(0))});lines+=full.length;score+=[0,100,300,500,800][full.length]*level;level=1+Math.floor(lines/10);Snd.tone(600+full.length*200,.12,'square',.14);if(full.length===4)Snd.sfx('power')}else Snd.tone(220,.04);spawn()};
     const move=(dx,dy)=>{if(fits(cur.m,cur.x+dx,cur.y+dy)){cur.x+=dx;cur.y+=dy;return true}return false};
     const rotate=ccw=>{const m=ccw?rotL(cur.m):rot(cur.m);for(const k of [0,-1,1,-2,2])if(fits(m,cur.x+k,cur.y)){cur.m=m;cur.x+=k;Snd.tone(1000,.02);return}};
     const hard=()=>{let n=0;while(move(0,1))n++;score+=n*2;lock()};
@@ -1386,10 +1807,10 @@ app({id:'breach',name:'Breach',icon:'breakout',cat:'game',game:true,title:'Breac
           if(ball.x<5){ball.x=5;ball.vx*=-1}if(ball.x>475){ball.x=475;ball.vx*=-1}if(ball.y<5){ball.y=5;ball.vy*=-1}
           if(ball.vy>0&&ball.y>334&&ball.y<346&&Math.abs(ball.x-px)<40){const off=(ball.x-px)/40,sp=Math.hypot(ball.vx,ball.vy)*1.01;const a=-Math.PI/2+off*1.05;ball.vx=Math.cos(a)*sp;ball.vy=Math.sin(a)*sp;Snd.tone(440,.03)}
           for(const b of bricks){if(ball.x>b.x-5&&ball.x<b.x+b.w+5&&ball.y>b.y-5&&ball.y<b.y+b.h+5){const ox=Math.min(ball.x-(b.x-5),b.x+b.w+5-ball.x),oy=Math.min(ball.y-(b.y-5),b.y+b.h+5-ball.y);if(ox<oy)ball.vx*=-1;else ball.vy*=-1;
-            b.hp--;if(b.hp<=0){b.dead=true;score+=10*level;for(let k=0;k<8;k++)parts.push({x:b.x+b.w/2,y:b.y+b.h/2,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,t:.5,c:b.c})}Snd.tone(700+rnd(300),.03);break}}
+            b.hp--;if(b.hp<=0){b.dead=true;score+=10*level;for(let k=0;k<8;k++)parts.push({x:b.x+b.w/2,y:b.y+b.h/2,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,t:.5,c:b.c})}Snd.tone(600+b.y*4,.04,'square',.1);break}}
           bricks=bricks.filter(b=>!b.dead)}
-          if(ball.y>370){lives--;Snd.err();if(lives<=0){st='over';api.hs(score)}else serve()}
-          if(!bricks.length){level++;score+=100;Snd.ok();build();serve()}}}
+          if(ball.y>370){lives--;Snd.sfx(lives<=1?'lose':'hit');if(lives<=0){st='over';api.hs(score)}else serve()}
+          if(!bricks.length){level++;score+=100;Snd.sfx('win');build();serve()}}}
       parts=parts.filter(p=>(p.t-=dt)>0);parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt});
       G.clear();bricks.forEach(b=>{c.fillStyle=b.c;c.globalAlpha=b.hp>1?1:.85;c.fillRect(b.x,b.y,b.w,b.h);c.globalAlpha=1;if(b.hp>1){c.strokeStyle='#fff';c.strokeRect(b.x+2,b.y+2,b.w-4,b.h-4)}});
       parts.forEach(p=>{c.fillStyle=p.c;c.globalAlpha=p.t*2;c.fillRect(p.x,p.y,3,3)});c.globalAlpha=1;
@@ -1405,11 +1826,11 @@ app({id:'mines',name:'Minefield',icon:'mine',cat:'game',game:true,title:'Minefie
     const reset=()=>{[cols,rows,N]=LV[lv];cs=Math.floor(480/cols);grid=Array.from({length:rows},()=>Array.from({length:cols},()=>({m:0,o:0,f:0,n:0})));cur={x:cols>>1,y:rows>>1};st='play';t0=0;tm=0;first=true};
     const nb=(x,y)=>{const r=[];for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const a=x+i,b=y+j;if((i||j)&&a>=0&&b>=0&&a<cols&&b<rows)r.push([a,b])}return r};
     const plant=(sx,sy)=>{let k=0;while(k<N){const x=rnd(cols),y=rnd(rows);if(grid[y][x].m||Math.abs(x-sx)<=1&&Math.abs(y-sy)<=1)continue;grid[y][x].m=1;k++}for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)grid[y][x].n=nb(x,y).filter(([a,b])=>grid[b][a].m).length};
-    const open=(x,y)=>{const c=grid[y][x];if(c.o||c.f)return;if(first){first=false;plant(x,y);t0=Date.now()}c.o=1;if(c.m){st='lost';Snd.noise(.6,.3);Snd.err();grid.flat().forEach(k=>{if(k.m)k.o=1});return}
+    const open=(x,y)=>{const c=grid[y][x];if(c.o||c.f)return;if(first){first=false;plant(x,y);t0=Date.now()}c.o=1;if(c.m){st='lost';Snd.sfx('boom');grid.flat().forEach(k=>{if(k.m)k.o=1});return}
       if(!c.n){const s=[[x,y]];while(s.length){const[a,b]=s.pop();nb(a,b).forEach(([i,j])=>{const k=grid[j][i];if(!k.o&&!k.f&&!k.m){k.o=1;if(!k.n)s.push([i,j])}})}}else Snd.tone(900,.02);check()};
     const chord=(x,y)=>{const c=grid[y][x];if(!c.o||!c.n)return;const n=nb(x,y);if(n.filter(([a,b])=>grid[b][a].f).length===c.n)n.forEach(([a,b])=>open(a,b))};
     const flag=(x,y)=>{const c=grid[y][x];if(!c.o){c.f=!c.f;Snd.tone(c.f?1200:600,.03)}};
-    const check=()=>{if(st!=='play')return;if(grid.flat().every(k=>k.m||k.o)){st='won';tm=Math.floor((Date.now()-t0)/1000);Snd.ok();const sc=Math.max(1,{easy:1,medium:3,hard:6}[lv]*1000-tm*5);api.hs(sc);grid.flat().forEach(k=>{if(k.m)k.f=1})}};
+    const check=()=>{if(st!=='play')return;if(grid.flat().every(k=>k.m||k.o)){st='won';tm=Math.floor((Date.now()-t0)/1000);Snd.sfx('win');const sc=Math.max(1,{easy:1,medium:3,hard:6}[lv]*1000-tm*5);api.hs(sc);grid.flat().forEach(k=>{if(k.m)k.f=1})}};
     const act=(x,y,isFlag)=>{if(st!=='play'){reset();return}const c=grid[y][x];if(isFlag||flagMode&&!c.o)flag(x,y);else if(c.o)chord(x,y);else open(x,y)};
     reset();stdBtns(G,()=>{},reset);G.el.querySelector('[data-gb=pause]').style.display='none';
     G.el.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{lv=b.dataset.lv;api.save('lv',lv);G.el.querySelectorAll('[data-lv]').forEach(x=>x.classList.toggle('on',x===b));reset()});
@@ -1439,8 +1860,8 @@ app({id:'fusion',name:'Fusion',icon:'fusion',cat:'game',game:true,title:'Fusion 
       for(let k=0;k<4;k++){let line=[0,1,2,3].map(i=>d==='left'||d==='right'?g[k][i]:g[i][k]);if(d==='right'||d==='down')line.reverse();const{out,gained,merged}=slide(line);let o=out.slice();if(d==='right'||d==='down'){o.reverse()}
         [0,1,2,3].forEach(i=>{const v=o[i];const[x,y]=d==='left'||d==='right'?[i,k]:[k,i];if(g[y][x]!==v){moved=true;g[y][x]=v}});score+=gained;merged.forEach(m=>{const i=d==='right'||d==='down'?3-m:m;mg.push(d==='left'||d==='right'?[i,k]:[k,i])})}
       if(!moved)return;prev=snap;const nw=add();Snd.tone(mg.length?520+mg.length*80:300,.04);
-      if(!won&&g.flat().includes(2048)){won=true;Snd.ok();toast('2048 FUSION ACHIEVED','clear')}
-      if(!empty().length&&!g.some((r,y)=>r.some((v,x)=>(x<3&&v===r[x+1])||(y<3&&v===g[y+1][x])))){over=true;Snd.err();api.hs(score)}R(mg,nw)};
+      if(!won&&g.flat().includes(2048)){won=true;Snd.sfx('win');toast('2048 FUSION ACHIEVED','clear')}
+      if(!empty().length&&!g.some((r,y)=>r.some((v,x)=>(x<3&&v===r[x+1])||(y<3&&v===g[y+1][x])))){over=true;Snd.sfx('lose');api.hs(score)}R(mg,nw)};
     const R=(mg=[],nw)=>{if(score>api.hsGet())Store.set('hs_fusion',score);el.innerHTML=`<div class="row" style="justify-content:center"><span class="hdr">score ${score}</span><span class="hdr">best ${Math.max(score,api.hsGet())}</span><button class="btn sm" id="fu">Undo</button><button class="btn sm" id="fn">New</button></div>
       <div id="fb" style="margin:14px auto;width:min(420px,100%);aspect-ratio:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;border:3px solid var(--line);background:#04070f;touch-action:none;position:relative">
       ${g.flat().map((v,i)=>{const x=i%4,y=i>>2;const lvl=v?Math.log2(v):0;const isM=mg.some(m=>m[0]===x&&m[1]===y),isN=nw&&nw[0]===x&&nw[1]===y;return `<div style="display:flex;align-items:center;justify-content:center;background:${T[Math.min(lvl,12)]};border:1px solid rgba(255,255,255,.15);color:#fff;font:700 ${v>=1024?22:v>=128?28:34}px var(--mono);${isM||isN?'animation:'+(isM?'pop':'appin')+' .18s':''}">${v||''}</div>`}).join('')}
@@ -1459,7 +1880,7 @@ app({id:'recall',name:'Recall',icon:'memory',cat:'game',title:'Recall / Pattern 
       ${matched===8?`<div class="pane" style="text-align:center"><span class="badge clear">clear</span> All pairs matched in ${moves} moves, ${secs}s</div>`:''}`;
       $('#rn',el).onclick=reset;el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>flip(+b.dataset.i))};
     const flip=i=>{const c=cards[i];if(lock||c.up||c.done)return;if(!t0)t0=Date.now();c.up=true;open.push(c);Snd.tone(700,.03);
-      if(open.length===2){moves++;const[a,b]=open;if(a.s===b.s){a.done=b.done=true;matched++;open=[];Snd.ok();if(matched===8){const secs=Math.floor((Date.now()-t0)/1000);api.hs(Math.max(10,1000-moves*15-secs*2))}}else{lock=true;setTimeout(()=>{a.up=b.up=false;open=[];lock=false;R();el.querySelector(`[data-i="${cards.indexOf(Input.gpMode?cards[i]:a)}"]`)?.focus()},700)}}
+      if(open.length===2){moves++;const[a,b]=open;if(a.s===b.s){a.done=b.done=true;matched++;open=[];Snd.sfx('coin');if(matched===8)setTimeout(()=>Snd.sfx('win'),250);if(matched===8){const secs=Math.floor((Date.now()-t0)/1000);api.hs(Math.max(10,1000-moves*15-secs*2))}}else{lock=true;setTimeout(()=>{a.up=b.up=false;open=[];lock=false;R();el.querySelector(`[data-i="${cards.indexOf(Input.gpMode?cards[i]:a)}"]`)?.focus()},700)}}
       R();el.querySelector(`[data-i="${i}"]`)?.focus()};
     reset();api.every(1000,()=>{const r=$('#rt',el);if(r&&t0&&matched<8)r.textContent='time '+Math.floor((Date.now()-t0)/1000)+'s'})}});
 
@@ -1473,7 +1894,7 @@ app({id:'sequence',name:'Sequence',icon:'seq',cat:'game',game:true,title:'Sequen
     const play=async()=>{busy=true;$('#sqm',el).textContent='WATCH';await new Promise(r=>setTimeout(r,600));for(const i of seq){if(!OS.cur||OS.curId!=='sequence')return;lit(i,Math.max(180,380-seq.length*12));await new Promise(r=>setTimeout(r,Math.max(260,520-seq.length*15)))}busy=false;idx=0;$('#sqm',el).textContent='REPEAT'};
     const next=()=>{seq.push(rnd(4));$('#sqs',el).textContent='round '+seq.length;play()};
     const start=()=>{seq=[];st='play';next()};
-    const press=i=>{if(st!=='play'||busy)return;lit(i,200);if(seq[idx]!==i){st='over';Snd.err();$('#sqm',el).textContent='FAILED · '+(seq.length-1);api.hs(seq.length-1);return}idx++;if(idx===seq.length){busy=true;setTimeout(next,700)}};
+    const press=i=>{if(st!=='play'||busy)return;lit(i,200);if(seq[idx]!==i){st='over';Snd.sfx('lose');$('#sqm',el).textContent='FAILED · '+(seq.length-1);api.hs(seq.length-1);return}idx++;if(idx===seq.length){busy=true;setTimeout(next,700)}};
     $('#sqg',el).onclick=start;el.querySelectorAll('[data-p]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();press(+b.dataset.p)});
     this.busy=()=>st==='play';
     this.onAction=a=>{const i=P.findIndex(p=>p.k===a);if(i>=0){press(i);return true}if(a==='a'||a==='start'){if(st!=='play')start();return true}return false}}});
@@ -1482,7 +1903,7 @@ app({id:'sequence',name:'Sequence',icon:'seq',cat:'game',game:true,title:'Sequen
 app({id:'runner',name:'Rover Run',icon:'runner',cat:'game',game:true,title:'Rover Run / Terrain Dash',desc:'Endless terrain runner. Jump rocks, duck drones.',controls:'Jump: A / ▲ / Space / tap<br>Duck: ▼ / hold lower half<br>Pause: START',
   mount(el,api){const G=gameShell(api,640,240,['score','high','speed']);const GY=200;let r,obs,spd,dist,st,spawn,stars,dust=[];
     const reset=()=>{r={y:GY,vy:0,duck:false};obs=[];spd=300;dist=0;st='ready';spawn=1;stars=Array.from({length:30},()=>({x:rnd(640),y:rnd(120),s:Math.random()}))};
-    const jump=()=>{if(st!=='play'){if(st==='over')reset();st='play';return}if(r.y>=GY){r.vy=-560;Snd.tone(500,.08,'square',.1,0,900)}};
+    const jump=()=>{if(st!=='play'){if(st==='over')reset();st='play';return}if(r.y>=GY){r.vy=-560;Snd.sfx('jump')}};
     reset();stdBtns(G,()=>st=st==='play'?'pause':st==='pause'?'play':st,reset);
     let touchDuck=false;G.cv.addEventListener('pointerdown',e=>{const p=G.pt(e);if(p.y>170&&st==='play')touchDuck=true;else jump()});G.cv.addEventListener('pointerup',()=>touchDuck=false);
     this.busy=()=>st==='play';
@@ -1490,7 +1911,7 @@ app({id:'runner',name:'Rover Run',icon:'runner',cat:'game',game:true,title:'Rove
     api.raf((dt,t)=>{const c=G.c;if(st==='play'){spd+=8*dt;dist+=spd*dt;r.duck=(held('down')||touchDuck)&&r.y>=GY;r.vy+=(held('down')||touchDuck?3200:1500)*dt;r.y=Math.min(GY,r.y+r.vy*dt);if(r.y>=GY)r.vy=0;
         spawn-=dt;if(spawn<=0){const k=Math.random();if(k<.6)obs.push({x:660,w:16+rnd(18),h:16+rnd(20),t:'rock'});else if(k<.8)obs.push({x:660,w:48,h:22,t:'rock2'});else obs.push({x:660,w:30,h:16,t:'drone',y:154});spawn=.7+Math.random()*1.2-Math.min(.4,spd/3000)}
         obs.forEach(o=>o.x-=spd*dt);obs=obs.filter(o=>o.x>-60);
-        const rh=r.duck?16:30,rt=r.y-rh,rl=80,rr=124;for(const o of obs){const ot=o.t==='drone'?o.y:GY-o.h,ob=o.t==='drone'?o.y+o.h:GY;if(rr-4>o.x&&rl+4<o.x+o.w&&r.y-2>ot&&rt<ob){st='over';Snd.noise(.4,.3);Snd.err();api.hs(Math.floor(dist/10))}}
+        const rh=r.duck?16:30,rt=r.y-rh,rl=80,rr=124;for(const o of obs){const ot=o.t==='drone'?o.y:GY-o.h,ob=o.t==='drone'?o.y+o.h:GY;if(rr-4>o.x&&rl+4<o.x+o.w&&r.y-2>ot&&rt<ob){st='over';Snd.sfx('boom');api.hs(Math.floor(dist/10))}}
         if(Math.random()<.5)dust.push({x:84,y:GY-2,t:.4})}
       dust=dust.filter(d=>(d.t-=dt)>0);dust.forEach(d=>d.x-=spd*dt*.5);
       c.fillStyle='#02050c';c.fillRect(0,0,640,240);stars.forEach(s=>{c.fillStyle=`rgba(220,235,255,${.3+s.s*.6})`;c.fillRect((s.x-dist*.02*s.s%640+640)%640,s.y,2,2)});
@@ -1518,7 +1939,7 @@ app({id:'pong',name:'Volley',icon:'pong',cat:'game',game:true,title:'Volley / Si
         b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y<5||b.y>315){b.vy*=-1;b.y=clamp(b.y,5,315);Snd.tone(300,.02)}
         if(b.vx<0&&b.x<26&&b.x>12&&b.y>py-4&&b.y<py+64){b.vx=Math.abs(b.vx)*1.06;b.vy=(b.y-py-30)*9;Snd.tone(600,.03)}
         if(b.vx>0&&b.x>454&&b.x<468&&b.y>cy-4&&b.y<cy+64){b.vx=-Math.abs(b.vx)*1.04;b.vy=(b.y-cy-30)*9;Snd.tone(500,.03)}
-        if(b.x<-10){cs++;Snd.err();serve(-1)}if(b.x>490){ps++;Snd.ok();serve(1)}if(ps>=7||cs>=7){st='over';if(ps>=7){wins++;api.save('wins',wins);api.hs(wins)}}}
+        if(b.x<-10){cs++;Snd.sfx('hit');serve(-1)}if(b.x>490){ps++;Snd.sfx('coin');serve(1)}if(ps>=7&&st==='play')Snd.sfx('win');else if(cs>=7&&st==='play')Snd.sfx('lose');if(ps>=7||cs>=7){st='over';if(ps>=7){wins++;api.save('wins',wins);api.hs(wins)}}}
       G.clear();c.setLineDash([8,10]);c.strokeStyle=G.col.dim;c.beginPath();c.moveTo(240,0);c.lineTo(240,320);c.stroke();c.setLineDash([]);
       c.font='700 48px monospace';c.fillStyle='rgba(220,235,255,.25)';c.textAlign='center';c.fillText(ps,180,60);c.fillText(cs,300,60);c.textAlign='left';
       c.fillStyle=G.col.line;c.fillRect(14,py,10,60);c.fillStyle=G.col.bad;c.fillRect(456,cy,10,60);c.fillStyle='#fff';c.fillRect(b.x-5,b.y-5,10,10);
@@ -1529,7 +1950,7 @@ app({id:'slide',name:'Slide 15',icon:'slide',cat:'game',game:true,title:'Slide 1
   mount(el,api){let t,moves,t0,done;
     const blank=()=>t.indexOf(0);const mv=i=>{const b=blank(),bx=b%4,by=b>>2,x=i%4,y=i>>2;if(Math.abs(bx-x)+Math.abs(by-y)!==1)return false;[t[b],t[i]]=[t[i],t[b]];return true};
     const reset=()=>{t=[...Array(15).keys()].map(i=>i+1).concat(0);let last=-1;for(let k=0;k<300;k++){const b=blank(),c=[b-4,b+4,b%4?b-1:-1,b%4<3?b+1:-1].filter(i=>i>=0&&i<16&&i!==last);const p=c[rnd(c.length)];last=b;mv(p)}moves=0;t0=0;done=false;R()};
-    const tryMove=i=>{if(done)return;if(mv(i)){if(!t0)t0=Date.now();moves++;Snd.tone(500,.02);if(t.slice(0,15).every((v,k)=>v===k+1)){done=true;Snd.ok();const s=Math.floor((Date.now()-t0)/1000);api.hs(Math.max(10,2000-moves*5-s*2))}R()}};
+    const tryMove=i=>{if(done)return;if(mv(i)){if(!t0)t0=Date.now();moves++;Snd.tone(500,.02);if(t.slice(0,15).every((v,k)=>v===k+1)){done=true;Snd.sfx('win');const s=Math.floor((Date.now()-t0)/1000);api.hs(Math.max(10,2000-moves*5-s*2))}R()}};
     const R=()=>{el.innerHTML=`<div class="row" style="justify-content:center"><span class="hdr">moves ${moves}</span><span class="hdr">best ${api.hsGet()}</span><button class="btn sm" id="sl">Shuffle</button></div>
       <div id="sb" style="margin:14px auto;width:min(400px,100%);aspect-ratio:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px;border:3px solid var(--line);background:#04070f;touch-action:none">${t.map((v,i)=>v?`<button data-i="${i}" style="background:${v===i+1?'#1f3466':'#16213b'};border:2px solid ${v===i+1?'var(--acc)':'var(--line)'};color:#fff;font:700 28px var(--mono)">${v}</button>`:'<span></span>').join('')}</div>
       ${done?`<div class="pane" style="text-align:center"><span class="badge clear">clear</span> Solved in ${moves} moves</div>`:''}`;
@@ -1543,7 +1964,7 @@ app({id:'ttt',name:'Grid Lock',icon:'ttt',cat:'game',title:'Grid Lock / Three in
     const win=x=>{for(const l of L)if(x[l[0]]&&x[l[0]]===x[l[1]]&&x[l[1]]===x[l[2]])return{p:x[l[0]],l};return x.every(Boolean)?{p:'D'}:null};
     const mm=(x,p)=>{const w=win(x);if(w)return w.p==='O'?10:w.p==='X'?-10:0;let best=p==='O'?-99:99;for(let i=0;i<9;i++)if(!x[i]){x[i]=p;const s=mm(x,p==='O'?'X':'O');x[i]=null;best=p==='O'?Math.max(best,s):Math.min(best,s)}return best};
     const ai=()=>{const e=b.map((v,i)=>v?-1:i).filter(i=>i>=0);let mv;if(!hard&&Math.random()<.4)mv=e[rnd(e.length)];else{let bs=-99;for(const i of e){b[i]='O';const s=mm(b,'X');b[i]=null;if(s>bs){bs=s;mv=i}}}b[mv]='O';Snd.tone(400,.05);end()};
-    const end=()=>{const w=win(b);if(w){over=w;if(w.p==='X'){score.w++;Snd.ok();api.hs(score.w)}else if(w.p==='O'){score.l++;Snd.err()}else score.d++;api.save('score',score)}R()};
+    const end=()=>{const w=win(b);if(w){over=w;if(w.p==='X'){score.w++;Snd.sfx('win');api.hs(score.w)}else if(w.p==='O'){score.l++;Snd.sfx('lose')}else score.d++;api.save('score',score)}R()};
     const reset=()=>{b=Array(9).fill(null);over=null;turn='X';R()};
     const R=()=>{el.innerHTML=`<div class="row" style="justify-content:center"><span class="badge clear">W ${score.w}</span><span class="badge fail">L ${score.l}</span><span class="badge info">D ${score.d}</span><button class="btn sm" id="tn">New Round</button><button class="btn sm ${hard?'on':''}" id="th">AI: ${hard?'Perfect':'Casual'}</button></div>
       <div style="margin:16px auto;width:min(360px,100%);aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--line);padding:6px">${b.map((v,i)=>`<button data-i="${i}" style="background:${over&&over.l&&over.l.includes(i)?(over.p==='X'?'#1d5a3a':'#5a1d1d'):'#04070f'};border:0;color:${v==='X'?'var(--acc)':'var(--bad)'};font:700 64px var(--font)">${v||''}</button>`).join('')}</div>
@@ -1568,6 +1989,7 @@ app({id:'ttt',name:'Grid Lock',icon:'ttt',cat:'game',title:'Grid Lock / Three in
   bindActBtns();applyS();updBat();renderEv();tick();setInterval(tick,1000);requestAnimationFrame(pollPads);
   document.addEventListener('fullscreenchange',()=>{log('info',isFS()?'Fullscreen engaged':'Windowed mode','system')});
   window.addEventListener('online',()=>log('clear','Network link up','system'));window.addEventListener('offline',()=>log('check','Network link lost','system'));
+  document.addEventListener('focusin',e=>{if(isTyping(e.target)&&innerWidth<=860)document.body.classList.add('kbd')});document.addEventListener('focusout',()=>setTimeout(()=>{if(!isTyping(document.activeElement))document.body.classList.remove('kbd')},50));
   $('#power').focus();
 })();
 </script>
