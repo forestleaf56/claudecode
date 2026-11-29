@@ -57,12 +57,35 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
 | Pause | Esc or P | Start | II |
 | Debug overlay | ` (then G god, N shardling, B brute, X kill all, M slow-mo, H heal) | – | – |
 
+## Mobile, gamepad and getting stuck
+
+- **Touch:**
+  - The left side of the screen is a virtual stick and the right side is camera look.
+  - Action buttons sit along the right edge, and information stays at the top.
+  - The **LENS** and **CMD** buttons appear once they do something.
+  - Menus scroll on short landscape screens.
+- **Gamepad:** every screen works without a mouse: title, save slots, boot skip, gameplay, pause, settings, every PRISM OS app, the lens wheel, terminal nodes, results and credits.
+  - **D-pad:** moves focus, and scrolls windows that have nothing to focus.
+  - **A:** confirms.
+  - **B:** goes back.
+  - **Start:** pauses.
+  - **Back:** runs terminal nodes.
+- **Getting stuck:**
+  - Falls return you to the last safe ground.
+  - Death returns you to the last checkpoint and resets the fight.
+  - Flying enemies stay leashed to their arena.
+  - An **encounter watchdog** removes any enemy that ends up stranded outside the arena, or that nobody has touched for 75 s, so a fight's barriers always open.
+  - Exit portals arm after a moment, so victory lines always finish before you leave.
+
 ## Develop
 
 ```
 node build.mjs          # concatenates src/*.js + vendor/three into index.html
+node tests/campaign.cjs  # 35 checks: whole game through the real UI: New Game -> 8 Shards -> ROOT -> credits -> Continue
+node tests/gamepad.cjs   # 33 checks: every screen driven by a mocked standard gamepad only
+node tests/mobile.cjs    # 58 checks: phone portrait + landscape with touch; overflow, overlap and tap-size audits
 node tests/smoke.cjs     # 26 checks: controller, combat, lenses (arena)
-node tests/story.cjs     # 13 checks: new game, collectibles, checkpoints, death/fall, upgrades, save persistence
+node tests/story.cjs     # 15 checks: new game, collectibles, checkpoints, death/fall, encounter watchdog, upgrades, save persistence
 node tests/bosses.cjs    # 43 checks: every boss mechanic, the ending, credits and the Terminal app
 node tests/traverse.cjs  # autopilot runs all eight levels spawn -> boss gate with real physics
 NOPOWER=1 node tests/traverse.cjs grid,fold,ink,draft,kiln,term   # negative control: each power gate must stop the bot

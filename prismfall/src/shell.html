@@ -226,6 +226,34 @@ button{font-family:inherit}
 .osnote.out{opacity:0}.osnote b{display:block;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.2em;color:var(--p3)}
 @media (max-width:760px){#osIcons{max-width:none;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}#osWin{left:12px;right:12px;width:auto;top:calc(max(10px,env(safe-area-inset-top)) + 54px)}}
 
+/* ---------- touch layout: keep the bottom for thumbs, stack info at the top ---------- */
+.touch #tPause{left:auto;margin-left:0;right:calc(16px + env(safe-area-inset-right));top:calc(66px + env(safe-area-inset-top))}
+.touch #bossBar{top:calc(64px + env(safe-area-inset-top));bottom:auto;width:min(56vw,420px)}
+.touch #bossName{font-size:13px}
+.touch #dialog{top:calc(124px + env(safe-area-inset-top));width:min(560px,70vw)}
+.touch #dialog p{font-size:14px}
+.touch #toasts{top:calc(176px + env(safe-area-inset-top))}
+.touch .termbtns .btn{min-height:42px;padding:8px 14px}
+.touch #osClose{width:40px;height:40px}
+/* short screens (phones in landscape): compact menus, and screens scroll instead of clipping */
+.screen{overflow-y:auto;justify-content:safe center}
+@media (max-height:520px){
+  .menu{gap:6px}.menu .btn{padding:8px 14px;font-size:14px}
+  #pause h2,.sheet h2{font-size:20px;margin-bottom:10px}
+  .tag{margin:8px 0 14px}
+  .logo{font-size:clamp(30px,min(10vw,14vh),90px)}
+  #osIcons{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));padding:12px;gap:8px;max-width:none;width:42vw}
+  .osicon{padding:8px}.osicon i{width:30px;height:30px;font-size:14px;margin-bottom:2px}.osicon small{display:none}
+}
+
+@media (max-width:560px){
+  #waveBox .w{font-size:13px;letter-spacing:.08em}#waveBox{max-width:44vw}
+  #hpWrap{width:44vw!important}#hpName{font-size:11px;letter-spacing:.2em}#hpName i{display:none}
+  #banner{font-size:24px;letter-spacing:.2em}#banner.show{letter-spacing:.25em}
+}
+#creditsBtn{background:rgba(10,10,24,.95)}
+.osnote{pointer-events:none}
+
 /* ---------- debug ---------- */
 #debug{position:fixed;left:10px;bottom:10px;z-index:80;font:11px/1.5 'JetBrains Mono',monospace;background:rgba(0,0,0,.72);border:1px solid #444;border-radius:8px;padding:8px 10px;white-space:pre;pointer-events:none;color:#cfe}
 </style>

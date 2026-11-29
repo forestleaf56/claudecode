@@ -248,7 +248,7 @@ Object.assign(PF.lore, {
       B.slab(0, -190, 30, 30, 0); rails(B, 0, -190, 30, 30, 0, 0.6);
       [[-4, -186], [4, -186], [-4, -194], [4, -194]].forEach(([x, z]) => B.box(x, 0, z, 2.5, 4.2, 2.5, { mat: 'crate', trim: 1 }));
       reelProp(B, -16, 9, -205, 5); reelProp(B, 16, 9, -205, 5);
-      bossStage(B, L, { type: 'baron', lens: 'toon', name: 'Inkwell Studio', color: '#d9c8a0', y: 0, door: [0, 0, -175.3, 6], exit: [0, 0, -180], trig: [0, -180], at: [0, -192],
+      bossStage(B, L, { type: 'baron', lens: 'toon', name: 'Inkwell Studio', color: '#d9c8a0', y: 0, door: [0, 0, -175.3, 6], exit: [0, 0, -190], trig: [0, -180], at: [0, -192],
         lines: ['KERN: That\'s all, folks. Inkwell Studio is restored and TOON is yours.', 'KERN: Five Shards down. Three to go.'] });
     },
   };

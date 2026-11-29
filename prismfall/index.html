@@ -226,6 +226,34 @@ button{font-family:inherit}
 .osnote.out{opacity:0}.osnote b{display:block;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.2em;color:var(--p3)}
 @media (max-width:760px){#osIcons{max-width:none;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}#osWin{left:12px;right:12px;width:auto;top:calc(max(10px,env(safe-area-inset-top)) + 54px)}}
 
+/* ---------- touch layout: keep the bottom for thumbs, stack info at the top ---------- */
+.touch #tPause{left:auto;margin-left:0;right:calc(16px + env(safe-area-inset-right));top:calc(66px + env(safe-area-inset-top))}
+.touch #bossBar{top:calc(64px + env(safe-area-inset-top));bottom:auto;width:min(56vw,420px)}
+.touch #bossName{font-size:13px}
+.touch #dialog{top:calc(124px + env(safe-area-inset-top));width:min(560px,70vw)}
+.touch #dialog p{font-size:14px}
+.touch #toasts{top:calc(176px + env(safe-area-inset-top))}
+.touch .termbtns .btn{min-height:42px;padding:8px 14px}
+.touch #osClose{width:40px;height:40px}
+/* short screens (phones in landscape): compact menus, and screens scroll instead of clipping */
+.screen{overflow-y:auto;justify-content:safe center}
+@media (max-height:520px){
+  .menu{gap:6px}.menu .btn{padding:8px 14px;font-size:14px}
+  #pause h2,.sheet h2{font-size:20px;margin-bottom:10px}
+  .tag{margin:8px 0 14px}
+  .logo{font-size:clamp(30px,min(10vw,14vh),90px)}
+  #osIcons{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));padding:12px;gap:8px;max-width:none;width:42vw}
+  .osicon{padding:8px}.osicon i{width:30px;height:30px;font-size:14px;margin-bottom:2px}.osicon small{display:none}
+}
+
+@media (max-width:560px){
+  #waveBox .w{font-size:13px;letter-spacing:.08em}#waveBox{max-width:44vw}
+  #hpWrap{width:44vw!important}#hpName{font-size:11px;letter-spacing:.2em}#hpName i{display:none}
+  #banner{font-size:24px;letter-spacing:.2em}#banner.show{letter-spacing:.25em}
+}
+#creditsBtn{background:rgba(10,10,24,.95)}
+.osnote{pointer-events:none}
+
 /* ---------- debug ---------- */
 #debug{position:fixed;left:10px;bottom:10px;z-index:80;font:11px/1.5 'JetBrains Mono',monospace;background:rgba(0,0,0,.72);border:1px solid #444;border-radius:8px;padding:8px 10px;white-space:pre;pointer-events:none;color:#cfe}
 </style>
@@ -639,6 +667,7 @@ PF.input = (() => {
     lockPointer() { if (device === 'kbm' && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } },
     unlockPointer() { if (document.pointerLockElement) document.exitPointerLock(); },
     showTouch(on) { touchLayer.classList.toggle('on', on); },
+    touchButton(a, on) { if (tbEls[a]) tbEls[a].style.display = on ? '' : 'none'; },
     press, release, // exposed for tests
   };
   return api;
@@ -1990,6 +2019,16 @@ PF.props = (() => {
       if (q.t <= 0) { PF.enemies.spawn(q.type, q.x, q.z, q.y, { enc: e.id }); e.queue.splice(i, 1); }
     }
     if (e.queue.length) return;
+    // watchdog: an encounter must never lock its barriers forever. Enemies that
+    // end up far outside the arena or below it, or that nobody has touched for a
+    // long time, are removed so the fight can always finish.
+    const now = PF.world.time;
+    for (const en of PF.enemies.list) {
+      if (!en.alive || en.enc !== e.id) continue;
+      const far = Math.hypot(en.pos.x - e.x, en.pos.z - e.z) > e.r + 14 || en.pos.y < e.y - 4;
+      en.lostT = far ? (en.lostT || 0) + dt : 0;
+      if (en.lostT > 2.5 || now - Math.max(en.lastHit || 0, en.born || 0) > 75) PF.enemies.killWhere((x) => x === en);
+    }
     const alive = PF.enemies.list.some((en) => en.alive && en.enc === e.id);
     if (alive) return;
     if (e.wave < e.waves.length - 1) { nextWave(e); return; }
@@ -2025,10 +2064,10 @@ PF.props = (() => {
     g.add(disc);
     group.add(g);
     const l = new THREE.PointLight(0xffffff, 30, 12, 2); l.position.copy(g.position); group.add(l);
-    const it = { kind: 'exit', x, y, z, g, disc, ring, l, open: !o.hidden };
+    const it = { kind: 'exit', x, y, z, g, disc, ring, l, open: !o.hidden, armT: 0, wasOut: !!o.hidden ? false : true };
     g.visible = l.visible = it.open;
     items.push(it);
-    return { show() { it.open = true; g.visible = l.visible = true; fx.presets.spawnPillar(x, z, 0xffffff); sfx('spawn'); } };
+    return { show() { it.open = true; it.armT = 2.5; it.wasOut = false; g.visible = l.visible = true; fx.presets.spawnPillar(x, z, 0xffffff); sfx('spawn'); } };
   }
 
   /* ---------- per fixed step ---------- */
@@ -2066,9 +2105,13 @@ PF.props = (() => {
             if (PF.input.consume('interact')) runNode(it);
           } else if (it.hintT <= 0) { PF.hud.hint('Terminal node: run it in ASCII with Command', 0.6); it.hintT = 0.5; }
         }
-      } else if (it.kind === 'exit' && it.open && alive && Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 1.6 && Math.abs(P.pos.y - it.y) < 3) {
-        it.taken = true;
-        PF.game.completeLevel();
+      } else if (it.kind === 'exit' && it.open && alive) {
+        // arm after a moment, and only fire when the player walks *into* it,
+        // so victory lines play out even if the portal opens underfoot
+        it.armT -= dt;
+        const inside = Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 1.6 && Math.abs(P.pos.y - it.y) < 3;
+        if (!inside) it.wasOut = true;
+        if (inside && it.wasOut && it.armT <= 0) { it.taken = true; PF.game.completeLevel(); }
       }
     }
     for (const t of triggers) {
@@ -2697,7 +2740,7 @@ Object.assign(PF.lore, {
       B.slab(0, -190, 30, 30, 0); rails(B, 0, -190, 30, 30, 0, 0.6);
       [[-4, -186], [4, -186], [-4, -194], [4, -194]].forEach(([x, z]) => B.box(x, 0, z, 2.5, 4.2, 2.5, { mat: 'crate', trim: 1 }));
       reelProp(B, -16, 9, -205, 5); reelProp(B, 16, 9, -205, 5);
-      bossStage(B, L, { type: 'baron', lens: 'toon', name: 'Inkwell Studio', color: '#d9c8a0', y: 0, door: [0, 0, -175.3, 6], exit: [0, 0, -180], trig: [0, -180], at: [0, -192],
+      bossStage(B, L, { type: 'baron', lens: 'toon', name: 'Inkwell Studio', color: '#d9c8a0', y: 0, door: [0, 0, -175.3, 6], exit: [0, 0, -190], trig: [0, -180], at: [0, -192],
         lines: ['KERN: That\'s all, folks. Inkwell Studio is restored and TOON is yours.', 'KERN: Five Shards down. Three to go.'] });
     },
   };
@@ -3992,6 +4035,7 @@ PF.enemies = (() => {
     const p = PF.player.P.pos;
     e.facing = opts.facing ?? Math.atan2(p.x - x, p.z - z);
     e.takeHit = (h) => takeHit(e, h);
+    e.home = { x, y, z }; e.born = world.time; e.lastHit = world.time;
     e.model.g.position.copy(e.pos);
     list.push(e);
     if (C && C.init) C.init(e);
@@ -4005,6 +4049,7 @@ PF.enemies = (() => {
 
   function takeHit(e, h) {
     if (e.invuln) return 'none';
+    e.lastHit = world.time;
     if (e.C && e.C.onHit) { const r = e.C.onHit(e, h); if (r) return r; }
     const frontal = Math.sin(e.facing) * -h.nx + Math.cos(e.facing) * -h.nz > 0.34;
     if (e.T.frontGuard && frontal && !h.heavy && e.state !== 'stagger' && e.state !== 'recover' && h.src === 'player') {
@@ -4439,7 +4484,10 @@ PF.enemies = (() => {
         case 'chase': {
           e.facing = dampAngle(e.facing, toP, 5, dt);
           const want = 6.5;
-          const tx = -nz * e.orbit + nx * (d - want) * 0.5, tz = nx * e.orbit + nz * (d - want) * 0.5;
+          let tx = -nz * e.orbit + nx * (d - want) * 0.5, tz = nx * e.orbit + nz * (d - want) * 0.5;
+          // leash: stay near home and over solid ground so the player can always reach it
+          const hx = e.home.x - e.pos.x, hz = e.home.z - e.pos.z;
+          if (Math.hypot(hx, hz) > 9 || world.groundAt(e.pos.x, e.pos.z, 0.3, e.pos.y + 1) < p.pos.y - 3) { tx = hx; tz = hz; e.orbit *= Math.random() < 0.02 ? -1 : 1; }
           const L = Math.hypot(tx, tz) || 1;
           e.vel.x = damp(e.vel.x, (tx / L) * 4, 3, dt); e.vel.z = damp(e.vel.z, (tz / L) * 4, 3, dt);
           if (Math.random() < dt * 0.25) e.orbit *= -1;
@@ -4496,7 +4544,8 @@ PF.enemies = (() => {
       if (!common(e, dt)) switch (e.state) {
         case 'chase': {
           e.ang += dt * 0.7 * e.orbit;
-          const tx = p.pos.x + Math.sin(e.ang) * 5, tz = p.pos.z + Math.cos(e.ang) * 5;
+          let tx = p.pos.x + Math.sin(e.ang) * 5, tz = p.pos.z + Math.cos(e.ang) * 5;
+          if (Math.hypot(tx - e.home.x, tz - e.home.z) > 9 || world.groundAt(tx, tz, 0.3, p.pos.y + 1) < p.pos.y - 3) { tx = lerp(tx, e.home.x, 0.7); tz = lerp(tz, e.home.z, 0.7); }
           e.vel.x = damp(e.vel.x, (tx - e.pos.x) * 1.5, 3, dt); e.vel.z = damp(e.vel.z, (tz - e.pos.z) * 1.5, 3, dt);
           e.facing = Math.atan2(e.vel.x, e.vel.z);
           if (e.cd <= 0 && PF.player.alive && E.tokens() < 2 && d < 9) { set(e, 'windup'); e.windDur = 0.75 * diff().windup; sfx('telegraph', e.windDur); }
@@ -6320,7 +6369,7 @@ PF.ui = (() => {
   }
   function setFocus(i) {
     const it = items();
-    it.forEach((b) => b.classList.remove('focus'));
+    document.querySelectorAll('.focus').forEach((b) => b.classList.remove('focus'));
     if (!it.length) return;
     focusIdx = (i + it.length) % it.length;
     it[focusIdx].classList.add('focus');
@@ -6329,17 +6378,26 @@ PF.ui = (() => {
   PF.events.on('press', (a) => {
     const st = PF.game && PF.game.state;
     if (st === 'play') return;
+    if (st === 'bootseq') { if (PF.game.skipBoot) PF.game.skipBoot(); return; }
+    // back: B / Esc / Backspace / Start always unwinds one level
+    if (a === 'back' || a === 'dodge' || a === 'pause') {
+      if (!sheet.classList.contains('hidden')) closeSheet();
+      else if (st === 'pause' && !$('pause').classList.contains('hidden')) PF.game.resume();
+      else if (st === 'os' && PF.os.isOpen) PF.os.back();
+      return;
+    }
     const it = items();
-    if (!it.length) return;
+    if (!it.length) {
+      // nothing focusable (Codex text, credits roll): up/down scroll the panel instead
+      const m = activeMenu();
+      const sc = m && m.closest && m.closest('#osWin') ? document.getElementById('osWinBody') : m;
+      if (sc && (a === 'up' || a === 'down')) sc.scrollBy({ top: a === 'up' ? -160 : 160, behavior: 'smooth' });
+      return;
+    }
     if (a === 'up') { setFocus(focusIdx - 1); PF.audio.play('ui'); }
     else if (a === 'down') { setFocus(focusIdx + 1); PF.audio.play('ui'); }
     else if (a === 'left' || a === 'right') { const b = it[focusIdx]; if (b && b.classList.contains('btn')) { setFocus(focusIdx + (a === 'right' ? 1 : -1)); PF.audio.play('ui'); } else adjustRow(b, a === 'right' ? 1 : -1); }
     else if (a === 'confirm' || a === 'jump') { const b = it[focusIdx]; if (b && b.classList.contains('btn')) b.click(); else if (b) adjustRow(b, 1, true); }
-    else if (a === 'back' || a === 'dodge' || a === 'pause') {
-      if (!sheet.classList.contains('hidden')) closeSheet();
-      else if (st === 'pause') PF.game.resume();
-      else if (st === 'os') PF.os.back();
-    }
   });
 
   /* ---------- settings sheet ---------- */
@@ -6421,7 +6479,7 @@ PF.ui = (() => {
     openSheet();
   }
   function openSheet() { sheet.classList.remove('hidden'); focusIdx = 0; setFocus(0); }
-  function closeSheet() { sheet.classList.add('hidden'); focusIdx = 0; setFocus(0); PF.audio.play('ui'); if (PF.game) PF.game.confirmOverwrite = null; }
+  function closeSheet() { sheet.classList.add('hidden'); focusIdx = 0; if (PF.game && PF.game.state === 'os') PF.os.refresh(); else setFocus(0); PF.audio.play('ui'); if (PF.game) PF.game.confirmOverwrite = null; }
 
   // click handling for every menu
   document.addEventListener('click', (e) => {
@@ -6448,7 +6506,8 @@ PF.ui = (() => {
     if (act === 'import') { const t = prompt('Paste save data:'); if (t) { try { PF.Save.importText(t); if (PF.game.state === 'os') PF.os.refresh(); else if (PF.game.state === 'title') { closeSheet(); PF.game.showTitle(); } else openSettings(); } catch (err) { alert('That save data could not be read.'); } } }
   });
 
-  return { setFocus, openSettings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
+  function focusEl(el) { const i = items().indexOf(el); setFocus(i >= 0 ? i : 0); }
+  return { setFocus, focusEl, openSettings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
 })();
 
 /* ---- 85-lens.js ---- */
@@ -6643,7 +6702,7 @@ PF.lens = (() => {
 PF.os = (() => {
   const $ = (id) => document.getElementById(id);
   const root = $('os'), icons = $('osIcons'), win = $('osWin'), winTitle = $('osWinTitle'), winBody = $('osWinBody'), bar = $('osBar');
-  let open = null;
+  let open = null, lastApp = null;
   const slot = () => PF.Save.slot;
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
   const fmt = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '-');
@@ -6782,8 +6841,8 @@ PF.os = (() => {
   function openApp(id) {
     const a = APPS.find((x) => x.id === id);
     if (!a || (a.need && !a.need())) { PF.audio.play('guard'); return; }
-    if (id === 'settings') { PF.ui.openSettings(); return; }
-    open = id;
+    if (id === 'settings') { lastApp = id; PF.ui.openSettings(); return; }
+    open = id; lastApp = id;
     winTitle.innerHTML = `<i style="--ic:${a.color}">${a.glyph}</i>${a.name}`;
     winBody.innerHTML = RENDER[id]();
     if (id === 'terminal') { bindTerm(); setTimeout(() => { const i = document.getElementById('termIn'); if (i && PF.input.device !== 'pad') i.focus(); }, 50); }
@@ -6792,8 +6851,9 @@ PF.os = (() => {
     PF.ui.setFocus(0);
     PF.audio.play('uiOk');
   }
-  function refresh() { renderBar(); renderIcons(); if (open) { winBody.innerHTML = RENDER[open](); PF.ui.setFocus(0); } }
-  function closeApp() { open = null; win.classList.add('hidden'); root.classList.remove('winopen'); PF.ui.setFocus(0); PF.audio.play('ui'); }
+  function refresh() { renderBar(); renderIcons(); if (open) { winBody.innerHTML = RENDER[open](); if (open === 'terminal') bindTerm(); PF.ui.setFocus(0); } else focusLast(); }
+  function focusLast() { const el = lastApp && icons.querySelector(`[data-app="${lastApp}"]`); if (el) PF.ui.focusEl(el); else PF.ui.setFocus(0); }
+  function closeApp() { open = null; win.classList.add('hidden'); root.classList.remove('winopen'); focusLast(); PF.audio.play('ui'); }
 
   root.addEventListener('click', (e) => {
     const ic = e.target.closest('[data-app]');
@@ -6877,11 +6937,18 @@ PF.game = (() => {
     if (sl && !sl.lenses.includes(id)) { sl.lenses.push(id); fresh = true; }
     PF.lens.setOwned(ownedLenses());
     PF.Save.save();
+    syncTouchButtons();
     return fresh;
   }
-  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); world.lensChanged(PF.lens.st.to); }
+  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); world.lensChanged(PF.lens.st.to); syncTouchButtons(); }
   function hasAbility(id) { if (G.mode === 'arena') return true; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
+  // touch buttons appear only once they do something
+  function syncTouchButtons() {
+    input.touchButton('interact', hasAbility('cmd'));
+    input.touchButton('lens', ownedLenses().length > 1);
+  }
   function applyStats() {
+    syncTouchButtons();
     const sl = slot();
     if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1 }); return; }
     PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20, atk: 1 + sl.upgrades.atk * 0.1 });
@@ -7222,6 +7289,7 @@ PF.game = (() => {
   /* ---------- ending ---------- */
   function ending() {
     const sl = slot();
+    unlockLens('ascii');
     if (sl) { sl.finished = true; const rec = (sl.shards.term = sl.shards.term || { cleared: false, best: null, runs: 1 }); rec.cleared = true; if (!rec.best || G.levelTime < rec.best) rec.best = G.levelTime; }
     autosave();
     PF.hud.fanfare('PRISM RESTORED', 'ROOT has been rewritten', '#ffffff', 5);
@@ -7372,7 +7440,7 @@ PF.game = (() => {
       'Starting PRISM OS (recovery mode) …',
     ];
     let i = 0, ch = 0, done2 = false;
-    const finish = () => { if (done2) return; done2 = true; clearInterval(iv); removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); input.clear(); fadeFlash(() => { el.classList.add('hidden'); done(); }); };
+    const finish = () => { if (done2) return; done2 = true; G.skipBoot = null; clearInterval(iv); removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); input.clear(); fadeFlash(() => { el.classList.add('hidden'); done(); }); };
     const skip = (e) => { if (e.type === 'keydown' && e.repeat) return; finish(); };
     const iv = setInterval(() => {
       if (i >= lines.length) { if (++ch > 20) finish(); return; }
@@ -7381,7 +7449,7 @@ PF.game = (() => {
       out.textContent = lines.slice(0, i).join('\n') + (i ? '\n' : '') + L.slice(0, ch) + '▌';
       if (ch >= L.length) { i++; ch = 0; sfx('boot'); }
     }, 22);
-    setTimeout(() => { addEventListener('keydown', skip); el.addEventListener('pointerdown', skip); }, 300);
+    setTimeout(() => { addEventListener('keydown', skip); el.addEventListener('pointerdown', skip); G.skipBoot = finish; }, 300);
   }
 
   /* ---------- debug overlay ---------- */

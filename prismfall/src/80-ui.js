@@ -200,7 +200,7 @@ PF.ui = (() => {
   }
   function setFocus(i) {
     const it = items();
-    it.forEach((b) => b.classList.remove('focus'));
+    document.querySelectorAll('.focus').forEach((b) => b.classList.remove('focus'));
     if (!it.length) return;
     focusIdx = (i + it.length) % it.length;
     it[focusIdx].classList.add('focus');
@@ -209,17 +209,26 @@ PF.ui = (() => {
   PF.events.on('press', (a) => {
     const st = PF.game && PF.game.state;
     if (st === 'play') return;
+    if (st === 'bootseq') { if (PF.game.skipBoot) PF.game.skipBoot(); return; }
+    // back: B / Esc / Backspace / Start always unwinds one level
+    if (a === 'back' || a === 'dodge' || a === 'pause') {
+      if (!sheet.classList.contains('hidden')) closeSheet();
+      else if (st === 'pause' && !$('pause').classList.contains('hidden')) PF.game.resume();
+      else if (st === 'os' && PF.os.isOpen) PF.os.back();
+      return;
+    }
     const it = items();
-    if (!it.length) return;
+    if (!it.length) {
+      // nothing focusable (Codex text, credits roll): up/down scroll the panel instead
+      const m = activeMenu();
+      const sc = m && m.closest && m.closest('#osWin') ? document.getElementById('osWinBody') : m;
+      if (sc && (a === 'up' || a === 'down')) sc.scrollBy({ top: a === 'up' ? -160 : 160, behavior: 'smooth' });
+      return;
+    }
     if (a === 'up') { setFocus(focusIdx - 1); PF.audio.play('ui'); }
     else if (a === 'down') { setFocus(focusIdx + 1); PF.audio.play('ui'); }
     else if (a === 'left' || a === 'right') { const b = it[focusIdx]; if (b && b.classList.contains('btn')) { setFocus(focusIdx + (a === 'right' ? 1 : -1)); PF.audio.play('ui'); } else adjustRow(b, a === 'right' ? 1 : -1); }
     else if (a === 'confirm' || a === 'jump') { const b = it[focusIdx]; if (b && b.classList.contains('btn')) b.click(); else if (b) adjustRow(b, 1, true); }
-    else if (a === 'back' || a === 'dodge' || a === 'pause') {
-      if (!sheet.classList.contains('hidden')) closeSheet();
-      else if (st === 'pause') PF.game.resume();
-      else if (st === 'os') PF.os.back();
-    }
   });
 
   /* ---------- settings sheet ---------- */
@@ -301,7 +310,7 @@ PF.ui = (() => {
     openSheet();
   }
   function openSheet() { sheet.classList.remove('hidden'); focusIdx = 0; setFocus(0); }
-  function closeSheet() { sheet.classList.add('hidden'); focusIdx = 0; setFocus(0); PF.audio.play('ui'); if (PF.game) PF.game.confirmOverwrite = null; }
+  function closeSheet() { sheet.classList.add('hidden'); focusIdx = 0; if (PF.game && PF.game.state === 'os') PF.os.refresh(); else setFocus(0); PF.audio.play('ui'); if (PF.game) PF.game.confirmOverwrite = null; }
 
   // click handling for every menu
   document.addEventListener('click', (e) => {
@@ -328,5 +337,6 @@ PF.ui = (() => {
     if (act === 'import') { const t = prompt('Paste save data:'); if (t) { try { PF.Save.importText(t); if (PF.game.state === 'os') PF.os.refresh(); else if (PF.game.state === 'title') { closeSheet(); PF.game.showTitle(); } else openSettings(); } catch (err) { alert('That save data could not be read.'); } } }
   });
 
-  return { setFocus, openSettings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
+  function focusEl(el) { const i = items().indexOf(el); setFocus(i >= 0 ? i : 0); }
+  return { setFocus, focusEl, openSettings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
 })();

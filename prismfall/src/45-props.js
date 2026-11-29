@@ -185,6 +185,16 @@ PF.props = (() => {
       if (q.t <= 0) { PF.enemies.spawn(q.type, q.x, q.z, q.y, { enc: e.id }); e.queue.splice(i, 1); }
     }
     if (e.queue.length) return;
+    // watchdog: an encounter must never lock its barriers forever. Enemies that
+    // end up far outside the arena or below it, or that nobody has touched for a
+    // long time, are removed so the fight can always finish.
+    const now = PF.world.time;
+    for (const en of PF.enemies.list) {
+      if (!en.alive || en.enc !== e.id) continue;
+      const far = Math.hypot(en.pos.x - e.x, en.pos.z - e.z) > e.r + 14 || en.pos.y < e.y - 4;
+      en.lostT = far ? (en.lostT || 0) + dt : 0;
+      if (en.lostT > 2.5 || now - Math.max(en.lastHit || 0, en.born || 0) > 75) PF.enemies.killWhere((x) => x === en);
+    }
     const alive = PF.enemies.list.some((en) => en.alive && en.enc === e.id);
     if (alive) return;
     if (e.wave < e.waves.length - 1) { nextWave(e); return; }
@@ -220,10 +230,10 @@ PF.props = (() => {
     g.add(disc);
     group.add(g);
     const l = new THREE.PointLight(0xffffff, 30, 12, 2); l.position.copy(g.position); group.add(l);
-    const it = { kind: 'exit', x, y, z, g, disc, ring, l, open: !o.hidden };
+    const it = { kind: 'exit', x, y, z, g, disc, ring, l, open: !o.hidden, armT: 0, wasOut: !!o.hidden ? false : true };
     g.visible = l.visible = it.open;
     items.push(it);
-    return { show() { it.open = true; g.visible = l.visible = true; fx.presets.spawnPillar(x, z, 0xffffff); sfx('spawn'); } };
+    return { show() { it.open = true; it.armT = 2.5; it.wasOut = false; g.visible = l.visible = true; fx.presets.spawnPillar(x, z, 0xffffff); sfx('spawn'); } };
   }
 
   /* ---------- per fixed step ---------- */
@@ -261,9 +271,13 @@ PF.props = (() => {
             if (PF.input.consume('interact')) runNode(it);
           } else if (it.hintT <= 0) { PF.hud.hint('Terminal node: run it in ASCII with Command', 0.6); it.hintT = 0.5; }
         }
-      } else if (it.kind === 'exit' && it.open && alive && Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 1.6 && Math.abs(P.pos.y - it.y) < 3) {
-        it.taken = true;
-        PF.game.completeLevel();
+      } else if (it.kind === 'exit' && it.open && alive) {
+        // arm after a moment, and only fire when the player walks *into* it,
+        // so victory lines play out even if the portal opens underfoot
+        it.armT -= dt;
+        const inside = Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 1.6 && Math.abs(P.pos.y - it.y) < 3;
+        if (!inside) it.wasOut = true;
+        if (inside && it.wasOut && it.armT <= 0) { it.taken = true; PF.game.completeLevel(); }
       }
     }
     for (const t of triggers) {

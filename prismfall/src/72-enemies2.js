@@ -63,7 +63,10 @@
         case 'chase': {
           e.facing = dampAngle(e.facing, toP, 5, dt);
           const want = 6.5;
-          const tx = -nz * e.orbit + nx * (d - want) * 0.5, tz = nx * e.orbit + nz * (d - want) * 0.5;
+          let tx = -nz * e.orbit + nx * (d - want) * 0.5, tz = nx * e.orbit + nz * (d - want) * 0.5;
+          // leash: stay near home and over solid ground so the player can always reach it
+          const hx = e.home.x - e.pos.x, hz = e.home.z - e.pos.z;
+          if (Math.hypot(hx, hz) > 9 || world.groundAt(e.pos.x, e.pos.z, 0.3, e.pos.y + 1) < p.pos.y - 3) { tx = hx; tz = hz; e.orbit *= Math.random() < 0.02 ? -1 : 1; }
           const L = Math.hypot(tx, tz) || 1;
           e.vel.x = damp(e.vel.x, (tx / L) * 4, 3, dt); e.vel.z = damp(e.vel.z, (tz / L) * 4, 3, dt);
           if (Math.random() < dt * 0.25) e.orbit *= -1;
@@ -120,7 +123,8 @@
       if (!common(e, dt)) switch (e.state) {
         case 'chase': {
           e.ang += dt * 0.7 * e.orbit;
-          const tx = p.pos.x + Math.sin(e.ang) * 5, tz = p.pos.z + Math.cos(e.ang) * 5;
+          let tx = p.pos.x + Math.sin(e.ang) * 5, tz = p.pos.z + Math.cos(e.ang) * 5;
+          if (Math.hypot(tx - e.home.x, tz - e.home.z) > 9 || world.groundAt(tx, tz, 0.3, p.pos.y + 1) < p.pos.y - 3) { tx = lerp(tx, e.home.x, 0.7); tz = lerp(tz, e.home.z, 0.7); }
           e.vel.x = damp(e.vel.x, (tx - e.pos.x) * 1.5, 3, dt); e.vel.z = damp(e.vel.z, (tz - e.pos.z) * 1.5, 3, dt);
           e.facing = Math.atan2(e.vel.x, e.vel.z);
           if (e.cd <= 0 && PF.player.alive && E.tokens() < 2 && d < 9) { set(e, 'windup'); e.windDur = 0.75 * diff().windup; sfx('telegraph', e.windDur); }

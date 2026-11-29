@@ -7,7 +7,7 @@
 PF.os = (() => {
   const $ = (id) => document.getElementById(id);
   const root = $('os'), icons = $('osIcons'), win = $('osWin'), winTitle = $('osWinTitle'), winBody = $('osWinBody'), bar = $('osBar');
-  let open = null;
+  let open = null, lastApp = null;
   const slot = () => PF.Save.slot;
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
   const fmt = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '-');
@@ -146,8 +146,8 @@ PF.os = (() => {
   function openApp(id) {
     const a = APPS.find((x) => x.id === id);
     if (!a || (a.need && !a.need())) { PF.audio.play('guard'); return; }
-    if (id === 'settings') { PF.ui.openSettings(); return; }
-    open = id;
+    if (id === 'settings') { lastApp = id; PF.ui.openSettings(); return; }
+    open = id; lastApp = id;
     winTitle.innerHTML = `<i style="--ic:${a.color}">${a.glyph}</i>${a.name}`;
     winBody.innerHTML = RENDER[id]();
     if (id === 'terminal') { bindTerm(); setTimeout(() => { const i = document.getElementById('termIn'); if (i && PF.input.device !== 'pad') i.focus(); }, 50); }
@@ -156,8 +156,9 @@ PF.os = (() => {
     PF.ui.setFocus(0);
     PF.audio.play('uiOk');
   }
-  function refresh() { renderBar(); renderIcons(); if (open) { winBody.innerHTML = RENDER[open](); PF.ui.setFocus(0); } }
-  function closeApp() { open = null; win.classList.add('hidden'); root.classList.remove('winopen'); PF.ui.setFocus(0); PF.audio.play('ui'); }
+  function refresh() { renderBar(); renderIcons(); if (open) { winBody.innerHTML = RENDER[open](); if (open === 'terminal') bindTerm(); PF.ui.setFocus(0); } else focusLast(); }
+  function focusLast() { const el = lastApp && icons.querySelector(`[data-app="${lastApp}"]`); if (el) PF.ui.focusEl(el); else PF.ui.setFocus(0); }
+  function closeApp() { open = null; win.classList.add('hidden'); root.classList.remove('winopen'); focusLast(); PF.audio.play('ui'); }
 
   root.addEventListener('click', (e) => {
     const ic = e.target.closest('[data-app]');

@@ -38,11 +38,18 @@ PF.game = (() => {
     if (sl && !sl.lenses.includes(id)) { sl.lenses.push(id); fresh = true; }
     PF.lens.setOwned(ownedLenses());
     PF.Save.save();
+    syncTouchButtons();
     return fresh;
   }
-  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); world.lensChanged(PF.lens.st.to); }
+  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); world.lensChanged(PF.lens.st.to); syncTouchButtons(); }
   function hasAbility(id) { if (G.mode === 'arena') return true; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
+  // touch buttons appear only once they do something
+  function syncTouchButtons() {
+    input.touchButton('interact', hasAbility('cmd'));
+    input.touchButton('lens', ownedLenses().length > 1);
+  }
   function applyStats() {
+    syncTouchButtons();
     const sl = slot();
     if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1 }); return; }
     PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20, atk: 1 + sl.upgrades.atk * 0.1 });
@@ -383,6 +390,7 @@ PF.game = (() => {
   /* ---------- ending ---------- */
   function ending() {
     const sl = slot();
+    unlockLens('ascii');
     if (sl) { sl.finished = true; const rec = (sl.shards.term = sl.shards.term || { cleared: false, best: null, runs: 1 }); rec.cleared = true; if (!rec.best || G.levelTime < rec.best) rec.best = G.levelTime; }
     autosave();
     PF.hud.fanfare('PRISM RESTORED', 'ROOT has been rewritten', '#ffffff', 5);
@@ -533,7 +541,7 @@ PF.game = (() => {
       'Starting PRISM OS (recovery mode) …',
     ];
     let i = 0, ch = 0, done2 = false;
-    const finish = () => { if (done2) return; done2 = true; clearInterval(iv); removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); input.clear(); fadeFlash(() => { el.classList.add('hidden'); done(); }); };
+    const finish = () => { if (done2) return; done2 = true; G.skipBoot = null; clearInterval(iv); removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); input.clear(); fadeFlash(() => { el.classList.add('hidden'); done(); }); };
     const skip = (e) => { if (e.type === 'keydown' && e.repeat) return; finish(); };
     const iv = setInterval(() => {
       if (i >= lines.length) { if (++ch > 20) finish(); return; }
@@ -542,7 +550,7 @@ PF.game = (() => {
       out.textContent = lines.slice(0, i).join('\n') + (i ? '\n' : '') + L.slice(0, ch) + '▌';
       if (ch >= L.length) { i++; ch = 0; sfx('boot'); }
     }, 22);
-    setTimeout(() => { addEventListener('keydown', skip); el.addEventListener('pointerdown', skip); }, 300);
+    setTimeout(() => { addEventListener('keydown', skip); el.addEventListener('pointerdown', skip); G.skipBoot = finish; }, 300);
   }
 
   /* ---------- debug overlay ---------- */

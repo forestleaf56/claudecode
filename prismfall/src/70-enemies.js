@@ -106,6 +106,7 @@ PF.enemies = (() => {
     const p = PF.player.P.pos;
     e.facing = opts.facing ?? Math.atan2(p.x - x, p.z - z);
     e.takeHit = (h) => takeHit(e, h);
+    e.home = { x, y, z }; e.born = world.time; e.lastHit = world.time;
     e.model.g.position.copy(e.pos);
     list.push(e);
     if (C && C.init) C.init(e);
@@ -119,6 +120,7 @@ PF.enemies = (() => {
 
   function takeHit(e, h) {
     if (e.invuln) return 'none';
+    e.lastHit = world.time;
     if (e.C && e.C.onHit) { const r = e.C.onHit(e, h); if (r) return r; }
     const frontal = Math.sin(e.facing) * -h.nx + Math.cos(e.facing) * -h.nz > 0.34;
     if (e.T.frontGuard && frontal && !h.heavy && e.state !== 'stagger' && e.state !== 'recover' && h.src === 'player') {

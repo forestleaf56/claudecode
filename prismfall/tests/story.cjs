@@ -70,6 +70,36 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   check('death resets the encounter and respawns at the checkpoint', r.active === 'active' && r.enc === 'idle' && r.alive && r.barriers === 0 && r.deaths === 1, JSON.stringify(r));
 
+  // softlock guards: an encounter enemy stuck outside the arena, or one nobody can reach for a long time,
+  // must not keep the barriers up forever
+  r = await page.evaluate(() => {
+    PF.game.state = 'pause';
+    const P = PF.player.P; P.god = true;
+    P.pos.set(0, 4.4, -75); P.prev.copy(P.pos);
+    const enc = PF.props.encounters.find((e) => e.id === 'b-e1');
+    for (let i = 0; i < 120; i++) PF.game.fixed(1 / 60);
+    const ens = PF.enemies.list.filter((e) => e.alive && e.enc === 'b-e1');
+    const started = enc.state;
+    ens.forEach((e) => { e.pos.set(60, 4.4, -75); e.prev.copy(e.pos); });   // knocked far out of the arena
+    for (let i = 0; i < 240; i++) PF.game.fixed(1 / 60);
+    return { started, n: ens.length, after: enc.state, barriers: PF.world.boxes.filter((b) => b.barrier && b.active).length };
+  });
+  check('watchdog removes encounter enemies stranded outside the arena', r.started === 'active' && r.n > 0 && r.after === 'cleared' && r.barriers === 0, JSON.stringify(r));
+  r = await page.evaluate(() => {
+    const P = PF.player.P;
+    P.pos.set(0, 4.4, -189); P.prev.copy(P.pos);
+    const enc = PF.props.encounters.find((e) => e.id === 'b-e2');
+    if (enc.state !== 'idle') { enc.state = 'idle'; }
+    for (let i = 0; i < 200; i++) PF.game.fixed(1 / 60);
+    // pretend nobody could touch them for 80 s (e.g. stuck on an unreachable ledge)
+    const t = PF.world.time;
+    PF.enemies.list.filter((e) => e.alive && e.enc === 'b-e2').forEach((e) => { e.born = e.lastHit = t - 80; e.state = 'recover'; e.t = -999; });
+    for (let w = 0; w < 4 && enc.state === 'active'; w++) { for (let i = 0; i < 60; i++) PF.game.fixed(1 / 60); PF.enemies.list.filter((e) => e.alive && e.enc === 'b-e2').forEach((e) => { e.born = e.lastHit = PF.world.time - 80; }); }
+    return { after: enc.state };
+  });
+  check('watchdog clears fights left untouched for 75 s', r.after === 'cleared', JSON.stringify(r));
+  await page.evaluate(() => { PF.game.state = 'play'; });
+
   // OS: upgrade purchase, then persistence across reload
   r = await page.evaluate(() => { PF.Save.slot.pixels = 120; PF.game.state = 'play'; PF.game.toOS(); return true; });
   await page.waitForFunction(() => PF.game.state === 'os', null, { timeout: 8000 });

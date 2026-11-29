@@ -209,6 +209,7 @@ PF.input = (() => {
     lockPointer() { if (device === 'kbm' && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } },
     unlockPointer() { if (document.pointerLockElement) document.exitPointerLock(); },
     showTouch(on) { touchLayer.classList.toggle('on', on); },
+    touchButton(a, on) { if (tbEls[a]) tbEls[a].style.display = on ? '' : 'none'; },
     press, release, // exposed for tests
   };
   return api;
