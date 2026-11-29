@@ -1,0 +1,100 @@
+/* ==========================================================================
+   CORE: namespace, math helpers, seeded RNG, events, save system
+   ========================================================================== */
+'use strict';
+const PF = (window.PF = {});
+PF.VERSION = '0.1.0';
+PF.STEP = 1 / 60;
+
+/* ---------- math ---------- */
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, lambda, dt) => a + (b - a) * (1 - Math.exp(-lambda * dt));
+const wrapAngle = (a) => {
+  a = (a + Math.PI) % (Math.PI * 2);
+  if (a < 0) a += Math.PI * 2;
+  return a - Math.PI;
+};
+const dampAngle = (a, b, lambda, dt) => a + wrapAngle(b - a) * (1 - Math.exp(-lambda * dt));
+const smooth = (t) => t * t * (3 - 2 * t);
+const easeOut = (t) => 1 - (1 - t) * (1 - t);
+const len2 = (x, z) => Math.sqrt(x * x + z * z);
+PF.math = { clamp, lerp, damp, wrapAngle, dampAngle, smooth, easeOut, len2 };
+
+/* ---------- seeded RNG (mulberry32) ---------- */
+PF.makeRng = (seed) => {
+  let s = seed >>> 0;
+  const r = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  r.range = (a, b) => a + (b - a) * r();
+  r.int = (a, b) => Math.floor(a + (b - a + 1) * r());
+  r.pick = (arr) => arr[Math.floor(r() * arr.length)];
+  return r;
+};
+PF.rng = PF.makeRng(Date.now() & 0xffffffff);
+
+/* ---------- events ---------- */
+PF.events = (() => {
+  const map = {};
+  return {
+    on(name, fn) { (map[name] || (map[name] = [])).push(fn); },
+    emit(name, data) { (map[name] || []).forEach((fn) => fn(data)); },
+  };
+})();
+
+/* ---------- save system (versioned, with migrations) ---------- */
+PF.Save = (() => {
+  const KEY = 'prismfall.save';
+  const SCHEMA = 1;
+  const defaults = () => ({
+    schema: SCHEMA,
+    settings: {
+      master: 0.8, music: 0.55, sfx: 0.9,
+      sens: 1, invertY: false, shake: 1, reduceFlash: false,
+      quality: 'auto', difficulty: 'normal', hints: true,
+    },
+    progress: { bestWave: 0, kills: 0, playtime: 0, runs: 0 },
+  });
+  const migrations = {
+    // 1: (d) => { ...; d.schema = 2; return d; }
+  };
+  const merge = (base, over) => {
+    for (const k in over) {
+      if (over[k] && typeof over[k] === 'object' && !Array.isArray(over[k]) && base[k] && typeof base[k] === 'object') merge(base[k], over[k]);
+      else if (k in base) base[k] = over[k];
+    }
+    return base;
+  };
+  let data = defaults();
+  const api = {
+    get data() { return data; },
+    load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw) {
+          let d = JSON.parse(raw);
+          while (d.schema < SCHEMA && migrations[d.schema]) d = migrations[d.schema](d);
+          data = merge(defaults(), d);
+        }
+      } catch (e) { data = defaults(); }
+      return data;
+    },
+    save() {
+      try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
+    },
+    exportText() { return btoa(unescape(encodeURIComponent(JSON.stringify(data)))); },
+    importText(txt) {
+      const d = JSON.parse(decodeURIComponent(escape(atob(txt.trim()))));
+      data = merge(defaults(), d);
+      api.save();
+      return data;
+    },
+    reset() { data = defaults(); api.save(); },
+  };
+  return api;
+})();

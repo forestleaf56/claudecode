@@ -1,0 +1,620 @@
+/* ==========================================================================
+   PLAYER: Echo. Model, procedural animation, controller, combat
+   ========================================================================== */
+PF.player = (() => {
+  const { world, fx, cam, input } = PF;
+  const sfx = (n, ...a) => PF.audio.play(n, ...a);
+
+  /* ---------- model built from primitives ---------- */
+  const M = {
+    suit: new THREE.MeshStandardMaterial({ color: 0xe9e7f7, roughness: 0.45, metalness: 0.1 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x272540, roughness: 0.6, metalness: 0.3 }),
+    visor: new THREE.MeshBasicMaterial({ color: 0x5ff0c8, toneMapped: false }),
+    scarf: new THREE.MeshStandardMaterial({ color: 0xff5f8f, roughness: 0.7, emissive: 0x501020 }),
+    blade: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.6 }),
+  };
+  const shadowed = (m) => { m.castShadow = true; return m; };
+  const box = (w, h, d, mat) => shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat));
+
+  const root = new THREE.Group();
+  const body = new THREE.Group(); // facing + squash + roll
+  body.rotation.order = 'YXZ';
+  const ROLL_C = new THREE.Vector3(0, 0.6, 0), tmpV = new THREE.Vector3();
+  root.add(body);
+  const spine = new THREE.Group(); spine.position.y = 0.95; body.add(spine); // torso twist/pitch
+  const torso = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 4, 12), M.suit));
+  torso.position.y = 0.42; spine.add(torso);
+  const belt = box(0.66, 0.1, 0.5, M.dark); belt.position.y = 0.12; spine.add(belt);
+  const chest = box(0.5, 0.26, 0.12, M.dark); chest.position.set(0, 0.55, 0.24); spine.add(chest);
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), M.visor); core.position.set(0, 0.56, 0.31); spine.add(core);
+  const head = new THREE.Group(); head.position.y = 1.0; spine.add(head);
+  const skull = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 14), M.suit)); head.add(skull);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.1), M.visor); visor.position.set(0, 0.02, 0.2); head.add(visor);
+  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), M.visor); crest.scale.set(0.6, 1.8, 0.6); crest.position.set(0, 0.32, -0.02); head.add(crest);
+  // scarf: two trailing strips
+  const scarfRoot = new THREE.Group(); scarfRoot.position.set(0, 0.8, -0.12); spine.add(scarfRoot);
+  const scarfRing = box(0.5, 0.12, 0.42, M.scarf); scarfRing.position.set(0, 0.02, 0.1); scarfRoot.add(scarfRing);
+  const tails = [0, 1].map((i) => {
+    const g = new THREE.Group(); g.position.set(i ? 0.1 : -0.1, 0, -0.08);
+    const s = box(0.12, 0.6, 0.03, M.scarf); s.position.y = -0.3; g.add(s);
+    scarfRoot.add(g); return g;
+  });
+
+  function limb(len, w, mat) {
+    const pivot = new THREE.Group();
+    const m = box(w, len, w, mat); m.position.y = -len / 2; pivot.add(m);
+    const joint = new THREE.Group(); joint.position.y = -len; pivot.add(joint);
+    return { pivot, joint };
+  }
+  // arms (right arm at -x since the character faces +z)
+  const armR = limb(0.42, 0.13, M.suit), foreR = limb(0.4, 0.12, M.dark);
+  const armL = limb(0.42, 0.13, M.suit), foreL = limb(0.4, 0.12, M.dark);
+  armR.pivot.position.set(-0.4, 0.72, 0); armL.pivot.position.set(0.4, 0.72, 0);
+  armR.pivot.rotation.order = armL.pivot.rotation.order = 'YXZ';
+  armR.joint.add(foreR.pivot); armL.joint.add(foreL.pivot);
+  spine.add(armR.pivot, armL.pivot);
+  // legs
+  const legR = limb(0.46, 0.17, M.suit), shinR = limb(0.46, 0.15, M.dark);
+  const legL = limb(0.46, 0.17, M.suit), shinL = limb(0.46, 0.15, M.dark);
+  legR.pivot.position.set(-0.16, 0.95, 0); legL.pivot.position.set(0.16, 0.95, 0);
+  legR.joint.add(shinR.pivot); legL.joint.add(shinL.pivot);
+  [shinR, shinL].forEach((s) => { const f = box(0.17, 0.08, 0.3, M.dark); f.position.set(0, -0.46, 0.06); s.pivot.add(f); });
+  body.add(legR.pivot, legL.pivot);
+  // the Brush (sword)
+  const swordPivot = new THREE.Group(); foreR.joint.add(swordPivot);
+  const hilt = box(0.06, 0.24, 0.06, M.dark); hilt.position.y = 0.02; swordPivot.add(hilt);
+  const guard = box(0.26, 0.05, 0.08, M.dark); guard.position.y = -0.1; swordPivot.add(guard);
+  const blade = box(0.09, 1.2, 0.025, M.blade); blade.position.y = -0.72; swordPivot.add(blade);
+  const bladeBase = new THREE.Object3D(); bladeBase.position.y = -0.2; swordPivot.add(bladeBase);
+  const bladeTip = new THREE.Object3D(); bladeTip.position.y = -1.3; swordPivot.add(bladeTip);
+  PF.R.scene.add(root);
+  const trail = fx.trail(0x9fe8ff, 16);
+
+  /* ---------- state ---------- */
+  const R = 0.42, H = 1.9;
+  const P = {
+    pos: new THREE.Vector3(0, 0, 12), prev: new THREE.Vector3(0, 0, 12), vel: new THREE.Vector3(),
+    facing: Math.PI, faceVis: Math.PI, state: 'ground', t: 0, grounded: true,
+    coyote: 0, jumpBuf: 0, atkBuf: null, atkBufT: 0, dodgeBuf: 0, parryBuf: 0,
+    airDash: true, hp: 100, maxHp: 100, iframes: 0, atk: null, hitSet: new Set(),
+    chargeT: 0, charged: false, lock: null, hang: null, ledgeCooldown: 0, dodgeDir: { x: 0, z: 1 },
+    squash: 0, phase: 0, combo: 0, comboT: 0, god: false, perfectT: 0, landed: 0, climbFrom: null,
+  };
+
+  /* ---------- attack table ---------- */
+  // pose: arm (x,y,z) start->end, torso yaw start->end, blade tilt
+  const ATK = {
+    l1: { dur: 0.38, act: [0.09, 0.17], dmg: 10, range: 2.6, arc: 2.2, lunge: 5, poise: 14, knock: 3, cancel: 0.22, next: 'l2', stop: 3, shake: 0.16,
+      a0: [-1.5, -1.9, -0.2], a1: [-1.3, 1.4, 0], t0: -0.55, t1: 0.55, tilt: -0.2 },
+    l2: { dur: 0.4, act: [0.09, 0.18], dmg: 12, range: 2.6, arc: 2.2, lunge: 5, poise: 16, knock: 3.5, cancel: 0.24, next: 'l3', stop: 3, shake: 0.18,
+      a0: [-1.25, 1.5, 0.6], a1: [-1.5, -1.8, 0.4], t0: 0.55, t1: -0.65, tilt: -0.1 },
+    l3: { dur: 0.62, act: [0.17, 0.27], dmg: 22, range: 3.0, arc: 2.3, lunge: 8, poise: 34, knock: 9, cancel: 0.46, next: null, stop: 6, shake: 0.38, fin: true,
+      a0: [-3.0, -0.25, 0], a1: [-0.45, 0.15, 0], t0: 0, t1: 0, tilt: 0, pitch: 0.35 },
+    h1: { dur: 0.74, act: [0.3, 0.4], dmg: 26, range: 3.1, arc: 2.6, lunge: 7, poise: 42, knock: 10, cancel: 0.56, next: null, stop: 7, shake: 0.42, heavy: true,
+      a0: [-1.65, -2.5, -0.3], a1: [-1.3, 1.9, 0], t0: -1.0, t1: 1.0, tilt: -0.15 },
+    spin: { dur: 0.62, act: [0.06, 0.4], dmg: 16, range: 3.5, arc: 7, lunge: 2, poise: 30, knock: 11, cancel: 0.5, next: null, stop: 5, shake: 0.45, multi: 0.17,
+      a0: [-1.55, -1.6, 0], a1: [-1.55, -1.6, 0], t0: 0, t1: 0, tilt: 0, spin: true },
+    a1: { dur: 0.34, act: [0.07, 0.15], dmg: 10, range: 2.5, arc: 2.4, lunge: 2, poise: 12, knock: 2, cancel: 0.2, next: 'a2', stop: 3, shake: 0.15, air: true,
+      a0: [-1.5, -1.9, -0.2], a1: [-1.3, 1.4, 0], t0: -0.5, t1: 0.5, tilt: -0.2 },
+    a2: { dur: 0.42, act: [0.08, 0.17], dmg: 13, range: 2.6, arc: 2.4, lunge: 2, poise: 16, knock: 6, cancel: 0.3, next: null, stop: 4, shake: 0.22, air: true,
+      a0: [-1.25, 1.5, 0.6], a1: [-1.5, -1.8, 0.4], t0: 0.5, t1: -0.6, tilt: -0.1 },
+    plunge: { dur: 9, act: [0, 9], dmg: 24, range: 3.8, arc: 7, lunge: 0, poise: 40, knock: 9, cancel: 9, next: null, stop: 7, shake: 0.55,
+      a0: [-3.1, 0, 0], a1: [-0.4, 0, 0], t0: 0, t1: 0, tilt: 0 },
+  };
+
+  /* ---------- helpers ---------- */
+  function setState(s) { P.state = s; P.t = 0; }
+  function enemies() { return PF.enemies ? PF.enemies.list.filter((e) => e.alive) : []; }
+  function angleTo(e) { return Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z); }
+  function moveWorld() {
+    const m = input.move();
+    const f = cam.forward(), r = cam.right();
+    const x = f.x * m.y + r.x * m.x, z = f.z * m.y + r.z * m.x;
+    const mag = Math.min(1, Math.hypot(x, z));
+    return { x, z, mag };
+  }
+  function autoTarget(dirAngle, maxD = 5.5, cone = 1.0) {
+    let best = null, bs = Infinity;
+    for (const e of enemies()) {
+      const d = len2(e.pos.x - P.pos.x, e.pos.z - P.pos.z);
+      if (d > maxD) continue;
+      const da = Math.abs(wrapAngle(angleTo(e) - dirAngle));
+      if (da > cone) continue;
+      const s = d + da * 3;
+      if (s < bs) { bs = s; best = e; }
+    }
+    return best;
+  }
+  function toggleLock() {
+    if (P.lock) { P.lock = null; sfx('ui'); return; }
+    const f = cam.forward();
+    const fa = Math.atan2(f.x, f.z);
+    let best = null, bs = Infinity;
+    for (const e of enemies()) {
+      const d = len2(e.pos.x - P.pos.x, e.pos.z - P.pos.z);
+      if (d > 20) continue;
+      const s = d + Math.abs(wrapAngle(angleTo(e) - fa)) * 8;
+      if (s < bs) { bs = s; best = e; }
+    }
+    P.lock = best;
+    if (best) sfx('uiOk');
+  }
+  function retarget() {
+    if (P.lock && !P.lock.alive) {
+      let best = null, bd = 12;
+      for (const e of enemies()) { const d = len2(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d < bd) { bd = d; best = e; } }
+      P.lock = best;
+    }
+  }
+  function moveToward(cur, target, maxDelta) { return Math.abs(target - cur) <= maxDelta ? target : cur + Math.sign(target - cur) * maxDelta; }
+
+  /* ---------- attacks ---------- */
+  function startAttack(key) {
+    const a = ATK[key];
+    P.atk = a; P.atkKey = key; P.hitSet.clear(); P.chargeT = 0; P.charged = false; P.nextHit = 0;
+    setState('attack');
+    const mv = moveWorld();
+    const inDir = mv.mag > 0.2 ? Math.atan2(mv.x, mv.z) : P.facing;
+    const tgt = P.lock && P.lock.alive ? P.lock : autoTarget(inDir, a.air ? 4 : 5.5, mv.mag > 0.2 ? 1.0 : 1.6);
+    P.target = tgt;
+    P.facing = tgt ? angleTo(tgt) : inDir;
+    if (a.air) { P.vel.y = Math.max(P.vel.y, 1.5); }
+    if (key === 'plunge') { P.vel.set(0, 3, 0); }
+    if (!a.heavy && key !== 'plunge') sfx(key === 'spin' ? 'heavySwing' : 'swing', key === 'l3' ? 0.7 : 1 + Math.random() * 0.15);
+    trail.color = a.heavy || key === 'spin' || key === 'plunge' ? 0xffd88a : 0x9fe8ff;
+  }
+
+  function hitCheck(a, mult = 1, radialOnly = false) {
+    let any = false, power = 0;
+    for (const e of enemies()) {
+      if (P.hitSet.has(e) || e.invuln) continue;
+      const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > a.range + e.R) continue;
+      if (e.pos.y > P.pos.y + 2.4 || e.pos.y + e.H < P.pos.y - 0.6) continue;
+      if (!radialOnly && d > e.R + 0.7 && Math.abs(wrapAngle(Math.atan2(dx, dz) - P.facing)) > a.arc / 2) continue;
+      const nx = d > 0.01 ? dx / d : Math.sin(P.facing), nz = d > 0.01 ? dz / d : Math.cos(P.facing);
+      const crit = e.staggered;
+      const dmg = Math.round(a.dmg * mult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
+      e.takeHit({ dmg, nx, nz, knock: a.knock, poise: a.poise, launch: a.fin || P.atkKey === 'plunge' ? 5 : a.air ? 3 : 0, air: a.air });
+      P.hitSet.add(e);
+      any = true;
+      power = Math.max(power, a.stop);
+      const hx = e.pos.x - nx * e.R * 0.6, hz = e.pos.z - nz * e.R * 0.6;
+      fx.presets.hit(hx, e.pos.y + e.H * 0.55, hz, nx, nz, a.stop / 5, crit ? 0xffd88a : 0xffffff);
+      fx.number(e.pos.x, e.pos.y + e.H + 0.3, e.pos.z, dmg, crit ? 'crit' : '');
+      P.combo++; P.comboT = 2.6;
+      PF.events.emit('combo', P.combo);
+    }
+    if (any) {
+      PF.game.hitstop(power);
+      cam.shake(a.shake);
+      sfx(power >= 6 ? 'crit' : 'hit', power / 5);
+      if (P.target && P.target.alive) P.vel.x = P.vel.z = 0; // stop lunging on contact
+    }
+    return any;
+  }
+
+  function updateAttack(dt, mv) {
+    const a = P.atk;
+    // heavy charge: hold to charge into a spin
+    if (P.atkKey === 'h1' && input.held('heavy') && P.t >= 0.24 && P.chargeT < 1.2) {
+      P.chargeT += dt; P.t = 0.24;
+      if (P.chargeT >= 0.45 && !P.charged) { P.charged = true; sfx('charge'); fx.flash(0.12); }
+      if (Math.random() < 0.6) fx.presets.charge(P.pos.x, P.pos.y + 1.1, P.pos.z);
+      if (P.lock && P.lock.alive) P.facing = dampAngle(P.facing, angleTo(P.lock), 10, dt);
+      else if (mv.mag > 0.2) P.facing = dampAngle(P.facing, Math.atan2(mv.x, mv.z), 8, dt);
+      P.vel.x = moveToward(P.vel.x, 0, 60 * dt); P.vel.z = moveToward(P.vel.z, 0, 60 * dt);
+      return;
+    }
+    if (P.atkKey === 'h1' && P.charged) { startAttack('spin'); return; }
+    if (P.atkKey === 'h1' && P.t >= 0.24 && P.t - dt <= 0.24) sfx('heavySwing');
+
+    if (P.atkKey === 'plunge') {
+      if (P.t < 0.14) { P.vel.y = 0; }
+      else if (!P.grounded) { P.vel.y = -32; if (P.lock && P.lock.alive) { const k = Math.min(1, dt * 4); P.vel.x = (P.lock.pos.x - P.pos.x) * k * 6; P.vel.z = (P.lock.pos.z - P.pos.z) * k * 6; } }
+      else if (!P.plunged) {
+        P.plunged = true; P.plungeT = P.t;
+        hitCheck(a, 1, true);
+        fx.presets.slam(P.pos.x, P.pos.z, 3.8);
+        cam.shake(0.55); sfx('slam');
+      } else if (P.t - P.plungeT > 0.32) { P.plunged = false; setState('ground'); P.atk = null; }
+      if (P.plunged) { P.vel.x = P.vel.z = 0; }
+      return;
+    }
+
+    // lunge (aim-assisted, stops short of the target)
+    const k = P.t < a.act[1] ? 1 - P.t / a.act[1] : 0;
+    let lunge = a.lunge * k;
+    if (P.target && P.target.alive) {
+      const d = len2(P.target.pos.x - P.pos.x, P.target.pos.z - P.pos.z) - P.target.R - R;
+      if (d < 0.6) lunge = 0;
+      if (P.t < a.act[0]) P.facing = dampAngle(P.facing, angleTo(P.target), 20, dt);
+    }
+    P.vel.x = Math.sin(P.facing) * lunge;
+    P.vel.z = Math.cos(P.facing) * lunge;
+    if (a.air) P.vel.y = Math.max(P.vel.y, -2);
+
+    // active frames
+    if (P.t >= a.act[0] && P.t <= a.act[1]) {
+      if (a.multi) {
+        if (P.t >= P.nextHit) { P.hitSet.clear(); hitCheck(a, 1, true); P.nextHit = P.t + a.multi; }
+      } else hitCheck(a);
+    }
+    if (a.spin && P.t < a.act[1]) fx.presets.afterimage(P.pos.x, P.pos.y, P.pos.z);
+
+    // cancels
+    if (P.t >= a.cancel) {
+      if (P.atkBuf === 'light' && a.next) { P.atkBuf = null; startAttack(a.next); return; }
+      if (P.atkBuf === 'heavy' && !a.heavy && !a.spin && !a.air) { P.atkBuf = null; startAttack('h1'); return; }
+      if (P.atkBuf === 'heavy' && a.air && !P.grounded) { P.atkBuf = null; startAttack('plunge'); return; }
+    }
+    if (P.t >= a.act[1] + 0.04 && P.dodgeBuf > 0) { P.atk = null; tryDodge(mv); return; }
+    if (P.t >= a.act[1] + 0.06 && P.jumpBuf > 0 && P.grounded) { P.atk = null; setState('ground'); return; }
+    if (P.t >= a.dur) { P.atk = null; setState(P.grounded ? 'ground' : 'air'); }
+  }
+
+  function tryDodge(mv) {
+    P.dodgeBuf = 0;
+    const ang = mv.mag > 0.2 ? Math.atan2(mv.x, mv.z) : P.facing + (P.lock ? Math.PI : 0);
+    P.dodgeDir.x = Math.sin(ang); P.dodgeDir.z = Math.cos(ang);
+    if (P.grounded) {
+      setState('dodge');
+      if (!P.lock) P.facing = ang;
+      sfx('dodge');
+      fx.presets.dust(P.pos.x, P.pos.y, P.pos.z, 6, 0.6);
+    } else if (P.airDash) {
+      P.airDash = false;
+      setState('airdash');
+      P.facing = ang;
+      sfx('dash'); cam.kick(4);
+    }
+  }
+
+  /* ---------- damage intake ---------- */
+  function hurt(h) {
+    if (P.state === 'dead') return 'none';
+    if (P.iframes > 0) {
+      if (P.state === 'dodge' && P.t < 0.2 && P.perfectT <= 0) {
+        P.perfectT = 1.2;
+        fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, 'PERFECT', 'txt');
+        PF.game.slowmo(0.35, 0.45);
+        sfx('charge');
+      }
+      return 'dodged';
+    }
+    const facingSrc = Math.abs(wrapAngle(Math.atan2(-h.nx, -h.nz) - P.facing)) < 1.9;
+    if (P.state === 'parry' && facingSrc) {
+      if (P.t <= PF.game.parryWindow()) {
+        P.iframes = 0.4;
+        PF.game.hitstop(9); PF.game.slowmo(0.25, 0.4);
+        fx.flash(0.35);
+        fx.presets.parry(P.pos.x + Math.sin(P.facing) * 0.8, P.pos.y + 1.3, P.pos.z + Math.cos(P.facing) * 0.8);
+        fx.number(P.pos.x, P.pos.y + 2.3, P.pos.z, 'PARRY', 'txt');
+        cam.shake(0.3); cam.kick(-5);
+        sfx('parry');
+        P.parried = 0.3;
+        return 'parry';
+      }
+      // guard
+      const d = Math.ceil(h.dmg * 0.2);
+      if (!P.god) P.hp = Math.max(1, P.hp - d);
+      P.vel.x = h.nx * 4; P.vel.z = h.nz * 4;
+      fx.presets.hit(P.pos.x + Math.sin(P.facing) * 0.6, P.pos.y + 1.2, P.pos.z + Math.cos(P.facing) * 0.6, -h.nx, -h.nz, 0.5, 0x9fe8ff);
+      cam.shake(0.2); sfx('guard');
+      PF.events.emit('playerHp');
+      return 'guard';
+    }
+    if (!P.god) P.hp = Math.max(0, P.hp - h.dmg);
+    P.combo = 0; PF.events.emit('combo', 0);
+    fx.number(P.pos.x, P.pos.y + 2.1, P.pos.z, h.dmg, 'player');
+    fx.hurt(0.9); cam.shake(0.5); sfx('hurt');
+    PF.game.hitstop(5);
+    P.vel.set(h.nx * h.knock, h.launch || 4, h.nz * h.knock);
+    P.grounded = false;
+    P.facing = Math.atan2(-h.nx, -h.nz);
+    P.atk = null; trail.stop();
+    PF.events.emit('playerHp');
+    if (P.hp <= 0) { setState('dead'); sfx('death'); PF.events.emit('playerDead'); P.iframes = 99; return 'hit'; }
+    setState('hurt');
+    P.iframes = 0.9;
+    return 'hit';
+  }
+
+  /* ---------- fixed update ---------- */
+  function update(dt) {
+    P.prev.copy(P.pos);
+    P.t += dt;
+    P.iframes -= dt; P.coyote -= dt; P.jumpBuf -= dt; P.dodgeBuf -= dt; P.parryBuf -= dt; P.atkBufT -= dt;
+    P.ledgeCooldown -= dt; P.perfectT -= dt; P.comboT -= dt;
+    if (P.comboT <= 0 && P.combo) { P.combo = 0; PF.events.emit('combo', 0); }
+    if (P.atkBufT <= 0) P.atkBuf = null;
+    retarget();
+
+    const live = P.state !== 'dead';
+    if (live) {
+      if (input.consume('jump')) P.jumpBuf = 0.14;
+      if (input.consume('light')) { P.atkBuf = 'light'; P.atkBufT = 0.32; }
+      if (input.consume('heavy')) { P.atkBuf = 'heavy'; P.atkBufT = 0.32; }
+      if (input.consume('dodge')) P.dodgeBuf = 0.16;
+      if (input.consume('parry')) P.parryBuf = 0.12;
+      if (input.consume('lock')) toggleLock();
+    }
+    const mv = moveWorld();
+    const G = 34;
+    let gravityScale = 1, useVel = true;
+
+    switch (P.state) {
+      case 'ground':
+      case 'air': {
+        const lockFace = P.lock && P.lock.alive && P.grounded;
+        const max = 7.6 * mv.mag;
+        const acc = P.grounded ? 75 : 24;
+        P.vel.x = moveToward(P.vel.x, mv.x / (mv.mag || 1) * max, acc * dt);
+        P.vel.z = moveToward(P.vel.z, mv.z / (mv.mag || 1) * max, acc * dt);
+        if (lockFace) P.facing = dampAngle(P.facing, angleTo(P.lock), 14, dt);
+        else if (mv.mag > 0.1) P.facing = dampAngle(P.facing, Math.atan2(mv.x, mv.z), P.grounded ? 16 : 7, dt);
+        // jump (with coyote time + buffer)
+        if (P.jumpBuf > 0 && (P.grounded || P.coyote > 0)) {
+          P.jumpBuf = 0; P.coyote = 0;
+          P.vel.y = 12; P.grounded = false; setState('air');
+          P.squash = -0.22; sfx('jump');
+          fx.presets.dust(P.pos.x, P.pos.y, P.pos.z, 5, 0.5);
+        }
+        if (!P.grounded) {
+          gravityScale = P.vel.y < 0 ? 1.65 : input.held('jump') ? 1 : 2.0; // variable jump height
+          // ledge grab
+          if (P.vel.y < 0 && mv.mag > 0.3 && P.ledgeCooldown <= 0) {
+            const L = world.findLedge(P.pos, R, mv.x / mv.mag, mv.z / mv.mag);
+            if (L) {
+              P.hang = L; setState('hang'); P.vel.set(0, 0, 0);
+              P.pos.set(L.x, L.top - 1.72, L.z); P.facing = Math.atan2(-L.nx, -L.nz);
+              P.airDash = true; sfx('land', 0.6); break;
+            }
+          }
+        }
+        if (P.dodgeBuf > 0) tryDodge(mv);
+        else if (P.atkBuf && (P.grounded || P.state === 'air')) {
+          const k = P.atkBuf; P.atkBuf = null;
+          if (P.grounded) startAttack(k === 'light' ? 'l1' : 'h1');
+          else startAttack(k === 'light' ? 'a1' : 'plunge');
+        } else if (P.parryBuf > 0 && P.grounded) {
+          P.parryBuf = 0; setState('parry'); P.vel.x *= 0.2; P.vel.z *= 0.2;
+        }
+        break;
+      }
+      case 'dodge': {
+        const D = 0.38, k = P.t / D;
+        const sp = lerp(17, 3, easeOut(k));
+        P.vel.x = P.dodgeDir.x * sp; P.vel.z = P.dodgeDir.z * sp;
+        if (P.t < 0.26) P.iframes = Math.max(P.iframes, 0.02);
+        if (P.t > 0.05 && Math.random() < 0.7) fx.presets.afterimage(P.pos.x, P.pos.y, P.pos.z);
+        if (P.t > 0.22 && P.atkBuf) { const kk = P.atkBuf; P.atkBuf = null; startAttack(kk === 'light' ? 'l1' : 'h1'); break; }
+        if (P.t > 0.2 && P.jumpBuf > 0 && P.grounded) { setState('ground'); break; }
+        if (P.t >= D) setState(P.grounded ? 'ground' : 'air');
+        break;
+      }
+      case 'airdash': {
+        P.vel.x = P.dodgeDir.x * 19; P.vel.z = P.dodgeDir.z * 19; P.vel.y = 0; gravityScale = 0;
+        P.iframes = Math.max(P.iframes, 0.02);
+        fx.presets.afterimage(P.pos.x, P.pos.y, P.pos.z);
+        if (P.t >= 0.2) { P.vel.x *= 0.45; P.vel.z *= 0.45; setState('air'); }
+        break;
+      }
+      case 'attack':
+        updateAttack(dt, mv);
+        if (P.atk && P.atk.air) gravityScale = 0.35;
+        if (P.atkKey === 'plunge') gravityScale = 0;
+        break;
+      case 'parry': {
+        const win = PF.game.parryWindow();
+        P.vel.x = moveToward(P.vel.x, mv.x * 2.2, 30 * dt);
+        P.vel.z = moveToward(P.vel.z, mv.z * 2.2, 30 * dt);
+        if (P.lock && P.lock.alive) P.facing = dampAngle(P.facing, angleTo(P.lock), 12, dt);
+        if (P.t > win + 0.12 && !input.held('parry')) setState('ground');
+        if (P.t > win && P.dodgeBuf > 0) tryDodge(mv);
+        if (P.t > win && P.atkBuf) { const kk = P.atkBuf; P.atkBuf = null; startAttack(kk === 'light' ? 'l1' : 'h1'); }
+        break;
+      }
+      case 'hang': {
+        useVel = false;
+        P.vel.set(0, 0, 0);
+        const into = mv.mag > 0.3 ? (mv.x * -P.hang.nx + mv.z * -P.hang.nz) / mv.mag : 0;
+        if (P.jumpBuf > 0 || (into > 0.7 && P.t > 0.25)) {
+          P.jumpBuf = 0;
+          P.climbFrom = P.pos.clone();
+          P.climbTo = new THREE.Vector3(P.hang.x - P.hang.nx * (R + 0.35), P.hang.top, P.hang.z - P.hang.nz * (R + 0.35));
+          setState('climb'); sfx('jump');
+        } else if (P.dodgeBuf > 0 || into < -0.6) {
+          P.dodgeBuf = 0; P.ledgeCooldown = 0.4;
+          P.pos.x += P.hang.nx * 0.15; P.pos.z += P.hang.nz * 0.15;
+          setState('air'); P.grounded = false;
+        }
+        break;
+      }
+      case 'climb': {
+        useVel = false; gravityScale = 0;
+        const k = Math.min(1, P.t / 0.3);
+        const up = Math.min(1, k * 1.6), fwd = smooth(Math.max(0, (k - 0.35) / 0.65));
+        P.pos.set(lerp(P.climbFrom.x, P.climbTo.x, fwd), lerp(P.climbFrom.y, P.climbTo.y, easeOut(up)), lerp(P.climbFrom.z, P.climbTo.z, fwd));
+        if (k >= 1) { P.grounded = true; P.vel.set(0, 0, 0); setState('ground'); P.squash = 0.15; }
+        break;
+      }
+      case 'hurt': {
+        P.vel.x = moveToward(P.vel.x, 0, 14 * dt); P.vel.z = moveToward(P.vel.z, 0, 14 * dt);
+        if (P.t > 0.4) setState(P.grounded ? 'ground' : 'air');
+        break;
+      }
+      case 'dead': {
+        P.vel.x *= 0.9; P.vel.z *= 0.9;
+        break;
+      }
+    }
+
+    if (useVel) {
+      if (!P.grounded || P.vel.y > 0) P.vel.y = Math.max(-26, P.vel.y - G * gravityScale * dt);
+      P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; P.pos.y += P.vel.y * dt;
+      // ceiling
+      if (P.vel.y > 0) { const c = world.ceilingAt(P.pos.x, P.pos.z, R * 0.8, P.pos.y, H); if (P.pos.y + H > c) { P.pos.y = c - H; P.vel.y = 0; } }
+      // ground
+      const g = world.groundAt(P.pos.x, P.pos.z, R, P.pos.y);
+      if (P.vel.y <= 0 && P.pos.y <= g + (P.grounded ? 0.46 : 0)) {
+        if (!P.grounded) {
+          const impact = -P.landVy || 0;
+          P.squash = clamp(impact / 60, 0.08, 0.3);
+          if (impact > 8) { sfx('land', impact / 20); fx.presets.dust(P.pos.x, g, P.pos.z, 6, impact / 18); }
+          P.airDash = true;
+          if (P.state === 'air') setState('ground');
+        }
+        P.pos.y = g; P.vel.y = 0; P.grounded = true;
+      } else if (P.grounded && P.pos.y > g + 0.46) {
+        P.grounded = false; P.coyote = 0.12;
+        if (P.state === 'ground') setState('air');
+      } else if (!P.grounded && P.state === 'ground') setState('air');
+      P.landVy = P.vel.y;
+      if (P.pos.y > g + 0.01 && P.vel.y === 0 && P.grounded) P.pos.y = g;
+      world.pushOut(P.pos, R, H, P.grounded);
+    }
+    if (P.pos.y < -20) respawn();
+  }
+
+  function respawn() {
+    P.pos.set(0, 0, 12); P.prev.copy(P.pos); P.vel.set(0, 0, 0);
+    P.hp = P.maxHp; P.state = 'ground'; P.t = 0; P.iframes = 1.5; P.lock = null; P.atk = null;
+    P.facing = P.faceVis = Math.PI; P.grounded = true;
+    cam.snapBehind(P.facing);
+    PF.events.emit('playerHp');
+  }
+
+  /* ---------- render-time animation ---------- */
+  const tip = new THREE.Vector3(), base = new THREE.Vector3();
+  const pose = { ax: 0, ay: 0, az: 0, ex: 0, lx: 0, ly: 0, lz: 0, elx: 0, tilt: -1, yaw: 0, pitch: 0 };
+  function setArm(x, y, z) { pose.ax = x; pose.ay = y; pose.az = z; }
+  function animate(dt, alpha, time) {
+    root.position.lerpVectors(P.prev, P.pos, alpha);
+    P.faceVis = dampAngle(P.faceVis, P.facing, 22, dt);
+    body.rotation.set(0, P.faceVis, 0);
+    root.visible = !(P.iframes > 0 && P.state !== 'dodge' && P.state !== 'airdash' && P.state !== 'dead' && P.state !== 'attack' && P.iframes < 5 && Math.floor(time * 20) % 2 === 0);
+
+    const speed = len2(P.vel.x, P.vel.z);
+    const k = clamp(speed / 7.6, 0, 1);
+    const st = P.state;
+    let legA = 0, kneeA = 0, legB = 0, kneeB = 0, bob = 0, lean = 0;
+    // defaults
+    let aX = 0.25, aY = 0, aZ = -0.12, eX = -0.25, lX = 0.2, lY = 0, lZ = 0.12, elX = -0.3, tilt = -1.05, yaw = 0, pitch = 0, roll = 0, lower = 0;
+
+    if ((st === 'ground' || st === 'parry') && P.grounded) {
+      P.phase += dt * (3 + speed * 1.25);
+      const s = Math.sin(P.phase), c = Math.cos(P.phase);
+      legA = s * 0.85 * k; legB = -s * 0.85 * k;
+      kneeA = Math.max(0, -c) * 1.2 * k + 0.05; kneeB = Math.max(0, c) * 1.2 * k + 0.05;
+      bob = Math.abs(c) * 0.08 * k + Math.sin(time * 2) * 0.015 * (1 - k);
+      lean = 0.18 * k;
+      aX = 0.25 - s * 0.6 * k; lX = 0.2 + s * 0.6 * k;
+      eX = -0.3 - 0.5 * k; elX = -0.3 - 0.5 * k;
+      tilt = -1.05 + 0.3 * k;
+    } else if (st === 'air' || st === 'airdash' || (st === 'attack' && !P.grounded)) {
+      const up = clamp(P.vel.y / 12, -1, 1);
+      legA = 0.9 + up * 0.2; kneeA = 1.3; legB = -0.25; kneeB = 0.6 + up * 0.3;
+      aX = -0.6 - up * 0.6; aZ = -0.6; lX = -0.4 - up * 0.6; lZ = 0.6;
+      if (st === 'airdash') { lean = 0.7; legA = 0.5; legB = 0.6; kneeA = kneeB = 0.4; aX = 0.9; lX = 0.9; }
+    } else if (st === 'dodge') {
+      const kk = clamp(P.t / 0.38, 0, 1);
+      roll = smooth(kk) * Math.PI * 2;
+      lower = Math.sin(kk * Math.PI) * 0.45;
+      legA = legB = 1.4; kneeA = kneeB = 2.1; aX = lX = -1.2; eX = elX = -1.5;
+    } else if (st === 'hang') {
+      aX = lX = -2.9; aZ = 0.15; lZ = -0.15; eX = elX = -0.2;
+      legA = 0.2 + Math.sin(time * 2) * 0.1; legB = -0.1; kneeA = kneeB = 0.3;
+      tilt = 0.4;
+    } else if (st === 'climb') {
+      const kk = P.t / 0.3;
+      aX = lX = lerp(-2.9, -0.6, kk); legA = 1.4 * Math.sin(kk * Math.PI); kneeA = 1.6; legB = 0.4; kneeB = 1;
+      lean = 0.5;
+    } else if (st === 'hurt') {
+      lean = -0.5; aX = lX = -0.9; aZ = -0.8; lZ = 0.8; legA = -0.3; legB = 0.3;
+    } else if (st === 'dead') {
+      const kk = clamp(P.t / 0.6, 0, 1);
+      lean = -1.45 * easeOut(kk); lower = 0.75 * kk; aX = lX = -1.2; legA = -0.6; legB = -0.2; kneeA = 0.8;
+    }
+    if (st === 'parry') {
+      const win = P.t < PF.game.parryWindow();
+      aX = -1.4; aY = 0.9; aZ = -0.2; eX = -0.6; tilt = win ? 0.1 : -0.1;
+      lX = -1.1; lY = -0.4; lZ = 0.3; elX = -0.9; yaw = 0.25;
+      if (win && Math.random() < 0.5) fx.presets.charge(P.pos.x + Math.sin(P.facing) * 0.8, P.pos.y + 1.4, P.pos.z + Math.cos(P.facing) * 0.8);
+    }
+    if (st === 'attack' && P.atk) {
+      const a = P.atk;
+      let A, T;
+      if (P.atkKey === 'plunge') {
+        const kk = P.plunged ? 1 : 0;
+        A = kk ? a.a1 : a.a0; T = 0; pitch = kk ? 0.4 : -0.1;
+        legA = 1.2; kneeA = 1.8; legB = 0.6; kneeB = 1.4;
+      } else {
+        const t = P.t;
+        let w0, w1;
+        if (t < a.act[0]) { w0 = smooth(t / a.act[0]); A = [lerp(aX, a.a0[0], w0), lerp(0, a.a0[1], w0), lerp(aZ, a.a0[2], w0)]; T = lerp(0, a.t0, w0); }
+        else if (t <= a.act[1]) { w1 = easeOut((t - a.act[0]) / (a.act[1] - a.act[0])); A = [lerp(a.a0[0], a.a1[0], w1), lerp(a.a0[1], a.a1[1], w1), lerp(a.a0[2], a.a1[2], w1)]; T = lerp(a.t0, a.t1, w1); }
+        else { const w2 = smooth(clamp((t - a.act[1]) / (a.dur - a.act[1]), 0, 1)) * 0.7; A = [lerp(a.a1[0], aX, w2), lerp(a.a1[1], 0, w2), lerp(a.a1[2], aZ, w2)]; T = lerp(a.t1, 0, w2); }
+        if (a.pitch) pitch = t < a.act[0] ? -0.15 : a.pitch * (t <= a.act[1] + 0.1 ? 1 : 0.5);
+        if (a.spin) { const sk = clamp(t / a.act[1], 0, 1); yaw = -easeOut(sk) * Math.PI * 4; }
+        if (P.atkKey === 'h1' && P.chargeT > 0) { A = a.a0; T = a.t0; lower = 0.12; }
+        if (P.grounded && t < a.act[1] + 0.1) { legA = 0.55; kneeA = 0.35; legB = -0.45; kneeB = 0.5; lower = Math.max(lower, 0.06); }
+      }
+      aX = A[0]; aY = A[1]; aZ = A[2]; eX = -0.1; tilt = a.tilt; yaw += T;
+      lX = -0.5; lZ = 0.6; elX = -0.6;
+      const active = P.t >= a.act[0] - 0.03 && P.t <= a.act[1] + 0.05;
+      if (active && !trail._on) { trail.start(); trail._on = true; }
+      if (!active && trail._on) { trail.stop(); trail._on = false; }
+      M.blade.emissiveIntensity = active ? 2.2 : P.charged ? 1.8 + Math.sin(time * 40) * 0.6 : 0.8;
+    } else {
+      if (trail._on) { trail.stop(); trail._on = false; }
+      M.blade.emissiveIntensity = damp(M.blade.emissiveIntensity, 0.8, 8, dt);
+    }
+
+    // apply with smoothing (attacks snap harder)
+    const sharp = st === 'attack' ? 40 : st === 'dodge' ? 30 : 14;
+    pose.ax = damp(pose.ax, aX, sharp, dt); pose.ay = damp(pose.ay, aY, sharp, dt); pose.az = damp(pose.az, aZ, sharp, dt);
+    pose.ex = damp(pose.ex, eX, sharp, dt); pose.tilt = damp(pose.tilt, tilt, sharp, dt);
+    pose.lx = damp(pose.lx, lX, 14, dt); pose.ly = damp(pose.ly, lY, 14, dt); pose.lz = damp(pose.lz, lZ, 14, dt); pose.elx = damp(pose.elx, elX, 14, dt);
+    const spinning = st === 'attack' && P.atk && P.atk.spin;
+    if (!spinning) pose.yaw = wrapAngle(pose.yaw);
+    pose.yaw = spinning ? yaw : damp(pose.yaw, yaw, sharp, dt);
+    pose.pitch = damp(pose.pitch, pitch + lean, 14, dt);
+
+    armR.pivot.rotation.set(pose.ax, pose.ay, pose.az);
+    foreR.pivot.rotation.x = pose.ex;
+    swordPivot.rotation.x = pose.tilt;
+    armL.pivot.rotation.set(pose.lx, pose.ly, pose.lz);
+    foreL.pivot.rotation.x = pose.elx;
+    legR.pivot.rotation.x = -legA; shinR.pivot.rotation.x = kneeA;
+    legL.pivot.rotation.x = -legB; shinL.pivot.rotation.x = kneeB;
+    spine.rotation.set(pose.pitch, pose.yaw, 0);
+    spine.position.y = 0.95 + bob - lower;
+    legR.pivot.position.y = legL.pivot.position.y = 0.95 - lower;
+    body.rotation.x = roll;
+    // roll around the centre of mass, not the feet
+    if (roll) { tmpV.copy(ROLL_C).applyEuler(body.rotation); body.position.copy(ROLL_C).sub(tmpV); } else body.position.set(0, 0, 0);
+    if (st === 'dead') body.position.y = 0;
+    // squash & stretch
+    P.squash = damp(P.squash, 0, 10, dt);
+    body.scale.set(1 + P.squash * 0.5, 1 - P.squash, 1 + P.squash * 0.5);
+    // scarf trails behind motion
+    const sw = Math.sin(time * 9) * 0.15;
+    tails.forEach((g, i) => { g.rotation.x = clamp(0.25 + speed * 0.12 + (P.vel.y < 0 ? -P.vel.y * 0.03 : 0), 0, 1.4) + sw * (i ? 1 : -1); g.rotation.z = sw * 0.5; });
+    head.rotation.y = P.lock && P.lock.alive ? clamp(wrapAngle(angleTo(P.lock) - P.faceVis), -0.8, 0.8) : 0;
+    crest.rotation.y = time * 2;
+    core.rotation.y = time * 3;
+
+    // trail sampling
+    root.updateMatrixWorld(true);
+    bladeTip.getWorldPosition(tip); bladeBase.getWorldPosition(base);
+    trail.push(base, tip);
+  }
+
+  return {
+    P, R, H, root, update, animate, hurt, respawn, toggleLock,
+    get alive() { return P.state !== 'dead'; },
+    heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); },
+  };
+})();
