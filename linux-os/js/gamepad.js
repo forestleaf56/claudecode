@@ -202,12 +202,12 @@
     more: [['[', ']', '{', '}', '#', '^', '~', '`', '\\', '<', '⌫'], ['>', '€', '£', '¥', '•', '°', '§', '…', '·', '⏎'], ['?123', '¿', '¡', '©', '®', '™', '÷', '×', '±', '≠', 'Esc'], BOTTOM('abc')],
   };
   const MODS = ['⌫', '⏎', '⇧', '?123', 'abc', '#+=', 'Tab', 'Esc', '⌨', 'Ctrl', 'Alt'];
-  const vkbd = (OS.vkbd = { el: null, layer: 'abc', shift: 0, ctrl: false, alt: false, sel: [1, 9], visible: false, nav: false });
+  const vkbd = (OS.vkbd = { el: null, layer: 'abc', shift: 0, ctrl: false, alt: false, sel: [0, 0], visible: false, nav: true });
   vkbd.render = () => {
     if (!vkbd.el) return;
     const rows = LAYOUTS[vkbd.layer];
     vkbd.el.querySelector('.vk-keys').innerHTML = rows.map((r, ri) => `<div class="vk-row">${r.map((k, ci) => { const label = k.length === 1 && vkbd.shift ? k.toUpperCase() : k; const cls = k === 'space' ? 'wide' : MODS.includes(k) ? 'mod' : ''; const on = (k === '⇧' && vkbd.shift) || (k === 'Ctrl' && vkbd.ctrl) || (k === 'Alt' && vkbd.alt); return `<button type="button" class="vk ${cls} ${on ? 'on' : ''} ${k === '⇧' && vkbd.shift === 2 ? 'lock' : ''} ${k === '⏎' ? 'enter' : ''} ${vkbd.nav && vkbd.sel[0] === ri && vkbd.sel[1] === ci ? 'sel' : ''}" data-r="${ri}" data-c="${ci}">${k === '⌨' ? gl('down') : k === 'space' ? '␣' : esc(label)}</button>`; }).join('')}</div>`).join('');
-    vkbd.el.querySelector('.vk-hint').textContent = padActive ? (vkbd.nav ? 'D-pad: move · A: press key · Start: Enter · B: ⌫ · Y: space · X: close' : 'A: Enter · D-pad: choose keys · B: ⌫ · Y: space · X: close') : '';
+    vkbd.el.querySelector('.vk-hint').textContent = padActive ? 'D-pad: choose · A: type key · Start: Enter · B: ⌫ · Y: space · LB: shift · X: close' : '';
   };
   vkbd.press = (k) => {
     if (k === '⇧') { vkbd.shift = vkbd.shift === 0 ? 1 : vkbd.shift === 1 ? 2 : 0; vkbd.render(); return; }
@@ -231,12 +231,11 @@
     vkbd.render(); return vkbd.el;
   };
   const relayout = () => { document.documentElement.style.setProperty('--vkbd-h', (vkbd.visible && vkbd.el ? vkbd.el.offsetHeight + 12 : 0) + 'px'); window.dispatchEvent(new Event('resize')); };
-  vkbd.openKb = () => { if (!padConnected()) return; vkbd.build(); vkbd.el.hidden = false; vkbd.visible = true; vkbd.nav = false; vkbd.sel = [1, 9]; document.body.classList.add('vkbd-open'); vkbd.render(); relayout(); OS.emit('vkbd', true); };
+  vkbd.openKb = () => { if (!padConnected()) return; vkbd.build(); vkbd.el.hidden = false; vkbd.visible = true; vkbd.nav = true; vkbd.sel = [0, 0]; blockUntilRelease = true; document.body.classList.add('vkbd-open'); vkbd.render(); relayout(); OS.emit('vkbd', true); };
   vkbd.close = () => { if (!vkbd.el || !vkbd.visible) return; vkbd.el.hidden = true; vkbd.visible = false; document.body.classList.remove('vkbd-open'); relayout(); OS.emit('vkbd', false); };
   vkbd.toggle = () => (vkbd.visible ? vkbd.close() : vkbd.openKb());
   OS.keyboard = { show: vkbd.openKb, hide: vkbd.close, toggle: vkbd.toggle, get visible() { return vkbd.visible; }, press: (k) => vkbd.press(k), sendKey };
   function vkMove(dr, dc) {
-    if (!vkbd.nav) { vkbd.nav = true; vkbd.render(); return; }
     const rows = LAYOUTS[vkbd.layer]; let [r, c] = vkbd.sel;
     if (dr) { const frac = (c + 0.5) / rows[r].length; r = (r + dr + rows.length) % rows.length; c = Math.min(rows[r].length - 1, Math.floor(frac * rows[r].length)); }
     if (dc) c = (c + dc + rows[r].length) % rows[r].length;
@@ -249,14 +248,14 @@
   const DPAD = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
   const pressed = (gp, i) => { const b = gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
   function edge(id, i, now) { const k = id + ':' + i; const was = prev[k]; prev[k] = now; return now && !was ? 'down' : !now && was ? 'up' : null; }
-  function held(id, i, now, t) { const k = id + ':' + i; if (!now) { delete repeat[k]; return false; } if (!repeat[k]) { repeat[k] = t + 380; return true; } if (t >= repeat[k]) { repeat[k] = t + 70; return true; } return false; }
+  function held(id, i, now, t) { const k = id + ':' + i; if (!now) { delete repeat[k]; return false; } if (!repeat[k]) { repeat[k] = t + 450; return true; } if (t >= repeat[k]) { repeat[k] = t + 70; return true; } return false; }
   const loginScreen = () => document.querySelector('#lock:not(.gone)') || document.querySelector('#oobe');
   function onButton(name) {
     if (name === 'RB') { leftDown(); return; }
     if (name === 'RT') { rightClick(); return; }
     if (name === 'X') { vkbd.toggle(); return; }
     if (vkbd.visible) {
-      if (name === 'A') { if (vkbd.nav) { const [r, c] = vkbd.sel; vkbd.press(LAYOUTS[vkbd.layer][r][c]); } else vkbd.press('⏎'); return; }
+      if (name === 'A') { const [r, c] = vkbd.sel; vkbd.press(LAYOUTS[vkbd.layer][r][c]); return; }
       if (name === 'START') { vkbd.press('⏎'); return; }
       if (name === 'B') { vkbd.press('⌫'); return; }
       if (name === 'Y') { vkbd.press('space'); return; }
@@ -271,30 +270,36 @@
     else if (name === 'BACK') { if (!loginScreen()) (document.getElementById('ov-btn')?.offsetParent ? document.getElementById('ov-btn') : document.getElementById('ov-btn-m'))?.click(); }
     else if (name === 'LB') { const vis = (OS.wm.wins || []).filter((w) => !w.min); if (vis.length > 1) { const i = vis.indexOf(OS.wm.active); OS.wm.focus(vis[(i + 1) % vis.length]); } }
   }
+  let blockUntilRelease = false;
   function poll(t) {
     raf = requestAnimationFrame(poll);
     if (!OS.settings.gamepad) return;
-    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
-    for (const gp of pads) {
-      const id = gp.index; const ax = gp.axes;
-      const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
-      const lx = dz(ax[0] || 0), ly = dz(ax[1] || 0), rx = dz(ax[2] || 0), ry = dz(ax[3] || 0);
-      if (lx || ly) { const mag = Math.min(1, Math.hypot(lx, ly)); const sp = OS.settings.gpSpeed * 2.6 * (0.25 + mag * mag * 1.6); move(lx / (mag || 1) * mag * sp, ly / (mag || 1) * mag * sp); activate(); }
-      if (rx || ry) { const inv = OS.settings.gpInvertScroll ? -1 : 1; scroll(rx * 22 * inv, ry * 22 * inv); activate(); }
-      for (const [name, i] of Object.entries(BTN)) {
-        const now = pressed(gp, i); const e = edge(id, i, now);
-        if (e) { activate(); show(); }
-        if (name === 'RB' && e === 'up') leftUp();
-        if (e === 'down' && !DPAD.includes(name)) onButton(name);
-        if (DPAD.includes(name) && held(id, i, now, t)) {
-          if (vkbd.visible) vkMove(name === 'UP' ? -1 : name === 'DOWN' ? 1 : 0, name === 'LEFT' ? -1 : name === 'RIGHT' ? 1 : 0);
-          else sendKey({ UP: 'ArrowUp', DOWN: 'ArrowDown', LEFT: 'ArrowLeft', RIGHT: 'ArrowRight' }[name]);
-        }
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected !== false) : [];
+    if (!pads.length) return;
+    // merge every connected controller into one: some systems report a single controller twice,
+    // which would otherwise make every press count double
+    const ax = [0, 0, 0, 0];
+    pads.forEach((gp) => gp.axes.forEach((v, i) => { if (i < 4 && Math.abs(v) > Math.abs(ax[i])) ax[i] = v; }));
+    const down = (i) => pads.some((gp) => pressed(gp, i));
+    const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
+    const lx = dz(ax[0]), ly = dz(ax[1]), rx = dz(ax[2]), ry = dz(ax[3]);
+    if (lx || ly) { const mag = Math.min(1, Math.hypot(lx, ly)); const sp = OS.settings.gpSpeed * 2.6 * (0.25 + mag * mag * 1.6); move(lx / (mag || 1) * mag * sp, ly / (mag || 1) * mag * sp); activate(); }
+    if (rx || ry) { const inv = OS.settings.gpInvertScroll ? -1 : 1; scroll(rx * 22 * inv, ry * 22 * inv); activate(); }
+    // a press that opened the keyboard must not also type or press Enter: ignore buttons until all are released
+    if (blockUntilRelease) { const any = Object.values(BTN).some((i) => down(i)); Object.values(BTN).forEach((i) => { prev['m:' + i] = down(i); }); if (!any) blockUntilRelease = false; return; }
+    for (const [name, i] of Object.entries(BTN)) {
+      const now = down(i); const e = edge('m', i, now);
+      if (e) { activate(); show(); if (blockUntilRelease) return; }
+      if (name === 'RB' && e === 'up') leftUp();
+      if (e === 'down' && !DPAD.includes(name)) onButton(name);
+      if (DPAD.includes(name) && held('m', i, now, t)) {
+        if (vkbd.visible) vkMove(name === 'UP' ? -1 : name === 'DOWN' ? 1 : 0, name === 'LEFT' ? -1 : name === 'RIGHT' ? 1 : 0);
+        else sendKey({ UP: 'ArrowUp', DOWN: 'ArrowDown', LEFT: 'ArrowLeft', RIGHT: 'ArrowRight' }[name]);
       }
     }
   }
   function activate() {
-    if (padActive) return; padActive = true; vkbd.render();
+    if (padActive) return; padActive = true; vkbd.render(); document.body.classList.add('gp-used');
     const ls = loginScreen(); if (ls && OS.settings.gpAutoKeyboard) { const f = keyTarget(true); if (isText(f) && !vkbd.visible) vkbd.openKb(); }
   }
   // when the lock or setup screen appears while a controller is in use, focus its field and show the keyboard
@@ -337,7 +342,7 @@
       <div class="set-gtitle">Connected controllers</div>
       <div class="set-group gp-list">${pads.length ? pads.map((p) => `<div class="set-row"><div class="lab"><b>${gl('gamepad')} ${esc(p.id)}</b><small>${p.mapping === 'standard' ? 'Standard layout' : 'Non-standard layout'} · ${p.buttons.length} buttons · ${p.axes.length} axes</small></div></div>`).join('') : `<div class="set-row"><div class="lab"><b>No controller detected</b><small>Connect a controller (USB or Bluetooth) and press any button.</small></div></div>`}</div>
       <div class="set-gtitle">Buttons</div>
-      <div class="set-group gp-map">${[['Left stick', 'Move the pointer'], ['Right stick', 'Scroll'], ['RB', 'Left click (hold to drag; double-press = double-click; works on sliders and lists)'], ['RT', 'Right click'], ['X', 'Show / hide the on-screen keyboard'], ['A', 'Enter (on the keyboard: Enter, or the key chosen with the D-pad)'], ['B', 'Esc (on the keyboard: backspace)'], ['Y', 'Space'], ['D-pad', 'Arrow keys (on the keyboard: move between keys)'], ['LB', 'Switch window (on the keyboard: shift)'], ['Start', 'App menu'], ['Back / View', 'Overview']].map(([k, v]) => `<div class="set-row"><span class="gp-key">${esc(k)}</span><div class="lab"><small>${esc(v)}</small></div></div>`).join('')}</div>
+      <div class="set-group gp-map">${[['Left stick', 'Move the pointer'], ['Right stick', 'Scroll'], ['RB', 'Left click (hold to drag; double-press = double-click; works on sliders and lists)'], ['RT', 'Right click'], ['X', 'Show / hide the on-screen keyboard'], ['A', 'Enter (on the keyboard: type the chosen key)'], ['B', 'Esc (on the keyboard: backspace)'], ['Y', 'Space'], ['D-pad', 'Arrow keys (on the keyboard: move between keys)'], ['LB', 'Switch window (on the keyboard: shift)'], ['Start', 'App menu (on the keyboard: Enter)'], ['Back / View', 'Overview']].map(([k, v]) => `<div class="set-row"><span class="gp-key">${esc(k)}</span><div class="lab"><small>${esc(v)}</small></div></div>`).join('')}</div>
       <div class="set-group"><div class="set-row"><div class="lab"><b>On-screen keyboard</b><small>${padConnected() ? 'Use it with the controller, touch or mouse' : 'Available when a controller is connected'}</small></div><button class="btn sm" data-a="kb" ${padConnected() ? '' : 'disabled'}>${gl('keyboard')}Open keyboard</button></div></div>`;
     },
     bind(main, render) { main.querySelector('[data-a=kb]').onclick = () => vkbd.openKb(); const off = OS.on('gamepads', () => { if (main.isConnected) render(); else off && off(); }); },

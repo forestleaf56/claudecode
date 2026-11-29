@@ -370,9 +370,9 @@
       <div class="ltime"></div><div class="ldate"></div>
       <div class="avatar" style="background:${s.avatar}">${esc((s.fullname || s.username)[0].toUpperCase())}</div>
       <div class="lname">${esc(s.fullname)}</div><div class="luser">${esc(s.username)}@${esc(s.hostname)}</div>
-      <div class="lform">${s.password ? `<input type="password" placeholder="Password" autocomplete="current-password">` : ''}<button class="lbtn" title="Unlock">${gl('right')}</button></div>
+      <div class="lform">${s.password ? `<input type="password" placeholder="Password" autocomplete="current-password"><button class="lbtn leye" type="button" title="Show password">${gl('eye')}</button>` : ''}<button class="lbtn lgo" title="Unlock">${gl('right')}</button></div>
       <div class="lerr"></div>
-      ${s.password ? '' : '<div class="lhint">Press Enter or tap to unlock</div>'}
+      ${s.password ? '<div class="lhint gp-only">Controller: type with the keyboard, press Start to log in</div>' : '<div class="lhint">Press Enter or tap to unlock</div>'}
     </div><div class="lpower"><button class="lbtn" data-a="restart" title="Restart">${gl('restart')}</button><button class="lbtn" data-a="off" title="Shut down">${gl('power')}</button></div></div>`);
     lk.querySelector('.lbg').style.background = OS.wallpaperCss(s.wallpaper);
     document.body.appendChild(lk);
@@ -389,7 +389,8 @@
     };
     const key = (e) => { if (!document.body.contains(lk)) return document.removeEventListener('keydown', key, true); if (e.key === 'Enter') { e.preventDefault(); unlock(); } };
     document.addEventListener('keydown', key, true);
-    lk.querySelector('.lform .lbtn').onclick = unlock;
+    lk.querySelector('.lform .lgo').onclick = unlock;
+    const eye = lk.querySelector('.leye'); if (eye) { eye.addEventListener('mousedown', (e) => e.preventDefault()); eye.onclick = () => { inp.type = inp.type === 'password' ? 'text' : 'password'; eye.classList.toggle('on', inp.type === 'text'); eye.title = inp.type === 'text' ? 'Hide password' : 'Show password'; }; }
     if (!s.password) lk.querySelector('.lcontent').addEventListener('click', (e) => { if (!e.target.closest('.lpower')) unlock(); });
     lk.querySelector('[data-a=restart]').onclick = (e) => { e.stopPropagation(); clearInterval(t); desk.restart(); };
     lk.querySelector('[data-a=off]').onclick = (e) => { e.stopPropagation(); clearInterval(t); desk.shutdown(); };
