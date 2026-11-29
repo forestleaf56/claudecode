@@ -84,7 +84,7 @@ While the keyboard is open, **A** is Enter, **B** is backspace, **Y** is space a
 Clicking a text box with the controller opens the keyboard automatically, and on the lock and setup screens it appears as soon as you use the controller. Drop-down lists open a picker, sliders follow the stick while RB is held, and pressing RB twice quickly double-clicks.
 
 **On phones**, the system keyboard only opens when you tap a text field — not when an app opens.
-The **keyboard button** in the panel opens the same keyboard for touch and mouse. Adjust everything in *Settings → Controllers & keyboard*.
+The on-screen keyboard is only available while a controller is connected; a **keyboard button** then appears in the panel so you can also use it with touch or mouse. Without a controller, your device's own keyboard is used. Adjust everything in *Settings → Controllers & keyboard*.
 
 ## Locking and power
 Open the app menu and use the buttons at the bottom right to **lock**, **log out**, **restart** or **shut down**.
@@ -655,7 +655,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 6; if (upd) OS.store.set('help-ver', 6);
+    const upd = OS.store.get('help-ver', 1) < 7; if (upd) OS.store.set('help-ver', 7);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;

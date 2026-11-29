@@ -8,6 +8,7 @@
   const PID = 7777; // pointerId used for controller clicks
   const DEF = { gamepad: true, gpSpeed: 5, gpInvertScroll: false, gpAutoKeyboard: true, vkbdButton: true };
   Object.keys(DEF).forEach((k) => { if (OS.settings[k] === undefined) OS.settings[k] = DEF[k]; });
+  const padConnected = () => !!OS.settings.gamepad && !!navigator.getGamepads && [...navigator.getGamepads()].some((g) => g && g.connected !== false);
   const isText = (el) => !!el && !el.readOnly && !el.disabled && ((el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|reset|color|file|image|hidden)$/.test(el.type)) || el.tagName === 'TEXTAREA' || el.isContentEditable);
 
   /* ======================= touch focus guard =======================
@@ -230,7 +231,7 @@
     vkbd.render(); return vkbd.el;
   };
   const relayout = () => { document.documentElement.style.setProperty('--vkbd-h', (vkbd.visible && vkbd.el ? vkbd.el.offsetHeight + 12 : 0) + 'px'); window.dispatchEvent(new Event('resize')); };
-  vkbd.openKb = () => { vkbd.build(); vkbd.el.hidden = false; vkbd.visible = true; vkbd.nav = false; vkbd.sel = [1, 9]; document.body.classList.add('vkbd-open'); vkbd.render(); relayout(); OS.emit('vkbd', true); };
+  vkbd.openKb = () => { if (!padConnected()) return; vkbd.build(); vkbd.el.hidden = false; vkbd.visible = true; vkbd.nav = false; vkbd.sel = [1, 9]; document.body.classList.add('vkbd-open'); vkbd.render(); relayout(); OS.emit('vkbd', true); };
   vkbd.close = () => { if (!vkbd.el || !vkbd.visible) return; vkbd.el.hidden = true; vkbd.visible = false; document.body.classList.remove('vkbd-open'); relayout(); OS.emit('vkbd', false); };
   vkbd.toggle = () => (vkbd.visible ? vkbd.close() : vkbd.openKb());
   OS.keyboard = { show: vkbd.openKb, hide: vkbd.close, toggle: vkbd.toggle, get visible() { return vkbd.visible; }, press: (k) => vkbd.press(k), sendKey };
@@ -306,7 +307,7 @@
   document.addEventListener('transitionstart', (e) => { if (e.target && (e.target.id === 'lock' || e.target.id === 'oobe') && e.target.classList.contains('gone') && vkbd.visible) vkbd.close(); }, true);
   const startPolling = () => { if (!raf) raf = requestAnimationFrame(poll); };
   window.addEventListener('gamepadconnected', (e) => { startPolling(); if (OS.settings.gamepad) { x = innerWidth / 2; y = innerHeight / 2; show(); activate(); OS.notify('Controller connected', `${(e.gamepad.id || 'Gamepad').replace(/\s*\(.*\)\s*/, '')} — left stick moves the pointer, RB clicks, RT right-clicks, X opens the keyboard.`, { icon: 'gamepad', app: 'settings', onclick: () => OS.wm.open('settings', { page: 'controllers' }) }); } OS.emit('gamepads'); });
-  window.addEventListener('gamepaddisconnected', (e) => { OS.notify('Controller disconnected', e.gamepad.id || '', { icon: 'gamepad' }); hide(); padActive = false; OS.emit('gamepads'); });
+  window.addEventListener('gamepaddisconnected', (e) => { OS.notify('Controller disconnected', e.gamepad.id || '', { icon: 'gamepad' }); setTimeout(() => { if (!padConnected()) { hide(); padActive = false; vkbd.close(); } OS.emit('gamepads'); }, 0); });
   if (navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) startPolling();
   OS.gamepad = { move, leftDown, leftUp, rightClick, scroll, pos: () => [x, y], get active() { return padActive; } };
 
@@ -314,10 +315,11 @@
   function trayBtn() {
     const tray = document.getElementById('tray'); if (!tray) return;
     let b = document.getElementById('vkbd-btn');
-    if (!OS.settings.vkbdButton) { b && b.remove(); return; }
+    if (!OS.settings.vkbdButton || !padConnected()) { b && b.remove(); return; }
     if (!b) { b = OS.el(`<button class="pbtn" id="vkbd-btn" title="On-screen keyboard">${gl('keyboard')}</button>`); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('pointerdown', (e) => { if (e.isTrusted) e.preventDefault(); }); b.onclick = (e) => { e.stopPropagation(); vkbd.toggle(); }; tray.insertBefore(b, tray.firstChild); }
   }
-  OS.on('settings', (k) => { if (k === 'vkbdButton') trayBtn(); });
+  OS.on('settings', (k) => { if (k === 'vkbdButton' || k === 'gamepad') { trayBtn(); if (!padConnected()) vkbd.close(); } });
+  OS.on('gamepads', () => { trayBtn(); if (!padConnected()) vkbd.close(); });
   const initTray = () => (document.getElementById('tray') ? trayBtn() : setTimeout(initTray, 300)); initTray();
 
   OS.settingsExtra = OS.settingsExtra || [];
@@ -330,13 +332,13 @@
         ${row('Pointer speed', String(OS.settings.gpSpeed), `<input type="range" min="1" max="10" value="${OS.settings.gpSpeed}" data-range="gpSpeed" style="width:180px">`)}
         ${row('Invert scrolling', 'Right stick scroll direction', sw('gpInvertScroll'))}
         ${row('Open keyboard for text fields', 'When you click a text box with the controller', sw('gpAutoKeyboard'))}
-        ${row('Keyboard button in the panel', 'Show the on-screen keyboard button', sw('vkbdButton'))}
+        ${row('Keyboard button in the panel', 'Shown while a controller is connected', sw('vkbdButton'))}
       </div>
       <div class="set-gtitle">Connected controllers</div>
       <div class="set-group gp-list">${pads.length ? pads.map((p) => `<div class="set-row"><div class="lab"><b>${gl('gamepad')} ${esc(p.id)}</b><small>${p.mapping === 'standard' ? 'Standard layout' : 'Non-standard layout'} · ${p.buttons.length} buttons · ${p.axes.length} axes</small></div></div>`).join('') : `<div class="set-row"><div class="lab"><b>No controller detected</b><small>Connect a controller (USB or Bluetooth) and press any button.</small></div></div>`}</div>
       <div class="set-gtitle">Buttons</div>
       <div class="set-group gp-map">${[['Left stick', 'Move the pointer'], ['Right stick', 'Scroll'], ['RB', 'Left click (hold to drag; double-press = double-click; works on sliders and lists)'], ['RT', 'Right click'], ['X', 'Show / hide the on-screen keyboard'], ['A', 'Enter (on the keyboard: Enter, or the key chosen with the D-pad)'], ['B', 'Esc (on the keyboard: backspace)'], ['Y', 'Space'], ['D-pad', 'Arrow keys (on the keyboard: move between keys)'], ['LB', 'Switch window (on the keyboard: shift)'], ['Start', 'App menu'], ['Back / View', 'Overview']].map(([k, v]) => `<div class="set-row"><span class="gp-key">${esc(k)}</span><div class="lab"><small>${esc(v)}</small></div></div>`).join('')}</div>
-      <div class="set-group"><div class="set-row"><div class="lab"><b>On-screen keyboard</b><small>Works with touch, mouse and controllers</small></div><button class="btn sm" data-a="kb">${gl('keyboard')}Open keyboard</button></div></div>`;
+      <div class="set-group"><div class="set-row"><div class="lab"><b>On-screen keyboard</b><small>${padConnected() ? 'Use it with the controller, touch or mouse' : 'Available when a controller is connected'}</small></div><button class="btn sm" data-a="kb" ${padConnected() ? '' : 'disabled'}>${gl('keyboard')}Open keyboard</button></div></div>`;
     },
     bind(main, render) { main.querySelector('[data-a=kb]').onclick = () => vkbd.openKb(); const off = OS.on('gamepads', () => { if (main.isConnected) render(); else off && off(); }); },
   });
