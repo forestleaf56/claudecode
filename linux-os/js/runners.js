@@ -149,7 +149,7 @@
     if (pyP) return pyP;
     pyP = new Promise((res, rej) => {
       if (window.loadPyodide) return res(window.loadPyodide({ indexURL: R.pyodideURL }));
-      onStatus && onStatus('Downloading Python 3.12 (Pyodide, ~10 MB — only the first time)…');
+      onStatus && onStatus('Downloading Python 3.13 (Pyodide, ~10 MB — only the first time)…');
       const s = document.createElement('script'); s.src = R.pyodideURL + 'pyodide.js'; s.onload = () => window.loadPyodide({ indexURL: R.pyodideURL }).then(res, rej); s.onerror = () => rej(new Error('offline')); document.head.appendChild(s);
       setTimeout(() => rej(new Error('timeout')), 60000);
     }).catch((e) => { pyP = null; throw e; });
@@ -170,7 +170,7 @@ import builtins as _b, sys as _s, js as _js
 from pyodide.ffi import run_sync as _run_sync
 def _cirrus_read():
     v = _run_sync(_js.__cirrusReadLine())
-    if v is None:
+    if v is None or type(v).__name__ in ('JsNull', 'JsProxy'):
         raise KeyboardInterrupt()
     return str(v)
 class _CirrusStdin:
@@ -231,7 +231,7 @@ _b.input = _cirrus_input
     try {
       await py.loadPackagesFromImports(src).catch(() => {});
       if (JSPI()) {
-        window.__cirrusReadLine = async () => { const v = await io.ask(); return v == null ? null : v; };
+        window.__cirrusReadLine = async () => { const v = await io.ask(); return v == null ? undefined : v; }; // undefined becomes Python None
         await py.runPythonAsync(PY_PRELUDE_JSPI);
         try { await py.runPythonAsync(src, { globals: freshGlobals(), filename: file || '<stdin>' }); } catch (e) { code = report(e); }
       } else {

@@ -53,10 +53,11 @@ int main() {
     vector<unique_ptr<Shape>> shapes;
     for (string kind;;) {
         cout << "Add a (c)ircle or (s)quare, or (d)one? " << flush;
-        if (!getline(cin, kind) || kind.empty() || kind[0] == 'd') break;
+        if (!getline(cin, kind)) return 0;  // end of input
+        if (kind.empty() || kind[0] == 'd') break;
         int size;
-        if (kind[0] == 'c' && askInt("Radius", 2, 1, 1000, size)) shapes.push_back(make_unique<Circle>(size));
-        else if (kind[0] == 's' && askInt("Side", 3, 1, 1000, size)) shapes.push_back(make_unique<Square>(size));
+        if (kind[0] == 'c') { if (!askInt("Radius", 2, 1, 1000, size)) return 0; shapes.push_back(make_unique<Circle>(size)); }
+        else if (kind[0] == 's') { if (!askInt("Side", 3, 1, 1000, size)) return 0; shapes.push_back(make_unique<Square>(size)); }
     }
     if (shapes.empty()) {
         shapes.push_back(make_unique<Circle>(1));

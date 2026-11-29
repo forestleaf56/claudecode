@@ -113,7 +113,7 @@
     for (let k = abs ? 1 : 0; k < parts.length; k++) {
       const part = parts[k]; if (!part) continue;
       if (!/[*?[]/.test(part)) { bases = bases.map((b) => OS.fs.join(b, part)).filter((b) => OS.fs.exists(b)); prefix.push(part); continue; }
-      const re = new RegExp('^' + part.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+      let re; try { re = new RegExp('^' + part.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'); } catch (e) { return [pattern]; } // e.g. the test command '['
       const nb = [];
       bases.forEach((b) => { if (!OS.fs.isDir(b)) return; OS.fs.ls(b).forEach((it) => { if (re.test(it.name) && (part.startsWith('.') || !it.name.startsWith('.'))) nb.push(it.path); }); });
       bases = nb;

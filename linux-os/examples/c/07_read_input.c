@@ -9,7 +9,8 @@ int main(void) {
     for (;;) {
         printf("Number %d: ", count + 1);
         fflush(stdout);
-        if (!fgets(line, sizeof line, stdin) || line[0] == '\n') break;
+        if (!fgets(line, sizeof line, stdin)) return 0;  /* end of input */
+        if (line[0] == '\n') break;
         if (sscanf(line, "%lf", &x) != 1) { printf("That's not a number.\n"); continue; }
         if (count == 0 || x < lo) lo = x;
         if (count == 0 || x > hi) hi = x;
