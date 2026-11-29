@@ -2189,13 +2189,15 @@ const Win = {
   close(silent) {
     if (!this.app) return;
     const app = this.app, it = this.item;
-    try { app.destroy && app.destroy(); } catch (e) { console.error(e); }
+    let pend = null; try { pend = app.destroy && app.destroy(); } catch (e) { console.error(e); }
     if (isGame(it.id) && Sys.user) { const d = Sys.user.data; d.playtime[it.id] = (d.playtime[it.id] || 0) + (Date.now() - this.t0); saveUser(); }
     this.app = null; this.item = null;
     const w = $('#appwin');
     document.documentElement.classList.remove('app-open'); Perf.arm();
     const finish = () => { if (!this.app) { w.classList.add('hidden'); w.classList.remove('closing'); $('#appbody').innerHTML = ''; } };
-    if (silent) finish(); else { w.classList.add('closing'); Sound.back(); this.closeT = setTimeout(finish, 240); }
+    const anim = () => { if (silent) finish(); else { w.classList.add('closing'); this.closeT = setTimeout(finish, 240); } };
+    if (!silent) Sound.back();
+    if (pend && pend.then) pend.then(anim, anim); else anim(); // e.g. a web game first hands fullscreen back to Lumen
     if (Sys.user) {
       Shell.refresh(); Pet.applyVisibility();
       if (!silent) {
@@ -4179,7 +4181,7 @@ function appWebGame(el) {
     dlg = h('<dialog class="wg-dlg" aria-label="Lumen menu"></dialog>'); wg.append(dlg);
     dlg.addEventListener('cancel', e => { e.preventDefault(); if (performance.now() - menuAt > 400) resume(); });
     if (topLayer) { try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } } else dlg.setAttribute('open', '');
-    overlay(dlg, { title: esc(it.name), html: 'The game keeps running while this menu is open.', buttons: [
+    overlay(dlg, { title: esc(it.name), html: 'Use the D-pad or stick to choose. Web games are not paused and may still react to your controller.', buttons: [
       { label: 'Resume', icon: 'play', fn: resume },
       { label: 'Exit to Lumen', icon: 'home', fn: () => Win.close() },
       { label: 'Reload game', icon: 'reload', fn: () => { resume(); loaded = false; load.classList.remove('done'); frame.src = it.url; } },
@@ -4225,6 +4227,11 @@ function appWebGame(el) {
     hints: () => menu ? [['a', 'Select'], ['b', 'Resume']] : [],
     onAction(a, rep) {
       if (menu) {
+        if (Pad.DIRS.includes(a)) {
+          const bs = dlg ? $$('.ocard button', dlg) : []; if (!bs.length) return true;
+          const i = bs.indexOf(document.activeElement), d = a === 'right' || a === 'down' ? 1 : -1;
+          Nav.focus(bs[i < 0 ? 0 : (i + d + bs.length) % bs.length]); Sound.move(); return true;
+        }
         if (a === 'b' || a === 'start') { if (!rep && performance.now() - menuAt > 400) resume(); return true; } // ignore the rest of the chord that opened the menu
         if (a === 'home') { Win.close(); return true; }
         return false;
@@ -4239,7 +4246,17 @@ function appWebGame(el) {
     destroy() {
       clearTimeout(dimT); clearTimeout(slowT); closeDlg(); try { if (canPop && pill.matches(':popover-open')) pill.hidePopover(); } catch (e) { }
       document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs);
-      frame.removeAttribute('src'); w.classList.remove('immersive'); root.classList.remove('immersive-on');
+      const done = () => { frame.remove(); w.classList.remove('immersive'); root.classList.remove('immersive-on'); };
+      const fe = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fe === frame) {
+        return new Promise(res => {
+          let t = 0; const fin = () => { clearTimeout(t); document.removeEventListener('fullscreenchange', fin); document.removeEventListener('webkitfullscreenchange', fin); done(); res(); };
+          document.addEventListener('fullscreenchange', fin); document.addEventListener('webkitfullscreenchange', fin);
+          t = setTimeout(fin, 1500);
+          try { const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.catch) r.catch(fin); } catch (e) { fin(); }
+        });
+      }
+      done();
     }
   };
 }
