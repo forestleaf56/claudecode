@@ -1,6 +1,7 @@
 /* ==========================================================================
-   GAME: states (title/play/pause), fixed-step loop with interpolation,
-   hitstop & slow-mo, wave director, pickups, debug overlay, boot
+   GAME: states (title / bootseq / os / play / pause), modes (story, arena),
+   fixed-step loop with interpolation, hitstop & slow-mo, level loading,
+   death / fall / checkpoint flow, results, arena wave director, debug, boot
    ========================================================================== */
 PF.game = (() => {
   const { input, R, cam, world, fx, hud } = PF;
@@ -11,23 +12,60 @@ PF.game = (() => {
     normal: { dmg: 1, hp: 1, windup: 1, cd: 1, parry: 0.16 },
     hard: { dmg: 1.45, hp: 1.2, windup: 0.8, cd: 0.75, parry: 0.11 },
   };
+  const ALL_LENSES = ['prism', 'vector', 'pixel', 'silhouette'];
 
   const G = {
-    state: 'boot', hitstopF: 0, timeScale: 1, slowT: 0, slowScale: 1,
-    wave: 0, kills: 0, between: 0, queue: [], deathT: 0, runTime: 0, time: 0,
-    orbs: [], debug: false, fps: 60, frameMs: 16,
+    state: 'boot', mode: 'arena', levelId: null, levelState: {},
+    hitstopF: 0, timeScale: 1, slowT: 0, slowScale: 1,
+    wave: 0, kills: 0, between: 0, queue: [], deathT: 0, runTime: 0, time: 0, levelTime: 0, levelDeaths: 0,
+    orbs: [], debug: false, fps: 60, frameMs: 16, fallT: 0,
   };
   let acc = 0, last = performance.now();
+  const slot = () => PF.Save.slot;
 
-  /* ---------- pickups (health orbs) ---------- */
+  /* ---------- progression helpers ---------- */
+  function ownedLenses() {
+    if (G.mode === 'arena') return ALL_LENSES;
+    const sl = slot();
+    const set = new Set(sl ? sl.lenses : ['prism']);
+    const L = PF.levels[G.levelId];
+    if (L && L.lens) set.add(L.lens);
+    return ALL_LENSES.filter((l) => set.has(l));
+  }
+  function unlockLens(id) {
+    const sl = slot();
+    let fresh = false;
+    if (sl && !sl.lenses.includes(id)) { sl.lenses.push(id); fresh = true; }
+    PF.lens.setOwned(ownedLenses());
+    PF.Save.save();
+    return fresh;
+  }
+  function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); }
+  function hasAbility(id) { if (G.mode === 'arena') return true; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
+  function applyStats() {
+    const sl = slot();
+    if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1 }); return; }
+    PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20, atk: 1 + sl.upgrades.atk * 0.1 });
+  }
+  function autosave() {
+    const sl = slot();
+    if (sl) { sl.playtime += G.runTime; }
+    PF.Save.data.stats.playtime += G.runTime;
+    G.runTime = 0;
+    PF.Save.save();
+  }
+
+  /* ---------- health orbs (dropped by enemies) ---------- */
   const orbGeo = new THREE.OctahedronGeometry(0.18, 0);
   const orbMat = PF.R.mats.glow(0x5ff0c8, 3);
+  orbMat.userData.shared = true;
   function dropOrb(x, y, z, heal) {
     const m = new THREE.Mesh(orbGeo, orbMat);
     m.scale.setScalar(heal > 20 ? 1.6 : 1);
     R.scene.add(m);
     G.orbs.push({ m, x, y: y + 1, z, vx: (Math.random() - 0.5) * 4, vy: 6, vz: (Math.random() - 0.5) * 4, heal, t: 0 });
   }
+  function clearOrbs() { G.orbs.forEach((o) => R.scene.remove(o.m)); G.orbs.length = 0; }
   function updateOrbs(dt) {
     const P = PF.player.P;
     for (let i = G.orbs.length - 1; i >= 0; i--) {
@@ -38,14 +76,12 @@ PF.game = (() => {
       if (o.t > 0.5 && d < 4 && PF.player.alive) {
         const pull = 22 * (1 - d / 4) + 6;
         o.vx = damp(o.vx, (dx / d) * pull, 8, dt); o.vy = damp(o.vy, (dy / d) * pull, 8, dt); o.vz = damp(o.vz, (dz / d) * pull, 8, dt);
-      } else {
-        o.vy -= 20 * dt; o.vx *= 0.98; o.vz *= 0.98;
-      }
+      } else { o.vy -= 20 * dt; o.vx *= 0.98; o.vz *= 0.98; }
       o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
       const g = world.groundAt(o.x, o.z, 0.1, o.y) + 0.35;
       if (o.y < g) { o.y = g; o.vy = Math.abs(o.vy) * 0.45; }
-      if ((o.t > 0.5 && d < 1.1 && PF.player.alive) || o.t > 18) {
-        if (o.t <= 18) { PF.player.heal(o.heal); sfx('pickup'); }
+      if ((o.t > 0.5 && d < 1.1 && PF.player.alive) || o.t > 18 || o.y < world.killY) {
+        if (o.t <= 18 && d < 1.2) { PF.player.heal(o.heal); sfx('pickup'); }
         R.scene.remove(o.m); G.orbs.splice(i, 1);
       }
     }
@@ -58,14 +94,50 @@ PF.game = (() => {
     }
   }
   PF.events.on('enemyKilled', (e) => {
+    if (e.silent || e.boss) return;
     G.kills++;
-    PF.Save.data.progress.kills++;
-    hud.wave(G.wave, G.kills);
-    if (e.type === 'brute') dropOrb(e.pos.x, e.pos.y, e.pos.z, 30);
-    else if (Math.random() < 0.35) dropOrb(e.pos.x, e.pos.y, e.pos.z, 12);
+    PF.Save.data.stats.kills++;
+    const sl = slot();
+    if (sl) sl.seen[e.type] = (sl.seen[e.type] || 0) + 1;
+    if (G.mode === 'arena') {
+      hud.wave(G.wave, G.kills);
+      if (e.type === 'brute') dropOrb(e.pos.x, e.pos.y, e.pos.z, 30);
+      else if (Math.random() < 0.35) dropOrb(e.pos.x, e.pos.y, e.pos.z, 12);
+    } else {
+      PF.props.dropPixels(e.pos.x, e.pos.y, e.pos.z, e.T.drops || 3);
+      if (e.type === 'brute') dropOrb(e.pos.x, e.pos.y, e.pos.z, 30);
+      else if (Math.random() < 0.25) dropOrb(e.pos.x, e.pos.y, e.pos.z, 12);
+    }
+  });
+  PF.events.on('bossDefeated', (type) => {
+    if (G.levelState.onBoss) G.levelState.onBoss(type);
+    const sl = slot();
+    if (sl) sl.seen[type] = (sl.seen[type] || 0) + 1;
+    PF.audio.setIntensity(0.2);
+    autosave();
+  });
+  PF.events.on('playerDead', () => { G.deathT = 0; G.deathShown = false; G.levelDeaths++; const sl = slot(); if (sl && G.mode === 'story') sl.deaths++; });
+  PF.events.on('playerFell', () => {
+    if (G.fallT > 0 || G.state !== 'play') return;
+    G.fallT = 1;
+    sfx('hurt'); fx.hurt(0.6);
+    fadeFlash(() => {
+      const P = PF.player.P;
+      const s = P.safe;
+      const g = world.groundAt(s.x, s.z, 0.42, s.y + 0.1);
+      const cp = PF.props.respawnPoint;
+      if (g > s.y - 0.5 && g < s.y + 0.5) PF.player.respawn(s.x, g, s.z, P.facing, true);
+      else if (cp) PF.player.respawn(cp.x, cp.y, cp.z, cp.facing, true);
+      else { const sp = PF.levels[G.levelId].spawn; PF.player.respawn(sp.x, sp.y, sp.z, sp.facing, true); }
+      P.hp = Math.max(1, P.hp - 15);
+      P.iframes = 1.2;
+      cam.snapBehind(P.facing);
+      PF.events.emit('playerHp');
+      G.fallT = 0;
+    }, 0.25);
   });
 
-  /* ---------- wave director ---------- */
+  /* ---------- arena wave director ---------- */
   function spawnPoint() {
     const P = PF.player.P;
     for (let tries = 0; tries < 40; tries++) {
@@ -84,10 +156,12 @@ PF.game = (() => {
     G.wave = n;
     const shard = Math.min(2 + n, 7);
     const brutes = n >= 3 ? Math.min(3, Math.floor((n - 1) / 2)) : 0;
+    const extra = n >= 2 ? Math.min(2, Math.floor(n / 2)) : 0;
     G.queue = [];
     for (let i = 0; i < shard; i++) G.queue.push({ type: 'shardling', t: 0.5 + i * 0.4 });
     for (let i = 0; i < brutes; i++) G.queue.push({ type: 'brute', t: 1.2 + i * 1.1 });
-    hud.banner('WAVE ' + n, n === 1 ? 'Boot Sector · Proving Ground' : brutes ? `${shard} shardlings · ${brutes} brute${brutes > 1 ? 's' : ''}` : `${shard} shardlings`, 2.2);
+    for (let i = 0; i < extra; i++) G.queue.push({ type: i % 2 ? 'crab' : 'sentry', t: 1.6 + i * 0.8 });
+    hud.banner('WAVE ' + n, n === 1 ? 'Proving Ground · simulation, all lenses' : `${G.queue.length} hostiles`, 2.2);
     hud.wave(n, G.kills);
     sfx('wave');
   }
@@ -98,13 +172,11 @@ PF.game = (() => {
       if (q.t <= 0) { const p = spawnPoint(); PF.enemies.spawn(q.type, p.x, p.z); G.queue.splice(i, 1); }
     }
     const alive = PF.enemies.list.filter((e) => e.alive).length;
-    PF.audio.setIntensity(alive ? 0.5 + Math.min(0.5, alive * 0.08) : 0.12);
     if (!alive && !G.queue.length && PF.player.alive) {
       if (G.between <= 0) {
         if (G.wave > 0) {
           hud.banner('WAVE CLEARED', `${G.kills} defeated`, 2.2);
-          const pr = PF.Save.data.progress;
-          if (G.wave > pr.bestWave) pr.bestWave = G.wave;
+          if (G.wave > PF.Save.data.arena.bestWave) PF.Save.data.arena.bestWave = G.wave;
           PF.Save.save();
         }
         G.between = G.wave > 0 ? 3.2 : 1.2;
@@ -113,32 +185,57 @@ PF.game = (() => {
         if (G.between <= 0) startWave(G.wave + 1);
       }
     }
-    if (!PF.player.alive) {
-      G.deathT += dt;
-      if (G.deathT > 1.2 && !G.deathShown) { G.deathShown = true; hud.banner('SIGNAL LOST', 'Rebooting process…', 2); }
-      if (G.deathT > 3.2) {
+  }
+  function updateDeath(dt) {
+    if (PF.player.alive) return;
+    G.deathT += dt;
+    if (G.deathT > 1.2 && !G.deathShown) { G.deathShown = true; hud.banner('SIGNAL LOST', 'Rebooting process…', 2); }
+    if (G.deathT > 3.2) {
+      G.deathT = -99;
+      fadeFlash(() => {
         G.deathT = 0; G.deathShown = false;
-        fadeFlash(() => {
-          PF.enemies.clear(); hud.clear(); G.queue = [];
-          PF.player.respawn();
-          G.between = 0.8; G.wave = Math.max(0, G.wave - 1);
-          G.between = 1;
-        });
-      }
+        PF.enemies.clear(); clearOrbs(); hud.clear();
+        if (G.mode === 'arena') {
+          G.queue = []; PF.player.respawn(0, 0, 12, Math.PI);
+          G.wave = Math.max(0, G.wave - 1); G.between = 1;
+        } else respawnAtCheckpoint();
+      });
     }
+  }
+  function respawnAtCheckpoint() {
+    PF.props.resetActiveEncounters();
+    PF.bosses.reset();
+    if (G.levelState.door) PF.world.setBarrier(G.levelState.door, false);
+    const cp = PF.props.respawnPoint || PF.levels[G.levelId].spawn;
+    PF.player.respawn(cp.x, cp.y, cp.z, cp.facing);
+    cam.snapBehind(cp.facing);
+    PF.dialog.clear();
+    hud.area();
   }
 
   /* ---------- fixed step ---------- */
   function fixed(dt) {
+    world.fixedUpdate(dt);
     PF.player.update(dt);
     PF.enemies.update(dt);
     updateOrbs(dt);
-    updateDirector(dt);
+    if (G.mode === 'arena') {
+      updateDirector(dt);
+      const alive = PF.enemies.list.filter((e) => e.alive).length;
+      PF.audio.setIntensity(alive ? 0.5 + Math.min(0.5, alive * 0.08) : 0.12);
+    } else {
+      PF.props.fixedUpdate(dt);
+      const boss = PF.bosses.active && PF.bosses.active.alive;
+      const alive = PF.enemies.list.filter((e) => e.alive).length;
+      PF.audio.setIntensity(boss ? 1 : alive ? 0.55 + Math.min(0.4, alive * 0.08) : 0.15);
+      G.levelTime += dt;
+    }
+    updateDeath(dt);
     G.runTime += dt;
   }
 
   /* ---------- frame ---------- */
-  let titleYaw = 0;
+  let orbitYaw = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const rdt = Math.min(0.1, (now - last) / 1000);
@@ -151,8 +248,9 @@ PF.game = (() => {
     let alpha = 1, animDt = rdt;
     PF.lens.update(rdt);
     if (G.state === 'play') {
-      if (input.consume('pause')) { pause(true); }
+      if (input.consume('pause')) pause(true);
       else {
+        if (input.consume('confirm')) PF.dialog.skip();
         if (PF.lens.wheelOpen) G.timeScale = 0.12;
         else if (G.slowT > 0) { G.slowT -= rdt; G.timeScale = G.slowScale; } else G.timeScale = G.debugTime || damp(G.timeScale, G.debugSlow ? 0.3 : 1, 10, rdt);
         acc += rdt * G.timeScale;
@@ -167,24 +265,27 @@ PF.game = (() => {
         animDt = G.hitstopF > 0 ? 0 : rdt * G.timeScale;
       }
     }
-    if (G.state === 'play' || G.state === 'pause') {
-      const ad = G.state === 'pause' ? 0 : animDt;
+    if (G.state === 'play' || G.state === 'pause' || G.state === 'results') {
+      const ad = G.state === 'play' ? animDt : 0;
       PF.player.animate(ad, alpha, G.time);
       PF.enemies.animate(ad, alpha, G.time);
       renderOrbs(G.time);
       if (G.state === 'play') cam.update(rdt, PF.player.root.position, PF.player.P.lock && PF.player.P.lock.alive ? PF.player.P.lock.pos : null);
-      if (G.photo) { R.camera.position.copy(G.photo.p); R.camera.lookAt(G.photo.l); } // debug photo camera
-      fx.update(G.state === 'pause' ? 0 : G.hitstopF > 0 ? rdt * 0.08 : rdt * G.timeScale);
+      if (G.photo) { R.camera.position.copy(G.photo.p); R.camera.lookAt(G.photo.l); }
+      fx.update(G.state !== 'play' ? 0 : G.hitstopF > 0 ? rdt * 0.08 : rdt * G.timeScale);
+      if (G.mode === 'story') PF.props.update(rdt, G.time);
       hud.update(rdt);
+      if (G.state === 'play') PF.dialog.update(rdt * Math.max(G.timeScale, 0.5));
       R.followShadow(PF.player.P.pos);
     } else {
-      // title: slow orbit around the arena
-      titleYaw += rdt * 0.06;
-      const c = R.camera;
-      c.position.set(Math.sin(titleYaw) * 24, 9 + Math.sin(G.time * 0.2), Math.cos(titleYaw) * 24);
-      c.lookAt(0, 2.2, 0);
+      // title + OS: slow orbit around the current backdrop
+      orbitYaw += rdt * (G.state === 'os' ? 0.05 : 0.06);
+      const c = R.camera, os = G.state === 'os';
+      const r = os ? 26 : 24;
+      c.position.set(Math.sin(orbitYaw) * r, (os ? 6 : 9) + Math.sin(G.time * 0.2), Math.cos(orbitYaw) * r);
+      c.lookAt(os ? 6 : 0, os ? 0 : 2.2, 0);
       PF.player.root.visible = false;
-      PF.lens.titleShowcase(rdt);
+      if (G.state === 'title') PF.lens.titleShowcase(rdt);
       fx.update(rdt);
       R.followShadow({ x: 0, z: 0 });
     }
@@ -196,73 +297,225 @@ PF.game = (() => {
 
   /* ---------- flow ---------- */
   const fade = $('fade');
-  function fadeFlash(mid) {
+  function fadeFlash(mid, hold = 0.38) {
     fade.style.transition = 'opacity .35s';
     fade.style.opacity = 1;
-    setTimeout(() => { mid && mid(); fade.style.opacity = 0; }, 380);
+    setTimeout(() => { mid && mid(); fade.style.opacity = 0; }, hold * 1000);
   }
-  function startRun() {
+  function hideScreens() { ['title', 'pause', 'sheet', 'results', 'bootseq'].forEach((id) => $(id).classList.add('hidden')); PF.os.hide(); }
+  function resetRuntime() {
+    PF.enemies.clear(); PF.bosses.reset(); fx.clear(); hud.clear(); PF.dialog.clear(); clearOrbs();
+    G.wave = 0; G.kills = 0; G.between = 0; G.queue = []; G.deathT = 0; G.hitstopF = 0; G.slowT = 0; G.levelTime = 0; G.levelDeaths = 0; G.fallT = 0;
+  }
+  function loadLevel(id, mode) {
+    resetRuntime();
+    G.mode = mode; G.levelId = id; G.levelState = {};
+    PF.props.clear();
+    const L = PF.levels[id];
+    PF.lens.setOwned(ownedLenses());
+    PF.lens.force(L.lens || 'prism');
+    world.load(L);
+    try { R.renderer.compile(R.scene, R.camera); } catch (e) {} // warm shaders during the fade, not mid-play
+    applyStats();
+    const s = L.spawn;
+    PF.player.respawn(s.x, s.y, s.z, s.facing);
+    PF.player.P.iframes = 0;
+    cam.snapBehind(s.facing);
+    cam.st.pitch = 0.32;
+  }
+  function enterPlay() {
+    G.state = 'play';
+    hud.show(true, G.mode === 'story' ? 'story' : 'arena');
+    if (G.mode === 'arena') hud.wave(1, 0);
+    input.showTouch(true);
+    input.clear();
+    input.lockPointer();
+    PF.audio.music(true);
+    last = performance.now();
+  }
+  function startArena() {
     PF.audio.init();
     fadeFlash(() => {
-      $('title').classList.add('hidden');
-      $('pause').classList.add('hidden');
-      PF.enemies.clear(); fx.clear(); hud.clear();
-      G.orbs.forEach((o) => R.scene.remove(o.m)); G.orbs.length = 0;
-      G.wave = 0; G.kills = 0; G.between = 0; G.queue = []; G.deathT = 0; G.runTime = 0; G.hitstopF = 0; G.slowT = 0;
-      PF.player.respawn();
-      PF.player.P.iframes = 0;
-      PF.lens.reset();
-      G.state = 'play';
-      hud.show(true);
-      hud.wave(1, 0);
-      input.showTouch(true);
-      input.clear();
-      input.lockPointer();
-      PF.audio.music(true);
-      PF.Save.data.progress.runs++;
+      hideScreens();
+      loadLevel('arena', 'arena');
+      PF.Save.data.stats.runs++;
       PF.Save.save();
+      enterPlay();
     });
   }
-  function pause(on) {
-    if (on && G.state === 'play') {
-      G.state = 'pause';
-      $('pause').classList.remove('hidden');
-      input.unlockPointer();
-      input.showTouch(false);
-      PF.ui.setFocus(0);
-      PF.audio.setIntensity(0.05);
-      PF.Save.data.progress.playtime += G.runTime; G.runTime = 0;
+  function startShard(id) {
+    PF.audio.init();
+    fadeFlash(() => {
+      hideScreens();
+      loadLevel(id, 'story');
+      const sl = slot();
+      if (sl && sl.shards.boot && sl.shards.boot.cleared) ['prism', 'silhouette'].forEach((l) => { if (!sl.lenses.includes(l)) sl.lenses.push(l); });
+      PF.lens.setOwned(ownedLenses());
+      if (sl) { sl.lastShard = id; sl.shards[id] = sl.shards[id] || { cleared: false, best: null, runs: 0 }; sl.shards[id].runs++; }
       PF.Save.save();
+      enterPlay();
+      const L = PF.levels[id];
+      hud.banner(L.name.toUpperCase(), `Shard ${PF.levels.SHARDS.findIndex((s) => s.id === id) + 1} · ${PF.levels.SHARDS.find((s) => s.id === id).style}`, 2.6);
+    }, 0.5);
+  }
+  function completeLevel() {
+    const sl = slot();
+    const id = G.levelId;
+    const t = G.levelTime;
+    if (sl) {
+      const rec = (sl.shards[id] = sl.shards[id] || { cleared: false, best: null, runs: 1 });
+      rec.cleared = true;
+      if (!rec.best || t < rec.best) rec.best = t;
     }
+    autosave();
+    sfx('fanfare');
+    G.state = 'results';
+    input.unlockPointer(); input.showTouch(false);
+    const c = PF.props.counts();
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const L = PF.levels[id];
+    $('resultsBody').innerHTML = `<div class="rk">SHARD RESTORED</div><h2>${L.name.toUpperCase()}</h2>
+      <div class="rgrid"><span>Time</span><b>${fmt(t)}</b><span>Glyphs</span><b>${c.glyphs} / ${c.glyphTotal}</b><span>Pixels collected</span><b>${PF.props.levelPixels}</b><span>Reboots</span><b>${G.levelDeaths}</b></div>
+      <button class="btn" data-act="toOS">Return to PRISM OS</button>`;
+    $('results').classList.remove('hidden');
+    PF.ui.setFocus(0);
+  }
+  function pause(on) {
+    if (!on || G.state !== 'play') return;
+    G.state = 'pause';
+    const story = G.mode === 'story';
+    $('pauseMenu').innerHTML = [
+      ['resume', 'Resume'],
+      story ? ['restartCp', 'Restart from checkpoint'] : ['restartArena', 'Restart simulation'],
+      slot() ? ['toOS', 'Return to PRISM OS'] : null,
+      ['controls', 'Controls'], ['settings', 'Settings'], ['quit', 'Quit to Title'],
+    ].filter(Boolean).map(([a, l]) => `<button class="btn" data-act="${a}">${l}</button>`).join('');
+    $('pauseSub').textContent = story ? `${PF.levels[G.levelId].name} · ${slot() ? slot().pixels : 0} pixels` : `Proving Ground · wave ${G.wave}`;
+    $('pause').classList.remove('hidden');
+    input.unlockPointer();
+    input.showTouch(false);
+    PF.ui.setFocus(0);
+    PF.audio.setIntensity(0.05);
+    autosave();
   }
   function resume() {
     if (G.state !== 'pause') return;
     $('pause').classList.add('hidden');
-    PF.ui.closeSheet && document.getElementById('sheet').classList.add('hidden');
-    G.state = 'play';
-    input.clear();
-    input.showTouch(true);
-    input.lockPointer();
-    last = performance.now();
+    $('sheet').classList.add('hidden');
+    enterPlay();
+  }
+  function restartCheckpoint() {
+    fadeFlash(() => { $('pause').classList.add('hidden'); PF.enemies.clear(); clearOrbs(); hud.clear(); respawnAtCheckpoint(); enterPlay(); });
   }
   function toTitle() {
     fadeFlash(() => {
-      $('pause').classList.add('hidden');
-      PF.enemies.clear(); fx.clear(); hud.clear(); hud.show(false);
-      G.orbs.forEach((o) => R.scene.remove(o.m)); G.orbs.length = 0;
-      PF.player.respawn();
-      G.state = 'title';
-      input.showTouch(false);
-      PF.audio.music(true);
-      PF.audio.setIntensity(0.1);
+      hideScreens();
+      resetRuntime(); hud.show(false);
+      PF.props.clear();
+      world.load(PF.levels.arena);
+      PF.player.respawn(0, 0, 12, Math.PI);
+      G.state = 'title'; G.mode = 'arena'; G.levelId = 'arena';
+      input.showTouch(false); input.unlockPointer();
+      PF.lens.setOwned(ALL_LENSES); PF.lens.reset();
+      PF.audio.music(true); PF.audio.setIntensity(0.1);
       showTitle();
     });
   }
+  function toOS() {
+    fadeFlash(() => {
+      hideScreens();
+      resetRuntime(); hud.show(false);
+      PF.props.clear();
+      G.mode = 'story'; G.levelId = 'hub';
+      PF.lens.setOwned(ALL_LENSES); PF.lens.force('prism');
+      world.load(PF.levels.hub);
+      G.state = 'os';
+      input.showTouch(false); input.unlockPointer();
+      PF.audio.setIntensity(0.08);
+      PF.os.show();
+    });
+  }
   function showTitle() {
+    const sl = PF.Save.data.active >= 0 ? PF.Save.data.slots[PF.Save.data.active] : null;
+    const any = PF.Save.data.slots.some(Boolean);
+    $('titleMenu').innerHTML = [
+      sl ? ['continue', 'Continue', slotLabel(sl)] : null,
+      ['newgame', 'New Game', ''],
+      any ? ['load', 'Load Game', ''] : null,
+      ['arena', 'Proving Ground', PF.Save.data.arena.bestWave ? `Best: wave ${PF.Save.data.arena.bestWave}` : 'Sandbox'],
+      ['controls', 'Controls', ''], ['settings', 'Settings', ''],
+    ].filter(Boolean).map(([a, l, s]) => `<button class="btn" data-act="${a}">${l}<small>${s}</small></button>`).join('');
     $('title').classList.remove('hidden');
-    const b = PF.Save.data.progress.bestWave;
-    $('bestTxt').textContent = b ? `Best: wave ${b}` : '';
     PF.ui.setFocus(0);
+  }
+  function slotLabel(sl) {
+    const n = Object.values(sl.shards).filter((s) => s.cleared).length;
+    const m = Math.floor(sl.playtime / 60);
+    return `${n}/8 shards · ${m} min`;
+  }
+  function openSlots(mode) {
+    const S = PF.Save.data.slots;
+    $('sheetBody').innerHTML = `<h2>${mode === 'new' ? 'NEW GAME' : 'LOAD GAME'}</h2>
+      <p class="sheetSub">${mode === 'new' ? 'Choose a slot. Starting over an existing slot erases it.' : 'Choose a save to continue.'}</p>
+      ${S.map((sl, i) => `<button class="btn slotbtn" data-act="${mode === 'new' ? 'slotNew' : 'slotLoad'}" data-slot="${i}" ${mode === 'load' && !sl ? 'disabled' : ''}>
+        <span class="sn">SLOT ${i + 1}</span>${sl ? `${slotLabel(sl)} · ${sl.pixels} pixels<small>${new Date(sl.updated).toLocaleDateString()}</small>` : '<em>Empty</em>'}</button>`).join('')}
+      <button class="btn" data-act="close" style="margin-top:10px">Back</button>`;
+    $('sheet').classList.remove('hidden');
+    PF.ui.setFocus(0);
+  }
+  function chooseSlot(i, fresh) {
+    if (fresh && PF.Save.data.slots[i] && !G.confirmOverwrite) {
+      G.confirmOverwrite = i;
+      const b = document.querySelector(`[data-slot="${i}"]`);
+      if (b) b.innerHTML = `<span class="sn">SLOT ${i + 1}</span><b style="color:var(--p1)">Erase and start over? Press again.</b>`;
+      return;
+    }
+    G.confirmOverwrite = null;
+    PF.Save.startSlot(i, fresh);
+    $('sheet').classList.add('hidden');
+    $('title').classList.add('hidden');
+    const sl = slot();
+    if (fresh || !sl.intro) bootSequence(true, () => { sl.intro = true; PF.Save.save(); startShard('boot'); });
+    else bootSequence(false, toOS);
+  }
+
+  /* ---------- boot sequence ---------- */
+  function bootSequence(long, done) {
+    PF.audio.init();
+    G.state = 'bootseq';
+    const el = $('bootseq'), out = $('bootText');
+    el.classList.remove('hidden');
+    out.textContent = '';
+    const sl = slot();
+    const restored = sl ? Object.values(sl.shards).filter((s) => s.cleared).length : 0;
+    const lines = long ? [
+      'PRISM BIOS v0.93 · (c) Prism Workstations',
+      'Memory check ............ 65536K OK',
+      'Render core ............. FAULT',
+      '  > core temperature exceeded, emergency split',
+      '  > 8 render shards detached, 0 responding',
+      'Kernel .................. DEGRADED (KERN online)',
+      'Searching for recovery process ...',
+      '  > found: ECHO.proc (no style, all styles)',
+      'Mounting shard 1/8: BOOT SECTOR',
+      'Launching ECHO …',
+    ] : [
+      'PRISM BIOS v0.93',
+      'Render core ............. ' + (restored ? `${restored}/8 SHARDS RESTORED` : 'FAULT'),
+      'Kernel .................. KERN online',
+      'Starting PRISM OS (recovery mode) …',
+    ];
+    let i = 0, ch = 0, done2 = false;
+    const finish = () => { if (done2) return; done2 = true; clearInterval(iv); removeEventListener('keydown', skip); el.removeEventListener('pointerdown', skip); input.clear(); fadeFlash(() => { el.classList.add('hidden'); done(); }); };
+    const skip = (e) => { if (e.type === 'keydown' && e.repeat) return; finish(); };
+    const iv = setInterval(() => {
+      if (i >= lines.length) { if (++ch > 20) finish(); return; }
+      const L = lines[i];
+      ch += 3;
+      out.textContent = lines.slice(0, i).join('\n') + (i ? '\n' : '') + L.slice(0, ch) + '▌';
+      if (ch >= L.length) { i++; ch = 0; sfx('boot'); }
+    }, 22);
+    setTimeout(() => { addEventListener('keydown', skip); el.addEventListener('pointerdown', skip); }, 300);
   }
 
   /* ---------- debug overlay ---------- */
@@ -271,23 +524,23 @@ PF.game = (() => {
   addEventListener('keydown', (e) => {
     if (!G.debug || G.state !== 'play') return;
     const P = PF.player.P;
+    const near = () => { const a = P.facing; return { x: P.pos.x + Math.sin(a) * 6, z: P.pos.z + Math.cos(a) * 6 }; };
     if (e.code === 'KeyG') { P.god = !P.god; hud.banner(P.god ? 'GOD MODE' : 'MORTAL', '', 1); }
-    if (e.code === 'KeyN') { const p = spawnPoint(); PF.enemies.spawn('shardling', p.x, p.z); }
-    if (e.code === 'KeyB') { const p = spawnPoint(); PF.enemies.spawn('brute', p.x, p.z); }
+    if (e.code === 'KeyN') { const p = G.mode === 'arena' ? spawnPoint() : near(); PF.enemies.spawn('shardling', p.x, p.z, P.pos.y); }
+    if (e.code === 'KeyB') { const p = G.mode === 'arena' ? spawnPoint() : near(); PF.enemies.spawn('brute', p.x, p.z, P.pos.y); }
     if (e.code === 'KeyX') PF.enemies.killAll();
     if (e.code === 'KeyM') G.debugSlow = !G.debugSlow;
-    if (e.code === 'KeyH') PF.player.heal(100);
+    if (e.code === 'KeyH') PF.player.heal(999);
   });
   function updateDebug(dt) {
     G.fps = lerp(G.fps, 1 / Math.max(dt, 1e-3), 0.05);
     const P = PF.player.P, info = R.renderer.info.render;
     dbg.textContent =
       `PRISMFALL ${PF.VERSION}   ${G.fps.toFixed(0)} fps  ${G.frameMs.toFixed(1)} ms\n` +
-      `calls ${info.calls}  tris ${(info.triangles / 1000).toFixed(1)}k  pr ${R.pixelRatio.toFixed(2)}\n` +
-      `state ${P.state}${P.atkKey && P.state === 'attack' ? ':' + P.atkKey : ''}  grounded ${P.grounded}  hp ${P.hp}\n` +
+      `calls ${info.calls}  tris ${(info.triangles / 1000).toFixed(1)}k  pr ${R.pixelRatio.toFixed(2)}  boxes ${world.boxes.length}\n` +
+      `${G.state}/${G.mode} ${G.levelId}  player ${P.state}${P.atkKey && P.state === 'attack' ? ':' + P.atkKey : ''}  hp ${P.hp}/${P.maxHp}\n` +
       `pos ${P.pos.x.toFixed(1)} ${P.pos.y.toFixed(2)} ${P.pos.z.toFixed(1)}  vel ${P.vel.x.toFixed(1)} ${P.vel.y.toFixed(1)} ${P.vel.z.toFixed(1)}\n` +
-      `enemies ${PF.enemies.list.length}  wave ${G.wave}  ts ${G.timeScale.toFixed(2)}  device ${input.device}\n` +
-      `lens ${PF.lens.current}  last switch ${PF.lens.st.lastSwitchMs.toFixed(2)} ms cpu\n` +
+      `enemies ${PF.enemies.list.length}  shots ${PF.enemies.shots.length}  ts ${G.timeScale.toFixed(2)}  lens ${PF.lens.current}\n` +
       `[G] god ${P.god ? 'ON' : 'off'}  [N] shardling  [B] brute  [X] kill all  [M] slow ${G.debugSlow ? 'ON' : 'off'}  [H] heal`;
   }
 
@@ -295,12 +548,13 @@ PF.game = (() => {
   function boot() {
     PF.Save.load();
     R.init();
-    world.build();
+    G.mode = 'arena'; G.levelId = 'arena';
+    world.load(PF.levels.arena);
     $('ver').textContent = PF.VERSION;
     const unlockAudio = () => { PF.audio.init(); PF.audio.music(true); PF.audio.setIntensity(0.1); removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); };
     addEventListener('pointerdown', unlockAudio);
     addEventListener('keydown', unlockAudio);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); PF.Save.save(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); autosave(); } });
     G.state = 'title';
     showTitle();
     requestAnimationFrame((t) => { last = t; requestAnimationFrame(frame); });
@@ -308,11 +562,16 @@ PF.game = (() => {
   }
 
   Object.assign(G, {
-    startRun, pause, resume, toTitle, boot, fixed,
+    startArena, startShard, pause, resume, toTitle, toOS, boot, fixed, completeLevel, restartCheckpoint, openSlots, chooseSlot, showTitle,
+    unlockLens, grantAbility, hasAbility, applyStats, autosave, ownedLenses, slotLabel,
+    startRun: startArena, // used by the M0-M2 tests
     hitstop(f) { G.hitstopF = Math.max(G.hitstopF, Math.round(f)); },
     slowmo(scale, dur) { G.slowScale = scale; G.slowT = Math.max(G.slowT, dur); },
     difficulty: () => DIFF[PF.Save.data.settings.difficulty] || DIFF.normal,
-    parryWindow: () => (DIFF[PF.Save.data.settings.difficulty] || DIFF.normal).parry,
+    parryWindow: () => {
+      const sl = slot();
+      return (DIFF[PF.Save.data.settings.difficulty] || DIFF.normal).parry + (G.mode === 'story' && sl ? sl.upgrades.parry * 0.025 : 0);
+    },
   });
   return G;
 })();

@@ -1,0 +1,157 @@
+/* ==========================================================================
+   PRISM OS: the hub. A recovery-mode desktop over the 3D core backdrop.
+   Apps: Launcher (shards), Echo.cfg (stats + upgrades), Codex (lore +
+   bestiary), Arena.exe, Saves, Settings. Pad/keyboard navigable through the
+   shared menu navigation (every focusable is a .btn).
+   ========================================================================== */
+PF.os = (() => {
+  const $ = (id) => document.getElementById(id);
+  const root = $('os'), icons = $('osIcons'), win = $('osWin'), winTitle = $('osWinTitle'), winBody = $('osWinBody'), bar = $('osBar');
+  let open = null;
+  const slot = () => PF.Save.slot;
+  const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+  const fmt = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '-');
+  const cleared = () => { const sl = slot(); return sl ? Object.values(sl.shards).filter((s) => s.cleared).length : 0; };
+
+  const APPS = [
+    { id: 'launcher', name: 'Launcher', glyph: '◆', color: '#b07cff', desc: 'Enter a Shard' },
+    { id: 'echo', name: 'Echo.cfg', glyph: '◎', color: '#5ff0c8', desc: 'Upgrades and lenses' },
+    { id: 'codex', name: 'Codex', glyph: '▤', color: '#ffd88a', desc: 'Lore and bestiary', need: () => cleared() >= 1 || (slot() && slot().glyphs.length) },
+    { id: 'arena', name: 'Arena.exe', glyph: '⬡', color: '#ff5f8f', desc: 'Combat simulation' },
+    { id: 'saves', name: 'Saves', glyph: '▣', color: '#5fa8ff', desc: 'Slot and export' },
+    { id: 'settings', name: 'Settings', glyph: '⚙', color: '#9aa0c0', desc: 'Options' },
+    { id: 'terminal', name: 'Terminal', glyph: '>_', color: '#9bff9b', desc: 'Locked: restore Terminal Depths', need: () => false },
+  ];
+  const UPG = [
+    { k: 'hp', name: 'Integrity', desc: '+20 maximum health', cost: (l) => 40 + l * 40 },
+    { k: 'atk', name: 'Brush Edge', desc: '+10% attack damage', cost: (l) => 50 + l * 50 },
+    { k: 'parry', name: 'Timing Daemon', desc: 'Wider parry window', cost: (l) => 45 + l * 45 },
+  ];
+  const LENS_INFO = {
+    prism: ['PRISM', 'Native render. Reveals PRISM-only geometry.'],
+    silhouette: ['SILHOUETTE', 'Flat dusk shapes. Reveals shadow bridges.'],
+    pixel: ['PIXEL', 'Sixteen colours. With Pixel Snap: double jump, knockback resistance.'],
+    vector: ['VECTOR', 'Neon wireframe. Restore Gridline to recover it.'],
+  };
+
+  function renderBar() {
+    const sl = slot();
+    bar.innerHTML = `<b>PRISM OS</b><span>recovery mode · KERN online</span><i></i>
+      <span>${cleared()}/8 shards</span><span class="px">${sl ? sl.pixels : 0}</span><span>${sl ? 'Slot ' + (PF.Save.data.active + 1) : ''}</span>`;
+  }
+  function renderIcons() {
+    icons.innerHTML = APPS.map((a) => {
+      const ok = !a.need || a.need();
+      return `<button class="btn osicon${ok ? '' : ' locked'}" data-app="${a.id}" ${ok ? '' : 'aria-disabled="true"'}><i style="--ic:${a.color}">${a.glyph}</i><span>${a.name}</span><small>${a.desc}</small></button>`;
+    }).join('');
+  }
+
+  /* ---------- apps ---------- */
+  function launcher() {
+    const sl = slot();
+    return `<div class="shards">${PF.levels.SHARDS.map((s, i) => {
+      const rec = sl && sl.shards[s.id];
+      const playable = !!s.level && (!s.needs || (sl && sl.shards[s.needs] && sl.shards[s.needs].cleared));
+      const lore = Object.keys(PF.lore).filter((k) => k.startsWith(s.id === 'boot' ? 'boot' : s.id));
+      const got = sl ? lore.filter((k) => sl.glyphs.includes(k)).length : 0;
+      const status = rec && rec.cleared ? 'RESTORED' : playable ? 'SIGNAL FOUND' : s.level ? 'LOCKED' : 'SIGNAL LOST';
+      return `<div class="shard${playable ? '' : ' off'}" style="--sc:${hex(s.color)}">
+        <div class="sh"><i></i><div><b>${i + 1}. ${s.name}</b><span>${s.style}${s.boss ? ' · Renderer: ' + s.boss : ''}</span></div><em>${status}</em></div>
+        ${s.level ? `<div class="sm">Glyphs ${got}/${lore.length} · Best ${fmt(rec && rec.best)}</div>` : '<div class="sm">Not yet located. Restore more Shards to triangulate.</div>'}
+        ${playable ? `<button class="btn" data-act="enterShard" data-shard="${s.id}">${rec && rec.cleared ? 'Replay' : 'Enter'} ${s.name}</button>` : ''}
+      </div>`;
+    }).join('')}</div>`;
+  }
+  function echo() {
+    const sl = slot();
+    const maxHp = 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20;
+    return `<div class="stats"><div><span>Integrity</span><b>${maxHp}</b></div><div><span>Attack</span><b>${Math.round((1 + sl.upgrades.atk * 0.1) * 100)}%</b></div><div><span>Fragments</span><b>${sl.fragments.length}</b></div><div><span>Pixels</span><b class="px">${sl.pixels}</b></div></div>
+      <h3>Upgrades</h3>${UPG.map((u) => {
+        const l = sl.upgrades[u.k], max = l >= 3, cost = u.cost(l);
+        return `<div class="upg"><div><b>${u.name}</b><span>${u.desc}</span><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div></div>
+          <button class="btn" data-act="buy" data-k="${u.k}" ${max || sl.pixels < cost ? 'disabled' : ''}>${max ? 'MAX' : `<span class="px">${cost}</span>`}</button></div>`;
+      }).join('')}
+      <h3>Lenses</h3>${['prism', 'silhouette', 'pixel', 'vector'].map((id) => {
+        const has = sl.lenses.includes(id);
+        return `<div class="lensrow${has ? '' : ' off'}" style="--lc:${hex(PF.world.LENS_COL[id])}"><i></i><b>${has ? LENS_INFO[id][0] : '???'}</b><span>${has ? LENS_INFO[id][1] : 'Not recovered'}</span></div>`;
+      }).join('')}
+      <h3>Abilities</h3><div class="lensrow${sl.abilities.includes('snap') ? '' : ' off'}" style="--lc:#5ff0c8"><i></i><b>${sl.abilities.includes('snap') ? 'PIXEL SNAP' : '???'}</b><span>${sl.abilities.includes('snap') ? 'In PIXEL lens: double jump, resist knockback.' : 'Found somewhere on the coast.'}</span></div>`;
+  }
+  function codex() {
+    const sl = slot();
+    const names = { shardling: 'Shardling', brute: 'Brute', sentry: 'Sentry', crab: 'Crab', post: 'POST', spriteKing: 'Sprite King' };
+    const notes = { shardling: 'Fast lunger. Glows red before it strikes.', brute: 'Armoured during its wind-up. Jump the slam or parry it.', sentry: 'Stationary turret. Parry its shots back.', crab: 'Blocks frontal hits. Flank it or use a heavy attack.', post: 'Renderer of the Boot Sector. Its core opens after a slam.', spriteKing: 'Renderer of Cartridge Coast. Only hurt in the lens his aura shows.' };
+    return `<h3>Glyphs · ${sl.glyphs.length}/${Object.keys(PF.lore).length}</h3>
+      ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${L.title}</b><p>${L.text}</p></div>` : `<div class="glyph off"><b>??? </b><p>Undiscovered glyph in ${id.startsWith('boot') ? 'Boot Sector' : 'Cartridge Coast'}.</p></div>`).join('')}
+      <h3>Bestiary</h3>${Object.keys(names).map((k) => k in sl.seen ? `<div class="glyph"><b>${names[k]} <small>${sl.seen[k]} defeated</small></b><p>${notes[k]}</p></div>` : `<div class="glyph off"><b>???</b><p>Not yet encountered.</p></div>`).join('')}`;
+  }
+  function arena() {
+    return `<p>A combat simulation running in PRISM's spare memory. Every lens is available in the simulation and nothing you earn there carries over.</p>
+      <div class="stats"><div><span>Best wave</span><b>${PF.Save.data.arena.bestWave || '-'}</b></div><div><span>Total defeated</span><b>${PF.Save.data.stats.kills}</b></div></div>
+      <button class="btn" data-act="arena">Start simulation</button>`;
+  }
+  function saves() {
+    const sl = slot();
+    return `<div class="stats"><div><span>Slot</span><b>${PF.Save.data.active + 1}</b></div><div><span>Play time</span><b>${Math.floor(sl.playtime / 60)} min</b></div><div><span>Reboots</span><b>${sl.deaths}</b></div><div><span>Shards</span><b>${cleared()}/8</b></div></div>
+      <button class="btn" data-act="saveNow">Save now</button>
+      <button class="btn" data-act="export">Copy save to clipboard</button>
+      <button class="btn" data-act="import">Paste save</button>
+      <button class="btn" data-act="quit">Quit to title</button>`;
+  }
+  const RENDER = { launcher, echo, codex, arena, saves };
+
+  function openApp(id) {
+    const a = APPS.find((x) => x.id === id);
+    if (!a || (a.need && !a.need())) { PF.audio.play('guard'); return; }
+    if (id === 'settings') { PF.ui.openSettings(); return; }
+    open = id;
+    winTitle.innerHTML = `<i style="--ic:${a.color}">${a.glyph}</i>${a.name}`;
+    winBody.innerHTML = RENDER[id]();
+    win.classList.remove('hidden');
+    root.classList.add('winopen');
+    PF.ui.setFocus(0);
+    PF.audio.play('uiOk');
+  }
+  function refresh() { renderBar(); renderIcons(); if (open) { winBody.innerHTML = RENDER[open](); PF.ui.setFocus(0); } }
+  function closeApp() { open = null; win.classList.add('hidden'); root.classList.remove('winopen'); PF.ui.setFocus(0); PF.audio.play('ui'); }
+
+  root.addEventListener('click', (e) => {
+    const ic = e.target.closest('[data-app]');
+    if (ic) { PF.audio.init(); openApp(ic.dataset.app); return; }
+    if (e.target.closest('#osClose')) closeApp();
+  });
+  PF.events.on('osAct', ({ act, el }) => {
+    const sl = slot();
+    if (act === 'buy') {
+      const u = UPG.find((x) => x.k === el.dataset.k), l = sl.upgrades[u.k], cost = u.cost(l);
+      if (l < 3 && sl.pixels >= cost) { sl.pixels -= cost; sl.upgrades[u.k]++; PF.Save.save(); PF.audio.play('fanfare'); refresh(); }
+    }
+    if (act === 'saveNow') { PF.Save.save(); el.textContent = 'Saved'; PF.audio.play('pickup'); }
+    if (act === 'enterShard') PF.game.startShard(el.dataset.shard);
+  });
+
+  return {
+    get root() { return root; },
+    get isOpen() { return !root.classList.contains('hidden'); },
+    get winOpen() { return !!open; },
+    container() { return open ? win : icons; },
+    show() {
+      root.classList.remove('hidden');
+      open = null; win.classList.add('hidden'); root.classList.remove('winopen');
+      renderBar(); renderIcons();
+      PF.ui.setFocus(0);
+      const sl = slot();
+      if (sl && !sl.osIntro) { sl.osIntro = true; PF.Save.save(); setTimeout(() => PF.os.notify('KERN', 'Desktop restored. Open the Launcher to pick a Shard. Spend pixels in Echo.cfg.'), 600); }
+    },
+    hide() { root.classList.add('hidden'); },
+    back() { if (open) closeApp(); },
+    openApp, refresh,
+    notify(who, text) {
+      const n = document.createElement('div'); n.className = 'osnote';
+      n.innerHTML = `<b>${who}</b><span>${text}</span>`;
+      root.appendChild(n);
+      PF.audio.play('ui');
+      setTimeout(() => n.classList.add('out'), 6000); setTimeout(() => n.remove(), 6600);
+    },
+  };
+})();

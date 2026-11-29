@@ -488,7 +488,7 @@ PF.player = (() => {
       P.groundBox = P.grounded ? world.lastGround : null;
       // remember a safe spot to return to after falls
       const gb = P.groundBox;
-      if (P.grounded && P.state === 'ground' && (!gb || (!gb.mover && !gb.only && !gb.hazard && !gb.tile))) {
+      if (P.grounded && P.state === 'ground' && (!gb || (!gb.mover && !gb.only && !gb.hazard && (!gb.tile || gb.tile.keep)))) {
         P.safeT += dt;
         if (P.safeT > 0.25) { P.safe.copy(P.pos); P.safeT = 0; }
       } else P.safeT = 0;

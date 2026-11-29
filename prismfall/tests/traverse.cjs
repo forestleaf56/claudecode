@@ -1,0 +1,109 @@
+// Autopilot traversal: proves each story level can be crossed with real
+// player physics (walk, jump, ledge grab, air dash, double jump, movers,
+// lens-phased platforms) from spawn to the boss gate. Encounters are
+// fast-forwarded (enemies removed) so this tests the *route*, not combat.
+// Usage: node tests/traverse.cjs
+const { chromium } = require('playwright');
+const path = require('path');
+const url = 'file://' + path.join(__dirname, '..', 'index.html');
+
+const ROUTES = {
+  boot: [
+    [0, -20], [0, -59], [0, -64], [0, -90], [0, -106], [0, -118], [0, -138, 'prism'], [0, -144], [0, -151, 'silhouette'], [0, -156, 'prism'],
+    [0, -161, 'silhouette'], [0, -168], [0, -213], [0, -221], [0, -227, null, true], [0, -240, null, true], [0, -247, null, true], [0, -253, null, true],
+    [4, -256], [-4, -259], [-4, -263], [0, -266], [0, -277],
+  ],
+  coast: [
+    [0, -20], [-3, -26], [3, -33], [0, -40.5, null, true], [0, -55, null, true], [0, -66], [0, -86], [0, -92], [0, -98], [0, -102],
+    [0, -108, 'pixel'], [-5, -112.5, 'pixel'], [0, -117, 'pixel'], [0, -124], [0, -132], [0, -137, 'pixel'], [0, -144, 'prism'],
+    [0, -151, 'pixel'], [0, -158, 'silhouette'], [3, -164, 'prism'], [0, -170], [0, -188], [0, -196], [0, -205],
+  ],
+};
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForFunction(() => window.PF && PF.game.state === 'title');
+  let failed = 0;
+  for (const level of ['boot', 'coast']) {
+    const res = await page.evaluate(async ({ level, route }) => {
+      PF.Save.startSlot(2, true);
+      const sl = PF.Save.slot; sl.intro = true;
+      if (level === 'coast') { sl.lenses = ['prism', 'silhouette']; sl.shards.boot = { cleared: true }; }
+      PF.game.startShard(level);
+      await new Promise((r) => setTimeout(r, 900));
+      PF.game.state = 'pause'; // freeze the real-time loop; we drive fixed steps ourselves
+      const P = PF.player.P, W = PF.world, I = PF.input;
+      P.god = true;
+      PF.cam.st.yaw = 0;
+      const origMove = I.move;
+      let mv = { x: 0, y: 0 };
+      I.move = () => mv; // forward = -z with yaw 0, so move.y=+1 means -z and move.x=+1 means +x
+      const safeLog = [], fallLog = []; let wi = 0, t = 0, jumpHold = 0, best = 0, stuckT = 0, lastBest = 0, falls = 0, log = [];
+      const dt = 1 / 60;
+      const groundTopUnder = (x, z, ylo, yhi, lead = 0) => { let top = null; for (const b of W.boxes) { if (!b.active || b.barrier) continue; const ox = b.mover ? b.mover.dx * 60 * lead : 0, oz = b.mover ? b.mover.dz * 60 * lead : 0; if (x < b.min.x + ox - 0.2 || x > b.max.x + ox + 0.2 || z < b.min.z + oz - 0.2 || z > b.max.z + oz + 0.2) continue; if (b.max.y >= ylo && b.max.y <= yhi && (top === null || b.max.y > top)) top = b.max.y; } return top; };
+      while (t < 240 && wi < route.length) {
+        const [wx, wz, lens, wait] = route[wi];
+        PF.cam.st.yaw = 0; // the game's fall handler re-aims the camera; keep stick directions fixed
+        // switch lens like a player would: not while standing on a platform that needs the current lens
+        if (lens && PF.lens.st.to !== lens) {
+          const gb = P.groundBox;
+          if (!P.grounded || !gb || !gb.only || gb.only.includes(lens)) PF.lens.switchTo(lens, { quiet: true });
+        }
+        if (!lens && P.grounded && P.groundBox && P.groundBox.only && !P.groundBox.only.includes(PF.lens.st.to)) {}
+        const sx = P.safe.x, sz = P.safe.z;
+        if (PF.props.encounters.some((e) => e.state === 'active') || (PF.bosses.active)) { PF.enemies.killAll(); }
+        const dx = wx - P.pos.x, dz = wz - P.pos.z, d = Math.hypot(dx, dz);
+        const ahead = { x: P.pos.x + (dx / (d || 1)) * 1.1, z: P.pos.z + (dz / (d || 1)) * 1.1 };
+        const groundAhead = groundTopUnder(ahead.x, ahead.z, P.pos.y - 0.6, P.pos.y + 0.5) !== null;
+        const tgtTop = groundTopUnder(wx, wz, P.pos.y - 6, P.pos.y + 4.2);
+        let go = true;
+        if (wait && P.grounded && !groundAhead) {
+          // only leap for a moving platform when it is present and in range
+          const here = groundTopUnder(wx, wz, P.pos.y - 1.2, P.pos.y + 0.6, d / 7.6 + 0.25); // lead a moving platform by the flight time
+          if (here === null || d > 7.5) go = false;
+        }
+        mv = go ? { x: dx / (d || 1), y: -dz / (d || 1) } : { x: 0, y: 0 };
+        if (d < 1.0 && P.grounded && tgtTop !== null && Math.abs(tgtTop - P.pos.y) < 0.6) { wi++; continue; }
+        if (P.grounded && go && jumpHold <= 0) {
+          const higher = tgtTop !== null && tgtTop > P.pos.y + 0.5 && d < 4.5;
+          if (!groundAhead || higher) { I.press('jump'); jumpHold = 0.32; }
+        }
+        if (!P.grounded && P.vel.y < -1 && jumpHold <= 0) {
+          const below = groundTopUnder(P.pos.x, P.pos.z, P.pos.y - 8, P.pos.y + 0.2);
+          const needUp = tgtTop !== null && tgtTop > P.pos.y - 0.2;
+          if ((below === null || needUp) && P.airJumps > 0 && PF.player.snapActive()) { I.release('jump'); I.press('jump'); jumpHold = 0.3; }
+          else if (below === null && P.airDash && d > 2) { I.press('dodge'); I.release('dodge'); }
+        }
+        if (jumpHold > 0) { jumpHold -= dt; if (jumpHold <= 0) I.release('jump'); }
+        // falls: respawn synchronously at the last safe spot (the game's own fade uses timers)
+        if (P.pos.y < W.killY + 0.5) {
+          falls++; if (fallLog.length < 12) fallLog.push(`wp${wi} from ${P.pos.x.toFixed(1)},${P.pos.z.toFixed(1)} -> safe ${P.safe.x.toFixed(1)},${P.safe.y.toFixed(1)},${P.safe.z.toFixed(1)}`);
+          PF.player.respawn(P.safe.x, P.safe.y, P.safe.z, P.facing, true);
+          // resume from the waypoint nearest the respawn point, like a player retrying
+          let bj = 0, bd = 1e9; route.forEach(([x, z], j) => { const dd = Math.hypot(x - P.pos.x, z - P.pos.z); if (j <= wi && dd < bd) { bd = dd; bj = j; } });
+          wi = Math.min(route.length - 1, bj + 1);
+          if (falls > 60) { log.push(safeLog.slice(-6).join(' ; ')); log.push(`too many falls near wp ${wi} (${wx},${wz})`); break; }
+        }
+        PF.game.fixed(dt);
+        if ((P.safe.x !== sx || P.safe.z !== sz) && safeLog.length < 400) safeLog.push(`${P.safe.x.toFixed(1)},${P.safe.y.toFixed(1)},${P.safe.z.toFixed(1)} gb=${P.groundBox ? (P.groundBox.only || 'box') : 'null'} st=${P.state}`);
+        t += dt;
+        const prog = -P.pos.z;
+        if (prog > best + 0.5) { best = prog; stuckT = 0; } else stuckT += dt;
+        if (stuckT > 40) { log.push(safeLog.slice(-6).join(' ; ')); log.push(`stuck near ${P.pos.x.toFixed(1)},${P.pos.y.toFixed(1)},${P.pos.z.toFixed(1)} heading to wp ${wi} (${wx},${wz}) state ${P.state}`); break; }
+      }
+      I.move = origMove; I.release('jump');
+      return { done: wi >= route.length, wi, of: route.length, t: t.toFixed(1), falls, pos: [P.pos.x, P.pos.y, P.pos.z].map((v) => v.toFixed(1)).join(','), lenses: PF.Save.slot.lenses.join('+'), fallLog, ability: PF.Save.slot.abilities.join('+'), log };
+    }, { level, route: ROUTES[level] });
+    console.log(`${res.done ? 'PASS' : 'FAIL'}  ${level} route ${res.wi}/${res.of} in ${res.t}s game time, ${res.falls} falls, end ${res.pos}, lenses ${res.lenses}, abilities ${res.ability || '-'} ${res.log.join(' ')}`);
+    console.log('  falls: ' + res.fallLog.join(' | '));
+    if (!res.done) failed++;
+    await page.evaluate(() => { PF.game.state = 'play'; });
+  }
+  console.log(errors.length ? 'ERRORS ' + errors.join(' | ') : 'no page errors');
+  await browser.close();
+  process.exit(failed || errors.length ? 1 : 0);
+})();

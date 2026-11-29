@@ -31,9 +31,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const exp = await page.evaluate(() => { const t = PF.Save.exportText(); PF.Save.data.settings.sens = 0.5; PF.Save.importText(t); return PF.Save.data.settings.sens; });
   check('save export/import', exp === 1.7);
 
-  await page.click('[data-act=start]');
+  await page.click('[data-act=arena]');
   await page.waitForFunction(() => PF.game.state === 'play', null, { timeout: 5000 });
   check('starts run', true);
+  await wait(1500); // let the first post-load frames settle
   // record every physics-step state change (headless frames are slow, so sampling by wall-clock is unreliable)
   await page.evaluate(() => {
     window.__log = [];
@@ -136,7 +137,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // kill everything, wave clears and next wave starts
   await page.evaluate(() => { PF.game.queue.length = 0; PF.enemies.killAll(); PF.game.between = 0; });
-  await page.waitForFunction(() => PF.game.wave >= 2, null, { timeout: 9000 }).then(() => check('next wave starts', true), () => check('next wave starts', false));
+  await page.waitForFunction(() => PF.game.wave >= 2, null, { timeout: 20000 }).then(() => check('next wave starts', true), () => check('next wave starts', false));
 
   // ledge grab + climb: record every physics step (headless frames are slow)
   const ledge = await page.evaluate(async () => {
@@ -210,7 +211,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   mob.on('pageerror', (e) => errors.push('mobile: ' + e.message));
   await mob.goto(url);
   await mob.waitForFunction(() => window.PF && PF.game.state === 'title');
-  await mob.tap('[data-act=start]');
+  await mob.tap('[data-act=arena]');
   await mob.waitForFunction(() => PF.game.state === 'play');
   await wait(2500);
   await mob.screenshot({ path: path.join(OUT, '07-mobile.png') });

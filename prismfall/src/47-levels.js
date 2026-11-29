@@ -146,7 +146,7 @@ PF.levels = (() => {
       B.slab(0, -219, 10, 8, 4.4, 3);
       L.checkpoint('b2', 0, 4.4, -218, Math.PI);
       B.box(0, 3.8, -227, 4, 0.6, 4, { mat: 'alt', trim: 2, move: { to: [0, 0, -7], period: 5 } });
-      B.box(-6, 3.8, -240, 4, 0.6, 4, { mat: 'alt', trim: 3, move: { to: [12, 0, 0], period: 4.5 } });
+      B.box(-5, 3.8, -240, 5, 0.6, 5, { mat: 'alt', trim: 3, move: { to: [10, 0, 0], period: 6 } });
       B.box(0, 3.8, -247, 4, 0.6, 4, { mat: 'alt', trim: 4, move: { to: [0, 3.6, 0], period: 4 } });
       L.glyph('boot5', 6, 4.4, -240);
       L.pixelLine(0, 5.2, -228, 0, 5.2, -234, 4);
@@ -162,9 +162,7 @@ PF.levels = (() => {
       const bossDoor = B.box(0, 8, -270.2, 8, 5, 0.6, { barrier: true });
       const exit = L.exit(0, 8, -292, { hidden: true });
       L.trigger({ x: 0, z: -277, r: 5, y: 8, once: false, onEnter: () => {
-        const sl = PF.Save.slot;
-        if (PF.bosses.active || (sl && sl.shards.boot && sl.shards.boot.cleared && PF.game.levelState.bossDone)) return;
-        if (PF.game.levelState.bossDone) return;
+        if (PF.bosses.active || PF.game.levelState.bossDone) return;
         PF.world.setBarrier(bossDoor, true); PF.audio.play('door');
         PF.bosses.start('post', 0, 8, -293, 0);
         PF.game.levelState.door = bossDoor;
@@ -206,7 +204,7 @@ PF.levels = (() => {
       L.glyph('coast1', 8.5, 0.6, -14);
       // C1 island hops + raft + pixel-only crates
       sand(-3, -26, 6, 6); sand(3, -33, 6, 6, 1.4);
-      B.box(0, -0.1, -42, 4, 0.5, 4, { mat: 'crate', move: { to: [0, 0, -8], period: 5 } });
+      B.box(0, -0.1, -40.5, 4.5, 0.5, 4.5, { mat: 'crate', move: { to: [0, 0, -8], period: 5.5 } });
       sand(0, -57, 10, 8);
       L.pixelLine(-3, 0.6, -24, -3, 0.6, -28, 3); L.pixelLine(3, 1.4, -31, 3, 1.4, -35, 3);
       [[6, 1.2, -38], [8, 2.6, -42], [10, 4.0, -46]].forEach(([x, y, z]) => crate(x, y, z, 1.6, { only: ['pixel'] }));
@@ -280,6 +278,7 @@ PF.levels = (() => {
         if (PF.bosses.active || PF.game.levelState.bossDone) return;
         PF.world.setBarrier(gate, true); PF.audio.play('door');
         PF.bosses.start('spriteKing', 0, 13.4, -216, 0);
+        PF.game.levelState.door = gate;
       } });
       PF.game.levelState.onBoss = (type) => {
         if (type !== 'spriteKing') return;

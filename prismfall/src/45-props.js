@@ -5,7 +5,7 @@
    level load.
    ========================================================================== */
 PF.props = (() => {
-  const { fx } = PF;
+  const fx = new Proxy({}, { get: (_, k) => PF.fx[k] }); // fx loads after this module
   const scene = PF.R.scene;
   const sfx = (n, ...a) => PF.audio.play(n, ...a);
   let group = new THREE.Group(); scene.add(group);
@@ -51,7 +51,10 @@ PF.props = (() => {
   function slot() { return PF.Save.slot; }
   function clear() {
     scene.remove(group);
-    group.traverse((o) => { if (o.material && !o.material.userData.shared) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+    group.traverse((o) => {
+      if (o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose();
+      for (const m of [].concat(o.material || [])) if (!m.userData.shared) { if (m.map) m.map.dispose(); m.dispose(); }
+    });
     group = new THREE.Group(); scene.add(group);
     items = []; triggers = []; encounters = []; pixels = [];
     checkpoint = null; levelPixels = 0;
@@ -225,7 +228,7 @@ PF.props = (() => {
         PF.game.applyStats(); PF.player.heal(999);
         PF.hud.fanfare('HEART FRAGMENT', 'Maximum integrity +10', '#ff5f8f');
         sfx('wave'); fx.presets.shatter(it.x, it.y, it.z, 0xff5f8f, 20);
-      } else if (it.kind === 'pickup' && d < 1.8 && alive) {
+      } else if (it.kind === 'pickup' && (d < 1.8 || (Math.abs(P.pos.z - it.z) < 1.2 && Math.abs(P.pos.y + 1 - it.y) < 3 && Math.abs(P.pos.x - it.x) < 6)) && alive) {
         it.taken = true; group.remove(it.g); group.remove(it.l);
         fx.presets.shatter(it.x, it.y, it.z, it.color, 24); fx.flash(0.4); PF.cam.shake(0.3);
         sfx('wave');

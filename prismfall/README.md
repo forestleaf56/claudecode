@@ -2,7 +2,19 @@
 
 A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** M0 (foundation), M1 (feel) and M2 (lens tech) are done. This build is a playable arena prototype with four switchable art styles, or *lenses*: Prism, Vector, Pixel and Silhouette.
+**Status:** M0–M3 are done. This build is the **vertical slice**:
+
+- **New Game** plays a boot sequence and drops you into **Boot Sector**, Shard 1, a tutorial world drawn in the Silhouette lens. Its boss is POST, a self-test golem.
+- Clearing it opens the **PRISM OS** hub, a recovery-mode desktop with these apps:
+  - Launcher
+  - Echo.cfg (upgrades)
+  - Codex (lore and bestiary)
+  - Arena.exe
+  - Saves
+  - Settings
+- From the hub you can enter **Cartridge Coast**, Shard 2, an 8-bit beach drawn in the Pixel lens. Its boss is the Sprite King. The Coast is also where you find **Pixel Snap**, a double jump in Pixel lens.
+- **Proving Ground** on the title screen is the combat sandbox, with all lenses available.
+- Progress is stored in 3 save slots, and Continue resumes from the hub.
 
 ## Play
 
@@ -27,7 +39,10 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
 
 ```
 node build.mjs          # concatenates src/*.js + vendor/three into index.html
-node tests/smoke.cjs    # headless Playwright run: 26 gameplay + lens checks, screenshots in tests/out/
+node tests/smoke.cjs     # 26 checks: controller, combat, lenses (arena)
+node tests/story.cjs     # 13 checks: new game, collectibles, checkpoints, death/fall, upgrades, save persistence
+node tests/bosses.cjs    # 15 checks: POST and Sprite King patterns, phases, reflects, lens shield, tiles, unlocks
+node tests/traverse.cjs  # autopilot runs both story levels spawn -> boss gate with real physics
 ```
 
 The source lives in `src/` and is numbered by load order:
@@ -39,12 +54,16 @@ The source lives in `src/` and is numbered by load order:
 | `20-audio` | Audio |
 | `30-render` | Rendering and camera |
 | `35-post` | HDR target, bloom and the lens uber-shader |
-| `40-world` | World and collision |
+| `40-world` | Level loader and builder, themes, collision (lens-phased, moving and hazard boxes) |
+| `45-props` | Checkpoints, collectibles, pickups, triggers, encounters, exit portal |
+| `47-levels` | Arena, hub backdrop, Boot Sector, Cartridge Coast, lore |
 | `50-fx` | Effects |
 | `60-player` | Player |
-| `70-enemies` | Enemies |
-| `80-ui` | UI |
+| `70-enemies` | Enemies (Shardling, Brute, Sentry, Crab) and projectiles |
+| `75-bosses` | POST and Sprite King |
+| `80-ui` | HUD, KERN dialogue, menus |
 | `85-lens` | Lens manager, wheel and transitions |
+| `88-os` | PRISM OS hub |
 | `90-game` | Game loop |
 
 `index.html` is the built output and is committed so the game can be played straight from the repository.

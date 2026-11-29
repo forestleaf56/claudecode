@@ -65,8 +65,8 @@ PF.Save = (() => {
   });
   const newSlot = () => ({
     created: Date.now(), updated: Date.now(), playtime: 0,
-    pixels: 0, fragments: [], glyphs: [], lenses: ['prism'], abilities: [],
-    shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false,
+    pixels: 0, fragments: [], glyphs: [], lenses: [], abilities: [],
+    shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false, osIntro: false, lastShard: null,
   });
   const migrations = {
     1: (d) => {

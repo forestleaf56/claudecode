@@ -188,12 +188,14 @@ PF.ui = (() => {
   function activeMenu() {
     if (!sheet.classList.contains('hidden')) return sheetBody;
     if (!$('pause').classList.contains('hidden')) return $('pauseMenu');
+    if (!$('results').classList.contains('hidden')) return $('resultsBody');
     if (!$('title').classList.contains('hidden')) return $('titleMenu');
+    if (PF.os && PF.os.isOpen) return PF.os.container();
     return null;
   }
   function items() {
     const m = activeMenu();
-    return m ? [...m.querySelectorAll('.btn, .row[data-k]')] : [];
+    return m ? [...m.querySelectorAll('.btn:not([disabled]):not(.locked), .row[data-k]')] : [];
   }
   function setFocus(i) {
     const it = items();
@@ -210,11 +212,12 @@ PF.ui = (() => {
     if (!it.length) return;
     if (a === 'up') { setFocus(focusIdx - 1); PF.audio.play('ui'); }
     else if (a === 'down') { setFocus(focusIdx + 1); PF.audio.play('ui'); }
-    else if (a === 'left' || a === 'right') adjustRow(it[focusIdx], a === 'right' ? 1 : -1);
+    else if (a === 'left' || a === 'right') { const b = it[focusIdx]; if (b && b.classList.contains('btn')) { setFocus(focusIdx + (a === 'right' ? 1 : -1)); PF.audio.play('ui'); } else adjustRow(b, a === 'right' ? 1 : -1); }
     else if (a === 'confirm' || a === 'jump') { const b = it[focusIdx]; if (b && b.classList.contains('btn')) b.click(); else if (b) adjustRow(b, 1, true); }
     else if (a === 'back' || a === 'dodge' || a === 'pause') {
       if (!sheet.classList.contains('hidden')) closeSheet();
       else if (st === 'pause') PF.game.resume();
+      else if (st === 'os') PF.os.back();
     }
   });
 
@@ -296,7 +299,7 @@ PF.ui = (() => {
     openSheet();
   }
   function openSheet() { sheet.classList.remove('hidden'); focusIdx = 0; setFocus(0); }
-  function closeSheet() { sheet.classList.add('hidden'); focusIdx = 0; setFocus(0); PF.audio.play('ui'); }
+  function closeSheet() { sheet.classList.add('hidden'); focusIdx = 0; setFocus(0); PF.audio.play('ui'); if (PF.game) PF.game.confirmOverwrite = null; }
 
   // click handling for every menu
   document.addEventListener('click', (e) => {
@@ -305,14 +308,22 @@ PF.ui = (() => {
     PF.audio.init();
     const act = b.dataset.act;
     PF.audio.play('uiOk');
-    if (act === 'start') PF.game.startRun();
+    if (act === 'start' || act === 'arena' || act === 'restartArena') PF.game.startArena();
+    if (act === 'continue') PF.game.chooseSlot(PF.Save.data.active, false);
+    if (act === 'newgame') PF.game.openSlots('new');
+    if (act === 'load') PF.game.openSlots('load');
+    if (act === 'slotNew') PF.game.chooseSlot(+b.dataset.slot, true);
+    if (act === 'slotLoad') PF.game.chooseSlot(+b.dataset.slot, false);
+    if (act === 'toOS') PF.game.toOS();
+    if (act === 'restartCp') PF.game.restartCheckpoint();
+    if (act === 'enterShard' || act === 'buy' || act === 'saveNow') PF.events.emit('osAct', { act, el: b });
     if (act === 'resume') PF.game.resume();
     if (act === 'quit') PF.game.toTitle();
     if (act === 'settings') openSettings();
     if (act === 'controls') openControls();
     if (act === 'close') closeSheet();
     if (act === 'export') { const t = PF.Save.exportText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => (b.textContent = 'Copied!'), () => prompt('Save data:', t)); }
-    if (act === 'import') { const t = prompt('Paste save data:'); if (t) { try { PF.Save.importText(t); openSettings(); } catch (err) { alert('That save data could not be read.'); } } }
+    if (act === 'import') { const t = prompt('Paste save data:'); if (t) { try { PF.Save.importText(t); if (PF.game.state === 'os') PF.os.refresh(); else if (PF.game.state === 'title') { closeSheet(); PF.game.showTitle(); } else openSettings(); } catch (err) { alert('That save data could not be read.'); } } }
   });
 
   return { setFocus, openSettings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
