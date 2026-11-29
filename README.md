@@ -10,3 +10,15 @@ A cozy, story-driven 2D platformer RPG set in the sleepy Swedish harbor village 
 - **Languages:** Svenska and English (switch on the title screen or in Settings).
 - **Controls:** keyboard, touch (on-screen D-pad and buttons) and gamepad. Gamepad: A jump / back, B use & talk / confirm, Y menu, LB/RB cycle items. Keyboard: E confirm, Space back. Touch: ✋ confirm, ⤒ back. Fullscreen is on by default (entered on your first tap/click; toggle in Settings).
 - **Saving:** autosaves to browser storage every 30 seconds, when you sleep, and when the tab is hidden; "Save & exit" in the menu returns to the title screen. Saves can be exported/imported as text in Settings.
+
+---
+
+# Lumen OS · Console shell
+
+`lumen-os.html` is a separate single-file project: a modern, console-style "operating system" that runs in the browser. Open it directly; no build or server needed.
+
+- **Profiles:** register and sign in with a username and password (salted PBKDF2 hashes, stored locally in the browser). Each profile has its own settings, saves, trophies and pet. Lock, sign out, restart and power off are in the quick menu.
+- **Launch:** games (Neon Snake, Brick Blitz, Merge 2048, Sky Hopper, Pair Up, Tri-Tac), apps (Browser, Pets, Music, Trophies, Settings, Notes, Paint, Calculator, Clock) and your own web shortcuts. Pin favourites to Home.
+- **Input:** gamepad (D-pad/stick navigation, A select, B back, Start quick menu, Select search, LB/RB tabs, Y options, rumble), keyboard, mouse and touch. An on-screen keyboard opens for text fields when you use a controller. Fullscreen is on by default and starts on your first click or key press (browsers require a gesture; controller buttons don't count).
+- **Status:** time and date, network status and speed, battery, controller indicator, notifications.
+- **Fun:** a desktop pet that wanders the home screen (feed, play, customise and level it up), wobbly jelly animations, confetti, generative music, 20 trophies, animated wallpapers, themes and a screensaver.
