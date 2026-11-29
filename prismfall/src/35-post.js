@@ -62,14 +62,28 @@ PF.post = (() => {
     uLensA: { value: 0 }, uLensB: { value: 0 }, uMix: { value: 0 }, uOrigin: { value: new THREE.Vector2(0.5, 0.5) },
     uNear: { value: camera.near }, uFar: { value: camera.far }, uExposure: { value: 1.05 },
     uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
-    uPixelW: { value: 320 }, uFlash: { value: 0 },
+    uPixelW: { value: 320 }, uFlash: { value: 0 }, uFloorY: { value: 0 },
+    uPal: { value: [] }, uSil: { value: [] },
   };
+  const hexes = (a) => a.map((h) => new THREE.Color().setHex(h).convertLinearToSRGB());
+  // palettes are display-space; setHex converts to linear, so convert back
+  const PALETTES = {
+    prism: [0x0d0b1a, 0x2b2140, 0x4a3a6b, 0x7d6bb0, 0xb8b0e8, 0xf2f0ff, 0x5ff0c8, 0x2a9d8f, 0x1e5a6b, 0xffb84d, 0xe0743a, 0x8c3a2e, 0xff5f8f, 0xa83a6b, 0x5fa8ff, 0x2c5ab8],
+    coast: [0x0b0f24, 0x17306b, 0x2463b0, 0x3fa0e0, 0x8fe3f0, 0xf6f4e8, 0xf2d79a, 0xd9ac62, 0x9c6b3a, 0x1f5a3a, 0x3c9a4e, 0x9be06a, 0xe84a4a, 0xff8fa8, 0xff9a3c, 0x5a3a2a],
+  };
+  const SILS = {
+    dusk: [0xfde0b3, 0xef806b, 0xd1756f, 0x61394f, 0x170f1f],
+    dawn: [0xe9f1ff, 0xa9b8e6, 0x9aa6d6, 0x404a7a, 0x10142a],
+  };
+  U.uPal.value = hexes(PALETTES.prism);
+  U.uSil.value = hexes(SILS.dusk);
   const lensMat = new THREE.ShaderMaterial({
     uniforms: U, vertexShader: VS, depthTest: false, depthWrite: false,
     fragmentShader: /* glsl */ `
       uniform sampler2D tScene, tDepth, tBloom;
       uniform vec2 uRes, uOrigin; uniform float uTime, uAspect, uLensA, uLensB, uMix, uNear, uFar, uExposure, uPixelW, uFlash;
       uniform mat4 uProjInv, uCamWorld;
+      uniform vec3 uSil[5]; uniform float uFloorY;
       varying vec2 vUv;
 
       vec3 RRTAndODTFit(vec3 v){ vec3 a = v*(v+0.0245786)-0.000090537; vec3 b = v*(0.983729*v+0.4329510)+0.238081; return a/b; }
@@ -110,7 +124,9 @@ PF.post = (() => {
       vec3 lensSilhouette(vec2 uv){
         float z = rawDepth(uv); float d = linDepth(z);
         vec3 lin = sceneLin(uv);
-        vec3 skyTop = vec3(0.99,0.88,0.70), skyBot = vec3(0.94,0.50,0.42), far = vec3(0.82,0.46,0.44);
+        vec3 skyTop = uSil[0], skyBot = uSil[1], far = uSil[2];
+        vec3 wp = worldPos(uv, z);
+        float up = abs(normalize(cross(dFdx(wp), dFdy(wp))).y);
         vec3 col;
         if (d > 220.) {
           float t = clamp((uv.y-0.25)/0.75, 0., 1.);
@@ -119,11 +135,10 @@ PF.post = (() => {
           vec2 sp = (uv-vec2(0.72,0.7))*vec2(uAspect,1.);
           col = mix(col, vec3(1.,0.96,0.86), 1.-smoothstep(0.085,0.09,length(sp)));
         } else {
-          vec3 wp = worldPos(uv, z);
           float fogT = clamp((d-5.)/75., 0., 1.);
           float band = floor(fogT*5.+0.5)/5.;
-          if (wp.y < 0.03) col = mix(vec3(0.38,0.23,0.31), far, band*0.95);
-          else col = mix(vec3(0.09,0.06,0.12), far*0.93, band*0.9);
+          if (up > 0.75) col = mix(uSil[3], far, band*0.95);
+          else col = mix(uSil[4], far*0.93, band*0.9);
           float e = depthEdge(uv, 1.5/uRes, d);
           col = mix(col, far*1.18, clamp(e*12.,0.,1.)*0.45*(1.-band));
         }
@@ -134,16 +149,12 @@ PF.post = (() => {
       }
 
       /* ---- 2: PIXEL (low-res grid, outlines, ordered dither, 16-colour palette) ---- */
-      const vec3 PAL[16] = vec3[16](
-        vec3(0.051,0.043,0.102), vec3(0.169,0.129,0.251), vec3(0.290,0.227,0.420), vec3(0.490,0.420,0.690),
-        vec3(0.722,0.690,0.910), vec3(0.949,0.941,1.000), vec3(0.373,0.941,0.784), vec3(0.165,0.616,0.561),
-        vec3(0.118,0.353,0.420), vec3(1.000,0.722,0.302), vec3(0.878,0.455,0.227), vec3(0.549,0.227,0.180),
-        vec3(1.000,0.373,0.561), vec3(0.659,0.227,0.420), vec3(0.373,0.659,1.000), vec3(0.173,0.353,0.722));
+      uniform vec3 uPal[16];
       float bayer2(vec2 a){ a = floor(a); return fract(a.x/2. + a.y*a.y*0.75); }
       float bayer4(vec2 a){ return bayer2(0.5*a)*0.25 + bayer2(a); }
       vec3 nearestPal(vec3 c){
-        vec3 best = PAL[0]; float bd = 1e9;
-        for (int i = 0; i < 16; i++){ vec3 q = c-PAL[i]; q *= vec3(0.9,1.2,0.7); float dd = dot(q,q); if (dd < bd){ bd = dd; best = PAL[i]; } }
+        vec3 best = uPal[0]; float bd = 1e9;
+        for (int i = 0; i < 16; i++){ vec3 q = c-uPal[i]; q *= vec3(0.9,1.2,0.7); float dd = dot(q,q); if (dd < bd){ bd = dd; best = uPal[i]; } }
         return best;
       }
       vec3 lensPixel(vec2 uv){
@@ -157,7 +168,7 @@ PF.post = (() => {
         c = pow(c, vec3(0.9)) * 1.05;
         c += (bayer4(cell)-0.5)*0.08;
         c = nearestPal(c);
-        if (outline > 0.5) c = PAL[0];
+        if (outline > 0.5) c = uPal[0];
         return c;
       }
 
@@ -177,9 +188,10 @@ PF.post = (() => {
         vec3 neon = mix(vec3(0.30,1.0,0.92), hue, 0.55);
         neon = mix(neon, vec3(0.65,0.32,1.0), clamp(d/90., 0., 1.)*0.65);
         vec3 col = vec3(0.012,0.008,0.035);
+        vec3 wp = worldPos(uv, z);
+        float up = abs(normalize(cross(dFdx(wp), dFdy(wp))).y);
         if (d < 220.) {
-          vec3 wp = worldPos(uv, z);
-          if (wp.y < 0.03) {
+          if (up > 0.9) {
             vec2 g = abs(fract(wp.xz/2.)-0.5);
             float w = 0.012 + d*0.0016;
             float gl = 1.-smoothstep(0., w, min(g.x, g.y));
@@ -245,6 +257,7 @@ PF.post = (() => {
 
   return {
     U, setSize,
+    setLook(pal = 'prism', sil = 'dusk', floorY = 0) { U.uPal.value = hexes(PALETTES[pal] || PALETTES.prism); U.uSil.value = hexes(SILS[sil] || SILS.dusk); U.uFloorY.value = floorY; },
     get sceneRT() { return sceneRT; },
     render(t) {
       renderer.setRenderTarget(sceneRT);

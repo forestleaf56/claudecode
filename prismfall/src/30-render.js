@@ -17,23 +17,23 @@ PF.R = (() => {
   /* ---------- sky dome ---------- */
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uTop: { value: new THREE.Color(0.04, 0.04, 0.10) }, uMid: { value: new THREE.Color(0.16, 0.10, 0.26) }, uHor: { value: new THREE.Color(0.55, 0.30, 0.45) }, uAur: { value: 0.22 }, uStars: { value: 0.9 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vP; uniform float uTime;
+    fragmentShader: `varying vec3 vP; uniform float uTime, uAur, uStars; uniform vec3 uTop, uMid, uHor;
       float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
       void main(){
         float y = vP.y;
-        vec3 top = vec3(0.04,0.04,0.10), mid = vec3(0.16,0.10,0.26), hor = vec3(0.55,0.30,0.45);
+        vec3 top = uTop, mid = uMid, hor = uHor;
         vec3 c = mix(hor, mid, smoothstep(-0.05,0.25,y));
         c = mix(c, top, smoothstep(0.25,0.9,y));
         // prismatic aurora band
         float band = exp(-pow((y-0.32-0.05*sin(vP.x*3.0+uTime*0.1))*9.0,2.0));
         vec3 pr = 0.5+0.5*cos(6.2831*(vec3(0.0,0.33,0.67)+atan(vP.z,vP.x)*0.3+uTime*0.02));
-        c += pr*band*0.22;
+        c += pr*band*uAur;
         // stars
         vec3 g = floor(vP*180.0);
         float s = step(0.9965, h(g)) * smoothstep(0.1,0.5,y);
-        c += s*0.9;
+        c += s*uStars;
         gl_FragColor = vec4(pow(c, vec3(2.2)),1.0); // linear for the HDR pipeline
       }`,
   });
@@ -97,8 +97,18 @@ PF.R = (() => {
     std: (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6, metalness: 0.05 }, o)),
   };
 
+  // per-level look: colours are display-space hex values
+  function setTheme(t) {
+    const u = skyMat.uniforms;
+    u.uTop.value.set(t.sky[0]).convertLinearToSRGB(); u.uMid.value.set(t.sky[1]).convertLinearToSRGB(); u.uHor.value.set(t.sky[2]).convertLinearToSRGB();
+    u.uAur.value = t.aurora ?? 0.22; u.uStars.value = t.stars ?? 0.9;
+    scene.fog.color.set(t.fog[0]); scene.fog.near = t.fog[1]; scene.fog.far = t.fog[2];
+    hemi.color.set(t.hemi[0]); hemi.groundColor.set(t.hemi[1]); hemi.intensity = t.hemi[2];
+    sun.color.set(t.sun[0]); sun.intensity = t.sun[1];
+    rim.color.set(t.rim ? t.rim[0] : 0x8a7cff); rim.intensity = t.rim ? t.rim[1] : 0.9;
+  }
   return {
-    renderer, scene, camera, sun, hemi, sky, skyMat, mats, isMobile,
+    renderer, scene, camera, sun, hemi, sky, skyMat, mats, isMobile, setTheme,
     init() { applyQuality(); },
     applyQuality, resize,
     followShadow(p) {

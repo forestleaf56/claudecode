@@ -3,7 +3,7 @@
    ========================================================================== */
 'use strict';
 const PF = (window.PF = {});
-PF.VERSION = '0.2.0';
+PF.VERSION = '0.3.0';
 PF.STEP = 1 / 60;
 
 /* ---------- math ---------- */
@@ -47,10 +47,10 @@ PF.events = (() => {
   };
 })();
 
-/* ---------- save system (versioned, with migrations) ---------- */
+/* ---------- save system (versioned, with migrations, 3 story slots) ---------- */
 PF.Save = (() => {
   const KEY = 'prismfall.save';
-  const SCHEMA = 1;
+  const SCHEMA = 2;
   const defaults = () => ({
     schema: SCHEMA,
     settings: {
@@ -58,39 +58,67 @@ PF.Save = (() => {
       sens: 1, invertY: false, shake: 1, reduceFlash: false,
       quality: 'auto', difficulty: 'normal', hints: true,
     },
-    progress: { bestWave: 0, kills: 0, playtime: 0, runs: 0 },
+    arena: { bestWave: 0 },
+    stats: { kills: 0, playtime: 0, runs: 0 },
+    slots: [null, null, null],
+    active: -1,
+  });
+  const newSlot = () => ({
+    created: Date.now(), updated: Date.now(), playtime: 0,
+    pixels: 0, fragments: [], glyphs: [], lenses: ['prism'], abilities: [],
+    shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false,
   });
   const migrations = {
-    // 1: (d) => { ...; d.schema = 2; return d; }
+    1: (d) => {
+      d.arena = { bestWave: (d.progress && d.progress.bestWave) || 0 };
+      d.stats = { kills: (d.progress && d.progress.kills) || 0, playtime: (d.progress && d.progress.playtime) || 0, runs: (d.progress && d.progress.runs) || 0 };
+      delete d.progress;
+      d.slots = [null, null, null]; d.active = -1; d.schema = 2;
+      return d;
+    },
   };
   const merge = (base, over) => {
     for (const k in over) {
-      if (over[k] && typeof over[k] === 'object' && !Array.isArray(over[k]) && base[k] && typeof base[k] === 'object') merge(base[k], over[k]);
+      if (over[k] && typeof over[k] === 'object' && !Array.isArray(over[k]) && base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) merge(base[k], over[k]);
       else if (k in base) base[k] = over[k];
     }
     return base;
   };
+  const fixSlot = (sl) => (sl ? merge(newSlot(), sl) : null);
   let data = defaults();
   const api = {
     get data() { return data; },
+    get slot() { return data.active >= 0 ? data.slots[data.active] : null; },
+    newSlot,
     load() {
       try {
         const raw = localStorage.getItem(KEY);
         if (raw) {
           let d = JSON.parse(raw);
-          while (d.schema < SCHEMA && migrations[d.schema]) d = migrations[d.schema](d);
+          while ((d.schema || 1) < SCHEMA && migrations[d.schema || 1]) d = migrations[d.schema || 1](d);
           data = merge(defaults(), d);
+          data.slots = [0, 1, 2].map((i) => fixSlot(data.slots[i]));
         }
       } catch (e) { data = defaults(); }
       return data;
     },
     save() {
+      if (api.slot) api.slot.updated = Date.now();
       try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
     },
+    startSlot(i, fresh) {
+      if (fresh || !data.slots[i]) data.slots[i] = newSlot();
+      data.active = i;
+      api.save();
+      return data.slots[i];
+    },
+    deleteSlot(i) { data.slots[i] = null; if (data.active === i) data.active = -1; api.save(); },
     exportText() { return btoa(unescape(encodeURIComponent(JSON.stringify(data)))); },
     importText(txt) {
-      const d = JSON.parse(decodeURIComponent(escape(atob(txt.trim()))));
+      let d = JSON.parse(decodeURIComponent(escape(atob(txt.trim()))));
+      while ((d.schema || 1) < SCHEMA && migrations[d.schema || 1]) d = migrations[d.schema || 1](d);
       data = merge(defaults(), d);
+      data.slots = [0, 1, 2].map((i) => fixSlot(data.slots[i]));
       api.save();
       return data;
     },

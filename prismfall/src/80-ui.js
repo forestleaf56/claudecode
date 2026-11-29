@@ -1,16 +1,18 @@
 /* ==========================================================================
-   UI: HUD (health, combo, wave, lock reticle, enemy bars, banner, hints)
-   and menus (title, pause, settings, controls) with pad/keyboard navigation
+   UI: HUD (health, combo, area/pixels, lock reticle, enemy + boss bars,
+   banner, toasts, fanfares, context hints), dialogue (KERN), menus
    ========================================================================== */
 PF.hud = (() => {
   const $ = (id) => document.getElementById(id);
   const el = {
     hud: $('hud'), hpFill: $('hpFill'), hpTrail: $('hpTrail'), wave: $('waveN'), kills: $('killN'),
     combo: $('combo'), comboN: $('comboN'), banner: $('banner'), hint: $('hint'), reticle: $('reticle'), ebars: $('ebars'),
+    toasts: $('toasts'), fan: $('fanfare'), boss: $('bossBar'), bossName: $('bossName'), bossSub: $('bossSub'), bossFill: $('bossFill'), bossTrail: $('bossTrail'),
+    ctx: $('ctxHint'),
   };
   const bars = new Map();
   const v = new THREE.Vector3();
-  let bannerT = 0, hintT = 0;
+  let bannerT = 0, hintT = 0, fanT = 0, ctxT = 0, boss = null, mode = 'arena';
 
   function hp() {
     const P = PF.player.P;
@@ -18,6 +20,7 @@ PF.hud = (() => {
     el.hpFill.style.width = k + '%';
     el.hpTrail.style.width = k + '%';
     el.hpFill.classList.toggle('low', k < 30);
+    document.getElementById('hpWrap').style.width = `min(${Math.round(240 + (P.maxHp - 100) * 1.2)}px,52vw)`;
   }
   PF.events.on('playerHp', hp);
   PF.events.on('combo', (n) => {
@@ -25,12 +28,22 @@ PF.hud = (() => {
     el.combo.classList.toggle('show', n >= 2);
     el.combo.classList.remove('pop'); void el.combo.offsetWidth; el.combo.classList.add('pop');
   });
+  PF.events.on('pixels', () => { if (mode === 'story') area(); });
 
+  const K = (k) => `<span class="kbd">${k}</span>`;
   const HINTS = {
-    kbm: '<span class="kbd">WASD</span> move · <span class="kbd">Mouse</span> look · <span class="kbd">LMB</span> attack · <span class="kbd">RMB</span> heavy (hold to charge) · <span class="kbd">Shift</span> dodge · <span class="kbd">Space</span> jump · <span class="kbd">Q</span> parry · <span class="kbd">Tab</span> lock-on · <span class="kbd">E</span> hold: lens wheel (<span class="kbd">1</span>–<span class="kbd">4</span> quick) · <span class="kbd">Esc</span> pause',
-    pad: '<span class="kbd">LS</span> move · <span class="kbd">RS</span> look · <span class="kbd">X</span> attack · <span class="kbd">Y</span> heavy (hold) · <span class="kbd">B</span> dodge · <span class="kbd">A</span> jump · <span class="kbd">LB</span> parry · <span class="kbd">RB</span> lock-on · <span class="kbd">L3</span> hold: lens wheel',
+    kbm: `${K('WASD')} move · ${K('Mouse')} look · ${K('LMB')} attack · ${K('RMB')} heavy · ${K('Shift')} dodge · ${K('Space')} jump · ${K('Q')} parry · ${K('Tab')} lock · ${K('E')} lens · ${K('Esc')} pause`,
+    pad: `${K('LS')} move · ${K('RS')} look · ${K('X')} attack · ${K('Y')} heavy · ${K('B')} dodge · ${K('A')} jump · ${K('LB')} parry · ${K('RB')} lock · ${K('L3')} lens`,
     touch: 'Left side: move · Right side: look · Tap ATK for combos, hold HVY to charge · LENS to switch style',
   };
+  // context prompts, keyed by action, per device
+  const KEYS = {
+    move: { kbm: 'WASD', pad: 'Left stick', touch: 'Left side' }, look: { kbm: 'Mouse', pad: 'Right stick', touch: 'Right side' },
+    jump: { kbm: 'Space', pad: 'A', touch: 'JUMP' }, light: { kbm: 'LMB', pad: 'X', touch: 'ATK' }, heavy: { kbm: 'RMB', pad: 'Y', touch: 'HVY' },
+    dodge: { kbm: 'Shift', pad: 'B', touch: 'DODGE' }, parry: { kbm: 'Q', pad: 'LB', touch: 'PARRY' }, lock: { kbm: 'Tab', pad: 'RB', touch: 'LOCK' },
+    lens: { kbm: 'E (hold)', pad: 'L3 (hold)', touch: 'LENS' }, quick: { kbm: '1–4', pad: 'L3', touch: 'LENS' },
+  };
+  const key = (a) => (KEYS[a] ? KEYS[a][PF.input.device] || KEYS[a].kbm : a);
   function setHint() { el.hint.innerHTML = HINTS[PF.input.device] || HINTS.kbm; }
   PF.events.on('device', setHint);
 
@@ -38,31 +51,69 @@ PF.hud = (() => {
     v.set(x, y, z).project(PF.R.camera);
     return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, vis: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 };
   }
+  function area() {
+    const L = PF.world.level;
+    el.wave.textContent = L ? L.name.toUpperCase() : '';
+    el.kills.innerHTML = `<span class="px"></span>${PF.Save.slot ? PF.Save.slot.pixels : 0}`;
+  }
 
-  return {
-    show(on) { el.hud.classList.toggle('hidden', !on); if (on) { hp(); setHint(); hintT = 0; } },
-    hp,
+  const api = {
+    key,
+    show(on, m = 'arena') { mode = m; el.hud.classList.toggle('hidden', !on); if (on) { hp(); setHint(); hintT = 0; if (m === 'story') area(); } },
+    hp, area,
     wave(n, kills) { el.wave.textContent = 'WAVE ' + n; el.kills.textContent = kills + ' DEFEATED'; },
     banner(text, sub = '', dur = 2) {
       el.banner.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
       el.banner.classList.add('show');
       bannerT = dur;
     },
+    toast(title, sub = '', color = '#fff') {
+      const t = document.createElement('div');
+      t.className = 'toast';
+      t.style.setProperty('--tc', color);
+      t.innerHTML = `<b>${title}</b><span>${sub}</span>`;
+      el.toasts.appendChild(t);
+      setTimeout(() => t.classList.add('out'), 2800);
+      setTimeout(() => t.remove(), 3300);
+      while (el.toasts.children.length > 4) el.toasts.firstChild.remove();
+    },
+    fanfare(title, sub = '', color = '#fff', dur = 3.4) {
+      el.fan.innerHTML = `<i></i><b>${title}</b><span>${sub}</span>`;
+      el.fan.style.setProperty('--fc', color);
+      el.fan.classList.remove('show'); void el.fan.offsetWidth; el.fan.classList.add('show');
+      fanT = dur;
+    },
+    // short contextual prompt; {light} etc. are replaced by the current device's binding
+    hint(text, dur = 3) {
+      el.ctx.innerHTML = text.replace(/\{(\w+)\}/g, (_, a) => `<span class="kbd">${key(a)}</span>`);
+      el.ctx.classList.add('show');
+      ctxT = dur;
+    },
+    bossBar(e, sub = '') {
+      boss = e;
+      el.boss.classList.toggle('show', !!e);
+      if (e) { el.bossName.textContent = e.name; el.bossSub.textContent = sub; el.bossFill.style.width = el.bossTrail.style.width = '100%'; }
+    },
     update(dt) {
       if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) el.banner.classList.remove('show'); }
+      if (fanT > 0) { fanT -= dt; if (fanT <= 0) el.fan.classList.remove('show'); }
+      if (ctxT > 0) { ctxT -= dt; if (ctxT <= 0) el.ctx.classList.remove('show'); }
       hintT += dt;
-      el.hint.style.opacity = PF.Save.data.settings.hints && hintT < 30 ? 1 : 0;
-      // lock-on reticle
+      el.hint.style.opacity = PF.Save.data.settings.hints && hintT < 20 && mode === 'arena' ? 1 : 0;
+      if (boss) {
+        const k = Math.max(0, boss.hp / boss.maxHp) * 100;
+        el.bossFill.style.width = k + '%'; el.bossTrail.style.width = k + '%';
+        el.boss.classList.toggle('stag', boss.staggered);
+      }
       const lock = PF.player.P.lock;
       if (lock && lock.alive) {
-        const s = screenPos(lock.pos.x, lock.pos.y + lock.H * 0.55, lock.pos.z);
+        const s = screenPos(lock.pos.x, lock.pos.y + Math.min(lock.H * 0.55, 3), lock.pos.z);
         el.reticle.style.display = s.vis ? 'block' : 'none';
         el.reticle.style.transform = `translate(${s.x}px,${s.y}px)`;
       } else el.reticle.style.display = 'none';
-      // enemy health bars
       const seen = new Set();
       for (const e of PF.enemies.list) {
-        if (!e.alive || (e.shownBar <= 0 && e !== lock && e.hp >= e.maxHp)) continue;
+        if (!e.alive || e.boss || (e.shownBar <= 0 && e !== lock && e.hp >= e.maxHp)) continue;
         seen.add(e.id);
         let b = bars.get(e.id);
         if (!b) {
@@ -77,7 +128,53 @@ PF.hud = (() => {
       }
       for (const [id, b] of bars) if (!seen.has(id)) { b.remove(); bars.delete(id); }
     },
-    clear() { for (const b of bars.values()) b.remove(); bars.clear(); el.combo.classList.remove('show'); },
+    clear() {
+      for (const b of bars.values()) b.remove(); bars.clear();
+      el.combo.classList.remove('show'); el.banner.classList.remove('show'); el.fan.classList.remove('show'); el.ctx.classList.remove('show');
+      el.toasts.innerHTML = ''; api.bossBar(null); bannerT = fanT = ctxT = 0;
+    },
+  };
+  return api;
+})();
+
+/* ---------- dialogue: non-blocking typewriter lines from KERN (and others) ---------- */
+PF.dialog = (() => {
+  const box = document.getElementById('dialog');
+  const who = box.querySelector('b'), txt = box.querySelector('p');
+  let queue = [], cur = null, shown = 0, hold = 0;
+  function parse(l) {
+    if (typeof l === 'object') return l;
+    const m = /^([A-Z]{2,12}):\s*(.*)$/.exec(l);
+    return m ? { who: m[1], text: m[2] } : { who: '', text: l };
+  }
+  function next() {
+    cur = queue.shift() || null;
+    shown = 0;
+    if (!cur) { box.classList.remove('show'); return; }
+    hold = 1.6 + cur.text.length * 0.045;
+    who.textContent = cur.who;
+    who.style.display = cur.who ? '' : 'none';
+    txt.textContent = '';
+    box.classList.add('show');
+    PF.audio.play('ui');
+  }
+  return {
+    say(lines, interrupt = false) {
+      const L = (Array.isArray(lines) ? lines : [lines]).map(parse);
+      if (interrupt) { queue = L; next(); } else { queue.push(...L); if (!cur) next(); }
+    },
+    skip() { if (cur) { if (shown < cur.text.length) shown = cur.text.length; else next(); } },
+    clear() { queue = []; cur = null; box.classList.remove('show'); },
+    update(dt) {
+      if (!cur) return;
+      if (shown < cur.text.length) {
+        const before = Math.floor(shown);
+        shown = Math.min(cur.text.length, shown + dt * 55);
+        if (Math.floor(shown) !== before) txt.textContent = cur.text.slice(0, Math.floor(shown));
+        if (Math.floor(shown) % 4 === 0 && Math.floor(shown) !== before && cur.text[Math.floor(shown) - 1] !== ' ') PF.audio.play('blip');
+      } else if ((hold -= dt) <= 0) next();
+    },
+    get busy() { return !!cur; },
   };
 })();
 

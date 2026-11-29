@@ -151,14 +151,24 @@ PF.lens = (() => {
   let showT = 0, showI = 0;
   function titleShowcase(dt) {
     showT += dt;
-    if (showT > 5.5) { showT = 0; showI = (showI + 1) % LENSES.length; post.U.uOrigin.value.set(0.5, 0.55); switchTo(LENSES[showI].id, { quiet: true }); }
+    if (showT > 5.5) { showT = 0; showI = (showI + 1) % LENSES.length; st.owned.add(LENSES[showI].id); post.U.uOrigin.value.set(0.5, 0.55); switchTo(LENSES[showI].id, { quiet: true }); }
   }
 
+  function setOwned(list) { st.owned = new Set(list); if (!st.owned.has(st.to)) force([...st.owned][0] || 'prism'); }
+  // set the lens instantly (level loads, respawns): no transition, no effects
+  function force(id) {
+    st.current = st.from = st.to = id; st.t = 1;
+    post.U.uLensA.value = post.U.uLensB.value = SHADER_IDX[id];
+    post.U.uMix.value = 0;
+    PF.audio.setLens(id);
+    PF.events.emit('lens', id);
+    renderChip();
+  }
   renderChip();
   return {
-    LENSES, st, update, switchTo, titleShowcase, openWheel, closeWheel,
+    LENSES, st, update, switchTo, titleShowcase, openWheel, closeWheel, setOwned, force,
     get current() { return st.current; },
     get wheelOpen() { return st.wheelOpen; },
-    reset() { showT = 0; showI = 0; if (st.current !== 'prism' || st.t < 1) { switchTo('prism', { quiet: true }); finish(); } },
+    reset() { showT = 0; showI = 0; force('prism'); },
   };
 })();

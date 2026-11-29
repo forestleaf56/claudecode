@@ -102,6 +102,36 @@ button{font-family:inherit}
 .tb.on{background:rgba(255,255,255,.3)}
 #tPause{width:42px;height:42px;top:max(14px,env(safe-area-inset-top));left:50%;margin-left:-21px;font-size:16px}
 
+/* ---------- story HUD ---------- */
+#waveBox .k .px{display:inline-block;width:9px;height:9px;background:var(--p3);box-shadow:0 0 8px var(--p3);margin-right:6px;transform:rotate(45deg)}
+#ctxHint{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(10,10,24,.72);border:1px solid var(--line);font-size:15px;letter-spacing:.03em;opacity:0;transition:opacity .3s;white-space:nowrap;max-width:92vw;text-overflow:ellipsis;overflow:hidden}
+#ctxHint.show{opacity:1}
+#toasts{position:absolute;right:max(20px,env(safe-area-inset-right));top:96px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.toast{background:rgba(10,10,24,.82);border:1px solid var(--line);border-left:3px solid var(--tc,#fff);border-radius:8px;padding:8px 14px;min-width:180px;animation:tin .35s ease-out;transition:opacity .4s,transform .4s}
+.toast.out{opacity:0;transform:translateX(30px)}
+.toast b{display:block;font-family:'Cinzel',serif;letter-spacing:.2em;font-size:12px;color:var(--tc,#fff)}
+.toast span{font-size:13px;color:var(--text)}
+@keyframes tin{from{opacity:0;transform:translateX(40px)}}
+#fanfare{position:absolute;left:0;right:0;top:34%;text-align:center;opacity:0;transform:scale(.9);transition:opacity .5s,transform .5s;pointer-events:none}
+#fanfare.show{opacity:1;transform:scale(1)}
+#fanfare i{display:block;width:46px;height:46px;margin:0 auto 14px;transform:rotate(45deg);background:var(--fc);box-shadow:0 0 30px var(--fc),0 0 80px var(--fc)}
+#fanfare b{display:block;font-family:'Cinzel',serif;font-weight:900;font-size:clamp(24px,5vw,44px);letter-spacing:.3em;color:#fff;text-shadow:0 0 24px var(--fc),0 4px 20px #000}
+#fanfare span{display:block;margin-top:8px;color:var(--text);letter-spacing:.15em;text-shadow:0 2px 8px #000}
+#bossBar{position:absolute;left:50%;bottom:max(46px,calc(env(safe-area-inset-bottom) + 40px));transform:translateX(-50%);width:min(640px,80vw);text-align:center;opacity:0;transition:opacity .5s;pointer-events:none}
+#bossBar.show{opacity:1}
+#bossName{font-family:'Cinzel',serif;font-weight:900;letter-spacing:.35em;font-size:16px;text-shadow:0 2px 10px #000;margin-bottom:6px}
+#bossSub{font-size:11px;letter-spacing:.2em;color:var(--dim);margin-top:5px;text-transform:uppercase}
+.bbar{position:relative;height:10px;border-radius:5px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25);overflow:hidden}
+.bbar>div{position:absolute;left:0;top:0;bottom:0}
+#bossTrail{background:#fff;opacity:.5;transition:width .6s .3s}
+#bossFill{background:linear-gradient(90deg,var(--p1),var(--p2))}
+#bossBar.stag #bossFill{background:linear-gradient(90deg,var(--gold),#fff)}
+#dialog{position:absolute;left:50%;bottom:max(110px,calc(env(safe-area-inset-bottom) + 100px));transform:translateX(-50%) translateY(10px);width:min(620px,88vw);background:rgba(8,8,20,.84);border:1px solid var(--line);border-radius:12px;padding:10px 16px 12px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+#dialog.show{opacity:1;transform:translateX(-50%)}
+#dialog b{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.2em;color:var(--p3)}
+#dialog p{margin:4px 0 0;font-size:15px;line-height:1.45;min-height:1.45em}
+.touch #dialog{bottom:auto;top:max(110px,calc(env(safe-area-inset-top) + 100px))}
+
 /* ---------- lens ---------- */
 #lensChip{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(70px,calc(env(safe-area-inset-top) + 62px));display:flex;align-items:center;gap:8px;font-family:'Cinzel',serif;font-weight:700;letter-spacing:.25em;font-size:12px;text-shadow:0 1px 6px #000}
 #lensChip i{width:14px;height:14px;transform:rotate(45deg);background:var(--lc,#b07cff);box-shadow:0 0 12px var(--lc,#b07cff);border-radius:2px}
@@ -136,6 +166,11 @@ button{font-family:inherit}
   <div id="ebars"></div>
   <div id="dmgs"></div>
   <div id="hint"></div>
+  <div id="ctxHint"></div>
+  <div id="toasts"></div>
+  <div id="fanfare"></div>
+  <div id="bossBar"><div id="bossName"></div><div class="bbar"><div id="bossTrail"></div><div id="bossFill"></div></div><div id="bossSub"></div></div>
+  <div id="dialog"><b></b><p></p></div>
   <div id="lensChip"><i></i><span>PRISM</span><small>E</small></div>
 </div>
 <div id="wheel" class="hidden"></div>

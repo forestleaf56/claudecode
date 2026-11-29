@@ -79,6 +79,7 @@ PF.player = (() => {
     airDash: true, hp: 100, maxHp: 100, iframes: 0, atk: null, hitSet: new Set(),
     chargeT: 0, charged: false, lock: null, hang: null, ledgeCooldown: 0, dodgeDir: { x: 0, z: 1 },
     squash: 0, phase: 0, combo: 0, comboT: 0, god: false, perfectT: 0, landed: 0, climbFrom: null,
+    groundBox: null, safe: new THREE.Vector3(0, 0, 12), safeT: 0, airJumps: 1, atkMult: 1, fallT: 0,
   };
 
   /* ---------- attack table ---------- */
@@ -176,8 +177,9 @@ PF.player = (() => {
       if (!radialOnly && d > e.R + 0.7 && Math.abs(wrapAngle(Math.atan2(dx, dz) - P.facing)) > a.arc / 2) continue;
       const nx = d > 0.01 ? dx / d : Math.sin(P.facing), nz = d > 0.01 ? dz / d : Math.cos(P.facing);
       const crit = e.staggered;
-      const dmg = Math.round(a.dmg * mult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
-      e.takeHit({ dmg, nx, nz, knock: a.knock, poise: a.poise, launch: a.fin || P.atkKey === 'plunge' ? 5 : a.air ? 3 : 0, air: a.air });
+      const dmg = Math.round(a.dmg * mult * P.atkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
+      const res = e.takeHit({ dmg, nx, nz, knock: a.knock, poise: a.poise, launch: a.fin || P.atkKey === 'plunge' ? 5 : a.air ? 3 : 0, air: a.air, heavy: !!(a.heavy || a.spin || P.atkKey === 'plunge'), src: 'player' });
+      if (res === 'blocked') { P.hitSet.add(e); any = true; power = Math.max(power, 2); continue; }
       P.hitSet.add(e);
       any = true;
       power = Math.max(power, a.stop);
@@ -285,7 +287,7 @@ PF.player = (() => {
       return 'dodged';
     }
     const facingSrc = Math.abs(wrapAngle(Math.atan2(-h.nx, -h.nz) - P.facing)) < 1.9;
-    if (P.state === 'parry' && facingSrc) {
+    if (P.state === 'parry' && facingSrc && !h.hazard) {
       if (P.t <= PF.game.parryWindow()) {
         P.iframes = 0.4;
         PF.game.hitstop(9); PF.game.slowmo(0.25, 0.4);
@@ -311,7 +313,8 @@ PF.player = (() => {
     fx.number(P.pos.x, P.pos.y + 2.1, P.pos.z, h.dmg, 'player');
     fx.hurt(0.9); cam.shake(0.5); sfx('hurt');
     PF.game.hitstop(5);
-    P.vel.set(h.nx * h.knock, h.launch || 4, h.nz * h.knock);
+    const kr = snapActive() ? 0.2 : 1; // Pixel Snap: knockback resistance
+    P.vel.set(h.nx * h.knock * kr, (h.launch || 4) * (kr < 1 ? 0.5 : 1), h.nz * h.knock * kr);
     P.grounded = false;
     P.facing = Math.atan2(-h.nx, -h.nz);
     P.atk = null; trail.stop();
@@ -361,6 +364,13 @@ PF.player = (() => {
           P.vel.y = 12; P.grounded = false; setState('air');
           P.squash = -0.22; sfx('jump');
           fx.presets.dust(P.pos.x, P.pos.y, P.pos.z, 5, 0.5);
+        } else if (P.jumpBuf > 0 && !P.grounded && P.airJumps > 0 && snapActive()) {
+          // Pixel Snap double jump
+          P.jumpBuf = 0; P.airJumps--;
+          P.vel.y = 11; setState('air');
+          P.squash = -0.25; sfx('jump'); PF.audio.play('ui');
+          for (let i = 0; i < 12; i++) fx.emit('spark', { x: P.pos.x, y: P.pos.y + 0.2, z: P.pos.z, vx: Math.cos(i / 2) * 5, vy: -2, vz: Math.sin(i / 2) * 5, life: 0.35, size: 0.14, color: 0x5ff0c8, drag: 6 });
+          fx.ring(P.pos.x, P.pos.y + 0.1, P.pos.z, { color: 0x5ff0c8, from: 0.3, to: 1.8, life: 0.25 });
         }
         if (!P.grounded) {
           gravityScale = P.vel.y < 0 ? 1.65 : input.held('jump') ? 1 : 2.0; // variable jump height
@@ -464,7 +474,7 @@ PF.player = (() => {
           const impact = -P.landVy || 0;
           P.squash = clamp(impact / 60, 0.08, 0.3);
           if (impact > 8) { sfx('land', impact / 20); fx.presets.dust(P.pos.x, g, P.pos.z, 6, impact / 18); }
-          P.airDash = true;
+          P.airDash = true; P.airJumps = 1;
           if (P.state === 'air') setState('ground');
         }
         P.pos.y = g; P.vel.y = 0; P.grounded = true;
@@ -475,14 +485,31 @@ PF.player = (() => {
       P.landVy = P.vel.y;
       if (P.pos.y > g + 0.01 && P.vel.y === 0 && P.grounded) P.pos.y = g;
       world.pushOut(P.pos, R, H, P.grounded);
+      P.groundBox = P.grounded ? world.lastGround : null;
+      // remember a safe spot to return to after falls
+      const gb = P.groundBox;
+      if (P.grounded && P.state === 'ground' && (!gb || (!gb.mover && !gb.only && !gb.hazard && !gb.tile))) {
+        P.safeT += dt;
+        if (P.safeT > 0.25) { P.safe.copy(P.pos); P.safeT = 0; }
+      } else P.safeT = 0;
+      // hazards
+      if (P.state !== 'dead' && world.hazardAt(P.pos, R * 0.8) && P.iframes <= 0) {
+        hurt({ dmg: 12, nx: -Math.sin(P.facing), nz: -Math.cos(P.facing), knock: 4, launch: 9, hazard: true });
+      }
     }
-    if (P.pos.y < -20) respawn();
+    if (P.pos.y < world.killY && P.state !== 'dead') PF.events.emit('playerFell');
+  }
+  function snapActive() {
+    const L = PF.lens ? PF.lens.st.to : 'prism';
+    return L === 'pixel' && PF.game && PF.game.hasAbility('snap');
   }
 
-  function respawn() {
-    P.pos.set(0, 0, 12); P.prev.copy(P.pos); P.vel.set(0, 0, 0);
-    P.hp = P.maxHp; P.state = 'ground'; P.t = 0; P.iframes = 1.5; P.lock = null; P.atk = null;
-    P.facing = P.faceVis = Math.PI; P.grounded = true;
+  function respawn(x = 0, y = 0, z = 12, facing = Math.PI, keepHp = false) {
+    P.pos.set(x, y, z); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.safe.copy(P.pos);
+    if (!keepHp) P.hp = P.maxHp;
+    P.state = 'ground'; P.t = 0; P.iframes = 1.5; P.lock = null; P.atk = null; P.combo = 0;
+    P.facing = P.faceVis = facing; P.grounded = true; P.groundBox = null; P.hang = null;
+    trail.stop(); trail._on = false;
     cam.snapBehind(P.facing);
     PF.events.emit('playerHp');
   }
@@ -614,7 +641,8 @@ PF.player = (() => {
   }
 
   return {
-    P, R, H, root, update, animate, hurt, respawn, toggleLock,
+    P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive,
+    setStats({ maxHp = 100, atk = 1 } = {}) { P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
     get alive() { return P.state !== 'dead'; },
     heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); },
   };

@@ -1,151 +1,209 @@
 /* ==========================================================================
-   WORLD: graybox arena "Boot Sector Proving Ground", AABB collision, raycast
+   WORLD: level loader + builder API, themes, AABB collision, raycasts.
+   Box features: lens-phased (solid only in some lenses), movers (carry the
+   player), hazards, barriers (toggled by encounters), droppable tiles.
    ========================================================================== */
 PF.world = (() => {
   const scene = PF.R.scene;
-  const boxes = []; // {min:{x,y,z}, max:{x,y,z}}
-  const group = new THREE.Group();
+  let group = new THREE.Group();
   scene.add(group);
-  const ARENA_R = 30;
-  const decor = [];
+  let boxes = [], movers = [], phased = [], anims = [];
+  let level = null;
+  let time = 0;
+  const STEP_H = 0.45;
+  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b };
 
-  /* ---------- floor grid texture ---------- */
-  function gridTexture() {
+  /* ---------- materials (per level theme) ---------- */
+  let M = {};
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x1a1830, transparent: true, opacity: 0.55 });
+  const trimColors = [0xff5f8f, 0xffb84d, 0x5ff0c8, 0x5fa8ff, 0xb07cff];
+  function gridTexture(base, line) {
     const c = document.createElement('canvas');
-    c.width = c.height = 256;
+    c.width = c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#2a2740'; g.fillRect(0, 0, 256, 256);
-    // subtle tile noise
-    for (let i = 0; i < 1400; i++) {
-      g.fillStyle = `rgba(255,255,255,${Math.random() * 0.025})`;
-      g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-    g.strokeStyle = 'rgba(180,170,255,.16)'; g.lineWidth = 2;
-    g.strokeRect(1, 1, 254, 254);
-    g.strokeStyle = 'rgba(180,170,255,.06)'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+    g.fillStyle = base; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.03})`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+    g.strokeStyle = line; g.lineWidth = 2; g.strokeRect(1, 1, 126, 126);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(ARENA_R, ARENA_R);
     t.anisotropy = 8;
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
+  function makeMats(theme) {
+    for (const k in M) { if (M[k].map) M[k].map.dispose(); M[k].dispose(); }
+    const m = theme.mats || {};
+    const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.75, metalness: 0.05 }, o));
+    M = {
+      base: std(m.base ?? 0x8c88a8),
+      alt: std(m.alt ?? 0x6d6990, { roughness: 0.8 }),
+      dark: std(m.dark ?? 0x3a3756),
+      floor: std(0xffffff, { map: gridTexture(m.floorBase || '#2a2740', m.floorLine || 'rgba(180,170,255,.16)'), roughness: 0.9 }),
+      sand: std(m.sand ?? 0xe8cf94, { roughness: 0.95 }),
+      grass: std(m.grass ?? 0x4fae5a, { roughness: 0.9 }),
+      crate: std(m.crate ?? 0xc9874a, { roughness: 0.7 }),
+      water: new THREE.MeshStandardMaterial({ color: m.water ?? 0x2f8fd1, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 }),
+      hazard: new THREE.MeshStandardMaterial({ color: 0x220814, emissive: 0xff2a6a, emissiveIntensity: 1.6, roughness: 0.4 }),
+      barrier: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5f8f).multiplyScalar(1.6), transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+      ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false, wireframe: true }),
+    };
+  }
 
-  const blockMat = new THREE.MeshStandardMaterial({ color: 0x8c88a8, roughness: 0.75, metalness: 0.05 });
-  const blockMat2 = new THREE.MeshStandardMaterial({ color: 0x6d6990, roughness: 0.8 });
-  const edgeMat = new THREE.LineBasicMaterial({ color: 0x1a1830, transparent: true, opacity: 0.55 });
-  const trimColors = [0xff5f8f, 0xffb84d, 0x5ff0c8, 0x5fa8ff, 0xb07cff];
-
-  function addBox(x, y, z, w, h, d, opt = {}) {
+  /* ---------- builder ---------- */
+  function box(x, y, z, w, h, d, o = {}) {
     const geo = new THREE.BoxGeometry(w, h, d);
-    const m = new THREE.Mesh(geo, opt.mat || blockMat);
-    m.position.set(x, y + h / 2, z);
-    m.castShadow = true; m.receiveShadow = true;
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat);
-    m.add(e);
-    if (opt.trim !== undefined) {
-      const tr = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.06, d + 0.04), PF.R.mats.glow(trimColors[opt.trim % 5]));
-      tr.position.y = h / 2 - 0.03;
-      m.add(tr);
+    if (o.mat === 'floor') {
+      // world-scale UVs: one grid cell per 2 units on every face
+      const uv = geo.attributes.uv, n = geo.attributes.normal;
+      for (let i = 0; i < uv.count; i++) {
+        const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
+        const su = ax > 0.5 ? d : w, sv = ay > 0.5 ? d : h;
+        uv.setXY(i, (uv.getX(i) * su) / 2, (uv.getY(i) * sv) / 2);
+      }
     }
-    group.add(m);
-    if (!opt.noCollide) boxes.push({ min: { x: x - w / 2, y, z: z - d / 2 }, max: { x: x + w / 2, y: y + h, z: z + d / 2 }, mesh: m });
+    const mat = o.only ? new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, emissive: LENS_COL[o.only[0]] || 0xffffff, emissiveIntensity: 0.45, roughness: 0.5 })
+      : o.hazard ? M.hazard : o.barrier ? M.barrier : (M[o.mat || 'base'] || M.base);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y + h / 2, z);
+    mesh.castShadow = !o.barrier && !o.noShadow; mesh.receiveShadow = !o.barrier;
+    if (o.edges !== false && !o.barrier) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+    if (o.trim !== undefined) {
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.06, d + 0.04), PF.R.mats.glow(o.trim > 10 ? o.trim : trimColors[o.trim % 5]));
+      tr.position.y = h / 2 - 0.03;
+      mesh.add(tr);
+    }
+    group.add(mesh);
+    const b = { min: { x: x - w / 2, y, z: z - d / 2 }, max: { x: x + w / 2, y: y + h, z: z + d / 2 }, mesh, w, h, d, active: !o.barrier, only: o.only || null, hazard: !!o.hazard, barrier: !!o.barrier, tag: o.tag || null };
+    if (o.barrier) mesh.visible = false;
+    if (!o.noCollide) boxes.push(b);
+    if (o.only) { b.solidMat = mat; phased.push(b); }
+    if (o.move) {
+      b.mover = { base: { x, y, z }, to: o.move.to, period: o.move.period || 4, phase: o.move.phase || 0, dx: 0, dy: 0, dz: 0, cur: { x, y, z } };
+      movers.push(b);
+    }
+    return b;
+  }
+  const slab = (x, z, w, d, top = 0, th = 1.5, o = {}) => box(x, top - th, z, w, th, d, Object.assign({ mat: 'floor' }, o));
+  function add(obj) { group.add(obj); return obj; }
+  function anim(obj, fn) { anims.push({ obj, fn }); return obj; }
+
+  const cgeo = new THREE.OctahedronGeometry(1, 0);
+  function crystal(x, y, z, s, color, bob = 0.4) {
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.3, flatShading: true });
+    const m = new THREE.Mesh(cgeo, mat);
+    m.scale.set(s * 0.6, s * 1.6, s * 0.6);
+    m.position.set(x, y, z);
+    add(m);
+    const ph = Math.random() * 6;
+    anim(m, (o, t, dt) => { o.position.y = y + Math.sin(t * 0.7 + ph) * bob; o.rotation.y += dt * 0.25; });
     return m;
   }
-
-  function build() {
-    // floor disc
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R + 14, 96), new THREE.MeshStandardMaterial({ map: gridTexture(), roughness: 0.9 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    group.add(floor);
-    // glowing boundary ring
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R, 0.08, 8, 160), PF.R.mats.glow(0x9a8cff));
-    ring.rotation.x = Math.PI / 2; ring.position.y = 0.05;
-    group.add(ring);
-
-    // outer wall: segmented monoliths (collide)
-    const N = 28;
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      const r = ARENA_R + 2.2;
-      const h = 3 + ((i * 7) % 5) * 0.9;
-      addBox(Math.sin(a) * r, 0, Math.cos(a) * r, 4.2, h, 4.2, { mat: blockMat2, trim: i });
+  function palm(x, y, z, h = 5, lean = 0.3) {
+    const g = new THREE.Group();
+    let px = 0, py = 0;
+    for (let i = 0; i < 6; i++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.2 - i * 0.015, 0.25 - i * 0.015, h / 6 + 0.05, 7), M.crate);
+      px += Math.sin(lean) * (h / 6) * (i / 5); py += h / 6;
+      seg.position.set(px, py - h / 12, 0); seg.rotation.z = -lean * (i / 5);
+      seg.castShadow = true; g.add(seg);
     }
-
-    // central dais with steps (step-up handles these)
-    addBox(0, 0, 0, 9, 0.4, 9, { trim: 3 });
-    addBox(0, 0.4, 0, 6.6, 0.4, 6.6);
-    addBox(0, 0.8, 0, 4.2, 0.4, 4.2, { trim: 1 });
-
-    // ledge-grab pillars
-    addBox(-11, 0, -8, 2.4, 2.3, 2.4, { trim: 0 });
-    addBox(11, 0, -8, 2.4, 2.3, 2.4, { trim: 2 });
-    addBox(-11, 0, 9, 2.4, 3.4, 2.4, { trim: 4 });
-    addBox(11, 0, 9, 3.2, 1.2, 3.2, { trim: 1 });
-    // jump course: rising floating blocks
-    const course = [[-19, 1.0, -2], [-21, 2.0, -6.5], [-18, 3.0, -11], [-13.5, 4.0, -14.5], [-8, 4.6, -18]];
-    course.forEach(([x, y, z], i) => addBox(x, y, z, 2.6, 0.5, 2.6, { trim: i }));
-    // low cover walls
-    addBox(4, 0, 15, 7, 1.1, 1, {});
-    addBox(-5, 0, -16, 1, 1.1, 6, {});
-    addBox(19, 0, 0, 1, 1.6, 8, { trim: 3 });
-    // high perch with a ramp of steps
-    for (let i = 0; i < 6; i++) addBox(16, 0, -16.6 + i * 0.9, 3, 0.4 * (6 - i), 0.9, {});
-    addBox(16, 0, -19, 5, 2.4, 4, { trim: 2 });
-
-    // floating prism crystals (decor, no collide)
-    const cg = new THREE.OctahedronGeometry(1, 0);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + 0.2;
-      const r = ARENA_R + 9 + (i % 3) * 4;
-      const mat = new THREE.MeshStandardMaterial({ color: trimColors[i % 5], emissive: trimColors[i % 5], emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.3, flatShading: true });
-      const m = new THREE.Mesh(cg, mat);
-      const s = 1.2 + (i % 4) * 0.6;
-      m.scale.set(s * 0.6, s * 1.6, s * 0.6);
-      m.position.set(Math.sin(a) * r, 6 + (i % 5) * 2.5, Math.cos(a) * r);
-      m.userData.base = m.position.y; m.userData.ph = i;
-      group.add(m);
-      decor.push(m);
+    for (let i = 0; i < 7; i++) {
+      const lg = new THREE.BoxGeometry(2.6, 0.08, 0.7); lg.translate(1.3, 0, 0);
+      const leaf = new THREE.Mesh(lg, M.grass);
+      leaf.position.set(px, py, 0); leaf.rotation.set(0, (i / 7) * Math.PI * 2, -0.45);
+      leaf.castShadow = true; g.add(leaf);
     }
-    // central beacon
-    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xb07cff, emissiveIntensity: 3.2, flatShading: true }));
-    beacon.position.set(0, 3.4, 0); beacon.userData.base = 3.4; beacon.userData.ph = 0; beacon.userData.beacon = true;
-    group.add(beacon); decor.push(beacon);
-    const bl = new THREE.PointLight(0xb07cff, 30, 14, 2);
-    bl.position.set(0, 3.4, 0);
-    group.add(bl);
-  }
-
-  function update(dt, t) {
-    for (const m of decor) {
-      m.position.y = m.userData.base + Math.sin(t * 0.7 + m.userData.ph) * 0.4;
-      m.rotation.y += dt * (m.userData.beacon ? 1.2 : 0.25);
-    }
-  }
-
-  /* ---------- collision queries (player/enemies are vertical cylinders) ---------- */
-  const STEP_H = 0.45;
-  // highest supporting surface under a circle whose feet are at y (allows step-up)
-  function groundAt(x, z, r, y) {
-    let g = 0;
-    for (const b of boxes) {
-      if (b.max.y > y + STEP_H) continue;
-      if (x + r * 0.7 < b.min.x || x - r * 0.7 > b.max.x || z + r * 0.7 < b.min.z || z - r * 0.7 > b.max.z) continue;
-      if (b.max.y > g) g = b.max.y;
-    }
+    g.position.set(x, y, z);
+    g.rotation.y = Math.random() * 6;
+    add(g);
+    const ph = Math.random() * 6;
+    anim(g, (o, t) => { o.rotation.z = Math.sin(t * 0.8 + ph) * 0.03; });
     return g;
   }
-  // push circle out of boxes it intersects vertically; returns wall normal (or null)
+  function water(y, size = 700) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), M.water);
+    m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true;
+    add(m);
+    anim(m, (o, t) => { o.position.y = y + Math.sin(t * 0.9) * 0.08; });
+    return m;
+  }
+  function light(x, y, z, color, intensity = 30, dist = 14) {
+    const l = new THREE.PointLight(color, intensity, dist, 2);
+    l.position.set(x, y, z);
+    return add(l);
+  }
+
+  /* ---------- level lifecycle ---------- */
+  function clear() {
+    scene.remove(group);
+    const keep = new Set(Object.values(M));
+    group.traverse((o) => {
+      if (o.geometry && o.geometry !== cgeo) o.geometry.dispose();
+      if (o.material && o.material.isMaterial && !keep.has(o.material) && o.material !== edgeMat && !o.material.userData.shared) o.material.dispose();
+    });
+    group = new THREE.Group();
+    scene.add(group);
+    boxes = []; movers = []; phased = []; anims = [];
+    level = null; time = 0;
+  }
+  function load(def) {
+    clear();
+    level = def;
+    makeMats(def.theme);
+    PF.R.setTheme(def.theme);
+    PF.post.setLook(def.theme.palette, def.theme.sil);
+    def.build(api, PF.props);
+    lensChanged(PF.lens ? PF.lens.st.to : 'prism');
+  }
+  function lensChanged(id) {
+    for (const b of phased) {
+      const on = b.only.includes(id);
+      b.active = on;
+      b.mesh.material = on ? b.solidMat : M.ghost;
+      b.mesh.castShadow = on;
+      b.mesh.children.forEach((c) => (c.visible = on));
+    }
+  }
+  PF.events.on('lens', lensChanged);
+
+  /* ---------- per-step / per-frame ---------- */
+  function fixedUpdate(dt) {
+    time += dt;
+    const P = PF.player.P;
+    for (const b of movers) {
+      const m = b.mover;
+      const k = 0.5 - 0.5 * Math.cos((time / m.period + m.phase) * Math.PI * 2);
+      const nx = m.base.x + m.to[0] * k, ny = m.base.y + m.to[1] * k, nz = m.base.z + m.to[2] * k;
+      m.dx = nx - m.cur.x; m.dy = ny - m.cur.y; m.dz = nz - m.cur.z;
+      m.cur.x = nx; m.cur.y = ny; m.cur.z = nz;
+      b.min.x = nx - b.w / 2; b.max.x = nx + b.w / 2; b.min.y = ny; b.max.y = ny + b.h; b.min.z = nz - b.d / 2; b.max.z = nz + b.d / 2;
+      b.mesh.position.set(nx, ny + b.h / 2, nz);
+      if (P.groundBox === b && P.grounded) { P.pos.x += m.dx; P.pos.y += m.dy; P.pos.z += m.dz; }
+    }
+  }
+  function update(dt, t) { for (const a of anims) a.fn(a.obj, t, dt); }
+
+  /* ---------- collision queries (entities are vertical cylinders) ---------- */
+  let lastGround = null;
+  function groundAt(x, z, r, y) {
+    let g = -1e9; lastGround = null;
+    for (const b of boxes) {
+      if (!b.active || b.max.y > y + STEP_H) continue;
+      if (x + r * 0.7 < b.min.x || x - r * 0.7 > b.max.x || z + r * 0.7 < b.min.z || z - r * 0.7 > b.max.z) continue;
+      if (b.max.y > g) { g = b.max.y; lastGround = b; }
+    }
+    if (level && level.floor !== undefined && level.floor > g) { g = level.floor; lastGround = null; }
+    return g;
+  }
   const nrm = { x: 0, z: 0 };
   function pushOut(p, r, h, grounded = false) {
     let hitWall = null;
     for (let iter = 0; iter < 2; iter++) {
       for (const b of boxes) {
+        if (!b.active) continue;
         if (b.max.y <= p.y + STEP_H * (grounded ? 1 : 0.15) || b.min.y >= p.y + h) continue;
         const cx = clamp(p.x, b.min.x, b.max.x), cz = clamp(p.z, b.min.z, b.max.z);
-        let dx = p.x - cx, dz = p.z - cz;
+        const dx = p.x - cx, dz = p.z - cz;
         const d2 = dx * dx + dz * dz;
         if (d2 >= r * r) continue;
         if (d2 > 1e-8) {
@@ -153,7 +211,6 @@ PF.world = (() => {
           p.x = cx + (dx / d) * r; p.z = cz + (dz / d) * r;
           nrm.x = dx / d; nrm.z = dz / d;
         } else {
-          // centre inside the box: push along least penetration
           const pen = [p.x - b.min.x, b.max.x - p.x, p.z - b.min.z, b.max.z - p.z];
           const i = pen.indexOf(Math.min(...pen));
           if (i === 0) { p.x = b.min.x - r; nrm.x = -1; nrm.z = 0; }
@@ -164,42 +221,52 @@ PF.world = (() => {
         hitWall = nrm;
       }
     }
-    // soft arena boundary
-    const d = len2(p.x, p.z);
-    if (d > ARENA_R + 1) { p.x *= (ARENA_R + 1) / d; p.z *= (ARENA_R + 1) / d; }
+    if (level && level.bounds) {
+      const R = level.bounds, d = len2(p.x, p.z);
+      if (d > R) { p.x *= R / d; p.z *= R / d; }
+    }
     return hitWall;
   }
-  // lowest box bottom above head (for ceiling bumps)
   function ceilingAt(x, z, r, y, h) {
     let c = Infinity;
     for (const b of boxes) {
-      if (b.min.y < y + h - 0.3 || b.min.y > y + h + 0.5) continue;
+      if (!b.active || b.min.y < y + h - 0.3 || b.min.y > y + h + 0.5) continue;
       if (x + r < b.min.x || x - r > b.max.x || z + r < b.min.z || z - r > b.max.z) continue;
       c = Math.min(c, b.min.y);
     }
     return c;
   }
-  // find a ledge the player can grab: box top near hand height, player adjacent and outside
   function findLedge(p, r, dirX, dirZ) {
     for (const b of boxes) {
+      if (!b.active || b.barrier || b.hazard) continue;
       const top = b.max.y;
       const hand = p.y + 1.75;
-      if (top < hand - 0.45 || top > hand + 0.2 || top < 1.2) continue;
+      if (top < hand - 0.45 || top > hand + 0.2 || top - p.y < 1.2) continue;
       const cx = clamp(p.x, b.min.x, b.max.x), cz = clamp(p.z, b.min.z, b.max.z);
       const dx = p.x - cx, dz = p.z - cz;
       const d = Math.hypot(dx, dz);
       if (d < 0.01 || d > r + 0.25) continue;
       const nx = dx / d, nz = dz / d;
-      if (dirX * -nx + dirZ * -nz < 0.5) continue; // must be pushing into the wall
-      return { top, nx, nz, x: cx + nx * (r + 0.02), z: cz + nz * (r + 0.02) };
+      if (dirX * -nx + dirZ * -nz < 0.5) continue;
+      return { top, nx, nz, x: cx + nx * (r + 0.02), z: cz + nz * (r + 0.02), box: b };
     }
     return null;
   }
-  // ray vs boxes + floor; returns distance
-  function raycast(o, d, max) {
-    let best = max;
-    if (d.y < -1e-4) { const t = -o.y / d.y; if (t > 0 && t < best) best = t; }
+  function hazardAt(p, r) {
     for (const b of boxes) {
+      if (!b.hazard || !b.active) continue;
+      if (p.y > b.max.y + 0.15 || p.y + 1.8 < b.min.y) continue;
+      if (p.x + r < b.min.x || p.x - r > b.max.x || p.z + r < b.min.z || p.z - r > b.max.z) continue;
+      return b;
+    }
+    return null;
+  }
+  function raycast(o, d, max, skipBarrier = false) {
+    let best = max;
+    const fl = level && level.floor !== undefined ? level.floor : null;
+    if (fl !== null && d.y < -1e-4) { const t = (fl - o.y) / d.y; if (t > 0 && t < best) best = t; }
+    for (const b of boxes) {
+      if (!b.active || (skipBarrier && b.barrier)) continue;
       let tmin = 0, tmax = best;
       for (const ax of ['x', 'y', 'z']) {
         const inv = 1 / (d[ax] || 1e-9);
@@ -212,12 +279,20 @@ PF.world = (() => {
     }
     return best;
   }
-  // is there clear line of sight between two points (used by AI)
   function clearLine(a, b) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    const L = Math.hypot(dx, dy, dz);
-    return raycast(a, { x: dx / L, y: dy / L, z: dz / L }, L) >= L - 0.05;
+    const L = Math.hypot(dx, dy, dz) || 1e-6;
+    return raycast(a, { x: dx / L, y: dy / L, z: dz / L }, L, true) >= L - 0.05;
   }
+  function setBarrier(b, on) { b.active = on; b.mesh.visible = on; }
 
-  return { build, update, boxes, groundAt, pushOut, ceilingAt, findLedge, raycast, clearLine, ARENA_R };
+  const api = {
+    load, clear, fixedUpdate, update, box, slab, add, anim, crystal, palm, water, light,
+    groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged,
+    get boxes() { return boxes; }, get level() { return level; }, get lastGround() { return lastGround; },
+    get mats() { return M; }, trimColors, LENS_COL,
+    get killY() { return level ? (level.killY ?? -10) : -10; },
+    get time() { return time; },
+  };
+  return api;
 })();
