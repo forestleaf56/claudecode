@@ -21,7 +21,7 @@ PF.game = (() => {
 
   /* ---------- pickups (health orbs) ---------- */
   const orbGeo = new THREE.OctahedronGeometry(0.18, 0);
-  const orbMat = new THREE.MeshBasicMaterial({ color: 0x5ff0c8, toneMapped: false });
+  const orbMat = PF.R.mats.glow(0x5ff0c8, 3);
   function dropOrb(x, y, z, heal) {
     const m = new THREE.Mesh(orbGeo, orbMat);
     m.scale.setScalar(heal > 20 ? 1.6 : 1);
@@ -149,10 +149,12 @@ PF.game = (() => {
     if (input.consume('debug')) toggleDebug();
 
     let alpha = 1, animDt = rdt;
+    PF.lens.update(rdt);
     if (G.state === 'play') {
       if (input.consume('pause')) { pause(true); }
       else {
-        if (G.slowT > 0) { G.slowT -= rdt; G.timeScale = G.slowScale; } else G.timeScale = G.debugTime || damp(G.timeScale, G.debugSlow ? 0.3 : 1, 10, rdt);
+        if (PF.lens.wheelOpen) G.timeScale = 0.12;
+        else if (G.slowT > 0) { G.slowT -= rdt; G.timeScale = G.slowScale; } else G.timeScale = G.debugTime || damp(G.timeScale, G.debugSlow ? 0.3 : 1, 10, rdt);
         acc += rdt * G.timeScale;
         let steps = 0;
         while (acc >= PF.STEP && steps < 6) {
@@ -182,6 +184,7 @@ PF.game = (() => {
       c.position.set(Math.sin(titleYaw) * 24, 9 + Math.sin(G.time * 0.2), Math.cos(titleYaw) * 24);
       c.lookAt(0, 2.2, 0);
       PF.player.root.visible = false;
+      PF.lens.titleShowcase(rdt);
       fx.update(rdt);
       R.followShadow({ x: 0, z: 0 });
     }
@@ -208,6 +211,7 @@ PF.game = (() => {
       G.wave = 0; G.kills = 0; G.between = 0; G.queue = []; G.deathT = 0; G.runTime = 0; G.hitstopF = 0; G.slowT = 0;
       PF.player.respawn();
       PF.player.P.iframes = 0;
+      PF.lens.reset();
       G.state = 'play';
       hud.show(true);
       hud.wave(1, 0);
@@ -267,12 +271,12 @@ PF.game = (() => {
   addEventListener('keydown', (e) => {
     if (!G.debug || G.state !== 'play') return;
     const P = PF.player.P;
-    if (e.code === 'Digit1') { P.god = !P.god; hud.banner(P.god ? 'GOD MODE' : 'MORTAL', '', 1); }
-    if (e.code === 'Digit2') { const p = spawnPoint(); PF.enemies.spawn('shardling', p.x, p.z); }
-    if (e.code === 'Digit3') { const p = spawnPoint(); PF.enemies.spawn('brute', p.x, p.z); }
-    if (e.code === 'Digit4') PF.enemies.killAll();
-    if (e.code === 'Digit5') G.debugSlow = !G.debugSlow;
-    if (e.code === 'Digit6') PF.player.heal(100);
+    if (e.code === 'KeyG') { P.god = !P.god; hud.banner(P.god ? 'GOD MODE' : 'MORTAL', '', 1); }
+    if (e.code === 'KeyN') { const p = spawnPoint(); PF.enemies.spawn('shardling', p.x, p.z); }
+    if (e.code === 'KeyB') { const p = spawnPoint(); PF.enemies.spawn('brute', p.x, p.z); }
+    if (e.code === 'KeyX') PF.enemies.killAll();
+    if (e.code === 'KeyM') G.debugSlow = !G.debugSlow;
+    if (e.code === 'KeyH') PF.player.heal(100);
   });
   function updateDebug(dt) {
     G.fps = lerp(G.fps, 1 / Math.max(dt, 1e-3), 0.05);
@@ -283,7 +287,8 @@ PF.game = (() => {
       `state ${P.state}${P.atkKey && P.state === 'attack' ? ':' + P.atkKey : ''}  grounded ${P.grounded}  hp ${P.hp}\n` +
       `pos ${P.pos.x.toFixed(1)} ${P.pos.y.toFixed(2)} ${P.pos.z.toFixed(1)}  vel ${P.vel.x.toFixed(1)} ${P.vel.y.toFixed(1)} ${P.vel.z.toFixed(1)}\n` +
       `enemies ${PF.enemies.list.length}  wave ${G.wave}  ts ${G.timeScale.toFixed(2)}  device ${input.device}\n` +
-      `[1] god ${P.god ? 'ON' : 'off'}  [2] shardling  [3] brute  [4] kill all  [5] slow ${G.debugSlow ? 'ON' : 'off'}  [6] heal`;
+      `lens ${PF.lens.current}  last switch ${PF.lens.st.lastSwitchMs.toFixed(2)} ms cpu\n` +
+      `[G] god ${P.god ? 'ON' : 'off'}  [N] shardling  [B] brute  [X] kill all  [M] slow ${G.debugSlow ? 'ON' : 'off'}  [H] heal`;
   }
 
   /* ---------- boot ---------- */

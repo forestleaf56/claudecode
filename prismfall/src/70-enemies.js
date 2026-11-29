@@ -32,7 +32,7 @@ PF.enemies = (() => {
     body.scale.set(0.95 * T.scale, 1.45 * T.scale, 0.95 * T.scale);
     body.castShadow = true;
     inner.add(body);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: T.color, toneMapped: false });
+    const eyeMat = PF.R.mats.glow(T.color, 3);
     const eye = new THREE.Mesh(geo.eye, eyeMat);
     eye.position.set(0, 0.12 * T.scale, 0.36 * T.scale); eye.scale.setScalar(T.scale);
     inner.add(eye);
@@ -307,7 +307,7 @@ PF.enemies = (() => {
       if (e.state !== 'windup') { m.inner.position.x = damp(m.inner.position.x, 0, 20, dt); m.inner.position.z = damp(m.inner.position.z, 0, 20, dt); }
       if (e.flash > 0) { m.mat.emissive.copy(white); m.mat.emissiveIntensity = 2.5; }
       else { m.mat.emissive.copy(tmpC); m.mat.emissiveIntensity = damp(m.mat.emissiveIntensity, emis, 14, dt); }
-      m.eyeMat.color.copy(tmpC);
+      m.eyeMat.color.copy(tmpC).multiplyScalar(3);
       m.inner.position.y = 0.9 * T.scale + bob;
       m.inner.rotation.x = damp(m.inner.rotation.x, tilt, 12, dt);
       m.inner.scale.set(sx, sy, sx);

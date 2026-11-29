@@ -74,6 +74,7 @@ button{font-family:inherit}
 @keyframes pop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
 #banner{position:absolute;left:0;right:0;top:16%;text-align:center;font-family:'Cinzel',serif;font-weight:900;font-size:clamp(28px,6vw,56px);letter-spacing:.3em;opacity:0;text-shadow:0 4px 30px rgba(0,0,0,.8);transition:opacity .4s,letter-spacing .8s}
 #banner.show{opacity:1;letter-spacing:.4em}
+@media (max-height:500px){#banner{top:9%;font-size:26px}#banner small{font-size:11px;margin-top:4px}}
 #banner small{display:block;font-family:'Outfit';font-weight:400;font-size:14px;letter-spacing:.4em;color:var(--dim);margin-top:8px}
 #hint{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;font-size:12px;color:rgba(255,255,255,.55);letter-spacing:.04em;transition:opacity 1s}
 #reticle{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;display:none}
@@ -101,6 +102,23 @@ button{font-family:inherit}
 .tb.on{background:rgba(255,255,255,.3)}
 #tPause{width:42px;height:42px;top:max(14px,env(safe-area-inset-top));left:50%;margin-left:-21px;font-size:16px}
 
+/* ---------- lens ---------- */
+#lensChip{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(70px,calc(env(safe-area-inset-top) + 62px));display:flex;align-items:center;gap:8px;font-family:'Cinzel',serif;font-weight:700;letter-spacing:.25em;font-size:12px;text-shadow:0 1px 6px #000}
+#lensChip i{width:14px;height:14px;transform:rotate(45deg);background:var(--lc,#b07cff);box-shadow:0 0 12px var(--lc,#b07cff);border-radius:2px}
+#lensChip small{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+#lensChip small:empty{display:none}
+#wheel{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(5,4,14,.35),rgba(5,4,14,.75));backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+#wheel svg{width:min(380px,70vmin);height:min(380px,70vmin);overflow:visible}
+.wseg path{opacity:.28;stroke:rgba(255,255,255,.5);stroke-width:1;transition:opacity .12s,transform .12s;transform-origin:0 0}
+.wseg.cur path{opacity:.5}
+.wseg.sel path{opacity:.95;transform:scale(1.06);stroke:#fff;stroke-width:2}
+.wseg.locked{opacity:.25}
+.wlab{pointer-events:none}.wlab text{fill:#fff;font-family:'Cinzel',serif;font-weight:900;font-size:10px;letter-spacing:.12em;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.5);stroke-width:2px}
+.wlab text.long{font-size:8px;letter-spacing:.06em}.wlab text.ws{font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:400;fill:rgba(255,255,255,.7)}
+.whub{fill:rgba(10,10,24,.85);stroke:rgba(255,255,255,.3)}
+#wheelInfo{margin-top:-6px;text-align:center;font-size:13px;color:var(--dim);letter-spacing:.1em}
+#wheelInfo b{display:block;font-family:'Cinzel',serif;font-size:22px;letter-spacing:.3em;margin-bottom:2px}
+
 /* ---------- debug ---------- */
 #debug{position:fixed;left:10px;bottom:10px;z-index:80;font:11px/1.5 'JetBrains Mono',monospace;background:rgba(0,0,0,.72);border:1px solid #444;border-radius:8px;padding:8px 10px;white-space:pre;pointer-events:none;color:#cfe}
 </style>
@@ -118,19 +136,21 @@ button{font-family:inherit}
   <div id="ebars"></div>
   <div id="dmgs"></div>
   <div id="hint"></div>
+  <div id="lensChip"><i></i><span>PRISM</span><small>E</small></div>
 </div>
+<div id="wheel" class="hidden"></div>
 <div id="flash"></div>
 <div id="hurt"></div>
 
 <div id="title" class="screen">
   <h1 class="logo">PRISMFALL</h1>
-  <div class="tag">Arena Prototype &middot; Build <span id="ver"></span></div>
+  <div class="tag">Lens Prototype &middot; Build <span id="ver"></span></div>
   <div class="menu" id="titleMenu">
     <button class="btn" data-act="start">Enter the Arena<small id="bestTxt"></small></button>
     <button class="btn" data-act="controls">Controls</button>
     <button class="btn" data-act="settings">Settings</button>
   </div>
-  <div class="foot" id="titleFoot">Keyboard &amp; mouse &middot; Gamepad &middot; Touch</div>
+  <div class="foot" id="titleFoot">Keyboard &amp; mouse &middot; Gamepad &middot; Touch &middot; Four lenses: Prism, Vector, Pixel, Silhouette</div>
 </div>
 
 <div id="pause" class="screen hidden">

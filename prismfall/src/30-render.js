@@ -34,7 +34,7 @@ PF.R = (() => {
         vec3 g = floor(vP*180.0);
         float s = step(0.9965, h(g)) * smoothstep(0.1,0.5,y);
         c += s*0.9;
-        gl_FragColor = vec4(c,1.0);
+        gl_FragColor = vec4(pow(c, vec3(2.2)),1.0); // linear for the HDR pipeline
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), skyMat);
@@ -86,12 +86,14 @@ PF.R = (() => {
     camera.aspect = w / h;
     camera.fov = w / h < 0.8 ? 72 : 60;
     camera.updateProjectionMatrix();
+    if (PF.post) PF.post.setSize();
   }
   addEventListener('resize', resize);
 
   /* ---------- shared materials ---------- */
   const mats = {
-    glow: (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false }),
+    // HDR glow (> 1.0 linear) so it reaches the bloom threshold
+    glow: (c, k = 4) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), toneMapped: false }),
     std: (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6, metalness: 0.05 }, o)),
   };
 
@@ -107,7 +109,7 @@ PF.R = (() => {
       skyMat.uniforms.uTime.value = t;
       sky.position.copy(camera.position);
       autoQuality(dt);
-      renderer.render(scene, camera);
+      if (PF.post) PF.post.render(t); else renderer.render(scene, camera);
     },
     get pixelRatio() { return renderer.getPixelRatio(); },
   };

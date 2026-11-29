@@ -74,6 +74,7 @@ button{font-family:inherit}
 @keyframes pop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
 #banner{position:absolute;left:0;right:0;top:16%;text-align:center;font-family:'Cinzel',serif;font-weight:900;font-size:clamp(28px,6vw,56px);letter-spacing:.3em;opacity:0;text-shadow:0 4px 30px rgba(0,0,0,.8);transition:opacity .4s,letter-spacing .8s}
 #banner.show{opacity:1;letter-spacing:.4em}
+@media (max-height:500px){#banner{top:9%;font-size:26px}#banner small{font-size:11px;margin-top:4px}}
 #banner small{display:block;font-family:'Outfit';font-weight:400;font-size:14px;letter-spacing:.4em;color:var(--dim);margin-top:8px}
 #hint{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;font-size:12px;color:rgba(255,255,255,.55);letter-spacing:.04em;transition:opacity 1s}
 #reticle{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;display:none}
@@ -101,6 +102,23 @@ button{font-family:inherit}
 .tb.on{background:rgba(255,255,255,.3)}
 #tPause{width:42px;height:42px;top:max(14px,env(safe-area-inset-top));left:50%;margin-left:-21px;font-size:16px}
 
+/* ---------- lens ---------- */
+#lensChip{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(70px,calc(env(safe-area-inset-top) + 62px));display:flex;align-items:center;gap:8px;font-family:'Cinzel',serif;font-weight:700;letter-spacing:.25em;font-size:12px;text-shadow:0 1px 6px #000}
+#lensChip i{width:14px;height:14px;transform:rotate(45deg);background:var(--lc,#b07cff);box-shadow:0 0 12px var(--lc,#b07cff);border-radius:2px}
+#lensChip small{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+#lensChip small:empty{display:none}
+#wheel{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(5,4,14,.35),rgba(5,4,14,.75));backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+#wheel svg{width:min(380px,70vmin);height:min(380px,70vmin);overflow:visible}
+.wseg path{opacity:.28;stroke:rgba(255,255,255,.5);stroke-width:1;transition:opacity .12s,transform .12s;transform-origin:0 0}
+.wseg.cur path{opacity:.5}
+.wseg.sel path{opacity:.95;transform:scale(1.06);stroke:#fff;stroke-width:2}
+.wseg.locked{opacity:.25}
+.wlab{pointer-events:none}.wlab text{fill:#fff;font-family:'Cinzel',serif;font-weight:900;font-size:10px;letter-spacing:.12em;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.5);stroke-width:2px}
+.wlab text.long{font-size:8px;letter-spacing:.06em}.wlab text.ws{font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:400;fill:rgba(255,255,255,.7)}
+.whub{fill:rgba(10,10,24,.85);stroke:rgba(255,255,255,.3)}
+#wheelInfo{margin-top:-6px;text-align:center;font-size:13px;color:var(--dim);letter-spacing:.1em}
+#wheelInfo b{display:block;font-family:'Cinzel',serif;font-size:22px;letter-spacing:.3em;margin-bottom:2px}
+
 /* ---------- debug ---------- */
 #debug{position:fixed;left:10px;bottom:10px;z-index:80;font:11px/1.5 'JetBrains Mono',monospace;background:rgba(0,0,0,.72);border:1px solid #444;border-radius:8px;padding:8px 10px;white-space:pre;pointer-events:none;color:#cfe}
 </style>
@@ -118,19 +136,21 @@ button{font-family:inherit}
   <div id="ebars"></div>
   <div id="dmgs"></div>
   <div id="hint"></div>
+  <div id="lensChip"><i></i><span>PRISM</span><small>E</small></div>
 </div>
+<div id="wheel" class="hidden"></div>
 <div id="flash"></div>
 <div id="hurt"></div>
 
 <div id="title" class="screen">
   <h1 class="logo">PRISMFALL</h1>
-  <div class="tag">Arena Prototype &middot; Build <span id="ver"></span></div>
+  <div class="tag">Lens Prototype &middot; Build <span id="ver"></span></div>
   <div class="menu" id="titleMenu">
     <button class="btn" data-act="start">Enter the Arena<small id="bestTxt"></small></button>
     <button class="btn" data-act="controls">Controls</button>
     <button class="btn" data-act="settings">Settings</button>
   </div>
-  <div class="foot" id="titleFoot">Keyboard &amp; mouse &middot; Gamepad &middot; Touch</div>
+  <div class="foot" id="titleFoot">Keyboard &amp; mouse &middot; Gamepad &middot; Touch &middot; Four lenses: Prism, Vector, Pixel, Silhouette</div>
 </div>
 
 <div id="pause" class="screen hidden">
@@ -167,7 +187,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
    ========================================================================== */
 'use strict';
 const PF = (window.PF = {});
-PF.VERSION = '0.1.0';
+PF.VERSION = '0.2.0';
 PF.STEP = 1 / 60;
 
 /* ---------- math ---------- */
@@ -287,9 +307,10 @@ PF.input = (() => {
     KeyJ: 'light', KeyK: 'heavy', KeyQ: 'parry', KeyF: 'parry', KeyL: 'parry',
     Tab: 'lock', KeyR: 'lock', Escape: 'pause', KeyP: 'pause', Backquote: 'debug',
     Enter: 'confirm', Backspace: 'back',
+    KeyE: 'lens', Digit1: 'lens1', Digit2: 'lens2', Digit3: 'lens3', Digit4: 'lens4',
   };
   // standard gamepad mapping
-  const PAD = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'debug', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const PAD = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'debug', 10: 'lens', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   const padPrev = {};
 
   function setDevice(d) {
@@ -356,6 +377,7 @@ PF.input = (() => {
     ['dodge', 'DODGE', 58, 112, 112],
     ['parry', 'PARRY', 50, 190, 70],
     ['lock', 'LOCK', 44, 104, 196],
+    ['lens', 'LENS', 44, 176, 168],
   ];
   const tbEls = {};
   TB.forEach(([a, label, s, r, b]) => {
@@ -504,6 +526,7 @@ PF.audio = (() => {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     applyVolumes();
+    setLens(lensId);
   }
   function applyVolumes() {
     if (!ctx) return;
@@ -585,51 +608,110 @@ PF.audio = (() => {
     death() { tone({ type: 'sawtooth', f: 300, f2: 40, d: 1.4, v: 0.3, filter: 900 }); },
   };
 
-  /* ---------- adaptive music: ambient pad + pulse layer by combat intensity ---------- */
-  const BPM = 96, SPB = 60 / BPM;
+  /* ---------- per-lens SFX voicing ---------- */
+  let lensId = 'prism';
+  const baseSwing = sfx.swing, baseHit = sfx.hit;
+  sfx.swing = (p = 1) => {
+    if (lensId === 'pixel') { tone({ type: 'square', f: 520 * p, f2: 1500 * p, d: 0.07, v: 0.09 }); noise({ type: 'highpass', f: 4000, d: 0.04, v: 0.12 }); }
+    else if (lensId === 'vector') { tone({ type: 'sawtooth', f: 260 * p, f2: 2200 * p, d: 0.11, v: 0.08, filter: 3500, q: 4 }); noise({ f: 2000, f2: 6000, d: 0.08, v: 0.1, q: 3 }); }
+    else if (lensId === 'silhouette') noise({ type: 'lowpass', f: 500 * p, f2: 1400 * p, d: 0.2, v: 0.22 });
+    else baseSwing(p);
+  };
+  sfx.hit = (s = 1) => {
+    if (lensId === 'pixel') { tone({ type: 'square', f: 440, f2: 70, d: 0.1 + s * 0.04, v: 0.16 + s * 0.06 }); noise({ type: 'highpass', f: 3000, d: 0.05, v: 0.25 * s }); tone({ type: 'square', f: 1760, d: 0.03, v: 0.06 }); }
+    else if (lensId === 'vector') { tone({ type: 'sawtooth', f: 1400, f2: 160, d: 0.12, v: 0.14, filter: 5000, q: 6 }); tone({ type: 'sine', f: 110, f2: 40, d: 0.16, v: 0.3 * s }); noise({ type: 'highpass', f: 6000, d: 0.05, v: 0.2 }); }
+    else if (lensId === 'silhouette') { tone({ type: 'sine', f: 150, f2: 50, d: 0.22, v: 0.32 + s * 0.1 }); noise({ type: 'lowpass', f: 700, d: 0.14, v: 0.3 * s }); }
+    else baseHit(s);
+  };
+  sfx.lensShift = () => {
+    noise({ f: 300, f2: 8000, a: 0.25, d: 0.15, v: 0.22, q: 2 });
+    [0, 1, 2, 3, 4, 5].forEach((i) => tone({ type: 'square', f: 300 * Math.pow(1.26, i), d: 0.05, v: 0.05, t: i * 0.035, filter: 5000 }));
+    tone({ type: 'sine', f: 80, f2: 40, d: 0.4, v: 0.25, t: 0.2 });
+  };
+  sfx.wheel = () => tone({ type: 'sine', f: 1200, d: 0.04, v: 0.05 });
+
+  /* ---------- adaptive music: one composition, re-voiced per lens ----------
+     16th-note sequencer. The melody and harmony are shared; each lens patch
+     chooses instruments, rhythm density and drums. Combat intensity adds layers. */
+  const BPM = 96, SPB = 60 / BPM, STEP16 = SPB / 4;
   const ROOTS = [57, 53, 60, 55]; // A F C G (midi)
-  const SCALE = [0, 2, 3, 5, 7, 10, 12, 14, 15];
+  const SCALE = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17];
+  // scale-degree melody per bar (-1 = rest), shared by every lens
+  const MEL = [
+    [4, -1, -1, 3, 2, -1, 0, -1, 2, -1, 3, -1, 4, -1, 7, -1],
+    [5, -1, -1, 4, 2, -1, 4, -1, 5, -1, 7, -1, 5, 4, 2, -1],
+    [4, -1, -1, 2, 0, -1, 2, -1, 4, -1, 5, -1, 7, -1, 9, -1],
+    [8, -1, 7, -1, 5, -1, 4, -1, 2, -1, 4, -1, 1, -1, -1, -1],
+  ];
+  const PATCH = {
+    prism: { pad: 'sawtooth', padV: 0.035, padF: 900, stab: 0, lead: 'triangle', leadV: 0.05, leadF: 0, leadDec: 0.85, every: 2, chordArp: false, bass: 'sine', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.35, hat: 1, snare: 1, delay: 0.35, fb: 0.35 },
+    silhouette: { pad: 'sine', padV: 0.05, padF: 700, stab: 0, lead: 'sine', leadV: 0.07, leadF: 0, leadDec: 2.0, every: 4, chordArp: false, bass: 'sine', bassV: 0.1, bassF: 0, bassPat: 'hold', kick: 0.18, hat: 0, snare: 0, delay: 0.5, fb: 0.5 },
+    pixel: { pad: 'square', padV: 0.016, padF: 3200, stab: 1, lead: 'square', leadV: 0.035, leadF: 0, leadDec: 0.3, every: 1, chordArp: true, bass: 'triangle', bassV: 0.17, bassF: 0, bassPat: 'octave', kick: 0.3, hat: 2, snare: 1, delay: 0.19, fb: 0.2 },
+    vector: { pad: 'sawtooth', padV: 0.028, padF: 1900, stab: 2, lead: 'sawtooth', leadV: 0.03, leadF: 2800, leadDec: 0.5, every: 2, chordArp: false, bass: 'sawtooth', bassV: 0.07, bassF: 520, bassPat: 'eighth', kick: 0.45, hat: 1, snare: 1, delay: 0.28, fb: 0.42 },
+  };
+  let patch = PATCH.prism;
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
-  function scheduleBeat(t) {
-    const bar = Math.floor(beat / 8) % ROOTS.length;
+  function scheduleStep(t) {
+    const bar = Math.floor(beat / 16) % ROOTS.length;
     const root = ROOTS[bar];
-    const step = beat % 8;
+    const step = beat % 16;
     const rel = t - ctx.currentTime;
-    if (step === 0) {
-      // pad chord
-      [0, 7, 12, 15].forEach((n, i) => tone({ type: 'sawtooth', f: mtof(root + n - 12), a: 0.8, d: SPB * 7, v: 0.035, filter: 900 + intensity * 900, t: rel, detune: (i - 1.5) * 7, bus: musicBus }));
-      tone({ type: 'sine', f: mtof(root - 24), a: 0.05, d: SPB * 7.5, v: 0.12 * (0.4 + intensity * 0.6), t: rel, bus: musicBus });
+    const P = patch, I = intensity;
+    const fight = I > 0.35;
+    // pad: held chord, or stabs (pixel: on quarters, vector: pumping 8ths)
+    const chord = [0, 7, 12, 15];
+    if ((!P.stab && step === 0) || (P.stab === 1 && step % 4 === 0) || (P.stab === 2 && step % 2 === 0)) {
+      const dur = P.stab ? (P.stab === 1 ? STEP16 * 2 : STEP16 * 1.6) : SPB * 3.8;
+      chord.forEach((n, i) => tone({ type: P.pad, f: mtof(root + n - 12), a: P.stab ? 0.01 : 0.8, d: dur, v: P.padV * (P.stab === 2 ? 0.6 + 0.4 * (step % 4 ? 0.4 : 1) : 1), filter: P.padF + I * 900, t: rel, detune: (i - 1.5) * 7, bus: musicBus }));
     }
-    // arpeggio: sparse when calm, full when fighting
-    const arpProb = 0.25 + intensity * 0.75;
-    if (PF.rng() < arpProb) {
-      const n = root + SCALE[(step * 3 + bar) % SCALE.length];
-      const g = tone({ type: 'triangle', f: mtof(n + 12), d: SPB * 0.9, v: 0.05, t: rel, bus: musicBus });
+    // bass
+    if (P.bassPat === 'hold' && step === 0) tone({ type: P.bass, f: mtof(root - 24), a: 0.05, d: SPB * 3.8, v: P.bassV * (0.4 + I * 0.6), t: rel, bus: musicBus, filter: P.bassF || null });
+    if (P.bassPat === 'octave' && step % 2 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step % 4 ? 12 : 0)), d: STEP16 * 1.6, v: P.bassV * (0.5 + I * 0.5), t: rel, bus: musicBus });
+    if (P.bassPat === 'eighth' && step % 2 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step === 14 ? 7 : 0)), d: STEP16 * 1.7, v: P.bassV * (0.5 + I * 0.5), t: rel, bus: musicBus, filter: P.bassF + I * 600, q: 5 });
+    // lead: the shared melody (density depends on lens + intensity)
+    const deg = MEL[bar][step];
+    const onGrid = step % P.every === 0;
+    const calmGate = fight || step % 4 === 0 || P.every >= 4;
+    if (deg >= 0 && onGrid && calmGate) {
+      const g = tone({ type: P.lead, f: mtof(root + SCALE[deg] + 12), a: P.lead === 'sine' ? 0.02 : 0.005, d: STEP16 * 4 * P.leadDec, v: P.leadV, filter: P.leadF || null, q: 3, t: rel, bus: musicBus });
       if (g) g.connect(delay);
+    } else if (P.chordArp && (fight || step % 2 === 0)) {
+      tone({ type: 'square', f: mtof(root + [0, 3, 7, 12][step % 4] + 12), d: STEP16 * 0.8, v: P.leadV * 0.45, t: rel, bus: musicBus });
     }
-    if (intensity > 0.35) {
-      if (step % 2 === 0) { // kick
-        tone({ type: 'sine', f: 120, f2: 40, d: 0.18, v: 0.35 * intensity, t: rel, bus: musicBus });
+    // drums (combat layer; silhouette keeps a soft heartbeat)
+    if (fight || P === PATCH.silhouette) {
+      const k = P.kick * (P === PATCH.silhouette ? 1 : I);
+      if (step % 4 === 0 && (P !== PATCH.silhouette || step % 8 === 0)) {
+        if (P === PATCH.pixel) tone({ type: 'square', f: 160, f2: 40, d: 0.09, v: k * 0.5, t: rel, bus: musicBus, filter: 1200 });
+        else tone({ type: 'sine', f: 120, f2: 38, d: 0.2, v: k, t: rel, bus: musicBus });
       }
-      if (step % 2 === 1) noise({ type: 'highpass', f: 7000, d: 0.04, v: 0.06 * intensity, t: rel, bus: musicBus });
-      if (step === 4) noise({ type: 'bandpass', f: 1800, d: 0.12, v: 0.12 * intensity, t: rel, bus: musicBus });
-      tone({ type: 'square', f: mtof(root - 12 + (step % 4 === 3 ? 7 : 0)), d: SPB * 0.4, v: 0.04 * intensity, filter: 700, t: rel, bus: musicBus });
+      if (fight && P.hat && step % 4 === 2) noise({ type: 'highpass', f: P.hat === 2 ? 9000 : 7000, d: P.hat === 2 ? 0.02 : 0.04, v: 0.06 * I, t: rel, bus: musicBus });
+      if (fight && P.snare && (step === 4 || step === 12)) noise({ type: 'bandpass', f: P === PATCH.pixel ? 2600 : 1800, d: P === PATCH.pixel ? 0.07 : 0.12, v: 0.12 * I, t: rel, bus: musicBus });
     }
     beat++;
   }
   function update(dt) {
     if (!ctx || !musicOn) return;
     intensity = damp(intensity, intensityTarget, 1.2, dt);
-    while (nextBeat < ctx.currentTime + 0.15) {
+    while (nextBeat < ctx.currentTime + 0.12) {
       if (nextBeat < ctx.currentTime) nextBeat = ctx.currentTime + 0.02;
-      scheduleBeat(nextBeat);
-      nextBeat += SPB / 2;
+      scheduleStep(nextBeat);
+      nextBeat += STEP16;
+    }
+  }
+  function setLens(id) {
+    lensId = id;
+    patch = PATCH[id] || PATCH.prism;
+    if (ctx) {
+      delay.delayTime.setTargetAtTime(patch.delay, ctx.currentTime, 0.05);
+      delayFb.gain.setTargetAtTime(patch.fb, ctx.currentTime, 0.05);
     }
   }
 
   return {
-    init, applyVolumes, sfx, update,
+    init, applyVolumes, sfx, update, setLens,
     get ctx() { return ctx; },
+    get lens() { return lensId; },
     play(name, ...args) { if (ctx && sfx[name]) sfx[name](...args); },
     music(on) { musicOn = on; if (ctx) nextBeat = ctx.currentTime + 0.1; },
     setIntensity(v) { intensityTarget = clamp(v, 0, 1); },
@@ -673,7 +755,7 @@ PF.R = (() => {
         vec3 g = floor(vP*180.0);
         float s = step(0.9965, h(g)) * smoothstep(0.1,0.5,y);
         c += s*0.9;
-        gl_FragColor = vec4(c,1.0);
+        gl_FragColor = vec4(pow(c, vec3(2.2)),1.0); // linear for the HDR pipeline
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), skyMat);
@@ -725,12 +807,14 @@ PF.R = (() => {
     camera.aspect = w / h;
     camera.fov = w / h < 0.8 ? 72 : 60;
     camera.updateProjectionMatrix();
+    if (PF.post) PF.post.setSize();
   }
   addEventListener('resize', resize);
 
   /* ---------- shared materials ---------- */
   const mats = {
-    glow: (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false }),
+    // HDR glow (> 1.0 linear) so it reaches the bloom threshold
+    glow: (c, k = 4) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), toneMapped: false }),
     std: (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6, metalness: 0.05 }, o)),
   };
 
@@ -746,7 +830,7 @@ PF.R = (() => {
       skyMat.uniforms.uTime.value = t;
       sky.position.copy(camera.position);
       autoQuality(dt);
-      renderer.render(scene, camera);
+      if (PF.post) PF.post.render(t); else renderer.render(scene, camera);
     },
     get pixelRatio() { return renderer.getPixelRatio(); },
   };
@@ -819,6 +903,279 @@ PF.cam = (() => {
     forward: () => ({ x: -Math.sin(st.yaw), z: -Math.cos(st.yaw) }),
     right: () => ({ x: Math.cos(st.yaw), z: -Math.sin(st.yaw) }),
     snapBehind(angle) { st.yaw = angle + Math.PI; },
+  };
+})();
+
+/* ---- 35-post.js ---- */
+/* ==========================================================================
+   POST: HDR scene target (+depth) -> bloom -> lens uber-shader -> screen
+   Lens indices: 0 PRISM, 1 SILHOUETTE, 2 PIXEL, 3 VECTOR
+   The uber-shader holds every lens, so switching never compiles anything:
+   a transition just changes uniforms (radial wipe A -> B with prism fringe).
+   ========================================================================== */
+PF.post = (() => {
+  const { renderer, scene, camera } = PF.R;
+  renderer.toneMapping = THREE.NoToneMapping; // tone mapping happens in the lens shader
+  const size = new THREE.Vector2();
+  const isGL2 = renderer.capabilities.isWebGL2;
+
+  function makeSceneRT(w, h) {
+    const rt = new THREE.WebGLRenderTarget(w, h, {
+      type: THREE.HalfFloatType,
+      samples: isGL2 ? 4 : 0,
+      depthTexture: new THREE.DepthTexture(w, h),
+    });
+    rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter;
+    rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter;
+    return rt;
+  }
+  const half = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  let sceneRT = makeSceneRT(1, 1);
+  const bloomA = half(), bloomB = half();
+
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+  /* ---------- bloom: bright-pass downsample + separable gaussian ---------- */
+  const brightMat = new THREE.ShaderMaterial({
+    uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } },
+    vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: `uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
+      void main(){
+        vec3 c = texture2D(tSrc, vUv + uTexel*vec2(-1.,-1.)).rgb + texture2D(tSrc, vUv + uTexel*vec2(1.,-1.)).rgb
+               + texture2D(tSrc, vUv + uTexel*vec2(-1.,1.)).rgb + texture2D(tSrc, vUv + uTexel*vec2(1.,1.)).rgb;
+        c *= 0.25;
+        float l = dot(c, vec3(0.299,0.587,0.114));
+        c *= smoothstep(1.0, 2.2, l);
+        gl_FragColor = vec4(min(c, vec3(12.0)), 1.0);
+      }`,
+  });
+  const blurMat = new THREE.ShaderMaterial({
+    uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } },
+    vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: `uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;
+      void main(){
+        vec3 c = texture2D(tSrc, vUv).rgb * 0.2270270270;
+        c += (texture2D(tSrc, vUv + uDir*1.3846153846).rgb + texture2D(tSrc, vUv - uDir*1.3846153846).rgb) * 0.3162162162;
+        c += (texture2D(tSrc, vUv + uDir*3.2307692308).rgb + texture2D(tSrc, vUv - uDir*3.2307692308).rgb) * 0.0702702703;
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+
+  /* ---------- lens uber-shader ---------- */
+  const U = {
+    tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null },
+    uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uAspect: { value: 1 },
+    uLensA: { value: 0 }, uLensB: { value: 0 }, uMix: { value: 0 }, uOrigin: { value: new THREE.Vector2(0.5, 0.5) },
+    uNear: { value: camera.near }, uFar: { value: camera.far }, uExposure: { value: 1.05 },
+    uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
+    uPixelW: { value: 320 }, uFlash: { value: 0 },
+  };
+  const lensMat = new THREE.ShaderMaterial({
+    uniforms: U, vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tScene, tDepth, tBloom;
+      uniform vec2 uRes, uOrigin; uniform float uTime, uAspect, uLensA, uLensB, uMix, uNear, uFar, uExposure, uPixelW, uFlash;
+      uniform mat4 uProjInv, uCamWorld;
+      varying vec2 vUv;
+
+      vec3 RRTAndODTFit(vec3 v){ vec3 a = v*(v+0.0245786)-0.000090537; vec3 b = v*(0.983729*v+0.4329510)+0.238081; return a/b; }
+      vec3 aces(vec3 c){
+        const mat3 I = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777));
+        const mat3 O = mat3(vec3(1.60475,-0.10208,-0.00327), vec3(-0.53108,1.10813,-0.07276), vec3(-0.07367,-0.00605,1.07602));
+        c *= uExposure/0.6; c = I*c; c = RRTAndODTFit(c); c = O*c; return clamp(c,0.,1.);
+      }
+      vec3 toSRGB(vec3 c){ return mix(pow(c, vec3(0.41666))*1.055-0.055, c*12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
+      vec3 display(vec3 lin){ return toSRGB(aces(lin)); }
+      float luma(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
+      vec3 sceneLin(vec2 uv){ return texture2D(tScene, uv).rgb; }
+      vec3 bloom(vec2 uv){ return texture2D(tBloom, uv).rgb; }
+      float rawDepth(vec2 uv){ return texture2D(tDepth, uv).x; }
+      float linDepth(float z){ float n = z*2.-1.; return (2.*uNear*uFar)/(uFar+uNear-n*(uFar-uNear)); }
+      float depthAt(vec2 uv){ return linDepth(rawDepth(uv)); }
+      vec3 worldPos(vec2 uv, float z){ vec4 v = uProjInv*vec4(uv*2.-1., z*2.-1., 1.); v /= v.w; return (uCamWorld*v).xyz; }
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+      // inverse-depth laplacian: ~0 on planes, large on silhouettes/creases
+      float depthEdge(vec2 uv, vec2 px, float d){
+        float ic = 1./d;
+        float l = 1./depthAt(uv-vec2(px.x,0.)), r = 1./depthAt(uv+vec2(px.x,0.));
+        float u = 1./depthAt(uv+vec2(0.,px.y)), b = 1./depthAt(uv-vec2(0.,px.y));
+        return (abs(l+r-2.*ic)+abs(u+b-2.*ic))/ic;
+      }
+
+      /* ---- 0: PRISM (native, with bloom + light chromatic aberration) ---- */
+      vec3 lensPrism(vec2 uv){
+        vec2 d = uv-0.5; float k = dot(d,d)*0.012;
+        vec3 lin = vec3(sceneLin(uv+d*k).r, sceneLin(uv).g, sceneLin(uv-d*k).b);
+        lin += bloom(uv)*0.9;
+        return display(lin);
+      }
+
+      /* ---- 1: SILHOUETTE (flat layered shapes, banded sky, glowing accents) ---- */
+      vec3 lensSilhouette(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec3 lin = sceneLin(uv);
+        vec3 skyTop = vec3(0.99,0.88,0.70), skyBot = vec3(0.94,0.50,0.42), far = vec3(0.82,0.46,0.44);
+        vec3 col;
+        if (d > 220.) {
+          float t = clamp((uv.y-0.25)/0.75, 0., 1.);
+          t = floor(t*7.)/7.;
+          col = mix(skyBot, skyTop, t);
+          vec2 sp = (uv-vec2(0.72,0.7))*vec2(uAspect,1.);
+          col = mix(col, vec3(1.,0.96,0.86), 1.-smoothstep(0.085,0.09,length(sp)));
+        } else {
+          vec3 wp = worldPos(uv, z);
+          float fogT = clamp((d-5.)/75., 0., 1.);
+          float band = floor(fogT*5.+0.5)/5.;
+          if (wp.y < 0.03) col = mix(vec3(0.38,0.23,0.31), far, band*0.95);
+          else col = mix(vec3(0.09,0.06,0.12), far*0.93, band*0.9);
+          float e = depthEdge(uv, 1.5/uRes, d);
+          col = mix(col, far*1.18, clamp(e*12.,0.,1.)*0.45*(1.-band));
+        }
+        float acc = smoothstep(1.0, 2.0, luma(lin));
+        col = mix(col, min(display(lin)*1.15, vec3(1.)), acc);
+        col += bloom(uv)*0.25;
+        return col;
+      }
+
+      /* ---- 2: PIXEL (low-res grid, outlines, ordered dither, 16-colour palette) ---- */
+      const vec3 PAL[16] = vec3[16](
+        vec3(0.051,0.043,0.102), vec3(0.169,0.129,0.251), vec3(0.290,0.227,0.420), vec3(0.490,0.420,0.690),
+        vec3(0.722,0.690,0.910), vec3(0.949,0.941,1.000), vec3(0.373,0.941,0.784), vec3(0.165,0.616,0.561),
+        vec3(0.118,0.353,0.420), vec3(1.000,0.722,0.302), vec3(0.878,0.455,0.227), vec3(0.549,0.227,0.180),
+        vec3(1.000,0.373,0.561), vec3(0.659,0.227,0.420), vec3(0.373,0.659,1.000), vec3(0.173,0.353,0.722));
+      float bayer2(vec2 a){ a = floor(a); return fract(a.x/2. + a.y*a.y*0.75); }
+      float bayer4(vec2 a){ return bayer2(0.5*a)*0.25 + bayer2(a); }
+      vec3 nearestPal(vec3 c){
+        vec3 best = PAL[0]; float bd = 1e9;
+        for (int i = 0; i < 16; i++){ vec3 q = c-PAL[i]; q *= vec3(0.9,1.2,0.7); float dd = dot(q,q); if (dd < bd){ bd = dd; best = PAL[i]; } }
+        return best;
+      }
+      vec3 lensPixel(vec2 uv){
+        vec2 grid = vec2(uPixelW, floor(uPixelW/uAspect));
+        vec2 cell = floor(uv*grid); vec2 puv = (cell+0.5)/grid; vec2 px = 1./grid;
+        vec3 lin = sceneLin(puv) + bloom(puv)*0.6;
+        vec3 c = display(lin);
+        float dc = depthAt(puv);
+        float dn = min(min(depthAt(puv+vec2(px.x,0.)), depthAt(puv-vec2(px.x,0.))), min(depthAt(puv+vec2(0.,px.y)), depthAt(puv-vec2(0.,px.y))));
+        float outline = step(0.07, (dc-dn)/dc) * step(dn, 200.);
+        c = pow(c, vec3(0.9)) * 1.05;
+        c += (bayer4(cell)-0.5)*0.08;
+        c = nearestPal(c);
+        if (outline > 0.5) c = PAL[0];
+        return c;
+      }
+
+      /* ---- 3: VECTOR (neon wireframe edges on black, floor grid, glow, scanlines) ---- */
+      vec3 lensVector(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec3 lin = sceneLin(uv);
+        vec3 base = display(lin);
+        vec2 px = 1./uRes;
+        float e1 = smoothstep(0.015, 0.06, depthEdge(uv, px*1.2, d));
+        float e2 = smoothstep(0.015, 0.06, depthEdge(uv, px*3.0, d));
+        float ll = luma(display(sceneLin(uv-vec2(px.x,0.)))), lr = luma(display(sceneLin(uv+vec2(px.x,0.))));
+        float lu = luma(display(sceneLin(uv+vec2(0.,px.y)))), lb = luma(display(sceneLin(uv-vec2(0.,px.y))));
+        float el = smoothstep(0.10, 0.28, abs(ll-lr)+abs(lu-lb));
+        float edge = max(e1, el*0.8);
+        vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.05));
+        vec3 neon = mix(vec3(0.30,1.0,0.92), hue, 0.55);
+        neon = mix(neon, vec3(0.65,0.32,1.0), clamp(d/90., 0., 1.)*0.65);
+        vec3 col = vec3(0.012,0.008,0.035);
+        if (d < 220.) {
+          vec3 wp = worldPos(uv, z);
+          if (wp.y < 0.03) {
+            vec2 g = abs(fract(wp.xz/2.)-0.5);
+            float w = 0.012 + d*0.0016;
+            float gl = 1.-smoothstep(0., w, min(g.x, g.y));
+            col += vec3(0.30,0.14,0.62)*gl*(1.-clamp(d/70.,0.,1.));
+          }
+        } else {
+          col += base*0.18*vec3(0.5,0.4,1.0);
+        }
+        col += neon*edge*1.25 + neon*e2*0.22;
+        col += base*0.05;
+        float acc = smoothstep(1.0, 2.0, luma(lin));
+        col = mix(col, base*1.2, acc*0.8);
+        col += bloom(uv)*1.1;
+        col *= 0.9 + 0.1*sin(uv.y*uRes.y*1.6);
+        return col;
+      }
+
+      vec3 lens(float id, vec2 uv){
+        if (id < 0.5) return lensPrism(uv);
+        if (id < 1.5) return lensSilhouette(uv);
+        if (id < 2.5) return lensPixel(uv);
+        return lensVector(uv);
+      }
+
+      void main(){
+        vec3 col;
+        if (uMix <= 0.0) col = lens(uLensA, vUv);
+        else if (uMix >= 1.0) col = lens(uLensB, vUv);
+        else {
+          float dist = length((vUv-uOrigin)*vec2(uAspect,1.));
+          float n = (vnoise(vUv*9.+uTime*2.)-0.5)*0.08;
+          float R = uMix*(length(vec2(uAspect,1.))+0.2);
+          float s = dist+n-R;
+          col = lens(s < 0. ? uLensB : uLensA, vUv);
+          float f = 1.-smoothstep(0., 0.045, abs(s));
+          vec3 rainbow = 0.5+0.5*cos(6.2831*(dist*2.5-uTime*1.5+vec3(0.,0.33,0.67)));
+          col = mix(col, rainbow*1.3, f*0.85);
+        }
+        col += uFlash;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+
+  function pass(mat, target) {
+    quad.material = mat;
+    renderer.setRenderTarget(target);
+    renderer.render(quad, quadCam);
+  }
+
+  let w = 1, h = 1;
+  function setSize() {
+    renderer.getDrawingBufferSize(size);
+    w = Math.max(1, size.x); h = Math.max(1, size.y);
+    sceneRT.dispose();
+    sceneRT = makeSceneRT(w, h);
+    const bw = Math.max(1, Math.round(w / 4)), bh = Math.max(1, Math.round(h / 4));
+    bloomA.setSize(bw, bh); bloomB.setSize(bw, bh);
+    U.uRes.value.set(w, h);
+    U.uAspect.value = w / h;
+    // pixel grid: ~320 cells across on desktop, fewer on small screens
+    U.uPixelW.value = Math.round(clamp(innerWidth / 3.2, 200, 400));
+  }
+
+  return {
+    U, setSize,
+    get sceneRT() { return sceneRT; },
+    render(t) {
+      renderer.setRenderTarget(sceneRT);
+      renderer.render(scene, camera);
+      // bloom
+      brightMat.uniforms.tSrc.value = sceneRT.texture;
+      brightMat.uniforms.uTexel.value.set(1 / w, 1 / h);
+      pass(brightMat, bloomA);
+      blurMat.uniforms.tSrc.value = bloomA.texture; blurMat.uniforms.uDir.value.set(1.6 / bloomA.width, 0);
+      pass(blurMat, bloomB);
+      blurMat.uniforms.tSrc.value = bloomB.texture; blurMat.uniforms.uDir.value.set(0, 1.6 / bloomA.height);
+      pass(blurMat, bloomA);
+      // lens composite
+      U.tScene.value = sceneRT.texture;
+      U.tDepth.value = sceneRT.depthTexture;
+      U.tBloom.value = bloomA.texture;
+      U.uTime.value = t;
+      U.uNear.value = camera.near; U.uFar.value = camera.far;
+      U.uProjInv.value.copy(camera.projectionMatrixInverse);
+      U.uCamWorld.value.copy(camera.matrixWorld);
+      pass(lensMat, null);
+    },
   };
 })();
 
@@ -925,7 +1282,7 @@ PF.world = (() => {
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2 + 0.2;
       const r = ARENA_R + 9 + (i % 3) * 4;
-      const mat = new THREE.MeshStandardMaterial({ color: trimColors[i % 5], emissive: trimColors[i % 5], emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.3, flatShading: true });
+      const mat = new THREE.MeshStandardMaterial({ color: trimColors[i % 5], emissive: trimColors[i % 5], emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.3, flatShading: true });
       const m = new THREE.Mesh(cg, mat);
       const s = 1.2 + (i % 4) * 0.6;
       m.scale.set(s * 0.6, s * 1.6, s * 0.6);
@@ -935,7 +1292,7 @@ PF.world = (() => {
       decor.push(m);
     }
     // central beacon
-    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xb07cff, emissiveIntensity: 1.4, flatShading: true }));
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xb07cff, emissiveIntensity: 3.2, flatShading: true }));
     beacon.position.set(0, 3.4, 0); beacon.userData.base = 3.4; beacon.userData.ph = 0; beacon.userData.beacon = true;
     group.add(beacon); decor.push(beacon);
     const bl = new THREE.PointLight(0xb07cff, 30, 14, 2);
@@ -1068,7 +1425,7 @@ PF.fx = (() => {
     scene.add(mesh);
     return { mesh, list: [] };
   }
-  const sparks = makePool(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const sparks = makePool(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   const shards = makePool(new THREE.TetrahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, flatShading: true }));
   shards.mesh.castShadow = true;
 
@@ -1121,7 +1478,7 @@ PF.fx = (() => {
   const discGeo = new THREE.CircleGeometry(1, 64);
   const rings = [];
   function ring(x, y, z, { color = 0xffffff, from = 0.2, to = 4, life = 0.4, opacity = 0.9, vertical = false } = {}) {
-    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, toneMapped: false, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.5), transparent: true, opacity, toneMapped: false, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
     m.position.set(x, y, z);
     if (!vertical) m.rotation.x = -Math.PI / 2;
     scene.add(m);
@@ -1159,7 +1516,7 @@ PF.fx = (() => {
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       uniforms: { uColor: { value: new THREE.Color(color) } },
       vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor*1.6, vA*vA); }',
+      fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor*3.0, vA*vA); }',
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
@@ -1324,7 +1681,7 @@ PF.player = (() => {
   const M = {
     suit: new THREE.MeshStandardMaterial({ color: 0xe9e7f7, roughness: 0.45, metalness: 0.1 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x272540, roughness: 0.6, metalness: 0.3 }),
-    visor: new THREE.MeshBasicMaterial({ color: 0x5ff0c8, toneMapped: false }),
+    visor: PF.R.mats.glow(0x5ff0c8, 3),
     scarf: new THREE.MeshStandardMaterial({ color: 0xff5f8f, roughness: 0.7, emissive: 0x501020 }),
     blade: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.6 }),
   };
@@ -1422,6 +1779,7 @@ PF.player = (() => {
   function enemies() { return PF.enemies ? PF.enemies.list.filter((e) => e.alive) : []; }
   function angleTo(e) { return Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z); }
   function moveWorld() {
+    if (PF.lens && PF.lens.wheelOpen) return { x: 0, z: 0, mag: 0 };
     const m = input.move();
     const f = cam.forward(), r = cam.right();
     const x = f.x * m.y + r.x * m.x, z = f.z * m.y + r.z * m.x;
@@ -1969,7 +2327,7 @@ PF.enemies = (() => {
     body.scale.set(0.95 * T.scale, 1.45 * T.scale, 0.95 * T.scale);
     body.castShadow = true;
     inner.add(body);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: T.color, toneMapped: false });
+    const eyeMat = PF.R.mats.glow(T.color, 3);
     const eye = new THREE.Mesh(geo.eye, eyeMat);
     eye.position.set(0, 0.12 * T.scale, 0.36 * T.scale); eye.scale.setScalar(T.scale);
     inner.add(eye);
@@ -2244,7 +2602,7 @@ PF.enemies = (() => {
       if (e.state !== 'windup') { m.inner.position.x = damp(m.inner.position.x, 0, 20, dt); m.inner.position.z = damp(m.inner.position.z, 0, 20, dt); }
       if (e.flash > 0) { m.mat.emissive.copy(white); m.mat.emissiveIntensity = 2.5; }
       else { m.mat.emissive.copy(tmpC); m.mat.emissiveIntensity = damp(m.mat.emissiveIntensity, emis, 14, dt); }
-      m.eyeMat.color.copy(tmpC);
+      m.eyeMat.color.copy(tmpC).multiplyScalar(3);
       m.inner.position.y = 0.9 * T.scale + bob;
       m.inner.rotation.x = damp(m.inner.rotation.x, tilt, 12, dt);
       m.inner.scale.set(sx, sy, sx);
@@ -2294,9 +2652,9 @@ PF.hud = (() => {
   });
 
   const HINTS = {
-    kbm: '<span class="kbd">WASD</span> move · <span class="kbd">Mouse</span> look · <span class="kbd">LMB</span> attack · <span class="kbd">RMB</span> heavy (hold to charge) · <span class="kbd">Shift</span> dodge · <span class="kbd">Space</span> jump · <span class="kbd">Q</span> parry · <span class="kbd">Tab</span> lock-on · <span class="kbd">Esc</span> pause',
-    pad: '<span class="kbd">LS</span> move · <span class="kbd">RS</span> look · <span class="kbd">X</span> attack · <span class="kbd">Y</span> heavy (hold) · <span class="kbd">B</span> dodge · <span class="kbd">A</span> jump · <span class="kbd">LB</span> parry · <span class="kbd">RB</span> lock-on',
-    touch: 'Left side: move · Right side: look · Tap ATK for combos, hold HVY to charge',
+    kbm: '<span class="kbd">WASD</span> move · <span class="kbd">Mouse</span> look · <span class="kbd">LMB</span> attack · <span class="kbd">RMB</span> heavy (hold to charge) · <span class="kbd">Shift</span> dodge · <span class="kbd">Space</span> jump · <span class="kbd">Q</span> parry · <span class="kbd">Tab</span> lock-on · <span class="kbd">E</span> hold: lens wheel (<span class="kbd">1</span>–<span class="kbd">4</span> quick) · <span class="kbd">Esc</span> pause',
+    pad: '<span class="kbd">LS</span> move · <span class="kbd">RS</span> look · <span class="kbd">X</span> attack · <span class="kbd">Y</span> heavy (hold) · <span class="kbd">B</span> dodge · <span class="kbd">A</span> jump · <span class="kbd">LB</span> parry · <span class="kbd">RB</span> lock-on · <span class="kbd">L3</span> hold: lens wheel',
+    touch: 'Left side: move · Right side: look · Tap ATK for combos, hold HVY to charge · LENS to switch style',
   };
   function setHint() { el.hint.innerHTML = HINTS[PF.input.device] || HINTS.kbm; }
   PF.events.on('device', setHint);
@@ -2454,9 +2812,11 @@ PF.ui = (() => {
       ['Dodge / Air dash', 'Shift', 'B', 'DODGE'],
       ['Parry (hold: guard)', 'Q / F', 'LB / LT', 'PARRY'],
       ['Lock-on', 'Tab / R / MMB', 'RB / R3', 'LOCK'],
+      ['Lens wheel (hold, aim, release)', 'E + mouse/WASD', 'L3 + stick', 'LENS, then tap'],
+      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette', '-', '-'],
       ['Ledge: climb / drop', 'Jump / Dodge', 'A / B', 'JUMP / DODGE'],
       ['Pause', 'Esc / P', 'Start', 'II'],
-      ['Debug overlay', '` (backtick)', 'Back', '-'],
+      ['Debug overlay', '` (then G N B X M H)', 'Back', '-'],
     ];
     sheetBody.innerHTML = `<h2>CONTROLS</h2><div class="keys"><b></b><span>Keyboard · Mouse</span><span>Gamepad · Touch</span>${rows.map((r) => `<b>${r[0]}</b><span>${r[1]}</span><span>${r[2]} · ${r[3]}</span>`).join('')}</div>
       <p style="color:var(--dim);font-size:13px;line-height:1.5;margin:16px 0 0">Parry just before an attack lands to break the enemy's guard; staggered enemies take 50% more damage. A dodge that slips through an attack at the last moment slows time. Brutes wear armour while they wind up: parry them, or jump over the shockwave.</p>
@@ -2486,6 +2846,172 @@ PF.ui = (() => {
   return { setFocus, openSettings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
 })();
 
+/* ---- 85-lens.js ---- */
+/* ==========================================================================
+   LENS MANAGER: owned styles, radial wheel (hold E / L3 / LENS), quick keys
+   (1-4), transitions (radial wipe from the player), audio re-voicing
+   ========================================================================== */
+PF.lens = (() => {
+  const { input, post } = PF;
+  const LENSES = [
+    { id: 'prism', name: 'PRISM', sub: 'Native render', color: '#b07cff', dir: 'N' },
+    { id: 'vector', name: 'VECTOR', sub: 'Neon wireframe', color: '#5fa8ff', dir: 'E' },
+    { id: 'pixel', name: 'PIXEL', sub: '16-colour grid', color: '#5ff0c8', dir: 'S' },
+    { id: 'silhouette', name: 'SILHOUETTE', sub: 'Flat dusk shapes', color: '#f2a07b', dir: 'W' },
+  ];
+  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3 };
+  const DIRS = { N: -Math.PI / 2, E: 0, S: Math.PI / 2, W: Math.PI };
+  const DUR = 0.55;
+
+  const st = {
+    current: 'prism', from: 'prism', to: 'prism', t: 1,
+    owned: new Set(LENSES.map((l) => l.id)), // all owned in the arena prototype
+    wheelOpen: false, wheelSel: null, wheelVec: { x: 0, y: 0 }, touchMode: false, lastSwitchMs: 0,
+  };
+
+  /* ---------- DOM: wheel + HUD chip ---------- */
+  const wheel = document.getElementById('wheel');
+  const chip = document.getElementById('lensChip');
+  const seg = (a0, a1, r0, r1) => {
+    const p = (a, r) => `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`;
+    return `M${p(a0, r1)} A${r1} ${r1} 0 0 1 ${p(a1, r1)} L${p(a1, r0)} A${r0} ${r0} 0 0 0 ${p(a0, r0)}Z`;
+  };
+  // segments first, hub, then every label on top so nothing paints over text
+  wheel.innerHTML = `<svg viewBox="-110 -110 220 220">${LENSES.map((l) => {
+    const c = DIRS[l.dir];
+    return `<g class="wseg" data-lens="${l.id}"><path d="${seg(c - 0.74, c + 0.74, 40, 100)}" fill="${l.color}"/></g>`;
+  }).join('')}<circle r="34" class="whub"/>${LENSES.map((l, i) => {
+    const c = DIRS[l.dir], r = l.dir === 'E' || l.dir === 'W' ? 71 : 68;
+    const lx = Math.cos(c) * r, ly = Math.sin(c) * r;
+    return `<g class="wlab" data-for="${l.id}"><text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}"${l.name.length > 7 ? ' class="long"' : ''}>${l.name}</text>
+      <text class="ws" x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}">${i + 1}</text></g>`;
+  }).join('')}</svg><div id="wheelInfo"></div>`;
+  const info = document.getElementById('wheelInfo');
+  const segEls = [...wheel.querySelectorAll('.wseg')];
+  wheel.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('.wseg');
+    e.stopPropagation();
+    if (g) { st.wheelSel = g.dataset.lens; closeWheel(true); }
+    else closeWheel(false);
+  });
+
+  function renderWheel() {
+    segEls.forEach((g) => {
+      g.classList.toggle('sel', g.dataset.lens === st.wheelSel);
+      g.classList.toggle('cur', g.dataset.lens === st.current);
+      g.classList.toggle('locked', !st.owned.has(g.dataset.lens));
+    });
+    const L = LENSES.find((l) => l.id === (st.wheelSel || st.current));
+    info.innerHTML = `<b style="color:${L.color}">${L.name}</b><span>${L.sub}</span>`;
+  }
+  function renderChip() {
+    const L = LENSES.find((l) => l.id === st.current);
+    chip.style.setProperty('--lc', L.color);
+    chip.querySelector('span').textContent = L.name;
+    const dev = input.device;
+    chip.querySelector('small').textContent = dev === 'pad' ? 'L3' : dev === 'touch' ? '' : 'E';
+  }
+  PF.events.on('device', renderChip);
+
+  /* ---------- switching ---------- */
+  function originOnScreen() {
+    const v = new THREE.Vector3();
+    if (PF.game.state === 'play') v.copy(PF.player.root.position).add({ x: 0, y: 1.1, z: 0 }).project(PF.R.camera);
+    else v.set(0, 0, 0);
+    return { x: clamp(v.x * 0.5 + 0.5, 0, 1), y: clamp(v.y * 0.5 + 0.5, 0, 1) };
+  }
+  function switchTo(id, { quiet = false } = {}) {
+    if (!st.owned.has(id) || (id === st.to && st.t < 1) || (id === st.current && st.t >= 1)) return false;
+    const t0 = performance.now();
+    if (st.t < 1) st.current = st.to; // finish any running transition instantly
+    st.from = st.current; st.to = id; st.t = 0;
+    const o = originOnScreen();
+    post.U.uOrigin.value.set(o.x, o.y);
+    post.U.uLensA.value = SHADER_IDX[st.from];
+    post.U.uLensB.value = SHADER_IDX[st.to];
+    PF.audio.setLens(id);
+    if (!quiet) {
+      PF.audio.play('lensShift');
+      PF.cam.kick(7);
+      PF.cam.shake(0.15);
+      if (PF.game.state === 'play') PF.game.slowmo(0.45, 0.3);
+    }
+    PF.events.emit('lens', id);
+    st.lastSwitchMs = performance.now() - t0;
+    return true;
+  }
+  function finish() {
+    st.current = st.to; st.t = 1;
+    post.U.uLensA.value = SHADER_IDX[st.current];
+    post.U.uMix.value = 0;
+    renderChip();
+  }
+
+  /* ---------- wheel ---------- */
+  function openWheel(touchMode) {
+    if (st.wheelOpen) return;
+    st.wheelOpen = true; st.touchMode = touchMode; st.wheelSel = null; st.wheelVec.x = st.wheelVec.y = 0;
+    input.takeLook();
+    wheel.classList.remove('hidden');
+    renderWheel();
+    PF.audio.play('wheel');
+  }
+  function closeWheel(apply) {
+    if (!st.wheelOpen) return;
+    st.wheelOpen = false;
+    wheel.classList.add('hidden');
+    if (apply && st.wheelSel) switchTo(st.wheelSel);
+  }
+  function pickFromVector(x, y) {
+    if (Math.hypot(x, y) < 0.35) return null;
+    const a = Math.atan2(y, x); // screen space: +y is down
+    let best = null, bd = 9;
+    for (const l of LENSES) { const d = Math.abs(wrapAngle(a - DIRS[l.dir])); if (d < bd) { bd = d; best = l.id; } }
+    return best;
+  }
+
+  /* ---------- per-frame ---------- */
+  function update(dt) {
+    const playing = PF.game.state === 'play';
+    if (playing) {
+      for (let i = 1; i <= 4; i++) if (input.consume('lens' + i)) switchTo(LENSES[i - 1].id);
+      if (input.consume('lens')) openWheel(input.device === 'touch');
+      if (st.wheelOpen) {
+        // direction from stick/WASD and from mouse/touch-look motion
+        const m = input.move();
+        const L = input.takeLook();
+        st.wheelVec.x = clamp(st.wheelVec.x * 0.9 + L.x / 60, -1.5, 1.5);
+        st.wheelVec.y = clamp(st.wheelVec.y * 0.9 + L.y / 60, -1.5, 1.5);
+        let sel = pickFromVector(m.x, -m.y) || pickFromVector(st.wheelVec.x, st.wheelVec.y) || st.wheelSel;
+        if (sel !== st.wheelSel) { st.wheelSel = sel; renderWheel(); PF.audio.play('wheel'); }
+        if (!st.touchMode && !input.held('lens')) closeWheel(true);
+      }
+    } else if (st.wheelOpen) closeWheel(false);
+
+    if (st.t < 1) {
+      st.t = Math.min(1, st.t + dt / DUR);
+      post.U.uMix.value = st.t < 1 ? easeOut(st.t) : 1;
+      if (st.t >= 1) finish();
+    }
+    post.U.uFlash.value = 0;
+  }
+
+  // title screen showcase: cycle through the lenses
+  let showT = 0, showI = 0;
+  function titleShowcase(dt) {
+    showT += dt;
+    if (showT > 5.5) { showT = 0; showI = (showI + 1) % LENSES.length; post.U.uOrigin.value.set(0.5, 0.55); switchTo(LENSES[showI].id, { quiet: true }); }
+  }
+
+  renderChip();
+  return {
+    LENSES, st, update, switchTo, titleShowcase, openWheel, closeWheel,
+    get current() { return st.current; },
+    get wheelOpen() { return st.wheelOpen; },
+    reset() { showT = 0; showI = 0; if (st.current !== 'prism' || st.t < 1) { switchTo('prism', { quiet: true }); finish(); } },
+  };
+})();
+
 /* ---- 90-game.js ---- */
 /* ==========================================================================
    GAME: states (title/play/pause), fixed-step loop with interpolation,
@@ -2510,7 +3036,7 @@ PF.game = (() => {
 
   /* ---------- pickups (health orbs) ---------- */
   const orbGeo = new THREE.OctahedronGeometry(0.18, 0);
-  const orbMat = new THREE.MeshBasicMaterial({ color: 0x5ff0c8, toneMapped: false });
+  const orbMat = PF.R.mats.glow(0x5ff0c8, 3);
   function dropOrb(x, y, z, heal) {
     const m = new THREE.Mesh(orbGeo, orbMat);
     m.scale.setScalar(heal > 20 ? 1.6 : 1);
@@ -2638,10 +3164,12 @@ PF.game = (() => {
     if (input.consume('debug')) toggleDebug();
 
     let alpha = 1, animDt = rdt;
+    PF.lens.update(rdt);
     if (G.state === 'play') {
       if (input.consume('pause')) { pause(true); }
       else {
-        if (G.slowT > 0) { G.slowT -= rdt; G.timeScale = G.slowScale; } else G.timeScale = G.debugTime || damp(G.timeScale, G.debugSlow ? 0.3 : 1, 10, rdt);
+        if (PF.lens.wheelOpen) G.timeScale = 0.12;
+        else if (G.slowT > 0) { G.slowT -= rdt; G.timeScale = G.slowScale; } else G.timeScale = G.debugTime || damp(G.timeScale, G.debugSlow ? 0.3 : 1, 10, rdt);
         acc += rdt * G.timeScale;
         let steps = 0;
         while (acc >= PF.STEP && steps < 6) {
@@ -2671,6 +3199,7 @@ PF.game = (() => {
       c.position.set(Math.sin(titleYaw) * 24, 9 + Math.sin(G.time * 0.2), Math.cos(titleYaw) * 24);
       c.lookAt(0, 2.2, 0);
       PF.player.root.visible = false;
+      PF.lens.titleShowcase(rdt);
       fx.update(rdt);
       R.followShadow({ x: 0, z: 0 });
     }
@@ -2697,6 +3226,7 @@ PF.game = (() => {
       G.wave = 0; G.kills = 0; G.between = 0; G.queue = []; G.deathT = 0; G.runTime = 0; G.hitstopF = 0; G.slowT = 0;
       PF.player.respawn();
       PF.player.P.iframes = 0;
+      PF.lens.reset();
       G.state = 'play';
       hud.show(true);
       hud.wave(1, 0);
@@ -2756,12 +3286,12 @@ PF.game = (() => {
   addEventListener('keydown', (e) => {
     if (!G.debug || G.state !== 'play') return;
     const P = PF.player.P;
-    if (e.code === 'Digit1') { P.god = !P.god; hud.banner(P.god ? 'GOD MODE' : 'MORTAL', '', 1); }
-    if (e.code === 'Digit2') { const p = spawnPoint(); PF.enemies.spawn('shardling', p.x, p.z); }
-    if (e.code === 'Digit3') { const p = spawnPoint(); PF.enemies.spawn('brute', p.x, p.z); }
-    if (e.code === 'Digit4') PF.enemies.killAll();
-    if (e.code === 'Digit5') G.debugSlow = !G.debugSlow;
-    if (e.code === 'Digit6') PF.player.heal(100);
+    if (e.code === 'KeyG') { P.god = !P.god; hud.banner(P.god ? 'GOD MODE' : 'MORTAL', '', 1); }
+    if (e.code === 'KeyN') { const p = spawnPoint(); PF.enemies.spawn('shardling', p.x, p.z); }
+    if (e.code === 'KeyB') { const p = spawnPoint(); PF.enemies.spawn('brute', p.x, p.z); }
+    if (e.code === 'KeyX') PF.enemies.killAll();
+    if (e.code === 'KeyM') G.debugSlow = !G.debugSlow;
+    if (e.code === 'KeyH') PF.player.heal(100);
   });
   function updateDebug(dt) {
     G.fps = lerp(G.fps, 1 / Math.max(dt, 1e-3), 0.05);
@@ -2772,7 +3302,8 @@ PF.game = (() => {
       `state ${P.state}${P.atkKey && P.state === 'attack' ? ':' + P.atkKey : ''}  grounded ${P.grounded}  hp ${P.hp}\n` +
       `pos ${P.pos.x.toFixed(1)} ${P.pos.y.toFixed(2)} ${P.pos.z.toFixed(1)}  vel ${P.vel.x.toFixed(1)} ${P.vel.y.toFixed(1)} ${P.vel.z.toFixed(1)}\n` +
       `enemies ${PF.enemies.list.length}  wave ${G.wave}  ts ${G.timeScale.toFixed(2)}  device ${input.device}\n` +
-      `[1] god ${P.god ? 'ON' : 'off'}  [2] shardling  [3] brute  [4] kill all  [5] slow ${G.debugSlow ? 'ON' : 'off'}  [6] heal`;
+      `lens ${PF.lens.current}  last switch ${PF.lens.st.lastSwitchMs.toFixed(2)} ms cpu\n` +
+      `[G] god ${P.god ? 'ON' : 'off'}  [N] shardling  [B] brute  [X] kill all  [M] slow ${G.debugSlow ? 'ON' : 'off'}  [H] heal`;
   }
 
   /* ---------- boot ---------- */

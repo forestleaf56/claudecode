@@ -9,7 +9,7 @@ PF.player = (() => {
   const M = {
     suit: new THREE.MeshStandardMaterial({ color: 0xe9e7f7, roughness: 0.45, metalness: 0.1 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x272540, roughness: 0.6, metalness: 0.3 }),
-    visor: new THREE.MeshBasicMaterial({ color: 0x5ff0c8, toneMapped: false }),
+    visor: PF.R.mats.glow(0x5ff0c8, 3),
     scarf: new THREE.MeshStandardMaterial({ color: 0xff5f8f, roughness: 0.7, emissive: 0x501020 }),
     blade: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.6 }),
   };
@@ -107,6 +107,7 @@ PF.player = (() => {
   function enemies() { return PF.enemies ? PF.enemies.list.filter((e) => e.alive) : []; }
   function angleTo(e) { return Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z); }
   function moveWorld() {
+    if (PF.lens && PF.lens.wheelOpen) return { x: 0, z: 0, mag: 0 };
     const m = input.move();
     const f = cam.forward(), r = cam.right();
     const x = f.x * m.y + r.x * m.x, z = f.z * m.y + r.z * m.x;

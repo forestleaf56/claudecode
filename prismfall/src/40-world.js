@@ -100,7 +100,7 @@ PF.world = (() => {
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2 + 0.2;
       const r = ARENA_R + 9 + (i % 3) * 4;
-      const mat = new THREE.MeshStandardMaterial({ color: trimColors[i % 5], emissive: trimColors[i % 5], emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.3, flatShading: true });
+      const mat = new THREE.MeshStandardMaterial({ color: trimColors[i % 5], emissive: trimColors[i % 5], emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.3, flatShading: true });
       const m = new THREE.Mesh(cg, mat);
       const s = 1.2 + (i % 4) * 0.6;
       m.scale.set(s * 0.6, s * 1.6, s * 0.6);
@@ -110,7 +110,7 @@ PF.world = (() => {
       decor.push(m);
     }
     // central beacon
-    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xb07cff, emissiveIntensity: 1.4, flatShading: true }));
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xb07cff, emissiveIntensity: 3.2, flatShading: true }));
     beacon.position.set(0, 3.4, 0); beacon.userData.base = 3.4; beacon.userData.ph = 0; beacon.userData.beacon = true;
     group.add(beacon); decor.push(beacon);
     const bl = new THREE.PointLight(0xb07cff, 30, 14, 2);

@@ -27,9 +27,9 @@ PF.hud = (() => {
   });
 
   const HINTS = {
-    kbm: '<span class="kbd">WASD</span> move · <span class="kbd">Mouse</span> look · <span class="kbd">LMB</span> attack · <span class="kbd">RMB</span> heavy (hold to charge) · <span class="kbd">Shift</span> dodge · <span class="kbd">Space</span> jump · <span class="kbd">Q</span> parry · <span class="kbd">Tab</span> lock-on · <span class="kbd">Esc</span> pause',
-    pad: '<span class="kbd">LS</span> move · <span class="kbd">RS</span> look · <span class="kbd">X</span> attack · <span class="kbd">Y</span> heavy (hold) · <span class="kbd">B</span> dodge · <span class="kbd">A</span> jump · <span class="kbd">LB</span> parry · <span class="kbd">RB</span> lock-on',
-    touch: 'Left side: move · Right side: look · Tap ATK for combos, hold HVY to charge',
+    kbm: '<span class="kbd">WASD</span> move · <span class="kbd">Mouse</span> look · <span class="kbd">LMB</span> attack · <span class="kbd">RMB</span> heavy (hold to charge) · <span class="kbd">Shift</span> dodge · <span class="kbd">Space</span> jump · <span class="kbd">Q</span> parry · <span class="kbd">Tab</span> lock-on · <span class="kbd">E</span> hold: lens wheel (<span class="kbd">1</span>–<span class="kbd">4</span> quick) · <span class="kbd">Esc</span> pause',
+    pad: '<span class="kbd">LS</span> move · <span class="kbd">RS</span> look · <span class="kbd">X</span> attack · <span class="kbd">Y</span> heavy (hold) · <span class="kbd">B</span> dodge · <span class="kbd">A</span> jump · <span class="kbd">LB</span> parry · <span class="kbd">RB</span> lock-on · <span class="kbd">L3</span> hold: lens wheel',
+    touch: 'Left side: move · Right side: look · Tap ATK for combos, hold HVY to charge · LENS to switch style',
   };
   function setHint() { el.hint.innerHTML = HINTS[PF.input.device] || HINTS.kbm; }
   PF.events.on('device', setHint);
@@ -187,9 +187,11 @@ PF.ui = (() => {
       ['Dodge / Air dash', 'Shift', 'B', 'DODGE'],
       ['Parry (hold: guard)', 'Q / F', 'LB / LT', 'PARRY'],
       ['Lock-on', 'Tab / R / MMB', 'RB / R3', 'LOCK'],
+      ['Lens wheel (hold, aim, release)', 'E + mouse/WASD', 'L3 + stick', 'LENS, then tap'],
+      ['Quick lens', '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette', '-', '-'],
       ['Ledge: climb / drop', 'Jump / Dodge', 'A / B', 'JUMP / DODGE'],
       ['Pause', 'Esc / P', 'Start', 'II'],
-      ['Debug overlay', '` (backtick)', 'Back', '-'],
+      ['Debug overlay', '` (then G N B X M H)', 'Back', '-'],
     ];
     sheetBody.innerHTML = `<h2>CONTROLS</h2><div class="keys"><b></b><span>Keyboard · Mouse</span><span>Gamepad · Touch</span>${rows.map((r) => `<b>${r[0]}</b><span>${r[1]}</span><span>${r[2]} · ${r[3]}</span>`).join('')}</div>
       <p style="color:var(--dim);font-size:13px;line-height:1.5;margin:16px 0 0">Parry just before an attack lands to break the enemy's guard; staggered enemies take 50% more damage. A dodge that slips through an attack at the last moment slows time. Brutes wear armour while they wind up: parry them, or jump over the shockwave.</p>

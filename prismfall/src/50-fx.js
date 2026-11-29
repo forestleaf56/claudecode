@@ -18,7 +18,7 @@ PF.fx = (() => {
     scene.add(mesh);
     return { mesh, list: [] };
   }
-  const sparks = makePool(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const sparks = makePool(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   const shards = makePool(new THREE.TetrahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, flatShading: true }));
   shards.mesh.castShadow = true;
 
@@ -71,7 +71,7 @@ PF.fx = (() => {
   const discGeo = new THREE.CircleGeometry(1, 64);
   const rings = [];
   function ring(x, y, z, { color = 0xffffff, from = 0.2, to = 4, life = 0.4, opacity = 0.9, vertical = false } = {}) {
-    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, toneMapped: false, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.5), transparent: true, opacity, toneMapped: false, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
     m.position.set(x, y, z);
     if (!vertical) m.rotation.x = -Math.PI / 2;
     scene.add(m);
@@ -109,7 +109,7 @@ PF.fx = (() => {
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       uniforms: { uColor: { value: new THREE.Color(color) } },
       vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor*1.6, vA*vA); }',
+      fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor*3.0, vA*vA); }',
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;

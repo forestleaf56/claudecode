@@ -24,6 +24,7 @@ PF.audio = (() => {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     applyVolumes();
+    setLens(lensId);
   }
   function applyVolumes() {
     if (!ctx) return;
@@ -105,51 +106,110 @@ PF.audio = (() => {
     death() { tone({ type: 'sawtooth', f: 300, f2: 40, d: 1.4, v: 0.3, filter: 900 }); },
   };
 
-  /* ---------- adaptive music: ambient pad + pulse layer by combat intensity ---------- */
-  const BPM = 96, SPB = 60 / BPM;
+  /* ---------- per-lens SFX voicing ---------- */
+  let lensId = 'prism';
+  const baseSwing = sfx.swing, baseHit = sfx.hit;
+  sfx.swing = (p = 1) => {
+    if (lensId === 'pixel') { tone({ type: 'square', f: 520 * p, f2: 1500 * p, d: 0.07, v: 0.09 }); noise({ type: 'highpass', f: 4000, d: 0.04, v: 0.12 }); }
+    else if (lensId === 'vector') { tone({ type: 'sawtooth', f: 260 * p, f2: 2200 * p, d: 0.11, v: 0.08, filter: 3500, q: 4 }); noise({ f: 2000, f2: 6000, d: 0.08, v: 0.1, q: 3 }); }
+    else if (lensId === 'silhouette') noise({ type: 'lowpass', f: 500 * p, f2: 1400 * p, d: 0.2, v: 0.22 });
+    else baseSwing(p);
+  };
+  sfx.hit = (s = 1) => {
+    if (lensId === 'pixel') { tone({ type: 'square', f: 440, f2: 70, d: 0.1 + s * 0.04, v: 0.16 + s * 0.06 }); noise({ type: 'highpass', f: 3000, d: 0.05, v: 0.25 * s }); tone({ type: 'square', f: 1760, d: 0.03, v: 0.06 }); }
+    else if (lensId === 'vector') { tone({ type: 'sawtooth', f: 1400, f2: 160, d: 0.12, v: 0.14, filter: 5000, q: 6 }); tone({ type: 'sine', f: 110, f2: 40, d: 0.16, v: 0.3 * s }); noise({ type: 'highpass', f: 6000, d: 0.05, v: 0.2 }); }
+    else if (lensId === 'silhouette') { tone({ type: 'sine', f: 150, f2: 50, d: 0.22, v: 0.32 + s * 0.1 }); noise({ type: 'lowpass', f: 700, d: 0.14, v: 0.3 * s }); }
+    else baseHit(s);
+  };
+  sfx.lensShift = () => {
+    noise({ f: 300, f2: 8000, a: 0.25, d: 0.15, v: 0.22, q: 2 });
+    [0, 1, 2, 3, 4, 5].forEach((i) => tone({ type: 'square', f: 300 * Math.pow(1.26, i), d: 0.05, v: 0.05, t: i * 0.035, filter: 5000 }));
+    tone({ type: 'sine', f: 80, f2: 40, d: 0.4, v: 0.25, t: 0.2 });
+  };
+  sfx.wheel = () => tone({ type: 'sine', f: 1200, d: 0.04, v: 0.05 });
+
+  /* ---------- adaptive music: one composition, re-voiced per lens ----------
+     16th-note sequencer. The melody and harmony are shared; each lens patch
+     chooses instruments, rhythm density and drums. Combat intensity adds layers. */
+  const BPM = 96, SPB = 60 / BPM, STEP16 = SPB / 4;
   const ROOTS = [57, 53, 60, 55]; // A F C G (midi)
-  const SCALE = [0, 2, 3, 5, 7, 10, 12, 14, 15];
+  const SCALE = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17];
+  // scale-degree melody per bar (-1 = rest), shared by every lens
+  const MEL = [
+    [4, -1, -1, 3, 2, -1, 0, -1, 2, -1, 3, -1, 4, -1, 7, -1],
+    [5, -1, -1, 4, 2, -1, 4, -1, 5, -1, 7, -1, 5, 4, 2, -1],
+    [4, -1, -1, 2, 0, -1, 2, -1, 4, -1, 5, -1, 7, -1, 9, -1],
+    [8, -1, 7, -1, 5, -1, 4, -1, 2, -1, 4, -1, 1, -1, -1, -1],
+  ];
+  const PATCH = {
+    prism: { pad: 'sawtooth', padV: 0.035, padF: 900, stab: 0, lead: 'triangle', leadV: 0.05, leadF: 0, leadDec: 0.85, every: 2, chordArp: false, bass: 'sine', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.35, hat: 1, snare: 1, delay: 0.35, fb: 0.35 },
+    silhouette: { pad: 'sine', padV: 0.05, padF: 700, stab: 0, lead: 'sine', leadV: 0.07, leadF: 0, leadDec: 2.0, every: 4, chordArp: false, bass: 'sine', bassV: 0.1, bassF: 0, bassPat: 'hold', kick: 0.18, hat: 0, snare: 0, delay: 0.5, fb: 0.5 },
+    pixel: { pad: 'square', padV: 0.016, padF: 3200, stab: 1, lead: 'square', leadV: 0.035, leadF: 0, leadDec: 0.3, every: 1, chordArp: true, bass: 'triangle', bassV: 0.17, bassF: 0, bassPat: 'octave', kick: 0.3, hat: 2, snare: 1, delay: 0.19, fb: 0.2 },
+    vector: { pad: 'sawtooth', padV: 0.028, padF: 1900, stab: 2, lead: 'sawtooth', leadV: 0.03, leadF: 2800, leadDec: 0.5, every: 2, chordArp: false, bass: 'sawtooth', bassV: 0.07, bassF: 520, bassPat: 'eighth', kick: 0.45, hat: 1, snare: 1, delay: 0.28, fb: 0.42 },
+  };
+  let patch = PATCH.prism;
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
-  function scheduleBeat(t) {
-    const bar = Math.floor(beat / 8) % ROOTS.length;
+  function scheduleStep(t) {
+    const bar = Math.floor(beat / 16) % ROOTS.length;
     const root = ROOTS[bar];
-    const step = beat % 8;
+    const step = beat % 16;
     const rel = t - ctx.currentTime;
-    if (step === 0) {
-      // pad chord
-      [0, 7, 12, 15].forEach((n, i) => tone({ type: 'sawtooth', f: mtof(root + n - 12), a: 0.8, d: SPB * 7, v: 0.035, filter: 900 + intensity * 900, t: rel, detune: (i - 1.5) * 7, bus: musicBus }));
-      tone({ type: 'sine', f: mtof(root - 24), a: 0.05, d: SPB * 7.5, v: 0.12 * (0.4 + intensity * 0.6), t: rel, bus: musicBus });
+    const P = patch, I = intensity;
+    const fight = I > 0.35;
+    // pad: held chord, or stabs (pixel: on quarters, vector: pumping 8ths)
+    const chord = [0, 7, 12, 15];
+    if ((!P.stab && step === 0) || (P.stab === 1 && step % 4 === 0) || (P.stab === 2 && step % 2 === 0)) {
+      const dur = P.stab ? (P.stab === 1 ? STEP16 * 2 : STEP16 * 1.6) : SPB * 3.8;
+      chord.forEach((n, i) => tone({ type: P.pad, f: mtof(root + n - 12), a: P.stab ? 0.01 : 0.8, d: dur, v: P.padV * (P.stab === 2 ? 0.6 + 0.4 * (step % 4 ? 0.4 : 1) : 1), filter: P.padF + I * 900, t: rel, detune: (i - 1.5) * 7, bus: musicBus }));
     }
-    // arpeggio: sparse when calm, full when fighting
-    const arpProb = 0.25 + intensity * 0.75;
-    if (PF.rng() < arpProb) {
-      const n = root + SCALE[(step * 3 + bar) % SCALE.length];
-      const g = tone({ type: 'triangle', f: mtof(n + 12), d: SPB * 0.9, v: 0.05, t: rel, bus: musicBus });
+    // bass
+    if (P.bassPat === 'hold' && step === 0) tone({ type: P.bass, f: mtof(root - 24), a: 0.05, d: SPB * 3.8, v: P.bassV * (0.4 + I * 0.6), t: rel, bus: musicBus, filter: P.bassF || null });
+    if (P.bassPat === 'octave' && step % 2 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step % 4 ? 12 : 0)), d: STEP16 * 1.6, v: P.bassV * (0.5 + I * 0.5), t: rel, bus: musicBus });
+    if (P.bassPat === 'eighth' && step % 2 === 0) tone({ type: P.bass, f: mtof(root - 24 + (step === 14 ? 7 : 0)), d: STEP16 * 1.7, v: P.bassV * (0.5 + I * 0.5), t: rel, bus: musicBus, filter: P.bassF + I * 600, q: 5 });
+    // lead: the shared melody (density depends on lens + intensity)
+    const deg = MEL[bar][step];
+    const onGrid = step % P.every === 0;
+    const calmGate = fight || step % 4 === 0 || P.every >= 4;
+    if (deg >= 0 && onGrid && calmGate) {
+      const g = tone({ type: P.lead, f: mtof(root + SCALE[deg] + 12), a: P.lead === 'sine' ? 0.02 : 0.005, d: STEP16 * 4 * P.leadDec, v: P.leadV, filter: P.leadF || null, q: 3, t: rel, bus: musicBus });
       if (g) g.connect(delay);
+    } else if (P.chordArp && (fight || step % 2 === 0)) {
+      tone({ type: 'square', f: mtof(root + [0, 3, 7, 12][step % 4] + 12), d: STEP16 * 0.8, v: P.leadV * 0.45, t: rel, bus: musicBus });
     }
-    if (intensity > 0.35) {
-      if (step % 2 === 0) { // kick
-        tone({ type: 'sine', f: 120, f2: 40, d: 0.18, v: 0.35 * intensity, t: rel, bus: musicBus });
+    // drums (combat layer; silhouette keeps a soft heartbeat)
+    if (fight || P === PATCH.silhouette) {
+      const k = P.kick * (P === PATCH.silhouette ? 1 : I);
+      if (step % 4 === 0 && (P !== PATCH.silhouette || step % 8 === 0)) {
+        if (P === PATCH.pixel) tone({ type: 'square', f: 160, f2: 40, d: 0.09, v: k * 0.5, t: rel, bus: musicBus, filter: 1200 });
+        else tone({ type: 'sine', f: 120, f2: 38, d: 0.2, v: k, t: rel, bus: musicBus });
       }
-      if (step % 2 === 1) noise({ type: 'highpass', f: 7000, d: 0.04, v: 0.06 * intensity, t: rel, bus: musicBus });
-      if (step === 4) noise({ type: 'bandpass', f: 1800, d: 0.12, v: 0.12 * intensity, t: rel, bus: musicBus });
-      tone({ type: 'square', f: mtof(root - 12 + (step % 4 === 3 ? 7 : 0)), d: SPB * 0.4, v: 0.04 * intensity, filter: 700, t: rel, bus: musicBus });
+      if (fight && P.hat && step % 4 === 2) noise({ type: 'highpass', f: P.hat === 2 ? 9000 : 7000, d: P.hat === 2 ? 0.02 : 0.04, v: 0.06 * I, t: rel, bus: musicBus });
+      if (fight && P.snare && (step === 4 || step === 12)) noise({ type: 'bandpass', f: P === PATCH.pixel ? 2600 : 1800, d: P === PATCH.pixel ? 0.07 : 0.12, v: 0.12 * I, t: rel, bus: musicBus });
     }
     beat++;
   }
   function update(dt) {
     if (!ctx || !musicOn) return;
     intensity = damp(intensity, intensityTarget, 1.2, dt);
-    while (nextBeat < ctx.currentTime + 0.15) {
+    while (nextBeat < ctx.currentTime + 0.12) {
       if (nextBeat < ctx.currentTime) nextBeat = ctx.currentTime + 0.02;
-      scheduleBeat(nextBeat);
-      nextBeat += SPB / 2;
+      scheduleStep(nextBeat);
+      nextBeat += STEP16;
+    }
+  }
+  function setLens(id) {
+    lensId = id;
+    patch = PATCH[id] || PATCH.prism;
+    if (ctx) {
+      delay.delayTime.setTargetAtTime(patch.delay, ctx.currentTime, 0.05);
+      delayFb.gain.setTargetAtTime(patch.fb, ctx.currentTime, 0.05);
     }
   }
 
   return {
-    init, applyVolumes, sfx, update,
+    init, applyVolumes, sfx, update, setLens,
     get ctx() { return ctx; },
+    get lens() { return lensId; },
     play(name, ...args) { if (ctx && sfx[name]) sfx[name](...args); },
     music(on) { musicOn = on; if (ctx) nextBeat = ctx.currentTime + 0.1; },
     setIntensity(v) { intensityTarget = clamp(v, 0, 1); },

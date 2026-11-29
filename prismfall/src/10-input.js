@@ -21,9 +21,10 @@ PF.input = (() => {
     KeyJ: 'light', KeyK: 'heavy', KeyQ: 'parry', KeyF: 'parry', KeyL: 'parry',
     Tab: 'lock', KeyR: 'lock', Escape: 'pause', KeyP: 'pause', Backquote: 'debug',
     Enter: 'confirm', Backspace: 'back',
+    KeyE: 'lens', Digit1: 'lens1', Digit2: 'lens2', Digit3: 'lens3', Digit4: 'lens4',
   };
   // standard gamepad mapping
-  const PAD = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'debug', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const PAD = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'debug', 10: 'lens', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   const padPrev = {};
 
   function setDevice(d) {
@@ -90,6 +91,7 @@ PF.input = (() => {
     ['dodge', 'DODGE', 58, 112, 112],
     ['parry', 'PARRY', 50, 190, 70],
     ['lock', 'LOCK', 44, 104, 196],
+    ['lens', 'LENS', 44, 176, 168],
   ];
   const tbEls = {};
   TB.forEach(([a, label, s, r, b]) => {

@@ -132,7 +132,7 @@ Each milestone ends with a playable build that is committed, plus Playwright scr
 |---|---|---|
 | ✅ **M0: Foundation** | File skeleton, inlined Three.js, game loop, input layer, debug overlay, save system | Cube moves with keyboard, gamepad and touch at 60 fps; saves round-trip |
 | ✅ **M1: Feel** | Echo controller, camera, combat basics, one enemy, hit feedback (hitstop, shake, particles) | 5-minute graybox arena that feels good to play |
-| **M2: Lens tech** | LensManager, transition shader, 3 lenses (Silhouette, Pixel, Vector), audio re-voicing | Switching a lens mid-fight works with no frame drop over 4 ms |
+| ✅ **M2: Lens tech** | LensManager, transition shader, 3 lenses (Silhouette, Pixel, Vector), audio re-voicing | Switching a lens mid-fight works with no frame drop over 4 ms |
 | **M3: Vertical slice** | Boot Sector and Cartridge Coast fully built, including the Sprite King boss, title screen and a first pass of the PRISM OS hub | 45 minutes of polished play from start to finish |
 | **M4: Shards 3–5** | Gridline, Foldwood, Inkwell, with their powers, enemies and bosses | Each Shard is completable and has a puzzle that uses its power |
 | **M5: Shards 6–8** | Draftworks, Kiln Hollow, Terminal Depths, ROOT finale, ending | The whole campaign can be finished |

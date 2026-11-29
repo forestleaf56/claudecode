@@ -154,7 +154,37 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   check('ledge grab', ledge.hang);
   check('climbs onto ledge', ledge.climb && ledge.topY > 3.3, 'top y=' + ledge.topY.toFixed(2));
 
-  // pause and resume
+  // ---- lenses (M2) ----
+  await page.evaluate(() => { window.__mixSeen = 0; const o = PF.lens.update; PF.lens.__o = o; PF.lens.update = (dt) => { o(dt); __mixSeen = Math.max(__mixSeen, PF.post.U.uMix.value); }; });
+  await page.keyboard.press('Digit2');
+  await page.waitForFunction(() => PF.lens.current === 'vector' && PF.lens.st.t >= 1, null, { timeout: 6000 }).catch(() => {});
+  const q = await page.evaluate(() => ({ cur: PF.lens.current, mix: __mixSeen, ms: PF.lens.st.lastSwitchMs, audio: PF.audio.lens, a: PF.post.U.uLensA.value, m: PF.post.U.uMix.value }));
+  check('quick key switches lens with a transition', q.cur === 'vector' && q.mix > 0.3 && q.a === 3 && q.m === 0, JSON.stringify(q));
+  check('lens switch CPU cost < 4 ms', q.ms < 4, q.ms.toFixed(3) + ' ms');
+  check('music/SFX re-voiced to lens', q.audio === 'vector');
+  await page.keyboard.down('KeyE'); await wait(300);
+  const opened = await page.evaluate(() => PF.lens.wheelOpen && PF.game.timeScale < 0.2);
+  await page.keyboard.down('KeyS'); await wait(400);
+  await page.keyboard.up('KeyS'); await page.keyboard.up('KeyE');
+  await page.waitForFunction(() => PF.lens.current === 'pixel' && PF.lens.st.t >= 1, null, { timeout: 6000 }).catch(() => {});
+  const w = await page.evaluate(() => ({ cur: PF.lens.current, open: PF.lens.wheelOpen }));
+  check('lens wheel opens with slowed time', opened);
+  check('lens wheel selects by direction', w.cur === 'pixel' && !w.open, JSON.stringify(w));
+  for (const id of ['silhouette', 'prism']) {
+    await page.evaluate((id) => PF.lens.switchTo(id), id);
+    await page.waitForFunction((id) => PF.lens.current === id && PF.lens.st.t >= 1, id, { timeout: 6000 }).catch(() => {});
+    await page.screenshot({ path: path.join(OUT, `08-lens-${id}.png`) });
+  }
+  check('all lenses reachable', (await page.evaluate(() => PF.lens.current)) === 'prism');
+  // rapid switching mid-transition must not break state
+  const rapid = await page.evaluate(async () => {
+    for (const id of ['vector', 'pixel', 'silhouette', 'vector']) { PF.lens.switchTo(id); await new Promise((r) => setTimeout(r, 30)); }
+    await new Promise((r) => setTimeout(r, 2500));
+    return PF.lens.current + ' ' + PF.post.U.uLensA.value + ' ' + PF.post.U.uMix.value;
+  });
+  check('rapid re-switching settles cleanly', rapid === 'vector 3 0', rapid);
+  await page.evaluate(() => { PF.lens.update = PF.lens.__o; PF.lens.switchTo('prism'); });
+
   await page.keyboard.press('Escape');
   await wait(100);
   const ps = await page.evaluate(() => PF.game.state);
