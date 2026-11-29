@@ -18,7 +18,7 @@
   --line:rgba(255,255,255,.09);--text:#eef1ff;--muted:#98a2c3;
   --good:#34d399;--warn:#fbbf24;--bad:#f87171;
   --shadow:0 24px 70px rgba(0,0,0,.5);--wob:1;--ui:1;
-  --spring:cubic-bezier(.34,1.56,.64,1);--gut:clamp(16px,3vw,44px);
+  --spring:cubic-bezier(.34,1.56,.64,1);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--gut:max(clamp(16px,3vw,44px),var(--sl),var(--sr));
   font-size:calc(16px * var(--ui));color-scheme:dark;
 }
 :root[data-theme=light]{--bg:#eef1f8;--bg2:#dfe5f3;--panel:rgba(255,255,255,.62);--panel-solid:#fff;--panel-2:rgba(10,20,60,.05);--line:rgba(10,20,60,.1);--text:#151b33;--muted:#5b6483;--shadow:0 24px 60px rgba(40,50,90,.2);color-scheme:light}
@@ -414,11 +414,11 @@ html:not(.navmode) #hints{display:none}
 .t2048.pop>span{animation:jelly .4s linear}
 @keyframes tileNew{from{transform:scale(0)}}
 
-.mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(6px,1.3vh,12px);width:min(520px,100%);aspect-ratio:1;max-height:100%}
+.mem-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:clamp(6px,1.3vh,12px);width:min(520px,100%);aspect-ratio:1;max-height:100%}
 .stage-mem{container-type:size}
 @container (min-width:1px){.mem-grid{width:min(520px,100cqw,100cqh)}}
 .mem-card{perspective:600px;border-radius:16px;padding:0}
-.mem-inner{position:relative;width:100%;height:100%;transition:transform .45s var(--spring);transform-style:preserve-3d}
+.mem-inner{display:block;position:relative;width:100%;height:100%;transition:transform .45s var(--spring);transform-style:preserve-3d}
 .mem-card.open .mem-inner,.mem-card.done .mem-inner{transform:rotateY(180deg)}
 .mem-face{position:absolute;inset:0;border-radius:16px;display:grid;place-items:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .mem-back{background:linear-gradient(140deg,var(--accent),var(--accent2));box-shadow:inset 0 2px 0 rgba(255,255,255,.3)}
@@ -428,7 +428,7 @@ html:not(.navmode) #hints{display:none}
 .mem-card.done .mem-front{border-color:var(--good);box-shadow:0 0 20px color-mix(in srgb,var(--good) 40%,transparent)}
 .mem-card:focus{outline-offset:4px}
 
-.ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(400px,100%);aspect-ratio:1;max-height:100%}
+.ttt{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px;width:min(400px,100%);aspect-ratio:1;max-height:100%}
 .stage-ttt{container-type:size}
 @container (min-width:1px){.ttt{width:min(400px,100cqw,100cqh)}}
 .ttt button{border-radius:20px;background:var(--panel-2);border:1px solid var(--line);display:grid;place-items:center;transition:background .2s,scale .3s var(--spring)}
@@ -437,6 +437,8 @@ html:not(.navmode) #hints{display:none}
 .ttt svg{width:62%;height:62%}
 .ttt svg path,.ttt svg circle{stroke-dasharray:200;stroke-dashoffset:200;animation:draw .4s ease forwards}
 .ttt .xm{stroke:var(--accent)}.ttt .om{stroke:var(--accent2)}
+.tside{display:contents}
+.tside>.ghint,.tside>#tagain{order:2}
 .seg{display:inline-flex;gap:4px;padding:4px;background:var(--panel-2);border-radius:15px;flex-wrap:wrap;border:1px solid var(--line)}
 .seg button{padding:8px 15px;border-radius:11px;font-weight:700;color:var(--muted);transition:background .2s,color .2s;font-size:.9rem}
 .seg button.on{background:var(--accent);color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 40%,transparent)}
@@ -622,10 +624,12 @@ html:not(.navmode) #hints{display:none}
 @media (max-width:900px){
   .hero-art{width:min(30vw,200px);top:30%;opacity:.8}
   .hero-desc{max-width:100%}
+  .calc-hist{display:none}
+}
+@media (max-width:900px) and (orientation:portrait){
   .music{grid-template-columns:1fr}
   .pets{grid-template-columns:1fr;overflow-y:auto}
   .pet-panel{border-left:0;border-top:1px solid var(--line)}
-  .calc-hist{display:none}
   .reg-grid{grid-template-columns:1fr}
 }
 @media (max-width:700px){
@@ -635,16 +639,18 @@ html:not(.navmode) #hints{display:none}
   .chip .lbl,.chip.bat,.chip.pad{display:none}
   .clock small{display:none}
   #appwin{inset:64px 6px 6px;border-radius:22px}
-  .settings,.notes{flex-direction:column}
-  .snav,.nlist{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);flex:none}
-  .snav button span{display:none}
-  .nlist .nitem{min-width:140px}
   .hero-art{display:none}
   .hero-title{max-width:100%}
   #hints{display:none}
   .dock{padding-bottom:120px}
   .dockbtn{padding-right:12px;font-size:.82rem}
   .kv{grid-template-columns:1fr}
+}
+@media (max-width:700px) and (orientation:portrait){
+  .settings,.notes{flex-direction:column}
+  .snav,.nlist{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);flex:none}
+  .snav button span{display:none}
+  .nlist .nitem{min-width:140px}
 }
 @media (max-width:480px){
   #statusbar{gap:4px;padding:8px 8px}
@@ -654,6 +660,75 @@ html:not(.navmode) #hints{display:none}
   #statusbar .iconbtn{width:36px;height:36px}
   .clock{padding:4px 4px;font-size:.92rem}
   #toasts{top:76px}
+}
+
+/* ---------- phones in landscape: short & wide ---------- */
+@media (max-height:520px) and (orientation:landscape){
+  #statusbar{height:50px;gap:8px;padding:5px var(--gut)}
+  .me{padding:2px 12px 2px 2px}.me .avatar{width:34px;height:34px}.me-name{display:inline}
+  .tabs{padding:3px}.tab{padding:6px 14px;font-size:.86rem}
+  #statusbar .iconbtn{width:36px;height:36px}
+  .chip{padding:6px 8px}.chip .lbl{display:inline}
+  .clock{font-size:.95rem;padding:2px 8px}.clock small{display:block}
+  #appwin{inset:50px max(8px,var(--sr)) max(8px,var(--sb)) max(8px,var(--sl));border-radius:20px}
+  .navmode #appwin{bottom:42px}
+  .appbar{padding:4px 8px 4px 12px;gap:10px}.appbar .iconbtn{width:34px;height:34px}.app-ico{width:28px;height:28px;border-radius:9px}.app-ico .ic{width:16px;height:16px}.appbar h3{font-size:1rem}
+  #toasts{top:56px;width:min(300px,46vw)}.toast{padding:7px 12px 7px 7px;border-radius:16px}.toast .t-ico{width:32px;height:32px;border-radius:10px}.toast b{font-size:.85rem}.toast span{font-size:.76rem}
+  #hints{display:flex;bottom:4px;right:max(8px,var(--sr))}.hint{padding:2px 8px 2px 2px;font-size:.7rem}.gl{min-width:18px;height:18px;font-size:.6rem}
+  /* home */
+  .page{padding-bottom:90px}
+  .page.home.on{overflow-y:auto;overflow-x:hidden}
+  #hero{flex:none;min-height:0;padding-top:8px;gap:6px}
+  .hero-title{font-size:clamp(1.5rem,8vh,2.4rem);max-width:58vw}
+  .hero-meta,.hero-desc{display:none}
+  .hero-kicker{font-size:.7rem}
+  .hero-actions .btn{padding:8px 16px;font-size:.88rem}
+  .hero-art{display:grid;width:min(30vh,140px);right:calc(var(--gut) + 8px);top:50%;opacity:1}
+  .row{padding:16px var(--gut) 14px;gap:14px}
+  .tile{width:clamp(84px,24vh,118px);border-radius:20px}
+  .tile-name{font-size:.76rem}
+  .dock{padding-bottom:96px;gap:8px}
+  .dockbtn{padding:4px 12px 4px 4px;font-size:.8rem}.dockbtn .di{width:28px;height:28px}
+  #petlayer{height:96px}#pet{width:72px;height:84px}#pet .pet-inner{width:72px;height:72px}
+  .page-head{padding-top:6px}.page-head h2{font-size:1.5rem}
+  .grid{padding-top:14px;gap:16px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+  .games-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+  .g-info{padding:8px 12px 10px}
+  /* games: scores move to a side column so the board gets the full height */
+  .game{flex-direction:row;padding:8px;gap:12px;align-items:stretch}
+  .game>.hud,.tside{flex-direction:column;justify-content:center;align-items:stretch;flex:none;width:clamp(110px,18vw,170px)}
+  .tside{display:flex;gap:8px}
+  .tside .seg{flex-direction:column}.tside .seg button{padding:6px 10px}
+  .ghint{display:none}#tmsg{display:block}
+  .stage{min-width:0}
+  .ocard{padding:16px 22px}.ocard h2{font-size:1.5rem}.ocard .big{font-size:2.1rem}.ocard .btns{flex-direction:row;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  /* apps */
+  .pad{padding:12px}
+  .pet-stage{padding:8px;gap:2px}.big-pet{width:min(190px,42vh)}.pet-stage h2{font-size:1.4rem}.pet-panel{padding:12px;gap:8px}.pgrid .btn{padding:8px 6px}
+  .music{padding:12px;gap:14px}.mdisc{width:min(130px,26vh)}.mplayer{gap:8px}.mplayer h2{font-size:1.3rem}.viz{height:48px}.mctl .play{width:52px;height:52px}
+  .calc{padding:10px;gap:12px}.calc-main{flex-direction:row;width:min(760px,100%)}.calc-disp{flex:1;min-height:0;padding:12px 16px}.calc-disp .res{font-size:2rem}.calc-keys{flex:1.5;gap:6px}.calc-keys button{min-height:0;font-size:1.1rem;border-radius:12px}
+  .clockapp{padding:10px;gap:10px}.aclock{width:min(150px,34vh)}.bigtime{font-size:2.2rem}.world div{padding:8px}
+  .bbar{padding:4px 8px}.bbar .iconbtn{width:34px;height:34px}.addr .input{padding:7px 14px 7px 36px}.bmarks{padding:3px 8px}.bstart{padding:3vh 16px 20px;gap:12px}.bstart .input{padding:10px 18px}.bgrid button{padding:10px 8px}.bgrid .fav{width:36px;height:36px}
+  .snav{width:170px;padding:8px}.snav button{padding:8px 10px;font-size:.88rem}.scontent{padding:12px 16px 40px}.srow{padding:10px 0}.scontent h2{font-size:1.4rem}
+  .nlist{width:220px;padding:8px}.nedit{padding:8px}
+  .troph{padding:12px 16px 30px}.ring{width:80px;height:80px;font-size:1.2rem}
+  .ptools{padding:5px 10px;gap:5px}.pcol{width:26px;height:26px}.psize,.ptool{height:30px}.pstage{padding:8px}
+  /* login */
+  #login{padding:56px max(16px,var(--sr)) 20px max(16px,var(--sl));justify-content:flex-start;gap:10px}
+  .login-top{position:absolute;padding:10px var(--gut)}
+  .lock-time{font-size:clamp(2.8rem,20vh,5rem)}.lock-date{font-size:1rem}
+  .users{margin-top:4px;gap:10px}.utile{width:118px;padding:10px 8px;gap:6px}.avatar.lg{width:68px;height:68px}
+  .lpanel{padding:18px 22px;border-radius:24px}.lpanel h2{font-size:1.4rem}.lpanel .sub{margin:2px 0 10px}.avatar.xl{width:70px;height:70px;margin-bottom:4px}
+  .reg-grid{grid-template-columns:210px 1fr;gap:16px}.reg-side{padding:12px;gap:8px}.reg-side .avatar{width:70px;height:70px}
+  .picker{gap:6px}.picker button{width:32px;height:32px}.picker .ic{width:16px;height:16px}
+  .field{margin-bottom:8px}.input{padding:9px 14px}
+  /* overlays */
+  #vkbd{padding:6px 8px;bottom:max(2px,var(--sb));border-radius:18px;width:min(980px,calc(100vw - 8px - var(--sl) - var(--sr)))}
+  .vk-top{margin-bottom:2px}.vk-preview{min-height:34px;padding:3px 12px;font-size:1rem}
+  .vk-row{margin-top:4px;gap:4px}.vk-key{height:clamp(28px,10.5vh,44px);font-size:1rem;border-radius:10px}.vk-key.x{width:38px}
+  .vk-legend{display:none}
+  #quick{padding:12px max(14px,var(--sr)) 12px 14px;gap:10px}.q-time{font-size:2rem}.qtog{padding:8px 4px}.qtog .ic{width:18px;height:18px}
+  .mcard{padding:18px}.mcard.search{margin-top:2vh}
 }
 @media (max-height:620px){.hero-desc{display:none}.row{padding-top:18px;padding-bottom:16px}}
 </style>
@@ -947,7 +1022,7 @@ const Pad = {
       else if (st[n] && this.DIRS.includes(n) && now >= this.rep[n]) { this.rep[n] = now + 105; fire(n, true, 'pad'); }
     }
     this.prev = st; this.state = st;
-    if (pads.length !== this.count) { this.count = pads.length; $$('[data-pad]').forEach(e => e.classList.toggle('hidden', !pads.length)); }
+    if (pads.length !== this.count) { this.count = pads.length; $$('[data-pad]').forEach(e => e.classList.toggle('hidden', !pads.length)); NoNativeKb.set(pads.length > 0); }
     requestAnimationFrame(() => this.poll());
   },
   rumble(ms = 40, strong = .2, weak = .5) {
@@ -957,6 +1032,30 @@ const Pad = {
 };
 addEventListener('gamepadconnected', e => { Sound.init(); toast('Controller connected', (e.gamepad.id || 'Gamepad').replace(/\(.*?\)/g, '').trim().slice(0, 40), 'gamepad'); unlock('controller'); Pad.last = e.gamepad; Pad.rumble(200, .5, .8); });
 addEventListener('gamepaddisconnected', () => toast('Controller disconnected', 'Plug it back in to keep playing', 'gamepad'));
+
+/* ---------- suppress the phone's own keyboard while a controller is connected ---------- */
+const NoNativeKb = {
+  on: false,
+  SEL: 'input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]),textarea',
+  apply(el) { if (!el.hasAttribute('data-im0')) el.setAttribute('data-im0', el.getAttribute('inputmode') || ''); el.setAttribute('inputmode', 'none'); },
+  restore(el) { const o = el.getAttribute('data-im0'); if (o === null) return; if (o) el.setAttribute('inputmode', o); else el.removeAttribute('inputmode'); el.removeAttribute('data-im0'); },
+  set(on) {
+    if (on === this.on) return; this.on = on;
+    $$(this.SEL).forEach(el => on ? this.apply(el) : this.restore(el));
+    const a = document.activeElement;
+    if (on && isTyping(a) && !VK.isOpen) { a.blur(); if (Sys.user || !$('#login').classList.contains('hidden')) VK.open(a); } // close an already-open phone keyboard
+  },
+  init() {
+    new MutationObserver(ms => {
+      if (!this.on) return;
+      for (const m of ms) for (const n of m.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        if (n.matches(this.SEL)) this.apply(n);
+        n.querySelectorAll && n.querySelectorAll(this.SEL).forEach(el => this.apply(el));
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+};
 
 /* ---------- input routing ---------- */
 const HELD = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', ' ': 'a', enter: 'a', x: 'x', z: 'a' };
@@ -1008,6 +1107,7 @@ addEventListener('pointerdown', e => {
   if (Power.on) { e.preventDefault(); Power.wake(); return; }
   if (Saver.on) { e.preventDefault(); e.stopPropagation(); Saver.hide(); return; }
   if (Boot.waiting) { Boot.start(); return; }
+  Input.ptype = e.pointerType; Input.tapEl = e.target; Input.tapAt = performance.now();
   Full.auto();
 }, true);
 addEventListener('keydown', () => { Sound.init(); Full.auto(); }, true);
@@ -1106,7 +1206,7 @@ const Nav = {
   activate() {
     const scope = this.scope(); const el = document.activeElement;
     if (!el || el === document.body || !scope.contains(el) || !this.visible(el)) { this.focus(this.preferred(scope)); return; }
-    if (isTyping(el)) { if (S().vkbd !== 'off') VK.open(el); return; }
+    if (isTyping(el)) { if (S().vkbd !== 'off' || NoNativeKb.on) VK.open(el); return; }
     if (el.type === 'range') return;
     el.click();
   },
@@ -1131,7 +1231,9 @@ document.addEventListener('click', e => {
 document.addEventListener('focusin', e => {
   const t = e.target;
   if (Input.src !== 'pointer' && t.matches && t.matches('.tile,.gcard,.utile')) wobble(t);
-  if (isTyping(t) && S().vkbd === 'always' && !VK.isOpen && !VK.suppress) { t.setAttribute('inputmode', 'none'); setTimeout(() => { if (document.activeElement === t) VK.open(t); }, 0); }
+  if (!isTyping(t) || VK.isOpen || VK.suppress) return;
+  const tapped = Input.ptype === 'touch' && Input.tapEl && t.contains(Input.tapEl) && performance.now() - Input.tapAt < 800;
+  if (S().vkbd === 'always' || (NoNativeKb.on && tapped)) { t.setAttribute('inputmode', 'none'); setTimeout(() => { if (document.activeElement === t) VK.open(t); }, 0); }
 });
 
 /* ---------- virtual keyboard ---------- */
@@ -2476,9 +2578,9 @@ function gameMemory(el, arg, ctx) {
 /* ---------- Tri-Tac ---------- */
 function gameTTT(el, arg, ctx) {
   el.innerHTML = `<div class="game"><div class="hud"><span class="pill">You <b data-h="w">0</b></span><span class="pill">Draws <b data-h="d">0</b></span><span class="pill">AI <b data-h="l">0</b></span></div>
-    <div class="seg" id="tdiff"><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="hard">Hard</button></div>
+    <div class="tside"><div class="seg" id="tdiff"><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="hard">Hard</button></div><div class="ghint" id="tmsg">You are X — make your move</div><button class="btn small" id="tagain">${icon('reload')}New round</button></div>
     <div class="stage stage-ttt"><div class="ttt">${Array.from({ length: 9 }, (_, i) => `<button data-c="${i}" aria-label="Cell ${i + 1}"></button>`).join('')}</div></div>
-    <div class="ghint" id="tmsg">You are X — make your move</div><button class="btn small" id="tagain">${icon('reload')}New round</button></div>`;
+    </div>`;
   const root = $('.game', el), cells = $$('.ttt button', el), msg = $('#tmsg', el);
   const tally = Store.get('ttt.tally', { w: 0, d: 0, l: 0 });
   let diff = Store.get('ttt.diff', 'normal'), board, over, thinking;
@@ -2654,7 +2756,7 @@ const SECTIONS = [
     { k: 'sounds', l: 'Interface sounds', d: 'Clicks, whooshes and jingles', t: 'tog' },
     { k: 'volume', l: 'Master volume', t: 'range' }, { t: 'custom', html: () => `<div class="srow"><div><b>Test</b><small>Play the success jingle</small></div><div class="ctl"><button class="btn small" data-act="testsound">${icon('play')}Play</button><button class="btn small" data-act="openmusic">${icon('music')}Open Music</button></div></div>` }] },
   { id: 'controls', name: 'Controllers & input', icon: 'gamepad', items: [
-    { k: 'vkbd', l: 'On-screen keyboard', d: 'When to show the virtual keyboard for text fields', t: 'seg', o: [['pad', 'With controller'], ['always', 'Always'], ['off', 'Off']] },
+    { k: 'vkbd', l: 'On-screen keyboard', d: 'When to show the virtual keyboard. While a controller is connected the phone keyboard never opens.', t: 'seg', o: [['pad', 'With controller'], ['always', 'Always'], ['off', 'Off']] },
     { k: 'layout', l: 'Button layout', d: 'Nintendo swaps A/B and X/Y', t: 'seg', o: [['xbox', 'Xbox / PlayStation'], ['nintendo', 'Nintendo']] },
     { k: 'haptics', l: 'Controller vibration', d: 'Rumble on select, hits and trophies', t: 'tog' },
     { t: 'custom', html: () => `<div class="srow"><div><b>Try the keyboard</b><small>Press A on the field to type</small></div><div class="ctl" style="flex:1;max-width:340px"><input class="input" placeholder="Type something fun…" aria-label="Keyboard test field"></div></div>
@@ -3059,7 +3161,7 @@ const APPFN = { browser: appBrowser, settings: appSettings, pets: appPets, troph
    ===================================================================== */
 (function init() {
   $$('[data-ic]').forEach(e => { e.outerHTML = icon(e.dataset.ic); });
-  Particles.init(); Confetti.init(); Pet.init();
+  Particles.init(); Confetti.init(); Pet.init(); NoNativeKb.init();
   applySettings(); Status.init(); Hints.render(true);
   Pad.poll();
   addEventListener('visibilitychange', () => { if (document.hidden && Sys.user) { Pet.decay(); saveUser(true); } });
