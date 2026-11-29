@@ -380,7 +380,8 @@
     tick(); const t = setInterval(tick, 1000);
     const inp = lk.querySelector('input'); let fails = 0;
     const unlock = () => {
-      if (s.password && inp.value !== s.password) { fails++; lk.querySelector('.lerr').textContent = 'Incorrect password, try again' + (s.passwordHint && fails >= 2 ? ` · Hint: ${s.passwordHint}` : ''); lk.querySelector('.lform').classList.remove('shake'); void lk.offsetWidth; lk.querySelector('.lform').classList.add('shake'); OS.sound('error'); inp.value = ''; return; }
+      if (OS.restoreTypedPasswords) OS.restoreTypedPasswords();
+      if (s.password && inp.value.normalize('NFC') !== String(OS.settings.password || s.password).normalize('NFC')) { fails++; lk.querySelector('.lerr').textContent = 'Incorrect password, try again' + (s.passwordHint && fails >= 2 ? ` · Hint: ${s.passwordHint}` : ''); lk.querySelector('.lform').classList.remove('shake'); void lk.offsetWidth; lk.querySelector('.lform').classList.add('shake'); OS.sound('error'); inp.value = ''; return; }
       clearInterval(t); document.removeEventListener('keydown', key, true);
       if (OS.settings.fullscreenOnLogin) OS.enterFullscreen();
       lk.classList.add('gone'); setTimeout(() => lk.remove(), 500);
@@ -390,7 +391,7 @@
     const key = (e) => { if (!document.body.contains(lk)) return document.removeEventListener('keydown', key, true); if (e.key === 'Enter') { e.preventDefault(); unlock(); } };
     document.addEventListener('keydown', key, true);
     lk.querySelector('.lform .lgo').onclick = unlock;
-    const eye = lk.querySelector('.leye'); if (eye) { eye.addEventListener('mousedown', (e) => e.preventDefault()); eye.onclick = () => { inp.type = inp.type === 'password' ? 'text' : 'password'; eye.classList.toggle('on', inp.type === 'text'); eye.title = inp.type === 'text' ? 'Hide password' : 'Show password'; }; }
+    const eye = lk.querySelector('.leye'); if (eye) { eye.addEventListener('mousedown', (e) => e.preventDefault()); eye.onclick = () => { if (OS.restoreTypedPasswords) OS.restoreTypedPasswords(); inp.type = inp.type === 'password' ? 'text' : 'password'; eye.classList.toggle('on', inp.type === 'text'); eye.title = inp.type === 'text' ? 'Hide password' : 'Show password'; }; }
     if (!s.password) lk.querySelector('.lcontent').addEventListener('click', (e) => { if (!e.target.closest('.lpower')) unlock(); });
     lk.querySelector('[data-a=restart]').onclick = (e) => { e.stopPropagation(); clearInterval(t); desk.restart(); };
     lk.querySelector('[data-a=off]').onclick = (e) => { e.stopPropagation(); clearInterval(t); desk.shutdown(); };

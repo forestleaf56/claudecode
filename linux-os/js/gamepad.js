@@ -31,10 +31,24 @@
   };
   // focus a field from the controller: no system keyboard (the on-screen one is used instead)
   function gpFocusEl(el) {
-    if (!el || el.ownerDocument.activeElement === el) return;
-    if (OS.isTouch && OS.isTouch() && isText(el) && !el.hasAttribute('inputmode')) { el.setAttribute('inputmode', 'none'); el.addEventListener('blur', () => el.removeAttribute('inputmode'), { once: true }); }
+    if (!el) return;
+    const touch = OS.isTouch && OS.isTouch() && isText(el);
+    if (el.ownerDocument.activeElement === el) {
+      // already focused (e.g. tapped earlier): the phone's input method is attached and keeps its own copy of the
+      // text, which it may write back over what the controller typed. Re-focus with the input method switched off.
+      if (touch && el.getAttribute('inputmode') !== 'none') { el.setAttribute('inputmode', 'none'); el.addEventListener('blur', () => el.removeAttribute('inputmode'), { once: true }); gpFocus = true; try { el.blur(); el.focus({ preventScroll: true }); } finally { gpFocus = false; } }
+      return;
+    }
+    if (touch && !el.hasAttribute('inputmode')) { el.setAttribute('inputmode', 'none'); el.addEventListener('blur', () => el.removeAttribute('inputmode'), { once: true }); }
     gpFocus = true; try { el.focus({ preventScroll: true }); } finally { gpFocus = false; }
   }
+  // remember what the on-screen keyboard typed into password fields; typing on a real keyboard resets it
+  document.addEventListener('input', (e) => {
+    const t = e.target; if (!e.isTrusted || !t || t._vkVal === undefined) return;
+    // while the controller owns the field the system keyboard is off, so this is the input method writing back its stale copy: undo it
+    if (t.getAttribute('inputmode') === 'none' && padActive) { const v = t._vkVal; setTimeout(() => { if (t.value !== v) { t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); } }, 0); return; }
+    t._vkVal = undefined; // the user typed with a real keyboard
+  }, true);
 
   /* ---- let synthetic pointers use pointer capture (apps call setPointerCapture(e.pointerId)) ---- */
   let captureEl = null;
@@ -159,7 +173,15 @@
     }
     return t && t !== doc.body ? t : document.querySelector('.win.focused .win-body') || document.body;
   }
+  // password fields shown with the eye button become type=text: keep tracking them
+  const pwField = (t) => t && (t.type === 'password' || t._vkVal !== undefined);
+  function restorePasswords() {
+    const scope = document.querySelector('#lock:not(.gone)') || document.querySelector('#oobe') || document;
+    scope.querySelectorAll('input').forEach((i) => { if (i._vkVal !== undefined && i.value !== i._vkVal) { i.value = i._vkVal; i.dispatchEvent(new Event('input', { bubbles: true })); } });
+  }
+  OS.restoreTypedPasswords = restorePasswords;
   function sendKey(key, opts = {}) {
+    if (key === 'Enter') restorePasswords();
     const t = keyTarget(key.length === 1 || key === 'Backspace');
     const view = t.ownerDocument.defaultView || window;
     const code = key.length === 1 ? (/[a-z]/i.test(key) ? 'Key' + key.toUpperCase() : /\d/.test(key) ? 'Digit' + key : key === ' ' ? 'Space' : '') : key;
@@ -181,16 +203,20 @@
     if (t.isContentEditable) { t.ownerDocument.execCommand('insertText', false, s); return; }
     if (!isText(t)) return;
     let a, b; try { a = t.selectionStart ?? t.value.length; b = t.selectionEnd ?? a; } catch (e) { a = b = t.value.length; }
+    if (pwField(t)) a = b = t.value.length;
     if (t.maxLength > 0 && t.value.length - (b - a) + s.length > t.maxLength) return;
     try { t.setRangeText(s, a, b, 'end'); } catch (e) { t.value += s; } // e.g. type=email/number don't support selection
+    if (pwField(t)) t._vkVal = t.value;
     t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: s }));
   }
   function editKey(t, kind) {
     if (t.isContentEditable) { t.ownerDocument.execCommand(kind === 'back' ? 'delete' : 'forwardDelete'); return; }
     if (!isText(t)) return;
     let a, b; try { a = t.selectionStart ?? t.value.length; b = t.selectionEnd ?? a; } catch (e) { if (kind === 'back') { t.value = t.value.slice(0, -1); t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); } return; }
+    if (pwField(t) && kind === 'back') { a = b = t.value.length; }
     if (a === b) { if (kind === 'back') { if (!a) return; a--; } else { if (b >= t.value.length) return; b++; } }
     t.setRangeText('', a, b, 'end');
+    if (pwField(t)) t._vkVal = t.value;
     t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: kind === 'back' ? 'deleteContentBackward' : 'deleteContentForward' }));
   }
 
@@ -270,7 +296,15 @@
     else if (name === 'BACK') { if (!loginScreen()) (document.getElementById('ov-btn')?.offsetParent ? document.getElementById('ov-btn') : document.getElementById('ov-btn-m'))?.click(); }
     else if (name === 'LB') { const vis = (OS.wm.wins || []).filter((w) => !w.min); if (vis.length > 1) { const i = vis.indexOf(OS.wm.active); OS.wm.focus(vis[(i + 1) % vis.length]); } }
   }
-  let blockUntilRelease = false;
+  let blockUntilRelease = false, padHeld = false, lastPadEdge = -1e9;
+  const liveHeld = () => { try { return [...navigator.getGamepads()].some((g) => g && g.connected !== false && g.buttons.some((b, i) => i !== 6 && i !== 7 && b && b.pressed)); } catch (e) { return false; } };
+  // Android (and some TV/console browsers) also turn controller buttons into key presses: the D-pad becomes arrow
+  // keys (moving the text cursor and focus) and A becomes Enter/click. Those would scramble or submit what the
+  // on-screen keyboard types, so drop native key events and keyboard-style clicks that coincide with controller input.
+  const fromPad = (e) => padActive && OS.settings.gamepad && (padHeld || performance.now() - lastPadEdge < 250 || liveHeld() || /^Gamepad|^Button/.test(e.code || '') || /^Gamepad/.test(e.key || ''));
+  const swallowKey = (e) => { if (e.isTrusted && fromPad(e)) { e.stopImmediatePropagation(); e.preventDefault(); } };
+  ['keydown', 'keyup', 'keypress'].forEach((t) => window.addEventListener(t, swallowKey, true));
+  window.addEventListener('click', (e) => { if (e.isTrusted && e.detail === 0 && fromPad(e)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   function poll(t) {
     raf = requestAnimationFrame(poll);
     if (!OS.settings.gamepad) return;
@@ -281,15 +315,16 @@
     const ax = [0, 0, 0, 0];
     pads.forEach((gp) => gp.axes.forEach((v, i) => { if (i < 4 && Math.abs(v) > Math.abs(ax[i])) ax[i] = v; }));
     const down = (i) => pads.some((gp) => pressed(gp, i));
+    padHeld = Object.values(BTN).some((i) => i !== 6 && i !== 7 && down(i)); // analog triggers can rest half-pressed
     const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
     const lx = dz(ax[0]), ly = dz(ax[1]), rx = dz(ax[2]), ry = dz(ax[3]);
     if (lx || ly) { const mag = Math.min(1, Math.hypot(lx, ly)); const sp = OS.settings.gpSpeed * 2.6 * (0.25 + mag * mag * 1.6); move(lx / (mag || 1) * mag * sp, ly / (mag || 1) * mag * sp); activate(); }
     if (rx || ry) { const inv = OS.settings.gpInvertScroll ? -1 : 1; scroll(rx * 22 * inv, ry * 22 * inv); activate(); }
     // a press that opened the keyboard must not also type or press Enter: ignore buttons until all are released
-    if (blockUntilRelease) { const any = Object.values(BTN).some((i) => down(i)); Object.values(BTN).forEach((i) => { prev['m:' + i] = down(i); }); if (!any) blockUntilRelease = false; return; }
+    if (blockUntilRelease) { lastPadEdge = performance.now(); const any = Object.values(BTN).some((i) => down(i)); Object.values(BTN).forEach((i) => { prev['m:' + i] = down(i); }); if (!any) blockUntilRelease = false; return; }
     for (const [name, i] of Object.entries(BTN)) {
       const now = down(i); const e = edge('m', i, now);
-      if (e) { activate(); show(); if (blockUntilRelease) return; }
+      if (e) { lastPadEdge = performance.now(); activate(); show(); if (blockUntilRelease) return; }
       if (name === 'RB' && e === 'up') leftUp();
       if (e === 'down' && !DPAD.includes(name)) onButton(name);
       if (DPAD.includes(name) && held('m', i, now, t)) {

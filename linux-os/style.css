@@ -1265,32 +1265,26 @@ body.mobile .vk.mod{font-size:12px;white-space:nowrap}
 body.mobile.vkbd-open #workspace{bottom:calc(var(--panel-h) + var(--vkbd-h,0px))}
 body.vkbd-open #oobe{padding-bottom:calc(var(--vkbd-h,0px) + 16px);transition:padding .2s}
 body.vkbd-open .ob-card{max-height:calc(100dvh - var(--vkbd-h,0px) - 32px)}
-body.vkbd-open #lock{justify-content:flex-start;padding-top:4vh}
-body.vkbd-open #lock .ltime{font-size:clamp(40px,9vw,64px)}
-body.vkbd-open #lock .ldate{margin-bottom:12px}
+/* keyboard open: the login stays centered in the space above it */
+body.vkbd-open #lock .lcontent{padding-bottom:var(--vkbd-h,0px)}
 body.vkbd-open #vkbd{bottom:8px}
 body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h,56px) + 8px)}
 /* lock screen extras */
 .gp-only{display:none}body.gp-used .gp-only{display:block}
-#lock .lbtn.leye{background:rgba(255,255,255,.14)}#lock .lbtn.leye.on{background:rgba(255,255,255,.4)}
+#lock .lbtn.leye{display:none;background:rgba(255,255,255,.14)}body.gp-used #lock .lbtn.leye{display:grid}#lock .lbtn.leye.on{background:rgba(255,255,255,.4)}
 #lock .lbtn svg{width:20px;height:20px}
 /* short landscape screens (phones turned sideways): clock on the left, login on the right */
-@media (max-height:560px) and (min-aspect-ratio:5/4){
-  #lock{overflow-y:auto}
-  #lock .lcontent{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:5vw;row-gap:6px;align-items:center;justify-items:center;width:min(980px,100%);min-height:100%;padding:14px 24px;box-sizing:border-box;align-content:center}
-  #lock .ltime{grid-column:1;grid-row:1/4;align-self:end;font-size:min(24vh,96px)}
-  #lock .ldate{grid-column:1;grid-row:4/7;align-self:start;margin:4px 0 0;font-size:16px}
-  #lock .lcontent>.avatar{grid-column:2;grid-row:1;width:60px;height:60px;font-size:26px;margin:0}
-  #lock .lname{grid-column:2;grid-row:2;font-size:18px}
-  #lock .luser{grid-column:2;grid-row:3;margin:0}
-  #lock .lform{grid-column:2;grid-row:4;width:100%;max-width:340px}
-  #lock .lerr{grid-column:2;grid-row:5;min-height:0}
-  #lock .lhint{grid-column:2;grid-row:6;font-size:12px}
+/* short screens (phones in landscape): same centered login, scaled to fit */
+@media (max-height:560px){
+  #lock .lcontent{gap:6px;padding:8px 12px}
+  #lock .ltime{font-size:min(20vh,72px)}
+  #lock .ldate{font-size:15px;margin-bottom:4px}
+  #lock .lcontent>.avatar{width:min(14vh,60px);height:min(14vh,60px);font-size:min(6vh,26px)}
+  #lock .lname{font-size:17px}#lock .lerr{min-height:14px}
   #lock .lpower{bottom:10px;right:10px}#lock .lpower .lbtn{width:38px;height:38px}
-  /* with the on-screen keyboard open, keep only the login fields above it */
-  body.vkbd-open #lock .lcontent{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:8px;align-content:start}
-  body.vkbd-open #lock .ltime,body.vkbd-open #lock .ldate,body.vkbd-open #lock .lcontent>.avatar,body.vkbd-open #lock .luser,body.vkbd-open #lock .lpower{display:none}
-  body.vkbd-open #lock .lname,body.vkbd-open #lock .lform,body.vkbd-open #lock .lerr,body.vkbd-open #lock .lhint{grid-column:1;grid-row:auto}
+  body.vkbd-open #lock .ltime,body.vkbd-open #lock .ldate,body.vkbd-open #lock .lcontent>.avatar,body.vkbd-open #lock .luser,body.vkbd-open #lock .lpower,body.vkbd-open #lock .lhint{display:none}
+}
+@media (max-height:560px) and (min-aspect-ratio:5/4){
   #vkbd{padding:4px 6px 6px;border-radius:12px}
   .vk-bar{padding-bottom:2px;font-size:11.5px}.vk-bar .ibtn{width:24px;height:24px}
   .vk-row{margin-top:4px;gap:4px}
@@ -1301,5 +1295,4 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
   body.vkbd-open .ob-card{max-height:calc(100dvh - var(--vkbd-h,0px) - 12px)}
   body.vkbd-open #oobe{place-items:start center;padding-top:6px}
 }
-@media (max-height:560px) and (min-aspect-ratio:5/4){#lock .lform input{flex:1;min-width:0;width:auto}#lock .lform .lbtn{flex:none}}
 @media (max-width:420px){#lock .lform{width:calc(100vw - 40px);max-width:340px}#lock .lform input{flex:1;min-width:0;width:auto}#lock .lform .lbtn{flex:none}}
