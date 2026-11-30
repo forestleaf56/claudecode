@@ -150,6 +150,55 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
 #fade{position:fixed;inset:0;background:#000;z-index:45;opacity:0;pointer-events:none;transition:opacity .35s}
 #fade.on{opacity:1}
 #credits .panel{max-width:600px}
+/* Map tabs, detail, shop, trophies, runs */
+.tabs{display:flex;gap:8px;margin:4px 0 10px}
+.tab{appearance:none;border:0;cursor:pointer;font:400 clamp(16px,2.4vw,22px) "Lilita One",sans-serif;color:#fff;padding:.35em 1.1em;border-radius:14px;background:rgba(0,0,0,.3);box-shadow:0 0 0 3px var(--ink);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
+.tab.sel{background:linear-gradient(#ffcf3a,#ff8a1a)}
+.tab.night.sel{background:linear-gradient(#7a6aff,#2a1a8a)}
+.tab.focus{outline:4px solid #fff;outline-offset:2px}
+#map.night{background:linear-gradient(180deg,#03061a 0%,#1a2458 60%,#5a4a8a 100%)}
+.world.nightw{filter:saturate(.7) brightness(.75) hue-rotate(200deg)}
+.world.nightw.locked{filter:grayscale(1) brightness(.5)}
+.lvl .medal{position:absolute;right:8px;bottom:6px;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px var(--ink)}
+.medal.gold{background:radial-gradient(#fff6b0,#f2b51a)}.medal.silver{background:radial-gradient(#fff,#a8b4c4)}.medal.bronze{background:radial-gradient(#ffd0a0,#c0702a)}
+.lvl .done{right:28px}
+.maprow .btn{min-width:0;font-size:clamp(15px,2.2vw,22px);padding:.4em 1em}
+.recs{display:grid;grid-template-columns:auto auto;gap:4px 18px;justify-content:center;font-weight:900;margin:6px 0 12px;text-align:left}
+.recs .v{font-family:"Lilita One";color:#e8641a;font-size:20px}
+.medals{display:flex;gap:10px;justify-content:center;margin:4px 0 10px;font-weight:900;font-size:14px}
+.medals span{display:flex;align-items:center;gap:5px}
+.medals .medal{display:inline-block;width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px var(--ink)}
+#shop{justify-content:center;align-items:flex-end}
+#shop .panel{width:min(560px,58vw);max-height:92vh;display:flex;flex-direction:column;padding:14px 16px}
+.bank{font-family:"Lilita One";font-size:24px;display:flex;align-items:center;justify-content:center;gap:6px;color:#e8641a}
+.bank svg{width:28px;height:28px}
+.slots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0}
+.slots button{border:0;border-radius:10px;padding:6px 10px;font:900 14px Nunito;background:#fff;box-shadow:0 0 0 3px var(--ink);cursor:pointer;color:var(--ink)}
+.slots button.sel{background:#ffb02a}
+.slots button.focus,.item.focus{outline:4px solid #2a9ae8;outline-offset:2px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;overflow:auto;padding:4px;touch-action:pan-y;flex:1;min-height:0}
+.item{appearance:none;border:0;border-radius:14px;padding:8px;background:#fff;box-shadow:0 0 0 3px var(--ink),0 4px 0 var(--ink);cursor:pointer;font:900 13px Nunito;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;min-height:84px}
+.item .sw{width:44px;height:26px;border-radius:8px;box-shadow:0 0 0 2px var(--ink)}
+.item .pr{font-family:"Lilita One";font-weight:400;font-size:15px;color:#e8641a}
+.item.eq{background:#c8f8b0}.item.own .pr{color:#2a9a3a}.item.lock{opacity:.7}
+#trophies .panel{width:min(760px,94vw)}
+.troph{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;text-align:left;margin-bottom:10px}
+.tro{border-radius:14px;padding:8px 10px;background:#fff;box-shadow:0 0 0 3px var(--ink);font-weight:800;font-size:13px;position:relative}
+.tro b{font-family:"Lilita One";font-weight:400;font-size:17px;display:block;color:#7a6a5a}
+.tro.got{background:linear-gradient(#fff6c0,#ffd86a)}.tro.got b{color:#c0500a}
+.tro.focus{outline:4px solid #2a9ae8;outline-offset:2px}
+.tro .bar{height:8px;border-radius:5px;background:#e8dcc8;margin-top:5px;overflow:hidden}.tro .bar i{display:block;height:100%;background:linear-gradient(90deg,#4ad04a,#2ab83a)}
+.tro .rw{position:absolute;right:8px;top:8px;font-size:12px;color:#e8641a}
+.runw{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0}
+.runw .btn{min-width:0;font-size:16px;padding:.5em .5em;white-space:normal;line-height:1.05;-webkit-text-stroke:4px var(--ink)}
+.runw .btn small{display:block;font:900 12px Nunito;-webkit-text-stroke:0;color:#2a1206;opacity:.85}
+#hTimer{position:absolute;left:50%;top:calc(10px + var(--safe-t));transform:translateX(-50%);font-family:"Lilita One";font-size:clamp(24px,4vw,40px);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;text-shadow:0 4px 0 var(--ink);display:none}
+#hTimer.freeze{color:#7af8ff}
+#trophyToast{position:fixed;left:50%;bottom:calc(70px + var(--safe-b));transform:translate(-50%,40px);opacity:0;z-index:42;background:linear-gradient(#fff6c0,#ffd23a);color:var(--ink);border-radius:16px;padding:8px 16px;box-shadow:0 0 0 4px var(--ink),0 6px 0 var(--ink);font-weight:900;transition:all .35s cubic-bezier(.3,1.6,.5,1);pointer-events:none;text-align:center;white-space:nowrap}
+#trophyToast.on{opacity:1;transform:translate(-50%,0)}
+#trophyToast b{font-family:"Lilita One";font-weight:400;font-size:20px;display:block}
+@media (max-width:700px){#shop{align-items:flex-end}#shop .panel{width:94vw;max-height:58vh}}
+
 .panel .btn{min-width:min(280px,62vw);margin:6px 0;font-size:clamp(17px,2.6vw,25px)}
 .row .btn{min-width:0}
 @media (max-height:520px){
@@ -184,6 +233,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
   <div class="hud-crates" id="hCratesBox"><svg viewBox="0 0 64 64"><use href="#i-crate"/></svg><span class="hud-num" id="hCrates">0/0</span></div>
   <div id="bossbar"><div class="nm" id="bossName">BOSS</div><div class="bar"><div class="fill" id="bossFill" style="width:100%"></div></div></div>
   <div id="toast"></div>
+  <div id="hTimer"></div>
   <div id="intro"><div class="a" id="introA">1-1</div><div class="b" id="introB">Coconut Cove</div></div>
   <button id="pauseBtn" aria-label="Pause">❚❚</button>
 </div>
@@ -215,8 +265,66 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
 <div class="screen" id="map">
   <h1>ISLAND MAP</h1>
   <div class="mapstats" id="mapStats"></div>
+  <div class="tabs"><button class="tab sel" data-nav id="tabClassic">Classic</button><button class="tab night" data-nav id="tabNight">🌙 Night Remix</button></div>
   <div class="worlds" id="worlds"></div>
-  <div class="row"><button class="btn alt" data-nav id="bMapBack">Title</button><button class="btn alt" data-nav id="bMapSettings">Settings</button></div>
+  <div class="row maprow"><button class="btn green" data-nav id="bMapRun">Wild Run</button><button class="btn" data-nav id="bMapShop">Shop</button><button class="btn" data-nav id="bMapTro">Trophies</button><button class="btn alt" data-nav id="bMapSettings">Settings</button><button class="btn alt" data-nav id="bMapBack">Title</button></div>
+</div>
+
+<!-- Level detail -->
+<div class="screen dim" id="detail">
+  <div class="panel">
+    <h2 id="dTitle">1-1</h2>
+    <div style="font-weight:900;margin-top:-6px" id="dSub"></div>
+    <div class="recs" id="dRecs"></div>
+    <div class="medals" id="dMedals"></div>
+    <div style="display:flex;flex-direction:column;align-items:center">
+      <button class="btn green" data-nav id="dPlay">Play</button>
+      <button class="btn" data-nav id="dTrial">⏱ Time Trial</button>
+      <button class="btn alt" data-nav id="dBack">Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shop -->
+<div class="screen" id="shop">
+  <div class="panel">
+    <h2 style="margin-bottom:2px">APPLE BANK SHOP</h2>
+    <div class="bank" id="shopBank"></div>
+    <div class="slots" id="shopSlots"></div>
+    <div class="items" id="shopItems"></div>
+    <button class="btn alt" data-nav id="shopBack" style="align-self:center">Done</button>
+  </div>
+</div>
+
+<!-- Trophies -->
+<div class="screen dim" id="trophies">
+  <div class="panel">
+    <h2>TROPHIES</h2>
+    <div style="font-weight:900;margin-bottom:8px" id="troSum"></div>
+    <div class="troph" id="troList"></div>
+    <button class="btn alt" data-nav id="troBack">Back</button>
+  </div>
+</div>
+
+<!-- Wild Run -->
+<div class="screen dim" id="wildrun">
+  <div class="panel">
+    <h2>WILD RUN</h2>
+    <p style="font-weight:800;margin:0 0 6px">An endless dash that gets harder the further you go. You get 3 lives per run. Apples go to your bank!</p>
+    <button class="btn green" data-nav id="wrDaily">Daily Run</button>
+    <div class="hint" id="wrDailyInfo"></div>
+    <div class="runw" id="wrWorlds"></div>
+    <button class="btn alt" data-nav id="wrBack">Back</button>
+  </div>
+</div>
+
+<!-- Run over -->
+<div class="screen dim" id="runover">
+  <div class="panel">
+    <h2 id="roTitle">RUN OVER</h2>
+    <div class="res" id="roBody"></div>
+    <div class="row"><button class="btn green" data-nav id="roRetry">Run Again</button><button class="btn" data-nav id="roMenu">Wild Run</button><button class="btn alt" data-nav id="roMap">Map</button></div>
+  </div>
 </div>
 
 <!-- Pause -->
@@ -264,6 +372,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
       <div><b>Menus</b> Arrows / D-pad / stick to move · Enter / A to select · Esc / B to go back</div>
     </div>
     <p style="font-weight:800">Collect 100 apples for an extra life. Break every crate and find the hidden gem in each level. Purple ★ crates hold power-ups: Spirit Shield (stack 3 for invincibility), Turbo Sneakers, Apple Magnet and Super Star. Jump on enemies or spin into them, but never jump on spiky ones! Red BOOM crates explode 3 seconds after you jump on them; green VOLT crates explode on touch.</p>
+    <p style="font-weight:800;text-align:left"><b>Keep playing:</b> beat a world boss to unlock its 🌙 <b>Night Remix</b> (harder remixed stages and Nightmare bosses). Clear a level to unlock its ⏱ <b>Time Trial</b>, where yellow clock crates freeze the timer; chase gold medals. <b>Wild Run</b> is an endless dash, with a new shared <b>Daily Run</b> every day. Every apple you collect goes into your <b>Apple Bank</b>: spend it in the <b>Shop</b> on fur, hats, scarves, shoes and spin trails. Earn 43 <b>Trophies</b> for bonus apples and secret cosmetics.</p>
     <button class="btn green" data-nav id="bHowBack">Got it!</button>
   </div>
 </div>
@@ -308,6 +417,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
   </div>
 </div>
 
+<div id="trophyToast"></div>
 <div id="saving"><svg viewBox="0 0 64 64"><use href="#i-apple"/></svg>Saving…</div>
 <div id="fade"></div>
 <div id="loading">Loading Wildspin Isles…</div>

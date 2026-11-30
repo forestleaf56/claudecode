@@ -31,6 +31,19 @@ export const THEMES = {
   },
 };
 
+/** Night Remix palette for a world (Toxic Night for the foundry). */
+export function nightTheme(t, key) {
+  const n = {
+    ...t, night: true, name: t.name + ' · Night',
+    skyTop: '#03061a', skyMid: '#1a2458', skyBot: '#5a4a8a', fog: '#26305a', fogNear: 26, fogFar: 115,
+    sun: '#a8c4ff', sunI: 1.7, hemiSky: '#6a84d0', hemiGround: '#2a2440', hemiI: 0.95, firefly: '#d8ff6a', lamp: '#ffc070',
+  };
+  if (key === 'desert') Object.assign(n, { skyBot: '#8a4a7a', fog: '#3a2a50', firefly: '#ffd08a' });
+  if (key === 'ice') Object.assign(n, { skyMid: '#1a3a6a', skyBot: '#3aa89a', fog: '#2a4060', firefly: '#bff8ff', lamp: '#bfe0ff' });
+  if (key === 'lava') Object.assign(n, { name: 'Toxic Foundry · Night', skyTop: '#040a08', skyMid: '#12301e', skyBot: '#3a8a2a', fog: '#16301e', pitColor: '#7aff3a', pitDeep: '#0a5010', firefly: '#aaff5a', lamp: '#d0ff9a', hemiSky: '#6ad08a' });
+  return n;
+}
+
 /* ------------------------------------------------------------------ */
 /* Materials                                                           */
 /* ------------------------------------------------------------------ */
@@ -132,6 +145,7 @@ export function worldUV(geo, scale = 0.25) {
     uv[i * 2] = u * scale; uv[i * 2 + 1] = v * scale;
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.userData.disposable = true;
   return g;
 }
 
@@ -155,7 +169,8 @@ export function makeTerrainMats(theme) {
 /* ------------------------------------------------------------------ */
 function crateCanvas(kind) {
   return canvasTex(256, (g, s) => {
-    const base = { basic: '#c98a46', q: '#d9a04e', bounce: '#c98a46', boom: '#d8382a', volt: '#3ce04a', check: '#c98a46', life: '#e0a24e', iron: '#8d98a8', steel: '#8a5a30', power: '#a35ad8' }[kind];
+    const clock = kind.startsWith('clock');
+    const base = clock ? '#f2c21a' : { basic: '#c98a46', q: '#d9a04e', bounce: '#c98a46', boom: '#d8382a', volt: '#3ce04a', check: '#c98a46', life: '#e0a24e', iron: '#8d98a8', steel: '#8a5a30', power: '#a35ad8' }[kind];
     g.fillStyle = base; g.fillRect(0, 0, s, s);
     if (kind !== 'iron' && kind !== 'volt' && kind !== 'boom') {
       for (let y = 0; y < s; y += 42) { g.fillStyle = shade(base, 0.88 + ((y / 42) % 2) * 0.12); g.fillRect(0, y, s, 40); g.fillStyle = 'rgba(70,35,10,.45)'; g.fillRect(0, y + 40, s, 2); }
@@ -182,6 +197,12 @@ function crateCanvas(kind) {
     };
     const panel = (c) => { g.fillStyle = c; g.beginPath(); g.roundRect(48, 48, s - 96, s - 96, 22); g.fill(); };
     if (kind === 'q') { panel('rgba(255,240,180,.25)'); label('?', '#ffe14a'); }
+    if (clock) {
+      g.fillStyle = '#fff6d0'; g.strokeStyle = '#3a1a08'; g.lineWidth = 10;
+      g.beginPath(); g.arc(s / 2, s / 2, 74, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.lineWidth = 9; g.beginPath(); g.moveTo(s / 2, s / 2); g.lineTo(s / 2, s / 2 - 50); g.moveTo(s / 2, s / 2); g.lineTo(s / 2 + 36, s / 2 + 10); g.stroke();
+      label(kind.slice(5), '#e8302a', 70, '#3a1a08');
+    }
     if (kind === 'power') { panel('rgba(255,255,255,.2)'); label('★', '#fff36a', 130, '#40106a'); }
     if (kind === 'check') { panel('rgba(255,255,255,.25)'); label('C', '#4ad8ff', 130, '#0a3a5a'); }
     if (kind === 'life') { panel('rgba(255,255,255,.25)'); label('♥', '#ff4a6a', 140, '#5a0a1a'); }
@@ -242,10 +263,12 @@ export function appleGeo() {
 /* ------------------------------------------------------------------ */
 /* Hero: Pip the red panda                                             */
 /* ------------------------------------------------------------------ */
-export function buildHero() {
-  const fur = charMat('#d8561e', { rim: 0.7 }), furDark = charMat('#5a2a14'), white = charMat('#fff4e6'), black = charMat('#1a0e0a', { rough: 0.3 });
-  const shoe = charMat('#2a7af0'), sole = charMat('#ffffff'), goggle = charMat('#3ad8c8', { rough: 0.15, metal: 0.2, emissive: '#1a6a64', ei: 0.4 }), strap = charMat('#3a2a2a');
-  const scarf = charMat('#ffd23a');
+/** look: { fur: [main, dark, light], scarf, shoe, trail, hat } — all optional */
+export function buildHero(look = {}) {
+  const F = look.fur || ['#d8561e', '#5a2a14', '#fff4e6'];
+  const fur = charMat(F[0], { rim: 0.7 }), furDark = charMat(F[1]), white = charMat(F[2]), black = charMat('#1a0e0a', { rough: 0.3 });
+  const shoe = charMat(look.shoe || '#2a7af0'), sole = charMat('#ffffff'), goggle = charMat('#3ad8c8', { rough: 0.15, metal: 0.2, emissive: '#1a6a64', ei: 0.4 }), strap = charMat('#3a2a2a');
+  const scarf = charMat(look.scarf || '#ffd23a');
   const S = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h);
   const mesh = (g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; };
 
@@ -315,7 +338,14 @@ export function buildHero() {
   outline(root, 0.022, '#2a1006');
 
   // spin vortex (shown while spinning)
-  const vortex = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.8, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#fff4c0', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+  let prop = null;
+  if (look.hat && look.hat !== 'none') {
+    const hat = buildHat(look.hat);
+    hat.position.set(0, 0.5, -0.02);
+    head.add(hat); outline(hat, 0.02, '#2a1006');
+    prop = hat.getObjectByName('prop') || null;
+  }
+  const vortex = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.8, 20, 1, true), new THREE.MeshBasicMaterial({ color: look.trail || '#fff4c0', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
   vortex.position.y = 0.85; vortex.rotation.x = Math.PI; vortex.visible = false; vortex.userData.noOutline = true; root.add(vortex);
 
   // shield bubble
@@ -325,7 +355,58 @@ export function buildHero() {
   const wisps = [];
   for (let i = 0; i < 3; i++) { const w = new THREE.Mesh(S(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#bffaff' })); w.visible = false; root.add(w); wisps.push(w); }
 
-  return { root, body, hips, head, arms, legs, tail: segs, eyes, vortex, shield, wisps, torso };
+  return { root, body, hips, head, arms, legs, tail: segs, eyes, vortex, shield, wisps, torso, prop };
+}
+
+export const HAT_KINDS = ['none', 'party', 'crown', 'pirate', 'propeller', 'tophat', 'viking', 'flowers', 'chef', 'headphones', 'halo', 'wizard'];
+export function buildHat(kind) {
+  const g = new THREE.Group();
+  const m = (geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
+  const gold = charMat('#ffd23a', { metal: 0.7, rough: 0.25 });
+  if (kind === 'party') {
+    m(new THREE.ConeGeometry(0.26, 0.6, 16), charMat('#ff5aa0'), 0, 0.3, 0);
+    for (let i = 0; i < 3; i++) m(new THREE.TorusGeometry(0.2 - i * 0.06, 0.03, 6, 16), charMat('#5ad8ff'), 0, 0.1 + i * 0.16, 0).rotation.x = Math.PI / 2;
+    m(new THREE.SphereGeometry(0.08, 8, 6), charMat('#ffe14a'), 0, 0.62, 0);
+  } else if (kind === 'crown') {
+    m(new THREE.CylinderGeometry(0.28, 0.3, 0.2, 12, 1, true), gold, 0, 0.08, 0);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; m(new THREE.ConeGeometry(0.06, 0.18, 5), gold, Math.cos(a) * 0.28, 0.25, Math.sin(a) * 0.28); }
+    m(new THREE.SphereGeometry(0.06, 8, 6), charMat('#ff3a5a', { emissive: '#a00020', ei: 0.6 }), 0, 0.1, 0.3);
+  } else if (kind === 'pirate') {
+    m(new THREE.SphereGeometry(0.36, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), charMat('#222230'), 0, 0, 0, 1.15, 0.7, 0.9);
+    m(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 20), charMat('#222230'), 0, 0.02, 0, 1, 1, 0.6);
+    m(new THREE.SphereGeometry(0.06, 8, 6), charMat('#ffffff'), 0, 0.16, 0.31);
+  } else if (kind === 'propeller') {
+    m(new THREE.SphereGeometry(0.34, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), charMat('#3a8af0'), 0, -0.02, 0, 1, 0.7, 1);
+    m(new THREE.BoxGeometry(0.5, 0.04, 0.2), charMat('#ffd23a'), 0, 0, 0.3, 0.6, 1, 1);
+    m(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 6), charMat('#888888'), 0, 0.3, 0);
+    const prop = new THREE.Group(); prop.name = 'prop'; prop.position.y = 0.4; g.add(prop);
+    for (const c of ['#ff3a3a', '#3ad85a']) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.09), charMat(c)); b.position.x = c === '#ff3a3a' ? 0.21 : -0.21; prop.add(b); }
+  } else if (kind === 'tophat') {
+    m(new THREE.CylinderGeometry(0.22, 0.24, 0.42, 16), charMat('#1a1a24'), 0, 0.22, 0);
+    m(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 20), charMat('#1a1a24'), 0, 0.02, 0);
+    m(new THREE.CylinderGeometry(0.245, 0.245, 0.08, 16), charMat('#c81a3a'), 0, 0.08, 0);
+  } else if (kind === 'viking') {
+    m(new THREE.SphereGeometry(0.34, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), charMat('#9aa4b4', { metal: 0.7, rough: 0.3 }), 0, -0.02, 0, 1, 0.8, 1);
+    for (const sx of [-1, 1]) { const h = m(new THREE.ConeGeometry(0.08, 0.36, 8), charMat('#fff0d0'), sx * 0.36, 0.12, 0); h.rotation.z = -sx * 0.9; }
+    m(new THREE.TorusGeometry(0.33, 0.04, 6, 20), gold, 0, 0.0, 0).rotation.x = Math.PI / 2;
+  } else if (kind === 'flowers') {
+    m(new THREE.TorusGeometry(0.3, 0.04, 6, 20), charMat('#3aa83a'), 0, 0.02, 0).rotation.x = Math.PI / 2;
+    const cols = ['#ff5aa0', '#ffe14a', '#ffffff', '#b05aff', '#ff7a3a'];
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m(new THREE.SphereGeometry(0.075, 8, 6), charMat(cols[i % 5]), Math.cos(a) * 0.3, 0.05, Math.sin(a) * 0.3); }
+  } else if (kind === 'chef') {
+    m(new THREE.CylinderGeometry(0.24, 0.24, 0.25, 16), charMat('#ffffff'), 0, 0.12, 0);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; m(new THREE.SphereGeometry(0.17, 10, 8), charMat('#ffffff'), Math.cos(a) * 0.14, 0.34, Math.sin(a) * 0.14); }
+  } else if (kind === 'headphones') {
+    m(new THREE.TorusGeometry(0.42, 0.04, 6, 20, Math.PI), charMat('#2a2a3a'), 0, -0.12, 0);
+    for (const sx of [-1, 1]) m(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 14), charMat('#ff3a8a'), sx * 0.44, -0.18, 0).rotation.z = Math.PI / 2;
+  } else if (kind === 'halo') {
+    const h = m(new THREE.TorusGeometry(0.28, 0.04, 8, 24), charMat('#fff4a0', { emissive: '#ffd23a', ei: 1.4 }), 0, 0.28, 0); h.rotation.x = Math.PI / 2; h.userData.noOutline = true;
+  } else if (kind === 'wizard') {
+    const c = m(new THREE.ConeGeometry(0.3, 0.75, 16), charMat('#4a2ad8'), 0, 0.33, 0); c.rotation.z = 0.18;
+    m(new THREE.CylinderGeometry(0.44, 0.44, 0.03, 20), charMat('#4a2ad8'), 0, 0.02, 0);
+    for (let i = 0; i < 4; i++) m(new THREE.OctahedronGeometry(0.045, 0), charMat('#ffe14a', { emissive: '#ffb01a', ei: 0.8 }), Math.cos(i * 1.6) * 0.17, 0.15 + i * 0.12, 0.2 - i * 0.04);
+  }
+  return g;
 }
 
 /* ------------------------------------------------------------------ */
@@ -633,11 +714,18 @@ export function backdropGeo(themeKey, r) {
 export function makeSky(theme) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(theme.skyTop) }, mid: { value: new THREE.Color(theme.skyMid) }, bot: { value: new THREE.Color(theme.skyBot) }, sunDir: { value: new THREE.Vector3(0.4, 0.5, -0.75).normalize() }, sunCol: { value: new THREE.Color(theme.sun) } },
+    uniforms: { top: { value: new THREE.Color(theme.skyTop) }, mid: { value: new THREE.Color(theme.skyMid) }, bot: { value: new THREE.Color(theme.skyBot) }, sunDir: { value: new THREE.Vector3(0.4, 0.5, -0.75).normalize() }, sunCol: { value: new THREE.Color(theme.sun) }, night: { value: theme.night ? 1 : 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }',
-    fragmentShader: `uniform vec3 top, mid, bot, sunDir, sunCol; varying vec3 vP;
+    fragmentShader: `uniform vec3 top, mid, bot, sunDir, sunCol; uniform float night; varying vec3 vP;
+      float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
       void main(){ float h = vP.y; vec3 c = h > 0.15 ? mix(mid, top, smoothstep(0.15, 0.7, h)) : mix(bot, mid, smoothstep(-0.05, 0.15, h));
       float s = max(dot(normalize(vP), sunDir), 0.0); c += sunCol * (pow(s, 600.0) * 2.5 + pow(s, 12.0) * 0.25);
+      if (night > 0.5) {
+        vec3 q = floor(normalize(vP) * 220.0);
+        float st = step(0.9965, hash(q)) * smoothstep(0.05, 0.3, h);
+        c += vec3(st) * (0.7 + 0.3 * hash(q + 1.0));
+        c += sunCol * pow(s, 2000.0) * 1.5; // moon disc
+      }
       gl_FragColor = vec4(c, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), mat);

@@ -38,24 +38,33 @@ export const ABILITY_INFO = {
 /** Abilities guaranteed to be owned when playing a given point of a level. */
 function abilitiesFor(levelIdx) {
   const set = new Set();
-  for (const l of LEVELS) {
-    if (l.index > levelIdx) break;
-    if (l.give && l.index < levelIdx) set.add(l.give);
-  }
+  for (const l of LEVELS) if (l.give && l.index < levelIdx) set.add(l.give);
+  return set;
+}
+/** Everything handed out up to and including a world (remixes unlock after the world boss). */
+export function abilitiesUpToWorld(w) {
+  const set = new Set();
+  for (const l of LEVELS) if (l.give && l.w <= w) set.add(l.give);
   return set;
 }
 
-export function buildLevel(idx) {
-  const L = LEVELS[idx];
-  if (L.boss) return buildBossArena(L);
-  const r = rng(1000 + idx * 7919);
-  const ab = abilitiesFor(idx);
-  const d = L.d;
-  const lv = {
-    meta: L, solids: [], movers: [], fallers: [], crates: [], apples: [], enemies: [], spikes: [], hazards: [],
-    springs: [], pickups: [], decor: [], start: { x: 2, y: 0 }, goal: null, killY: -5, pitY: -2.6,
-  };
-  let x = -14, gy = 0;
+const ENEMY_SETS = {
+  jungle: ['crab', 'hedgehog', 'parrot'], desert: ['scorpion', 'cactus', 'vulture'],
+  ice: ['penguin', 'urchin', 'owl'], lava: ['robot', 'magma', 'drone'],
+};
+
+/**
+ * Streaming level generator. Each call appends segments to the current chunk; take() returns
+ * the chunk and starts a new one. Used for classic levels, Night Remixes and the endless Wild Run.
+ */
+export function makeGen({ seed, d: d0, ab, theme, startX = -14, startY = 0 }) {
+  const r = rng(seed);
+  let x = startX, gy = startY, d = d0, last = '';
+  let lv;
+  const reset = () => { lv = { solids: [], movers: [], fallers: [], crates: [], apples: [], enemies: [], spikes: [], hazards: [], springs: [], pickups: [], decor: [], x0: x }; };
+  reset();
+  const th = theme;
+  const [W, SP, FL] = ENEMY_SETS[th];
   const S = (x0, y0, w, h, kind = 'ground', extra = {}) => lv.solids.push({ x: x0, y: y0, w, h, kind, ...extra });
   const ground = (x0, w, y = gy) => { S(x0, y - 14, w, 14, 'ground'); lv.decor.push({ x0, x1: x0 + w, y }); };
   const apple = (ax, ay) => lv.apples.push({ x: ax, y: ay });
@@ -63,48 +72,26 @@ export function buildLevel(idx) {
   const appleArc = (x0, x1, y, h, n) => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; apple(x0 + (x1 - x0) * t, y + Math.sin(t * Math.PI) * h); } };
   const crate = (cx, cy, t = 'basic') => lv.crates.push({ x: cx, y: cy, t });
   const enemy = (t, ex, ey, x0, x1, extra = {}) => lv.enemies.push({ t, x: ex, y: ey, x0, x1, ...extra });
-  const th = L.theme;
-  const W = { jungle: 'crab', desert: 'scorpion', ice: 'penguin', lava: 'robot' }[th];
-  const SP = { jungle: 'hedgehog', desert: 'cactus', ice: 'urchin', lava: 'magma' }[th];
-  const FL = { jungle: 'parrot', desert: 'vulture', ice: 'owl', lava: 'drone' }[th];
-
-  // Jump capability (conservative) for the current ability set
   const caps = () => {
     const dj = ab.has('djump');
     return { gap: dj ? 3.2 + d * 2.6 : 2.4 + d * 1.2, step: dj ? 2.2 + d * 1.2 : 1.6, dj };
   };
+  const pool = () => {
+    const p = ['gap', 'gap', 'steps', 'crates', 'enemy', 'spiky', 'mover', 'spikes', 'bridge', 'pillars', 'flyer', 'crates', 'enemy', 'fallers', 'lift', 'spring', 'bonusUp'];
+    if (d >= 0.15) p.push('spitter', 'boomcrates');
+    if (d >= 0.25) p.push('frog', 'mover', 'timed');
+    if (d >= 0.4) p.push('volt', 'timed', 'fallers');
+    if (th === 'ice') p.push('slide', 'slide');
+    if (th === 'lava') p.push('timed', 'timed');
+    if (ab.has('slam')) p.push('steel');
+    if (ab.has('glide')) p.push('glideGap');
+    return p;
+  };
 
-  // Opening runway
-  ground(x, 30); x += 30;
-  appleLine(4, 12, gy + 0.9, 5);
-  lv.start = { x: 0, y: gy };
-
-  const total = L.segs;
-  const checkpointsAt = new Set([Math.floor(total * 0.2), Math.floor(total * 0.4), Math.floor(total * 0.6), Math.floor(total * 0.8)]);
-  const gemAt = Math.floor(total * (0.45 + r() * 0.3));
-  let gaveAbility = false;
-
-  const pool = ['gap', 'gap', 'steps', 'crates', 'enemy', 'spiky', 'mover', 'spikes', 'bridge', 'pillars', 'flyer', 'crates', 'enemy', 'fallers', 'lift', 'spring', 'bonusUp'];
-  if (idx >= 1) pool.push('spitter', 'boomcrates');
-  if (idx >= 2) pool.push('frog', 'mover', 'timed');
-  if (idx >= 5) pool.push('volt', 'timed', 'fallers');
-  if (th === 'ice') pool.push('slide', 'slide');
-  if (th === 'lava') pool.push('timed', 'timed');
-  if (ab.has('slam')) pool.push('steel');
-  if (ab.has('glide')) pool.push('glideGap');
-  let last = '';
-
-  for (let si = 0; si < total; si++) {
-    // ability pedestal
-    if (L.give && !gaveAbility && si >= Math.floor(total * L.giveAt)) {
-      ground(x, 14); lv.pickups.push({ t: L.give, x: x + 7, y: gy + 1.2 }); appleArc(x + 3, x + 11, gy + 1, 1.5, 6);
-      x += 14; gaveAbility = true; ab.add(L.give); continue;
-    }
-    if (checkpointsAt.has(si)) {
-      ground(x, 10); crate(x + 5, gy, 'check'); appleLine(x + 1, x + 4, gy + 0.9, 3); x += 10; continue;
-    }
-    if (si === gemAt) { segBonus(true); continue; }
-    let seg; do { seg = r.pick(pool); } while (seg === last && r() < 0.8);
+  function segment(force) {
+    const pl = pool();
+    let seg = force;
+    if (!seg) { do { seg = r.pick(pl); } while (seg === last && r() < 0.8); }
     last = seg;
     const c = caps();
     switch (seg) {
@@ -133,7 +120,7 @@ export function buildLevel(idx) {
         const cx = x + 3 + r() * 3; const n = r.int(2, 5);
         for (let i = 0; i < n; i++) {
           const col = i % 3, row = Math.floor(i / 3);
-          const t = r() < 0.12 ? 'power' : r() < 0.08 + d * 0.05 ? 'life' : r() < 0.25 ? 'q' : r() < 0.12 && idx > 0 ? 'bounce' : 'basic';
+          const t = r() < 0.12 ? 'power' : r() < 0.08 + d * 0.05 ? 'life' : r() < 0.25 ? 'q' : r() < 0.12 && d > 0.1 ? 'bounce' : 'basic';
           crate(cx + col, gy + row, t);
         }
         if (r() < 0.4) crate(cx + 1, gy + 1, 'basic');
@@ -297,20 +284,69 @@ export function buildLevel(idx) {
 
   function decorCrates(cx) { crate(cx, gy, r() < 0.3 ? 'q' : 'basic'); }
 
-  // Finale
-  ground(x, 24);
-  appleLine(x + 2, x + 8, gy + 0.9, 5);
-  lv.goal = { x: x + 14, y: gy };
-  lv.end = x + 24;
-  // back wall
-  S(x + 24, gy - 14, 3, 30, 'stone');
-  return lv;
+  return {
+    r, ab,
+    get x() { return x; }, get gy() { return gy; },
+    setD(v) { d = v; },
+    segment,
+    bonus: segBonus,
+    runway(w = 30) { ground(x, w); appleLine(x + 18, x + 26, gy + 0.9, 5); x += w; },
+    checkpoint() { ground(x, 10); crate(x + 5, gy, 'check'); appleLine(x + 1, x + 4, gy + 0.9, 3); x += 10; },
+    ability(t) { ground(x, 14); lv.pickups.push({ t, x: x + 7, y: gy + 1.2 }); appleArc(x + 3, x + 11, gy + 1, 1.5, 6); x += 14; ab.add(t); },
+    finale() {
+      ground(x, 24); appleLine(x + 2, x + 8, gy + 0.9, 5);
+      const goal = { x: x + 14, y: gy }, end = x + 24;
+      S(x + 24, gy - 14, 3, 30, 'stone');
+      x += 24;
+      return { goal, end };
+    },
+    take() { const out = lv; out.x1 = x; reset(); return out; },
+  };
 }
 
-function buildBossArena(L) {
+export function buildLevel(idx, remix = false) {
+  const L = LEVELS[idx];
+  if (L.boss) return buildBossArena(L, remix);
+  const ab = remix ? abilitiesUpToWorld(L.w) : abilitiesFor(idx);
+  const d = remix ? Math.min(1, L.d + 0.3) : L.d;
+  const g = makeGen({ seed: 1000 + idx * 7919 + (remix ? 50000 : 0), d, ab, theme: L.theme });
+  g.runway(30);
+  const total = L.segs + (remix ? 6 : 0);
+  const cps = new Set([0.2, 0.4, 0.6, 0.8].map((f) => Math.floor(total * f)));
+  const gemAt = Math.floor(total * (0.45 + g.r() * 0.3));
+  let gave = remix || !L.give;
+  for (let si = 0; si < total; si++) {
+    if (!gave && si >= Math.floor(total * L.giveAt)) { g.ability(L.give); gave = true; continue; }
+    if (cps.has(si)) { g.checkpoint(); continue; }
+    if (si === gemAt) { g.bonus(true); continue; }
+    g.segment();
+  }
+  const { goal, end } = g.finale();
+  const lv = g.take();
+  return { ...lv, meta: L, remix, start: { x: 0, y: 0 }, goal, end, killY: -5, pitY: -2.6 };
+}
+
+/** Endless Wild Run: returns the generator plus its opening chunk. */
+export function startEndless(theme, seed, ab) {
+  const g = makeGen({ seed, d: 0.08, ab: new Set(ab), theme });
+  g.runway(30);
+  for (let i = 0; i < 4; i++) g.segment();
+  g.checkpoint();
+  const lv = g.take();
+  return { gen: g, lv: { ...lv, meta: { id: 'RUN', name: 'Wild Run', w: WORLD_OF[theme], theme }, start: { x: 0, y: 0 }, goal: null, end: g.x, killY: -5, pitY: -2.6, endless: true } };
+}
+export function endlessChunk(g, dist) {
+  g.setD(Math.min(1, 0.08 + dist / 3500));
+  for (let i = 0; i < 7; i++) g.segment();
+  g.checkpoint();
+  return g.take();
+}
+const WORLD_OF = { jungle: 0, desert: 1, ice: 2, lava: 3 };
+
+function buildBossArena(L, remix = false) {
   const lv = {
     meta: L, solids: [], movers: [], fallers: [], crates: [], apples: [], enemies: [], spikes: [], hazards: [], springs: [], pickups: [], decor: [],
-    start: { x: 4, y: 0 }, goal: null, killY: -5, pitY: -2.6, boss: L.boss, arena: { x0: 0, x1: 36 },
+    start: { x: 4, y: 0 }, goal: null, killY: -5, pitY: -2.6, boss: L.boss, remix, arena: { x0: 0, x1: 36 },
   };
   const S = (x, y, w, h, kind = 'ground', extra = {}) => lv.solids.push({ x, y, w, h, kind, ...extra });
   S(-14, -14, 64, 14, 'ground'); lv.decor.push({ x0: -14, x1: 50, y: 0, arena: true });
@@ -328,4 +364,18 @@ function buildBossArena(L) {
   for (let i = 0; i < 5; i++) lv.apples.push({ x: 6 + i, y: 1 });
   lv.end = 36;
   return lv;
+}
+
+/** Time Trial medal targets in seconds (gold / silver / bronze). */
+const targetCache = {};
+export function trialTargets(idx) {
+  if (targetCache[idx]) return targetCache[idx];
+  const lv = buildLevel(idx);
+  const par = lv.end / 6.4 + lv.movers.length * 1.6 + lv.hazards.length * 0.6 + lv.fallers.length * 0.2;
+  const gold = Math.ceil(par);
+  return (targetCache[idx] = { gold, silver: Math.ceil(gold * 1.25), bronze: Math.ceil(gold * 1.6) });
+}
+export function medalFor(idx, t) {
+  const T = trialTargets(idx);
+  return t <= T.gold ? 'gold' : t <= T.silver ? 'silver' : t <= T.bronze ? 'bronze' : null;
 }

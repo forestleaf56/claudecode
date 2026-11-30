@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, damp, rng, roundedBox } from './util.js';
-import { THEMES, makeTerrainMats, worldUV, crateMaterial, crateGeo, appleGeo, buildHero, buildEnemy, buildBoss, propSet, backdropGeo, makeSky, cloudGeo, charMat, outline } from './art.js';
+import { THEMES, nightTheme, makeTerrainMats, worldUV, crateMaterial, crateGeo, appleGeo, buildHero, buildEnemy, buildBoss, propSet, backdropGeo, makeSky, cloudGeo, charMat, outline } from './art.js';
 import { canvasTex } from './util.js';
-import { buildLevel, LEVELS, ABILITY_INFO } from './levels.js';
+import { buildLevel, ABILITY_INFO, startEndless, endlessChunk, trialTargets } from './levels.js';
 import { sfx, playMusic } from './audio.js';
 import { input, rumble } from './input.js';
 
@@ -91,36 +91,115 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 900);
   }
 
-  /** persistent: { lives, apples, abilities[] } ; resume: in-level snapshot or null */
-  load(levelIdx, persistent, resume) {
+  /**
+   * persistent: { lives, apples, abilities[] } ; resume: in-level snapshot or null
+   * opts.mode: 'normal' | 'remix' | 'trial' | 'endless' ; opts.theme/opts.seed for endless ; opts.look cosmetics
+   */
+  load(levelIdx, persistent, resume, opts = {}) {
     this.dispose();
-    const L = LEVELS[levelIdx];
-    this.levelIdx = levelIdx;
-    this.meta = L;
-    this.theme = THEMES[L.theme];
-    this.lv = buildLevel(levelIdx);
+    this.mode = opts.mode || 'normal';
+    this.opts = opts;
+    if (this.mode === 'endless') {
+      const { gen, lv } = startEndless(opts.theme, opts.seed, persistent.abilities);
+      this.gen = gen; this.lv = lv; this.levelIdx = -1;
+      this.run = { lives: 3, dist: 0, apples: 0, enemies: 0, over: false };
+    } else {
+      this.levelIdx = levelIdx;
+      this.lv = buildLevel(levelIdx, this.mode === 'remix');
+      this.run = null;
+    }
+    const L = (this.meta = this.lv.meta);
+    this.theme = this.mode === 'remix' ? nightTheme(THEMES[L.theme], L.theme) : THEMES[L.theme];
     this.persistent = persistent;
     this.time = 0; this.levelTime = resume?.levelTime ?? 0;
     this.shake = 0; this.hitStop = 0;
     this.finished = false; this.paused = false;
     this.levelApples = resume?.levelApples ?? 0;
+    this.deaths = resume?.deaths ?? 0;
     this.gemsGot = new Set(resume?.gems ?? []);
     const scene = (this.scene = new THREE.Scene());
     scene.fog = new THREE.Fog(this.theme.fog, this.theme.fogNear, this.theme.fogFar);
     scene.background = new THREE.Color(this.theme.skyMid);
     this.mats = makeTerrainMats(this.theme);
     this.particles = new Particles(scene);
+    this.solids = []; this.apples = []; this.crates = []; this.enemies = []; this.springs = []; this.spikes = [];
+    this.hazards = []; this.movers = []; this.fallers = []; this.pickups = []; this.chunks = []; this.appleMeshes = [];
+    this.totalCrates = 0; this.brokenCrates = 0; this.chunkN = 0;
     this.buildLights();
-    this.buildTerrain();
     this.buildPit();
-    this.buildDecor();
-    this.buildEntities(resume);
+    this.initShared();
+    if (this.mode === 'trial') this.makeClockCrates();
+    this.addChunk(this.lv, resume, true);
+    if (this.lv.goal) this.buildGoal(this.lv.goal.x, this.lv.goal.y);
     this.buildPlayer(resume);
     if (this.lv.boss) this.buildBoss();
+    if (this.theme.night) this.buildNight();
+    this.trial = this.mode === 'trial' ? { t: 0, freeze: 0, targets: trialTargets(levelIdx) } : null;
     this.camX = this.player.x; this.camY = this.player.y + 2;
-    this.camLook = 0;
+    this.camLook = 0; this.camBase = undefined;
     playMusic(this.lv.boss ? 'boss' : this.theme.music);
     this.hud();
+  }
+
+  buildNight() {
+    const n = 140, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 60; pos[i * 3 + 1] = Math.random() * 12 - 1; pos[i * 3 + 2] = -Math.random() * 12 + 2; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: this.theme.firefly || '#d8ff6a', size: 0.18, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    pts.frustumCulled = false; this.scene.add(pts);
+    const lamp = new THREE.PointLight(this.theme.lamp || '#ffc070', 22, 13, 1.6); this.scene.add(lamp);
+    this.nightFx = { pts, base: pos.slice(), lamp };
+  }
+  updateNight() {
+    const { pts, base, lamp } = this.nightFx, a = pts.geometry.attributes.position, t = this.time;
+    for (let i = 0; i < a.count; i++) {
+      let x = base[i * 3] + Math.sin(t * 0.7 + i) * 0.8;
+      x = ((x - this.camX + 30) % 60 + 60) % 60 - 30 + this.camX; // wrap around the camera
+      a.setXYZ(i, x, base[i * 3 + 1] + this.camY - 2 + Math.sin(t * 1.3 + i * 2) * 0.5, base[i * 3 + 2]);
+    }
+    a.needsUpdate = true;
+    pts.material.opacity = 0.6 + Math.sin(t * 3) * 0.3;
+    lamp.position.set(this.player.x + this.player.face * 0.5, this.player.y + 2.2, 2.5);
+  }
+
+  stat(k, n = 1) { if (this.ev.stat) this.ev.stat(k, n); }
+
+  makeClockCrates() {
+    // Time Trial: a share of plain crates become clock crates that freeze the timer
+    let k = 0;
+    for (const c of this.lv.crates) if (c.t === 'basic' || c.t === 'q') { if (k++ % 3 === 0) { c.t = 'clock' + (1 + (k % 3)); } }
+  }
+
+  addChunk(ch, resume = null, first = false) {
+    const root = new THREE.Group();
+    this.scene.add(root);
+    this.root = root;
+    const tag = { n: this.chunkN++, x1: ch.x1 ?? ch.end ?? 0, root };
+    this.chunks.push(tag);
+    for (const s of ch.solids) s.ch = tag;
+    this.solids.push(...ch.solids);
+    this.buildTerrain(ch);
+    this.buildDecor(ch, first);
+    this.buildEntities(ch, resume, tag);
+    this.updateApples(0, true);
+  }
+
+  removeChunk(tag) {
+    this.scene.remove(tag.root);
+    tag.root.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      if (o.geometry && o.geometry.userData.disposable) o.geometry.dispose();
+    });
+    const keep = (o) => o.ch !== tag;
+    for (const k of ['solids', 'apples', 'crates', 'enemies', 'springs', 'spikes', 'hazards', 'movers', 'fallers', 'pickups']) this[k] = this[k].filter(keep);
+    this.chunks = this.chunks.filter((c) => c !== tag);
+  }
+
+  updateEndless() {
+    const p = this.player, R = this.run;
+    R.dist = Math.max(R.dist, p.x);
+    if (p.x > this.gen.x - 90) this.addChunk(endlessChunk(this.gen, R.dist));
+    for (const c of this.chunks) if (c.n > 0 && c.x1 < p.x - 120 && c.x1 < this.checkpoint.x - 5) { this.removeChunk(c); break; }
   }
 
   dispose() {
@@ -148,10 +227,9 @@ export class Game {
     if (t.pit === 'lava') { const l = new THREE.PointLight('#ff6a2a', 30, 30, 1.5); this.lavaLight = l; s.add(l); }
   }
 
-  buildTerrain() {
+  buildTerrain(ch) {
     const { mats } = this;
-    this.solidMeshes = [];
-    for (const s of this.lv.solids) {
+    for (const s of ch.solids) {
       const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
       let mesh;
       if (s.kind === 'ground') {
@@ -177,14 +255,14 @@ export class Game {
         mesh = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.06, 5.2), mats.ice); cy === 0;
       } else continue;
       mesh.position.set(cx, cy, 0);
-      this.scene.add(mesh);
+      this.root.add(mesh);
     }
-    if (this.theme.slippery) for (const s of this.lv.solids) if (s.kind === 'ground' || s.kind === 'stone') s.slippery = 0.5;
+    if (this.theme.slippery) for (const s of ch.solids) if (s.kind === 'ground' || s.kind === 'stone') s.slippery = 0.5;
   }
 
   buildPit() {
     const t = this.theme;
-    const len = this.lv.end + 300;
+    const len = 720;
     const tex = canvasTex(256, (g, s) => {
       g.fillStyle = t.pitColor; g.fillRect(0, 0, s, s);
       g.strokeStyle = t.pit === 'lava' ? 'rgba(255,230,120,.7)' : t.pit === 'sand' ? 'rgba(120,70,20,.3)' : 'rgba(255,255,255,.55)';
@@ -200,22 +278,24 @@ export class Game {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = this.pitTime;
       sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        transformed.y += sin(transformed.x * 0.6 + uTime * 1.7) * 0.12 + cos(transformed.z * 0.5 + uTime * 1.3) * 0.12;`);
+        vec4 wpos = modelMatrix * vec4(transformed, 1.0);
+        transformed.y += sin(wpos.x * 0.6 + uTime * 1.7) * 0.12 + cos(wpos.z * 0.5 + uTime * 1.3) * 0.12;`);
     };
     const m = new THREE.Mesh(geo, mat);
-    m.position.set(this.lv.end / 2, this.lv.pitY, -100);
+    m.position.set(0, this.lv.pitY, -100);
     m.receiveShadow = true;
     this.pitMesh = m; this.pitTex = tex;
     this.scene.add(m);
     // deep colour under the surface so gaps read as dangerous
     const deep = new THREE.Mesh(new THREE.PlaneGeometry(len, 300), new THREE.MeshBasicMaterial({ color: t.pitDeep }));
-    deep.rotation.x = -Math.PI / 2; deep.position.set(this.lv.end / 2, this.lv.pitY - 2.5, -100);
-    this.scene.add(deep);
+    deep.rotation.x = -Math.PI / 2; deep.position.set(0, this.lv.pitY - 2.5, -100);
+    this.scene.add(deep); this.pitDeep = deep;
   }
 
-  buildDecor() {
+  buildDecor(ch, first) {
     const props = propSet(this.meta.theme);
-    const r = rng(this.levelIdx * 31 + 7);
+    const r = rng((this.levelIdx >= 0 ? this.levelIdx * 31 + 7 : this.opts.seed || 1) + this.chunkN * 977);
+    const bx0 = (ch.x0 ?? -14) - (first ? 80 : 0), bx1 = (ch.x1 ?? this.lv.end) + (this.mode === 'endless' ? 0 : 80);
     const buckets = new Map();
     const put = (geo, x, y, z, s, ry = r() * 6) => {
       if (!buckets.has(geo)) buckets.set(geo, []);
@@ -223,18 +303,18 @@ export class Game {
       buckets.get(geo).push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), tmpQ.clone(), new THREE.Vector3(s, s * (0.85 + r() * 0.3), s)));
     };
     const mats = this.mats;
-    for (const d of this.lv.decor) {
+    for (const d of ch.decor) {
       if (d.bridge) {
         const rope = new THREE.MeshStandardMaterial({ color: '#d8b070', roughness: 0.9 });
         for (const z of [-1.05, 1.05]) {
-          for (const px of [d.x0, d.x1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.6, 7), mats.wood); post.position.set(px, d.y + 0.4, z); post.castShadow = true; this.scene.add(post); }
+          for (const px of [d.x0, d.x1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.6, 7), mats.wood); post.position.set(px, d.y + 0.4, z); post.castShadow = true; this.root.add(post); }
           const len = d.x1 - d.x0;
           const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(d.x0, d.y + 1.1, z), new THREE.Vector3((d.x0 + d.x1) / 2, d.y + 0.5, z), new THREE.Vector3(d.x1, d.y + 1.1, z));
-          const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.ceil(len), 0.05, 5), rope); this.scene.add(tube);
+          const tg = new THREE.TubeGeometry(curve, Math.ceil(len), 0.05, 5); tg.userData.disposable = true; const tube = new THREE.Mesh(tg, rope); this.root.add(tube);
         }
         if (d.floating) {
           // vine/chain hanging above floating bridges
-          for (const px of [d.x0 + 0.3, d.x1 - 0.3]) { const v = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 12, 5), rope); v.position.set(px, d.y + 6, -0.8); this.scene.add(v); }
+          for (const px of [d.x0 + 0.3, d.x1 - 0.3]) { const v = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 12, 5), rope); v.position.set(px, d.y + 6, -0.8); this.root.add(v); }
         }
         continue;
       }
@@ -242,9 +322,9 @@ export class Game {
       // background terrain shelf behind the play lane
       const shelfH = 1.2 + r() * 2.4;
       const shelf = new THREE.Mesh(worldUV(roundedBox(w + 2, 14 + shelfH, 10, 0.6, 2), 0.2), mats.body);
-      shelf.position.set(d.x0 + w / 2, d.y - 7 + shelfH / 2 - 0.4, -7.4); shelf.receiveShadow = true; this.scene.add(shelf);
+      shelf.position.set(d.x0 + w / 2, d.y - 7 + shelfH / 2 - 0.4, -7.4); shelf.receiveShadow = true; this.root.add(shelf);
       const shelfCap = new THREE.Mesh(worldUV(roundedBox(w + 2.3, 0.5, 10.3, 0.22, 2), 0.25), mats.top);
-      shelfCap.position.set(d.x0 + w / 2, d.y + shelfH - 0.4 + 0.1, -7.4); shelfCap.receiveShadow = true; this.scene.add(shelfCap);
+      shelfCap.position.set(d.x0 + w / 2, d.y + shelfH - 0.4 + 0.1, -7.4); shelfCap.receiveShadow = true; this.root.add(shelfCap);
       const sy = d.y + shelfH - 0.15;
       for (let x = d.x0 + r() * 3; x < d.x1; x += 2.8 + r() * 4) put(r.pick(props.tall), x, sy, -5 - r() * 6, 0.8 + r() * 0.5);
       for (let x = d.x0 + r() * 2; x < d.x1; x += 2 + r() * 3) put(r.pick(props.mid), x, sy, -2.9 - r() * 1.5, 0.7 + r() * 0.5);
@@ -254,10 +334,10 @@ export class Game {
     }
     // distant backdrop
     const bgGeos = Array.from({ length: 4 }, () => backdropGeo(this.meta.theme, r));
-    for (let x = -80; x < this.lv.end + 80; x += 14 + r() * 18) put(r.pick(bgGeos), x, this.lv.pitY - 1, -45 - r() * 55, 0.9 + r() * 0.9);
+    for (let x = bx0; x < bx1; x += 14 + r() * 18) put(r.pick(bgGeos), x, this.lv.pitY - 1, -45 - r() * 55, 0.9 + r() * 0.9);
     const cGeos = Array.from({ length: 3 }, () => cloudGeo(r));
     this.clouds = [];
-    for (let x = -80; x < this.lv.end + 80; x += 18 + r() * 26) put(r.pick(cGeos), x, 18 + r() * 14, -70 - r() * 60, 1 + r() * 1.5, 0);
+    for (let x = bx0; x < bx1; x += 18 + r() * 26) put(r.pick(cGeos), x, 18 + r() * 14, -70 - r() * 60, 1 + r() * 1.5, 0);
     const glow = this.meta.theme === 'lava';
     for (const [geo, list] of buckets) {
       const isCloud = cGeos.includes(geo);
@@ -267,21 +347,26 @@ export class Game {
       im.castShadow = !isCloud && !bgGeos.includes(geo);
       im.receiveShadow = !isCloud;
       im.computeBoundingSphere();
-      this.scene.add(im);
+      this.root.add(im);
     }
   }
 
-  buildEntities(resume) {
-    const lv = this.lv, sc = this.scene;
+  buildEntities(lv, resume, tag) {
+    const sc = this.root;
     const dead = new Set(resume?.crates ?? []), eaten = new Set(resume?.apples ?? []), killed = new Set(resume?.enemies ?? []);
+    const add = (arr, list) => { for (const o of list) { o.ch = tag; arr.push(o); } };
     // apples (instanced)
     const am = new THREE.InstancedMesh(appleGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: '#5a1008', emissiveIntensity: 0.25 }), lv.apples.length || 1);
     am.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     am.castShadow = true; am.frustumCulled = false;
-    sc.add(am); this.appleMesh = am;
-    this.apples = lv.apples.map((a, i) => ({ ...a, i, alive: !eaten.has(i), ph: i * 0.7, pull: false }));
+    sc.add(am); this.appleMeshes.push(am);
+    const ab = this.apples.length;
+    add(this.apples, lv.apples.map((a, i) => ({ ...a, i, gi: ab + i, m: am, alive: !eaten.has(ab + i), ph: (ab + i) * 0.7 })));
+    for (let i = lv.apples.length; i < am.count; i++) am.setMatrixAt(i, tmpM.makeScale(0, 0, 0));
     // crates
-    this.crates = lv.crates.map((c, i) => {
+    const cb = this.crates.length;
+    const newCrates = lv.crates.map((c, li) => {
+      const i = cb + li;
       const mesh = new THREE.Mesh(crateGeo(), crateMaterial(c.t));
       mesh.castShadow = true; mesh.receiveShadow = true;
       mesh.position.set(c.x, c.y + 0.5, 0);
@@ -289,19 +374,22 @@ export class Game {
       mesh.visible = alive; sc.add(mesh);
       return { ...c, i, mesh, alive, vy: 0, fuse: -1, bounces: 0 };
     });
-    this.totalCrates = this.crates.filter((c) => c.t !== 'iron').length;
-    this.brokenCrates = this.crates.filter((c) => !c.alive && c.t !== 'iron').length;
+    add(this.crates, newCrates);
+    this.totalCrates += newCrates.filter((c) => c.t !== 'iron').length;
+    this.brokenCrates += newCrates.filter((c) => !c.alive && c.t !== 'iron').length;
     // enemies
-    this.enemies = lv.enemies.map((e, i) => {
+    const eb = this.enemies.length;
+    add(this.enemies, lv.enemies.map((e, li) => {
+      const i = eb + li;
       const mesh = makeEnemyMesh(e.t);
       mesh.position.set(e.x, e.y, 0);
       sc.add(mesh);
       const alive = !killed.has(i);
       mesh.visible = alive;
       return { ...e, i, mesh, alive, dir: -1, t0: Math.random() * 10, baseY: e.y, vy: 0, cool: 1 + Math.random() * 2, hop: 0, deathT: 0 };
-    });
+    }));
     // springs (bouncy mushrooms / drums)
-    this.springs = lv.springs.map((s) => {
+    add(this.springs, lv.springs.map((s) => {
       const g = new THREE.Group();
       const cap = this.meta.theme === 'lava' || this.meta.theme === 'ice' ? '#3ad8ff' : '#ff4a8a';
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.6, 10), charMat('#fff0d8')));
@@ -314,9 +402,9 @@ export class Game {
       g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       sc.add(g);
       return { ...s, mesh: g, top, squash: 0 };
-    });
+    }));
     // spikes
-    this.spikes = lv.spikes.map((s) => {
+    add(this.spikes, lv.spikes.map((s) => {
       const g = new THREE.Group();
       const m = charMat(this.meta.theme === 'lava' ? '#5a5a6a' : this.meta.theme === 'ice' ? '#bfeaff' : '#e8e0d0', { metal: 0.4, rough: 0.3 });
       const cone = new THREE.ConeGeometry(0.22, 0.75, 6);
@@ -324,9 +412,9 @@ export class Game {
       const base = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.1, 3.4), charMat('#5a4a3a')); base.position.set(s.w / 2, 0.05, 0); g.add(base);
       g.position.set(s.x, s.y, 0); sc.add(g);
       return { ...s, mesh: g };
-    });
+    }));
     // timed hazards
-    this.hazards = lv.hazards.map((h) => {
+    add(this.hazards, lv.hazards.map((h) => {
       const g = new THREE.Group(); g.position.set(h.x + h.w / 2, h.y, 0);
       let anim;
       if (h.t === 'jet') {
@@ -350,26 +438,26 @@ export class Game {
       }
       sc.add(g);
       return { ...h, mesh: g, anim, active: false };
-    });
+    }));
     // movers & fallers
-    this.movers = lv.movers.map((m) => {
+    add(this.movers, lv.movers.map((m) => {
       const mesh = new THREE.Group();
       const body = new THREE.Mesh(roundedBox(m.w, m.h, 2.4, 0.12, 2), m.kind === 'metal' ? this.mats.metal : this.mats.wood); body.castShadow = true; body.receiveShadow = true; mesh.add(body);
       body.position.y = -m.h / 2;
       if (m.kind === 'metal') { const glowM = new THREE.Mesh(new THREE.BoxGeometry(m.w * 0.8, 0.1, 2.5), new THREE.MeshBasicMaterial({ color: '#3ad8ff' })); glowM.position.y = -m.h / 2; mesh.add(glowM); }
       else { const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 5), this.mats.vc); leaf.visible = false; mesh.add(leaf); }
-      this.scene.add(mesh);
+      sc.add(mesh);
       return { ...m, mesh, cx: m.x, cy: m.y, dx: 0, dy: 0, oneway: true };
-    });
-    this.fallers = lv.fallers.map((f) => {
+    }));
+    add(this.fallers, lv.fallers.map((f) => {
       const mesh = new THREE.Mesh(worldUV(roundedBox(f.w, 0.7, 2.4, 0.15, 2), 0.4), this.mats.body); mesh.castShadow = true; mesh.receiveShadow = true;
       const cap = new THREE.Mesh(worldUV(roundedBox(f.w + 0.1, 0.25, 2.5, 0.1, 1), 0.4), this.mats.top); cap.position.y = 0.3; mesh.add(cap);
       mesh.position.set(f.x + f.w / 2, f.y - 0.35, 0);
-      this.scene.add(mesh);
+      sc.add(mesh);
       return { ...f, mesh, cy: f.y, timer: -1, vy: 0, falling: false, respawn: 0, oneway: true, cx: f.x + f.w / 2 };
-    });
+    }));
     // pickups
-    this.pickups = lv.pickups.map((p) => {
+    add(this.pickups, lv.pickups.map((p) => {
       if (p.t === 'gem' && this.gemsGot.has('hidden')) return null;
       if (p.t !== 'gem' && this.persistent.abilities.includes(p.t)) return null;
       const g = new THREE.Group();
@@ -383,20 +471,18 @@ export class Game {
         g.add(this.abilityIcon(p.t));
       }
       g.position.set(p.x, p.y, 0);
-      this.scene.add(g);
+      sc.add(g);
       return { ...p, mesh: g, alive: true };
-    }).filter(Boolean);
-    // goal
-    if (lv.goal) this.buildGoal(lv.goal.x, lv.goal.y);
-    // boomerang
+    }).filter(Boolean));
+  }
+
+  initShared() {
     this.boomMesh = this.makeBoomerangMesh(); this.boomMesh.visible = false; this.scene.add(this.boomMesh);
     this.boom = null;
     this.projectiles = [];
     this.explosions = [];
-    // blob shadow
     this.blob = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false }));
     this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = 2; this.scene.add(this.blob);
-    this.updateApples(0, true);
   }
 
   abilityIcon(t) {
@@ -434,7 +520,7 @@ export class Game {
   }
 
   buildPlayer(resume) {
-    const hero = buildHero();
+    const hero = buildHero(this.opts.look);
     this.hero = hero;
     hero.root.traverse((o) => { if (o.isMesh && !o.userData.noOutline) o.castShadow = true; });
     this.scene.add(hero.root);
@@ -452,9 +538,9 @@ export class Game {
     const mesh = buildBoss(kind);
     mesh.traverse((o) => { if (o.isMesh && !o.userData.noOutline) o.castShadow = true; });
     this.scene.add(mesh);
-    const hp = { crab: 3, scarab: 4, walrus: 4, mech: 6 }[kind];
+    const hp = { crab: 3, scarab: 4, walrus: 4, mech: 6 }[kind] + (this.lv.remix ? 2 : 0);
     const names = { crab: 'KING PINCHER', scarab: 'SCARABUS', walrus: 'BRRRUTUS', mech: 'DR. VEXLEY' };
-    this.boss = { kind, mesh, parts: mesh.userData.parts, x: 28, y: kind === 'scarab' ? 6 : kind === 'mech' ? 5 : 0, vx: 0, vy: 0, hp, max: hp, state: 'intro', t: 0, vuln: false, iframes: 0, face: -1, count: 0, name: names[kind], defeated: false, flash: 0 };
+    this.boss = { kind, mesh, parts: mesh.userData.parts, x: 28, y: kind === 'scarab' ? 6 : kind === 'mech' ? 5 : 0, vx: 0, vy: 0, hp, max: hp, state: 'intro', t: 0, vuln: false, iframes: 0, face: -1, count: 0, name: (this.lv.remix ? 'NIGHTMARE ' : '') + names[kind], defeated: false, flash: 0 };
     this.boss.w = this.boss.parts.hitbox.w; this.boss.h = this.boss.parts.hitbox.h;
     mesh.position.set(this.boss.x, this.boss.y, 0);
     this.ev.boss && this.ev.boss({ name: this.boss.name, hp, max: hp });
@@ -466,11 +552,14 @@ export class Game {
     this.ev.hud({
       apples: this.persistent.apples, lives: this.persistent.lives, crates: this.brokenCrates, total: this.totalCrates,
       shield: p.shield, speed: p.speedT, magnet: p.magnetT, star: p.starT, gems: this.gemsGot.size,
+      mode: this.mode, runLives: this.run ? this.run.lives : 0, dist: this.run ? Math.floor(this.run.dist) : 0,
+      trial: this.trial ? this.trial.t : 0, freeze: this.trial ? this.trial.freeze : 0,
     });
   }
 
   addApples(n, x, y) {
-    this.persistent.apples += n; this.levelApples += n;
+    this.persistent.apples += n; this.levelApples += n; this.stat('apples', n);
+    if (this.run) this.run.apples += n;
     while (this.persistent.apples >= 100) { this.persistent.apples -= 100; this.gainLife(x, y); }
     this.hud();
   }
@@ -489,7 +578,7 @@ export class Game {
   collectSolids() {
     const list = [];
     const px = this.player.x;
-    for (const s of this.lv.solids) if (s.x < px + 14 && s.x + s.w > px - 14) list.push(s);
+    for (const s of this.solids) if (s.x < px + 14 && s.x + s.w > px - 14) list.push(s);
     for (const c of this.crates) if (c.alive && Math.abs(c.x - px) < 14) { c.cx = c.x - 0.5; list.push({ x: c.x - 0.5, y: c.y, w: 1, h: 1, crate: c }); }
     for (const m of this.movers) list.push({ x: m.cx - m.w / 2, y: m.cy - m.h, w: m.w, h: m.h, oneway: true, mover: m });
     for (const f of this.fallers) if (f.respawn <= 0) list.push({ x: f.x, y: f.cy - 0.7, w: f.w, h: 0.7, oneway: true, faller: f });
@@ -511,6 +600,11 @@ export class Game {
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.1; }
     this.time += dt;
     if (!this.finished) this.levelTime += dt;
+    if (this.trial && !this.finished) {
+      if (this.trial.freeze > 0) this.trial.freeze = Math.max(0, this.trial.freeze - dt); else this.trial.t += dt;
+      this.ev.timer && this.ev.timer(this.trial.t, this.trial.freeze);
+    }
+    if (this.run && !this.run.over) { this.updateEndless(); this.ev.timer && this.ev.timer(0, 0, Math.floor(this.run.dist)); }
     this.pitTime.value = this.time;
     this.pitTex.offset.x = this.time * 0.02; this.pitTex.offset.y = this.time * (this.theme.pit === 'lava' ? 0.01 : 0.03);
 
@@ -674,7 +768,7 @@ export class Game {
       this.particles.burst('puff', p.x, p.y + 0.2, 0, 18, { color: '#e8dcc8', speed: 7, life: 0.6, size: 0.8, up: 0.3 });
       this.shockRing(p.x, p.y);
       for (const c of this.crates) if (c.alive && Math.abs(c.x - p.x) < 2.2 && Math.abs(c.y - p.y) < 1.6) this.hitCrate(c, 'slam');
-      for (const e of this.enemies) if (e.alive && Math.abs(e.x - p.x) < 2.6 && Math.abs(e.y - p.y) < 2) this.killEnemy(e, p.x);
+      for (const e of this.enemies) if (e.alive && Math.abs(e.x - p.x) < 2.6 && Math.abs(e.y - p.y) < 2) { this.stat('slamKills'); this.killEnemy(e, p.x); }
       if (this.boss) this.bossContactCheck(true);
     } else if (vy < -8) { sfx.land(); this.dust(p.x, p.y, 6); }
     p.squash = clamp(-vy / 40, 0.1, 0.45);
@@ -691,6 +785,7 @@ export class Game {
   trySpin() {
     const p = this.player;
     if (p.spinCD > 0 || p.dead) return;
+    this.stat('spins');
     p.spinT = 0.42; p.spinCD = 0.58;
     sfx.spin();
     if (!p.grounded && !p.airSpun) { p.airSpun = true; if (p.vy < 2) p.vy = 2.5; }
@@ -742,7 +837,7 @@ export class Game {
       this.explodeCrate(c); return;
     }
     c.alive = false; c.mesh.visible = false;
-    this.brokenCrates++;
+    this.brokenCrates++; this.stat('crates');
     sfx.crate(); rumble(0.25, 60);
     const wood = ['#c98a46', '#a86a30', '#e0a860'];
     this.particles.burst('debris', c.x, c.y + 0.5, 0, 10, { color: c.t === 'steel' ? ['#8a96a8', '#c0c8d4'] : wood, speed: 7, life: 0.9, size: 1.3, grav: 30, up: 1.2, lift: 3, spin: 12 });
@@ -755,7 +850,15 @@ export class Game {
       case 'life': this.gainLife(c.x, c.y); break;
       case 'bounce': this.spawnAppleBurst(c, 3); break;
       case 'steel': this.spawnAppleBurst(c, 10); break;
+      case 'clock1': case 'clock2': case 'clock3': {
+        const sec = +c.t.slice(5);
+        if (this.trial) this.trial.freeze += sec;
+        sfx.checkpoint(); this.ev.toast('TIME FROZEN +' + sec + 's');
+        this.particles.burst('spark', c.x, c.y + 1, 0, 14, { color: ['#ffd23a', '#ffffff'], speed: 5, life: 0.6 });
+        break;
+      }
       case 'check':
+        this.stat('checkpoints');
         this.checkpoint = { x: c.x, y: c.y };
         sfx.checkpoint(); this.ev.toast('CHECKPOINT'); this.ev.checkpoint && this.ev.checkpoint();
         this.particles.burst('spark', c.x, c.y + 1, 0, 24, { color: ['#4ad8ff', '#ffffff', '#ffe14a'], speed: 7, life: 0.9, lift: 3 });
@@ -778,6 +881,7 @@ export class Game {
     let kind;
     if (rare) kind = r < 0.35 ? 'shield' : r < 0.55 ? 'speed' : r < 0.8 ? 'magnet' : 'star';
     else kind = r < 0.6 ? 'shield' : r < 0.8 ? 'magnet' : 'speed';
+    this.stat('powerups'); if (kind === 'star' || p.shield >= 2 && kind === 'shield') this.stat('stars');
     if (kind === 'shield') {
       p.shield = Math.min(3, p.shield + 1);
       if (p.shield === 3) { p.starT = 12; this.ev.toast('SPIRIT STORM! INVINCIBLE'); }
@@ -792,7 +896,7 @@ export class Game {
 
   explodeCrate(c) {
     if (!c.alive) return;
-    c.alive = false; c.mesh.visible = false; this.brokenCrates++;
+    c.alive = false; c.mesh.visible = false; this.brokenCrates++; this.stat('crates'); this.stat('booms');
     this.explode(c.x, c.y + 0.5, 2.4, c.t === 'volt' ? '#7aff5a' : '#ffb03a');
     for (const o of this.crates) if (o.alive && o.falling !== true && Math.abs(o.x - c.x) < 0.5 && o.y > c.y) o.falling = true;
     this.hud();
@@ -818,7 +922,7 @@ export class Game {
       if (c.falling) {
         c.vy -= GRAV * dt; c.y += c.vy * dt;
         let floor = -Infinity;
-        for (const s of this.lv.solids) if (c.x > s.x && c.x < s.x + s.w && s.y + s.h <= c.y + 0.5 + Math.abs(c.vy * dt)) floor = Math.max(floor, s.y + s.h);
+        for (const s of this.solids) if (c.x > s.x && c.x < s.x + s.w && s.y + s.h <= c.y + 0.5 + Math.abs(c.vy * dt)) floor = Math.max(floor, s.y + s.h);
         for (const o of this.crates) if (o !== c && o.alive && Math.abs(o.x - c.x) < 0.5 && o.y < c.y && o.y + 1 > floor) floor = o.y + 1;
         if (c.y <= floor) { c.y = floor; c.vy = 0; c.falling = false; }
         if (c.y < this.lv.pitY - 3) { c.alive = false; c.mesh.visible = false; }
@@ -901,7 +1005,7 @@ export class Game {
       if (p.spinT > 0 && Math.abs(e.x - p.x) < 1.45 && p.y < ey1 + 0.3 && p.y + PH > ey0 - 0.3) { this.killEnemy(e, p.x); continue; }
       if (p.starT > 0 && overlap) { this.killEnemy(e, p.x); continue; }
       if (overlap) {
-        if (p.slam) { this.killEnemy(e, p.x); continue; }
+        if (p.slam) { this.stat('slamKills'); this.killEnemy(e, p.x); continue; }
         const stomp = p.vy < 0 && p.y > ey1 - 0.6;
         if (stomp && !e.spiky) {
           this.killEnemy(e, p.x, true);
@@ -913,6 +1017,7 @@ export class Game {
 
   killEnemy(e, fromX, stomp = false) {
     if (!e.alive) return;
+    this.stat('enemies'); if (stomp) this.stat('stomps');
     e.alive = false; e.deathT = 1.2;
     e.kvx = (e.x >= fromX ? 1 : -1) * 8; e.vy = stomp ? 4 : 10;
     if (stomp) e.mesh.scale.set(1.4, 0.4, 1.4);
@@ -999,7 +1104,7 @@ export class Game {
     this.boomMesh.rotation.set(Math.PI / 2 - 0.3, 0, b.rot);
     if (Math.random() < 0.5) this.particles.emit('spark', b.x, b.y, 0.2, { color: '#fff4c0', life: 0.25, size: 0.5 });
     // hits
-    for (const e of this.enemies) if (e.alive && Math.abs(e.x - b.x) < 0.8 && Math.abs((e.fly ? e.y : e.y + 0.5) - b.y) < 1.0) this.killEnemy(e, p.x);
+    for (const e of this.enemies) if (e.alive && Math.abs(e.x - b.x) < 0.8 && Math.abs((e.fly ? e.y : e.y + 0.5) - b.y) < 1.0) { this.stat('boomKills'); this.killEnemy(e, p.x); }
     for (const c of this.crates) if (c.alive && !b.hit.has(c) && Math.abs(c.x - b.x) < 0.75 && Math.abs(c.y + 0.5 - b.y) < 0.75) {
       b.hit.add(c);
       if (c.t === 'iron' || c.t === 'steel') { b.out = false; this.particles.burst('spark', b.x, b.y, 0, 5, { color: '#ffffff', speed: 3, life: 0.3 }); }
@@ -1111,7 +1216,7 @@ export class Game {
       k.mesh.rotation.y += dt * 2;
       k.mesh.position.y = k.y + Math.sin(this.time * 2.5) * 0.15;
       if (!p.dead && Math.abs(p.x - k.x) < 1 && Math.abs(p.y + 0.75 - k.y) < 1.4) {
-        k.alive = false; this.scene.remove(k.mesh);
+        k.alive = false; k.mesh.removeFromParent();
         this.particles.burst('spark', k.x, k.y, 0, 30, { color: ['#ffe14a', '#ffffff', '#ff4ad8'], speed: 8, life: 1 });
         if (k.t === 'gem') { this.gemsGot.add('hidden'); sfx.gem(); this.ev.toast('HIDDEN GEM!'); this.hud(); }
         else {
@@ -1137,7 +1242,8 @@ export class Game {
     this.particles.burst('spark', this.goal.x, this.goal.y + 2.6, 0, 50, { color: ['#7af8ff', '#ffffff', '#ffe14a'], speed: 10, life: 1.4 });
     if (this.brokenCrates >= this.totalCrates && this.totalCrates > 0) this.gemsGot.add('crates');
     p.vx = 0;
-    setTimeout(() => this.scene && this.ev.complete({ apples: this.levelApples, crates: this.brokenCrates, total: this.totalCrates, gems: [...this.gemsGot], time: this.levelTime, boss: !!this.lv.boss }), 2200);
+    const stats = { apples: this.levelApples, crates: this.brokenCrates, total: this.totalCrates, gems: [...this.gemsGot], time: this.levelTime, boss: !!this.lv.boss, mode: this.mode, deaths: this.deaths, trialTime: this.trial ? this.trial.t : 0 };
+    setTimeout(() => this.scene && this.ev.complete(stats), 2200);
   }
 
   eatApple(a) {
@@ -1148,11 +1254,12 @@ export class Game {
   }
 
   updateApples(dt, force = false) {
-    const p = this.player, m = this.appleMesh;
+    const p = this.player;
     const camX = this.camX ?? 0;
-    let changed = force;
+    const changed = new Set();
     for (const a of this.apples) {
-      if (!a.alive) { if (!a.hidden) { a.hidden = true; m.setMatrixAt(a.i, tmpM.makeScale(0, 0, 0)); changed = true; } continue; }
+      const m = a.m;
+      if (!a.alive) { if (!a.hidden) { a.hidden = true; m.setMatrixAt(a.i, tmpM.makeScale(0, 0, 0)); changed.add(m); } continue; }
       if (!force && Math.abs(a.x - camX) > 34) continue;
       if (p && !p.dead) {
         const dx = p.x - a.x, dy = p.y + 0.8 - a.y;
@@ -1163,9 +1270,9 @@ export class Game {
       const s = 1 + Math.sin(this.time * 4 + a.ph) * 0.06;
       tmpQ.setFromEuler(tmpE.set(0, this.time * 2 + a.ph, 0.2));
       tmpM.compose(tmpV.set(a.x, a.y + Math.sin(this.time * 3 + a.ph) * 0.08, 0), tmpQ, tmpS.set(s, s, s));
-      m.setMatrixAt(a.i, tmpM); changed = true;
+      m.setMatrixAt(a.i, tmpM); changed.add(m);
     }
-    if (changed) m.instanceMatrix.needsUpdate = true;
+    for (const m of changed) m.instanceMatrix.needsUpdate = true;
   }
 
   hurtPlayer(kind) {
@@ -1191,7 +1298,9 @@ export class Game {
     if (kind === 'fall' || kind === 'burn') { sfx.splash(); this.particles.burst('puff', p.x, this.lv.pitY + 0.2, 0, 16, { color: kind === 'burn' ? ['#ff6a1a', '#3a2a2a'] : this.theme.pit === 'sand' ? '#e0b070' : '#ffffff', speed: 5, life: 0.7, size: 0.8, up: 1.5 }); }
     sfx.hurt(); rumble(1, 400); this.shake = 0.4;
     p.vy = kind === 'fall' ? 0 : 12; p.vx = 0;
-    this.persistent.lives--;
+    this.deaths++; this.stat('deaths');
+    if (this.run) this.run.lives--;
+    else if (this.mode !== 'trial') this.persistent.lives--;
     this.hud();
   }
 
@@ -1201,7 +1310,8 @@ export class Game {
     if (p.deathKind !== 'fall' && p.deathKind !== 'burn') { p.vy -= GRAV * 0.7 * dt; p.y += p.vy * dt; }
     else p.y -= dt * 2;
     if (p.deadT > 1.6) {
-      if (this.persistent.lives <= 0) { this.ev.gameOver(); p.deadT = -999; return; }
+      if (this.run && this.run.lives <= 0) { this.run.over = true; this.ev.runOver({ dist: Math.floor(this.run.dist), apples: this.run.apples, theme: this.meta.theme, seed: this.opts.seed, daily: !!this.opts.daily }); p.deadT = -999; return; }
+      if (!this.run && this.mode !== 'trial' && this.persistent.lives <= 0) { this.ev.gameOver(); p.deadT = -999; return; }
       this.respawn();
     }
   }
@@ -1267,6 +1377,7 @@ export class Game {
     if (p.throwT > 0) { p.throwT -= dt; A[1].rotation.x = -2.2 + (0.25 - p.throwT) * 8; }
     if (this.finished) { A[0].rotation.x = A[1].rotation.x = -2.8 + Math.sin(this.time * 12) * 0.3; h.body.position.y = Math.abs(Math.sin(this.time * 8)) * 0.4; r.rotation.y = damp(r.rotation.y, 0, 5, dt); }
     for (let i = 0; i < h.tail.length; i++) { h.tail[i].rotation.y = Math.sin(this.time * 4 - i * 0.6) * 0.18 * (1 + speed * 0.05); h.tail[i].rotation.x = -0.35 + (p.grounded ? 0 : clamp(p.vy * 0.015, -0.3, 0.3)); }
+    if (h.prop) h.prop.rotation.y += dt * (p.grounded ? 6 : 30);
     // blink
     const blink = (this.time % 3.7) < 0.12 ? 0.1 : 1;
     for (const e of h.eyes) e.scale.y = blink;
@@ -1325,6 +1436,7 @@ export class Game {
       if (!p.dead) {
         if (p.grounded || p.y < this.camBase) this.camBase = p.y;
         if (p.y > this.camBase + 3.2) this.camBase = p.y - 3.2;
+        this.camBase = Math.max(this.camBase, this.lv.pitY + 1.2);
       }
       ty = this.camBase + 1.6;
     }
@@ -1339,6 +1451,9 @@ export class Game {
     this.sun.position.set(this.camX + 9, this.camY + 18, 14);
     this.sun.target.position.set(this.camX + 2, this.camY - 2, 0);
     if (this.lavaLight) this.lavaLight.position.set(this.camX, this.lv.pitY + 2, 4);
+    // the sea/lava plane follows the camera in whole texture tiles (seamless, works for endless runs)
+    const px = Math.round(this.camX / 12) * 12; this.pitMesh.position.x = px; this.pitDeep.position.x = px;
+    if (this.nightFx) this.updateNight();
   }
 
   /* ================================================================ */
@@ -1390,7 +1505,7 @@ export class Game {
   updateBoss(dt) {
     const B = this.boss, p = this.player, P = B.parts;
     B.t += dt; B.iframes = Math.max(0, B.iframes - dt);
-    const phase = B.max - B.hp; // 0.. grows as damaged
+    const phase = B.max - B.hp + (this.lv.remix ? 1 : 0); // grows as damaged; remixes start angrier
     const toward = p.x < B.x ? -1 : 1;
     if (B.state === 'dead') {
       B.mesh.rotation.z = Math.sin(B.t * 30) * 0.1 * Math.max(0, 1 - B.t / 2);
@@ -1607,7 +1722,7 @@ export class Game {
           B.dronesSpawned = true;
           for (const s of [-1, 1]) {
             const mesh = makeEnemyMesh('drone'); this.scene.add(mesh);
-            const e = { t: 'drone', x: B.x + s * 3, y: 3.5, x0: 2, x1: 34, fly: true, speed: 3, dir: s, i: this.enemies.length, mesh, alive: true, t0: 0, baseY: 3.2, vy: 0, cool: 0, deathT: 0 };
+            const e = { t: 'drone', minion: true, x: B.x + s * 3, y: 3.5, x0: 2, x1: 34, fly: true, speed: 3, dir: s, i: this.enemies.length, mesh, alive: true, t0: 0, baseY: 3.2, vy: 0, cool: 0, deathT: 0 };
             this.enemies.push(e);
           }
         }
@@ -1637,8 +1752,9 @@ export class Game {
     return {
       level: this.levelIdx, checkpoint: this.lv.boss ? { x: 4, y: 0 } : this.checkpoint, levelApples: this.levelApples, levelTime: this.levelTime,
       crates: this.lv.boss ? [] : this.crates.filter((c) => !c.alive).map((c) => c.i),
-      apples: this.lv.boss ? [] : this.apples.filter((a) => !a.alive).map((a) => a.i),
-      enemies: this.lv.boss ? [] : this.enemies.filter((e) => !e.alive && e.i < this.lv.enemies.length).map((e) => e.i),
+      apples: this.lv.boss ? [] : this.apples.filter((a) => !a.alive).map((a) => a.gi),
+      enemies: this.lv.boss ? [] : this.enemies.filter((e) => !e.alive && !e.minion).map((e) => e.i),
+      mode: this.mode, deaths: this.deaths,
       gems: [...this.gemsGot].filter((g) => g === 'hidden'),
     };
   }
