@@ -2,7 +2,7 @@
 
 A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** v1.0.0. The full campaign is complete, M0–M5:
+**Status:** v1.2.0. Every milestone in the plan is done (M0–M8). The full campaign is complete:
 
 - 8 Shards, 9 lenses and 9 boss fights: 7 Renderers, ROOT, and POST in the tutorial.
 - An ending with credits.
@@ -36,6 +36,31 @@ The opening is the M3 vertical slice:
   **ROOT** can only be hurt in its aura lens, which keeps changing. It borrows the other Renderers' attacks, and twice it raises a firewall that you take down by running four terminal nodes. Beating it plays the ending and credits, and unlocks the **Terminal** app in PRISM OS, a small shell for checking your save stats and reading the lore glyphs you've collected.
 - **Proving Ground** on the title screen is the combat sandbox, with all lenses available.
 - Progress is stored in 3 save slots, and Continue resumes from the hub.
+
+## Meta and post-game (M6, M8)
+
+- **Echo levels up.** XP comes from defeats, bosses, glyphs, fragments, collectibles and Shard clears. Each level grants a skill point (up to level 13).
+- **Skill tree** in Echo.cfg. Three branches of four skills, bought in order. Respec is free at the hub.
+
+  | Branch | Skills |
+  |---|---|
+  | Kernel | +15 integrity · half guard chip damage · regenerate out of combat · Second Boot (survive one lethal hit per Shard) |
+  | Shader | +8% damage · stronger crits on staggered foes · +20% heavy/spin/plunge · Style Shift (+35% for 3 s after a lens switch) |
+  | Driver | +6% speed · +40 ms parry window · pixel magnet (+15% pixels) · an extra air dash |
+
+- **Jobs**, switchable any time at the hub:
+  - **Debugger** (melee): +15% combo damage; combo finishers heal.
+  - **Compiler** (caster): finishers and charged spins also fire a homing bolt; −10% melee damage.
+  - **Overclocker** (speed): +12% speed, longer dodges, an extra air dash; takes 10% more damage.
+- **Collectibles.** Every Shard hides 3 **palette swatches** and 1 **developer note**, each visible only in one lens; a spark trail gives them away in other lenses. Most need a return visit with a later lens. Swatches are outfits you wear in the Echo.cfg wardrobe; notes are read in the Codex.
+- **New PRISM OS apps:**
+  - **Map** (after Shard 1): a survey of each Shard with fog of war that clears as you explore, and markers for glyphs, fragments, swatches, notes, checkpoints and the portal.
+  - **Darkroom** (after Shard 2): **photo mode** from the pause menu. Fly the camera, switch lenses (including Gallery styles you have earned), apply filters (Mono, Sepia, Vivid, Cool, Noir), hide Echo and take shots. The roll keeps 8 photos; save any as PNG or set it as the desktop wallpaper.
+  - **Arcade.exe** (after Shard 3): three mini-games that pay pixels and award medals: **Snap Catch** (Pixel), **Vector Run** (Vector, after Gridline) and **Ink Beat** (rubber-hose rhythm, after Inkwell Studio).
+  - **Gallery** (post-game): the **Style Gallery**, six time-trial rooms drawn in six new lenses: **Pop Art**, **Vaporwave**, **Bauhaus**, **Pointillism**, **Papyrus** and **Comic**. Collect six frames (one is the reward for winning the room's fight), then reach the portal. Bronze for finishing, silver within 135% of par, gold at par.
+- **Completion** is tracked in Saves and with the Terminal `completion` command: Shards, glyphs, fragments, swatches, notes, skills, upgrades, arcade medals and gallery medals.
+- **New Game+** (Saves, after the ending): the Shards reset and every enemy and Renderer gets +50% health and +35% damage per cycle (up to three). You keep your level, skills, job, upgrades, lenses, powers and collectibles.
+- **Speedrun timer** (Settings): an in-game run clock with per-Shard splits against your best. Runs are timed per New Game / New Game+ cycle; the Terminal `speedrun` command lists your splits and best run.
 
 ## Play
 
@@ -108,6 +133,7 @@ node tests/gamepad.cjs   # 33 checks: every screen driven by a mocked standard g
 node tests/mobile.cjs    # 58 checks: phone portrait + landscape with touch; overflow, overlap and tap-size audits
 node tests/smoke.cjs     # 26 checks: controller, combat, lenses (arena)
 node tests/story.cjs     # 15 checks: new game, collectibles, checkpoints, death/fall, encounter watchdog, upgrades, save persistence
+node tests/meta.cjs      # 32 checks: XP, skills, jobs, collectibles, map, photo mode, arcade, all 6 gallery rooms cleared with real physics, NG+, speedrun, Swedish
 node tests/polish.cjs    # 16 checks: draw-call budget per level, quality tiers, accessibility settings, remapping, pad layout, save merge, Swedish coverage
 node tests/bosses.cjs    # 43 checks: every boss mechanic, the ending, credits and the Terminal app
 node tests/traverse.cjs  # autopilot runs all eight levels spawn -> boss gate with real physics
@@ -119,7 +145,7 @@ The source lives in `src/` and is numbered by load order:
 | File | Contents |
 |---|---|
 | `00-core` | Core helpers, saves, settings |
-| `05-i18n`, `06-i18n-sv` | Localisation and the Swedish dictionary |
+| `05-i18n`, `06-i18n-sv`, `07-i18n-sv-meta` | Localisation and the Swedish dictionaries |
 | `10-input` | Input handling |
 | `20-audio` | Audio |
 | `30-render` | Rendering and camera |
@@ -132,6 +158,7 @@ The source lives in `src/` and is numbered by load order:
 | `70-enemies` | Enemies (Shardling, Brute, Sentry, Crab) and projectiles |
 | `48-levels2` | Gridline, Foldwood, Inkwell Studio |
 | `49-levels3` | Draftworks, Kiln Hollow, Terminal Depths |
+| `49-levels4` | Style Gallery: one course generator for six time-trial rooms (geometry, frames, bot route) |
 | `72-enemies2` | Drone, Paper Crane, Toon |
 | `73-enemies3` | Compass, Mud / Mudlet, Glitch |
 | `75-bosses` | POST and Sprite King |
@@ -139,7 +166,9 @@ The source lives in `src/` and is numbered by load order:
 | `77-bosses3` | Architect Prime (+ Plan Nodes), Gorgo the Unbaked, ROOT |
 | `80-ui` | HUD, KERN dialogue, menus |
 | `85-lens` | Lens manager, wheel and transitions |
+| `87-meta` | XP and levels, skill tree, jobs, swatches and developer notes, map survey, completion, New Game+, speedrun timer |
 | `88-os` | PRISM OS hub |
+| `89-apps` | Map, Darkroom (photo roll, PNG export, wallpaper), Arcade.exe mini-games, Gallery launcher |
 | `90-game` | Game loop |
 
 `index.html` is the built output and is committed so the game can be played straight from the repository.

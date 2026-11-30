@@ -6,17 +6,22 @@
 PF.i18n = (() => {
   const dicts = { en: {} };
   let lang = 'en', vals = null;
+  const made = new Set(); // outputs of templated translations, so re-translating them is a no-op
   const fill = (s, args) => s.replace(/\{(\d)\}/g, (_, i) => (args[i] !== undefined ? args[i] : ''));
   const api = {
     get lang() { return lang; },
     add(code, map) { dicts[code] = Object.assign(dicts[code] || {}, map); vals = null; },
     // true when s is a source string or an already-translated one for the current language
-    known(s) { const d = dicts[lang] || {}; if (!vals) vals = new Set(Object.values(d)); return s in d || vals.has(s); },
+    known(s) { const d = dicts[lang] || {}; if (!vals) vals = new Set(Object.values(d)); return s in d || vals.has(s) || made.has(s); },
     t(s, ...args) {
       if (s == null) return '';
       const d = dicts[lang];
       const out = (d && d[s]) || s;
-      return args.length ? fill(out, args) : out;
+      if (!args.length) return out;
+      const r = fill(out, args);
+      if (made.size > 400) made.clear();
+      made.add(r);
+      return r;
     },
     // re-apply the saved language and translate static markup tagged with data-i18n
     apply() {

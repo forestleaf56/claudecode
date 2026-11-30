@@ -101,14 +101,50 @@ async function run(vp, tag) {
   await page.tap('#pauseMenu [data-act=toOS]');
   await page.waitForFunction(() => PF.game.state === 'os', null, { timeout: 8000 });
   await wait(600);
-  await page.evaluate(() => { const s = PF.Save.slot; s.glyphs.push('boot1'); s.finished = true; s.shards.boot = { cleared: true, best: 300 }; PF.os.refresh(); });
+  await page.evaluate(() => { const s = PF.Save.slot; s.glyphs.push('boot1'); s.finished = true; s.shards.boot = { cleared: true, best: 300 }; ['coast', 'grid', 'ink'].forEach((k) => (s.shards[k] = { cleared: true, best: 300 })); s.xp = 600; s.swatches = ['boot-1', 'coast-2']; PF.os.refresh(); });
   await screen('os');
-  for (const app of ['launcher', 'echo', 'codex', 'terminal', 'saves']) {
+  for (const app of ['launcher', 'echo', 'codex', 'map', 'darkroom', 'arcade', 'gallery', 'terminal', 'saves']) {
     await page.tap(`[data-app=${app}]`); await wait(400);
     await screen('os-' + app);
     await page.tap('#osClose'); await wait(200);
   }
   check(`[${tag}] OS windows open and close by tap`, !(await page.evaluate(() => PF.os.winOpen)));
+  // Echo.cfg: buy a skill and pick a job by tap
+  await page.tap('[data-app=echo]'); await wait(300);
+  await page.evaluate(() => document.querySelector('#osWinBody [data-act=skill][data-k=k1]').scrollIntoView());
+  await page.tap('#osWinBody [data-act=skill][data-k=k1]'); await wait(200);
+  await page.evaluate(() => document.querySelector('#osWinBody [data-act=job][data-job=overclocker]').scrollIntoView());
+  await page.tap('#osWinBody [data-act=job][data-job=overclocker]'); await wait(200);
+  const ej = await page.evaluate(() => ({ k1: !!PF.Save.slot.skills.k1, job: PF.Save.slot.job }));
+  check(`[${tag}] skills and jobs work by tap`, ej.k1 && ej.job === 'overclocker', JSON.stringify(ej));
+  await page.tap('#osClose'); await wait(200);
+  // an arcade game, played by tapping
+  await page.tap('[data-app=arcade]'); await wait(300);
+  await page.tap('#osWinBody [data-act=arcPlay][data-g=vector]'); await wait(1500);
+  await screen('arcade-game');
+  const lane0 = await page.evaluate(() => PF.arcade.state && PF.arcade.state.lane);
+  const cb = await page.evaluate(() => { const r = document.getElementById('arcCanvas').getBoundingClientRect(); return [r.left + r.width * 0.2, r.top + r.height / 2]; });
+  await page.tap('#arcCanvas', { position: { x: 20, y: 40 } }); await wait(100);
+  const lane1 = await page.evaluate(() => PF.arcade.state && PF.arcade.state.lane);
+  check(`[${tag}] arcade responds to taps`, lane0 === 1 && lane1 === 0, `${lane0} -> ${lane1}`);
+  await page.tap('#osClose'); await wait(200);
+  check(`[${tag}] closing the window stops the game`, !(await page.evaluate(() => PF.arcade.running)));
+  // photo mode with touch buttons
+  await page.tap('[data-app=launcher]'); await wait(300);
+  await page.tap('[data-act=enterShard][data-shard=boot]');
+  await page.waitForFunction(() => PF.game.state === 'play' && PF.game.levelId === 'boot', null, { timeout: 10000 }).catch(() => {});
+  await wait(800);
+  await page.tap('#tPause'); await wait(300);
+  await page.tap('#pauseMenu [data-act=photo]'); await wait(400);
+  await screen('photo');
+  await page.tap('#photoHud [data-ph=filter]'); await page.tap('#photoHud [data-ph=shot]'); await wait(500);
+  const ph = await page.evaluate(() => ({ n: PF.darkroom.roll.length, st: PF.game.state }));
+  await page.tap('#photoHud [data-ph=exit]'); await wait(300);
+  check(`[${tag}] photo mode works by touch`, ph.n >= 1 && ph.st === 'photo' && (await page.evaluate(() => PF.game.state)) === 'play', JSON.stringify(ph));
+  await page.tap('#tPause'); await wait(300);
+  await page.tap('#pauseMenu [data-act=toOS]');
+  await page.waitForFunction(() => PF.game.state === 'os', null, { timeout: 8000 }).catch(() => {});
+  await wait(500);
   await page.tap('[data-app=launcher]'); await wait(300);
   await page.tap('[data-act=enterShard][data-shard=coast]');
   await page.waitForFunction(() => PF.game.state === 'play' && PF.game.levelId === 'coast', null, { timeout: 10000 }).catch(() => {});

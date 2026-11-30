@@ -323,6 +323,153 @@ PF.post = (() => {
         return col*(0.9 + 0.1*sin(uv.y*uRes.y*1.5));
       }
 
+      /* ======== STYLE GALLERY lenses (post-game rooms, M8) ======== */
+      float lumaEdge(vec2 uv, vec2 px){
+        float ll = luma(display(sceneLin(uv-vec2(px.x,0.)))), lr = luma(display(sceneLin(uv+vec2(px.x,0.))));
+        float lu = luma(display(sceneLin(uv+vec2(0.,px.y)))), lb = luma(display(sceneLin(uv-vec2(0.,px.y))));
+        return abs(ll-lr)+abs(lu-lb);
+      }
+      /* ---- 9: POP ART (Ben-Day dots, bold flats, heavy ink) ---- */
+      vec3 lensPop(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 px = 1./uRes;
+        float cell = 7.0*max(1., uRes.y/900.);
+        vec2 q = mat2(0.7071,-0.7071,0.7071,0.7071)*(uv*uRes)/cell; vec2 f = fract(q)-0.5;
+        if (d > 220.) {
+          vec3 bg = mix(vec3(1.0,0.86,0.12), vec3(1.0,0.32,0.45), clamp(uv.y*1.2-0.1,0.,1.));
+          float rr = 0.18+0.22*uv.y; float dd = 1.0-smoothstep(rr-0.06, rr+0.06, length(f));
+          return mix(bg, vec3(1.0,0.97,0.9), dd*0.75);
+        }
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.4);
+        float l = luma(c);
+        c = clamp(mix(vec3(l), c, 2.3), 0., 1.);
+        c = floor(c*2.0+0.5)/2.0;
+        if (dot(c, vec3(1.)) < 0.2) c = vec3(0.1,0.25,0.85)*0.6;
+        float r = sqrt(clamp(1.0-l,0.,1.))*0.6;
+        float dt = 1.0-smoothstep(r-0.07, r+0.07, length(f));
+        vec3 col = mix(c, c*0.3 + vec3(0.02), dt*0.8);
+        float e = max(smoothstep(0.02, 0.06, depthEdge(uv, px*2.6, d)), smoothstep(0.18, 0.4, lumaEdge(uv, px*2.)));
+        return mix(col, vec3(0.03), e);
+      }
+      /* ---- 10: VAPORWAVE (sunset gradients, grid floors, scanlines) ---- */
+      vec3 lensVapor(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 o = vec2(1.6/uRes.x, 0.);
+        if (d > 220.) {
+          vec3 sky = mix(vec3(1.0,0.45,0.62), vec3(0.16,0.04,0.34), smoothstep(0.3,1.0,uv.y));
+          vec2 sc = (uv-vec2(0.5,0.6))*vec2(uAspect,1.);
+          float sun = 1.0-smoothstep(0.17, 0.176, length(sc));
+          float cut = uv.y > 0.6 ? 1.0 : step(0.38*(0.6-uv.y)/0.17, fract((0.6-uv.y)*30.));
+          sky = mix(sky, mix(vec3(1.0,0.3,0.6), vec3(1.0,0.88,0.35), clamp((uv.y-0.43)/0.34,0.,1.)), sun*cut);
+          return sky*(0.92+0.08*sin(uv.y*uRes.y*1.5708));
+        }
+        vec3 c = vec3(display(sceneLin(uv+o)).r, display(sceneLin(uv)).g, display(sceneLin(uv-o)).b) + display(bloom(uv))*0.4;
+        float l = luma(c);
+        vec3 g = l < 0.5 ? mix(vec3(0.12,0.03,0.3), vec3(1.0,0.36,0.75), l*2.) : mix(vec3(1.0,0.36,0.75), vec3(0.45,0.96,1.0), l*2.-1.);
+        vec3 col = mix(g, c, 0.22);
+        vec3 wp = worldPos(uv, z);
+        float up = abs(normalize(cross(dFdx(wp), dFdy(wp))).y);
+        if (up > 0.9) { vec2 gg = abs(fract(wp.xz*0.5)-0.5); float w = 0.03 + d*0.0015; col += vec3(0.3,0.9,1.0)*(1.-smoothstep(0., w, min(gg.x, gg.y)))*0.7*(1.-clamp(d/90.,0.,1.)); }
+        col = mix(col, vec3(0.55,1.0,1.0), smoothstep(0.02, 0.07, depthEdge(uv, 1.5/uRes, d))*0.55);
+        return col*(0.9+0.1*sin(uv.y*uRes.y*1.5708));
+      }
+      /* ---- 11: BAUHAUS (primary flats, black rules, cream ground) ---- */
+      vec3 bauPick(vec3 c){
+        vec3 P[6]; P[0]=vec3(0.95,0.92,0.84); P[1]=vec3(0.86,0.16,0.12); P[2]=vec3(0.97,0.78,0.10); P[3]=vec3(0.10,0.27,0.64); P[4]=vec3(0.07); P[5]=vec3(0.62,0.6,0.56);
+        vec3 b = P[0]; float bd = 9.;
+        for (int i = 0; i < 6; i++) { vec3 e = c-P[i]; float dd = dot(e, e*vec3(1.2,1.6,0.9)); if (dd < bd) { bd = dd; b = P[i]; } }
+        return b;
+      }
+      vec3 lensBauhaus(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 px = 1./uRes;
+        if (d > 220.) {
+          vec2 a = (uv-vec2(0.78,0.74))*vec2(uAspect,1.);
+          vec3 col = vec3(0.95,0.92,0.84);
+          if (length(a) < 0.16) col = vec3(0.86,0.16,0.12);
+          if (abs(uv.y-0.86) < 0.025 && uv.x < 0.62) col = vec3(0.10,0.27,0.64);
+          if (abs(uv.x-0.14) < 0.012) col = vec3(0.07);
+          return col;
+        }
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.3);
+        c = clamp(mix(vec3(luma(c)), c, 2.0)*1.1, 0., 1.);
+        vec3 col = bauPick(c);
+        float e = max(smoothstep(0.02, 0.05, depthEdge(uv, px*3.0, d)), smoothstep(0.25, 0.5, lumaEdge(uv, px*2.5)));
+        return mix(col, vec3(0.07), e);
+      }
+      /* ---- 12: POINTILLISM (dabs of pure colour on canvas) ---- */
+      vec3 dab(vec2 uv, float cell, vec2 off, inout float cov){
+        vec2 p = uv*uRes/cell + off; vec2 i = floor(p); vec2 f = fract(p);
+        vec2 j = vec2(hash(i), hash(i+3.7))*0.5+0.25;
+        vec2 cuv = ((i+j-off)*cell)/uRes;
+        vec3 c = display(sceneLin(cuv) + bloom(cuv)*0.5);
+        c = clamp(mix(vec3(luma(c)), c, 2.0)*1.15, 0., 1.);
+        float r = 0.36 + 0.2*hash(i+9.1);
+        float m = 1.0-smoothstep(r-0.06, r, length(f-j));
+        cov = max(cov, m);
+        return c*m;
+      }
+      vec3 lensPointil(vec2 uv){
+        float d = depthAt(uv);
+        float cell = 6.0*max(1., uRes.y/900.);
+        vec3 canvas = vec3(0.95,0.93,0.86)*(0.95+0.05*vnoise(uv*uRes*0.4));
+        if (d > 220.) {
+          vec3 sky = mix(vec3(0.98,0.9,0.7), vec3(0.55,0.75,0.95), clamp(uv.y,0.,1.));
+          vec2 p = uv*uRes/cell; vec2 i = floor(p); vec2 f = fract(p)-0.5;
+          float m = 1.0-smoothstep(0.32, 0.4, length(f)); vec3 jit = vec3(hash(i), hash(i+1.3), hash(i+2.9))-0.5;
+          return mix(canvas, clamp(sky + jit*0.25, 0., 1.), m);
+        }
+        float c1 = 0., c2 = 0.;
+        vec3 a = dab(uv, cell, vec2(0.), c1);
+        vec3 b = dab(uv, cell, vec2(0.5, 0.37), c2);
+        vec3 col = mix(canvas, a, c1);
+        col = mix(col, b, c2*0.9);
+        return col;
+      }
+      /* ---- 13: PAPYRUS (reed-paper fibres, mineral pigments, ink outline) ---- */
+      vec3 papPick(vec3 c){
+        vec3 P[6]; P[0]=vec3(0.90,0.80,0.58); P[1]=vec3(0.76,0.33,0.18); P[2]=vec3(0.16,0.32,0.62); P[3]=vec3(0.30,0.56,0.42); P[4]=vec3(0.86,0.64,0.24); P[5]=vec3(0.12,0.09,0.07);
+        vec3 b = P[0]; float bd = 9.;
+        for (int i = 0; i < 6; i++) { vec3 e = c-P[i]; float dd = dot(e, e); if (dd < bd) { bd = dd; b = P[i]; } }
+        return b;
+      }
+      vec3 lensPapyrus(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 px = 1./uRes; vec2 p = uv*uRes;
+        float fib = 0.5*vnoise(vec2(p.x*0.02, p.y*0.6)) + 0.5*vnoise(vec2(p.x*0.6, p.y*0.02));
+        vec3 paper = vec3(0.90,0.80,0.58)*(0.88 + 0.16*fib);
+        if (d > 220.) {
+          float reg = step(abs(fract(uv.y*4.)-0.5), 0.004);
+          return paper*(1.0 - reg*0.35);
+        }
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.3);
+        c = clamp(mix(vec3(luma(c)), c, 1.6), 0., 1.);
+        vec3 col = papPick(c)*(0.9 + 0.14*fib);
+        float e = max(smoothstep(0.02, 0.06, depthEdge(uv, px*2.0, d)), smoothstep(0.22, 0.45, lumaEdge(uv, px*1.6)));
+        col = mix(col, vec3(0.12,0.09,0.07), e*0.95);
+        return mix(col, paper, 0.12);
+      }
+      /* ---- 14: COMIC (cel tones, cross-hatched shadow, ink, flat sky) ---- */
+      vec3 lensComic(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 px = 1./uRes; vec2 p = uv*uRes;
+        if (d > 220.) {
+          vec3 sky = mix(vec3(0.55,0.82,1.0), vec3(0.25,0.5,0.95), clamp(uv.y,0.,1.));
+          float cl = smoothstep(0.55, 0.6, vnoise(uv*vec2(4.,7.)+vec2(uTime*0.01,0.)));
+          return mix(sky, vec3(1.0), cl);
+        }
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.35);
+        float l = luma(c);
+        vec3 hue = c / max(max(c.r, c.g), max(c.b, 0.04));
+        float tone = l < 0.22 ? 0.35 : l < 0.5 ? 0.68 : 1.0;
+        vec3 col = clamp(hue*tone*0.95 + 0.05, 0., 1.);
+        float h1 = step(0.5, fract((p.x+p.y)/5.0)), h2 = step(0.5, fract((p.x-p.y)/5.0));
+        if (l < 0.5) col *= 1.0 - (1.0-h1)*0.35;
+        if (l < 0.22) col *= 1.0 - (1.0-h2)*0.45;
+        float e = max(smoothstep(0.015, 0.05, depthEdge(uv, px*2.2, d)), smoothstep(0.2, 0.42, lumaEdge(uv, px*1.8)));
+        return mix(col, vec3(0.04,0.03,0.06), e);
+      }
+
       vec3 lens(float id, vec2 uv){
         if (id < 0.5) return lensPrism(uv);
         if (id < 1.5) return lensSilhouette(uv);
@@ -332,7 +479,13 @@ PF.post = (() => {
         if (id < 5.5) return lensToon(uv);
         if (id < 6.5) return lensBlueprint(uv);
         if (id < 7.5) return lensClay(uv);
-        return lensAscii(uv);
+        if (id < 8.5) return lensAscii(uv);
+        if (id < 9.5) return lensPop(uv);
+        if (id < 10.5) return lensVapor(uv);
+        if (id < 11.5) return lensBauhaus(uv);
+        if (id < 12.5) return lensPointil(uv);
+        if (id < 13.5) return lensPapyrus(uv);
+        return lensComic(uv);
       }
 
       void main(){

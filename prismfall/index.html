@@ -272,6 +272,58 @@ body.reduce-motion *{transition-duration:.01s!important}
 
 /* ---------- debug ---------- */
 #debug{position:fixed;left:10px;bottom:10px;z-index:80;font:11px/1.5 'JetBrains Mono',monospace;background:rgba(0,0,0,.72);border:1px solid #444;border-radius:8px;padding:8px 10px;white-space:pre;pointer-events:none;color:#cfe}
+
+/* ---- M6/M8: Echo.cfg tree, map, darkroom, arcade, gallery, photo mode, speedrun ---- */
+#os.haswall::before{content:'';position:absolute;inset:0;background:var(--wall) center/cover;opacity:.35;z-index:-1;pointer-events:none}
+.ngtag{color:var(--gold);font-weight:700}
+.lvl{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;margin-bottom:6px}
+.lvl b{font-family:'Cinzel',serif;font-size:18px;letter-spacing:.1em}.lvl em{grid-column:1/-1;font-style:normal;color:var(--p3);font-size:12px}
+.lvl span{font-size:12px;color:var(--dim)}
+.xpbar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--p3),var(--p4))}
+.jobs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#osWinBody .job{margin:0;text-align:left;border-left:3px solid var(--jc);padding:8px 10px}.job b{display:block}.job small{color:var(--jc);font-size:11px;letter-spacing:.15em;text-transform:uppercase}
+.job span{display:block;font-size:11.5px;color:var(--dim);line-height:1.35;margin-top:4px}.job.on{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px var(--jc)}
+#osWinBody h3 small{font-family:'Outfit',sans-serif;letter-spacing:0;color:var(--dim);font-size:11px;margin-left:8px}
+.tree{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.branch>b{display:block;color:var(--bc);font-family:'Cinzel',serif;letter-spacing:.15em}.branch>small{display:block;color:var(--dim);font-size:11px;margin-bottom:2px}
+#osWinBody .skill{margin-top:6px;text-align:left;padding:7px 9px;position:relative;opacity:.55}
+.skill b{display:block;font-size:13px}.skill span{display:block;font-size:11px;color:var(--dim);line-height:1.3}
+.skill:not([aria-disabled]){opacity:1;box-shadow:inset 0 0 0 1px var(--bc)}
+.skill.own{opacity:1;background:color-mix(in srgb,var(--bc) 22%,transparent);box-shadow:inset 3px 0 0 var(--bc)}
+.skill.own b::after{content:' ✓';color:var(--bc)}
+.ward{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+#osWinBody .sw{margin:0;display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px}.sw i{width:34px;height:14px;border-radius:3px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.sw.on{box-shadow:inset 0 0 0 1px var(--gold)}
+.comp>div{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;font-size:12.5px;margin:3px 0}
+.comp i{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}.comp i b{display:block;height:100%;background:var(--gold)}.comp em{font-style:normal;color:var(--dim);text-align:right}
+.dim{color:var(--dim);font-size:12.5px}
+.glyph.note b{color:#fff}
+.mapbar{display:flex;flex-wrap:wrap;gap:6px}#osWinBody .mapbar .btn{width:auto;margin:0;padding:6px 10px;font-size:12px}.mapbar .on{box-shadow:inset 0 0 0 1px var(--gold)}
+.mapsvg{margin-top:10px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:6px}
+.mapsvg svg{width:100%;height:min(46vh,340px);display:block}
+.mapsvg rect{stroke:rgba(0,0,0,.35);stroke-width:.25}.mapsvg rect.ph{fill-opacity:.35;stroke-dasharray:1 1;stroke:var(--sc)}
+.mapsvg .unseen rect{fill:rgba(255,255,255,.035);stroke:none}
+.mk{font-size:4px;text-anchor:middle;dominant-baseline:central;fill:#fff}.mk-glyph{fill:var(--gold)}.mk-fragment{fill:#ff5f8f}.mk-swatch{fill:#ff9ad9}.mk-note{fill:#fff}.mk-checkpoint{fill:var(--p3);font-size:3px}.mk-exit{fill:#fff;font-size:5px}
+.mk.got{opacity:.3}
+.maplegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--dim);margin-top:8px}.maplegend b{color:#fff}
+.dr-main img{width:100%;border-radius:8px;display:block;border:1px solid var(--line)}.dr-main small{color:var(--dim);font-size:11px}
+.dr-act{display:flex;gap:8px;flex-wrap:wrap}#osWinBody .dr-act .btn{width:auto}
+.dr-roll{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px;margin-top:10px}
+#osWinBody .dr-th{margin:0;padding:3px}.dr-th img{width:100%;display:block;border-radius:4px}.dr-th.on{box-shadow:inset 0 0 0 2px var(--gold)}
+.arc-wrap{display:flex;justify-content:center}#arcCanvas{width:100%;max-width:720px;aspect-ratio:16/9;border-radius:8px;border:1px solid var(--line);image-rendering:pixelated;touch-action:none;background:#000}
+.medal{font-family:'Cinzel',serif;font-size:26px;letter-spacing:.3em;color:var(--mc);text-shadow:0 0 18px var(--mc);margin:4px 0 12px}
+#photoHud{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:'Outfit',sans-serif}
+#photoHud .ph-top{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:16px;align-items:center;background:rgba(0,0,0,.5);padding:8px 16px;border-radius:20px;font-size:13px;letter-spacing:.08em}
+#photoHud .ph-top b{font-family:'Cinzel',serif;letter-spacing:.25em}
+#photoHud .ph-keys{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);padding:8px 14px;border-radius:12px;font-size:12px;white-space:nowrap}
+#photoHud kbd{font-family:'JetBrains Mono',monospace;background:rgba(255,255,255,.14);border-radius:4px;padding:1px 5px;font-size:11px}
+#photoHud .ph-btns{display:none;position:absolute;right:calc(12px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);flex-direction:column;gap:8px;pointer-events:auto}
+#photoHud .ph-btns .btn{width:auto;min-width:84px;padding:10px 12px;text-align:center}
+.touch #photoHud .ph-btns{display:flex}.touch #photoHud .ph-keys{display:none}
+#photoHud::after{content:'';position:absolute;inset:7%;border:1px solid rgba(255,255,255,.22);pointer-events:none}
+#srTimer{position:fixed;top:calc(64px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));z-index:25;text-align:right;font-family:'JetBrains Mono',monospace;pointer-events:none;text-shadow:0 1px 3px #000}
+#srTimer b{display:block;font-size:22px;color:#fff}#srTimer span{display:block;font-size:12px;color:var(--dim)}#srTimer small{display:block;font-size:11px;color:var(--gold)}
+@media (max-width:560px){.jobs,.tree{grid-template-columns:1fr}.comp>div{grid-template-columns:110px 1fr 48px}#srTimer{top:auto;bottom:calc(230px + env(safe-area-inset-bottom));right:auto;left:12px;text-align:left}}
 </style>
 </head>
 <body>
@@ -295,6 +347,8 @@ body.reduce-motion *{transition-duration:.01s!important}
   <div id="lensChip"><i></i><span>PRISM</span><small>E</small></div>
 </div>
 <div id="wheel" class="hidden"></div>
+<div id="photoHud" class="hidden"></div>
+<div id="srTimer" class="hidden"></div>
 <div id="flash"></div>
 <div id="hurt"></div>
 
@@ -347,7 +401,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
    ========================================================================== */
 'use strict';
 const PF = (window.PF = {});
-PF.VERSION = '1.1.0';
+PF.VERSION = '1.2.0';
 PF.STEP = 1 / 60;
 
 /* ---------- math ---------- */
@@ -401,7 +455,7 @@ PF.Save = (() => {
       master: 0.8, music: 0.55, sfx: 0.9,
       sens: 1, invertY: false, shake: 1, reduceFlash: false,
       quality: 'auto', difficulty: 'normal', hints: true,
-      gameSpeed: 1, assist: false, reduceMotion: false, uiScale: 1, bigText: false, colorAid: false, haptics: true, padLayout: 'xbox', keys: {}, lang: 'en',
+      gameSpeed: 1, assist: false, reduceMotion: false, uiScale: 1, bigText: false, colorAid: false, haptics: true, padLayout: 'xbox', keys: {}, lang: 'en', speedrun: false,
     },
     arena: { bestWave: 0 },
     stats: { kills: 0, playtime: 0, runs: 0 },
@@ -412,6 +466,9 @@ PF.Save = (() => {
     created: Date.now(), updated: Date.now(), playtime: 0,
     pixels: 0, fragments: [], glyphs: [], lenses: [], abilities: [],
     shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false, osIntro: false, lastShard: null, finished: false,
+    // M6 meta + M8 post-game
+    xp: 0, skills: {}, job: 'debugger', swatches: [], notes: [], outfit: 'default', map: {}, arcade: {}, gallery: {},
+    ng: 0, run: { t: 0, splits: {} }, bestRun: null, wallpaper: null,
   });
   const migrations = {
     1: (d) => {
@@ -489,17 +546,22 @@ PF.haptic = (ms) => { try { if (PF.Save.data.settings.haptics && PF.input && PF.
 PF.i18n = (() => {
   const dicts = { en: {} };
   let lang = 'en', vals = null;
+  const made = new Set(); // outputs of templated translations, so re-translating them is a no-op
   const fill = (s, args) => s.replace(/\{(\d)\}/g, (_, i) => (args[i] !== undefined ? args[i] : ''));
   const api = {
     get lang() { return lang; },
     add(code, map) { dicts[code] = Object.assign(dicts[code] || {}, map); vals = null; },
     // true when s is a source string or an already-translated one for the current language
-    known(s) { const d = dicts[lang] || {}; if (!vals) vals = new Set(Object.values(d)); return s in d || vals.has(s); },
+    known(s) { const d = dicts[lang] || {}; if (!vals) vals = new Set(Object.values(d)); return s in d || vals.has(s) || made.has(s); },
     t(s, ...args) {
       if (s == null) return '';
       const d = dicts[lang];
       const out = (d && d[s]) || s;
-      return args.length ? fill(out, args) : out;
+      if (!args.length) return out;
+      const r = fill(out, args);
+      if (made.size > 400) made.clear();
+      made.add(r);
+      return r;
     },
     // re-apply the saved language and translate static markup tagged with data-i18n
     apply() {
@@ -765,6 +827,99 @@ PF.i18n.add('sv', {
   'Echo.cfg': 'Echo.cfg', 'Arena.exe': 'Arena.exe', 'English': 'English', 'Svenska': 'Svenska', 'Start': 'Start', 'Shift': 'Shift', 'Space': 'Mellanslag', 'WASD / Arrows': 'WASD / Piltangenter',
   '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon · 7 Blueprint · 8 Clay · 9 ASCII': '1 Prism · 2 Vector · 3 Pixel · 4 Silhouette · 5 Paper · 6 Toon · 7 Blueprint · 8 Clay · 9 ASCII',
   '` (then G N B X M H)': '` (sedan G N B X M H)', 'Kernel .................. KERN online': 'Kärna ................... KERN online', 'Starting PRISM OS (recovery mode) …': 'Startar PRISM OS (återställningsläge) …',
+});
+
+/* ---- 07-i18n-sv-meta.js ---- */
+/* ==========================================================================
+   SWEDISH (M6 + M8): Echo.cfg skills and jobs, wardrobe, developer notes,
+   Map, Darkroom, Arcade.exe, Style Gallery, New Game+, speedrun timer
+   ========================================================================== */
+PF.i18n.add('sv', {
+  // levels and XP
+  'LEVEL {0}': 'NIVÅ {0}', 'Level {0}': 'Nivå {0}', 'Lv {0}': 'Nv {0}', 'LV': 'NV', 'Echo level': 'Echos nivå', 'Maximum level': 'Högsta nivå',
+  'Skill point ready · spend it in Echo.cfg': 'Färdighetspoäng redo · använd den i Echo.cfg', '{0} skill points': '{0} färdighetspoäng',
+  // jobs
+  'Job': 'Yrke', 'Debugger': 'Felsökare', 'Compiler': 'Kompilator', 'Overclocker': 'Överklockare', 'Melee': 'Närstrid', 'Caster': 'Kastare', 'Speed': 'Fart',
+  '+15% combo damage. Combo finishers restore 4 integrity.': '+15 % kombinationsskada. Kombinationsavslut återställer 4 integritet.',
+  'Finishers and charged spins also fire a homing bolt. -10% melee damage.': 'Avslut och laddade snurr skjuter också en målsökande blixt. −10 % närstridsskada.',
+  '+12% speed, longer dodges, one extra air dash. Take 10% more damage.': '+12 % fart, längre undanmanövrer, en extra luftrusning. Tar 10 % mer skada.',
+  'DEBUGGER': 'FELSÖKARE', 'COMPILER': 'KOMPILATOR', 'OVERCLOCKER': 'ÖVERKLOCKARE', 'SIMULATION': 'SIMULERING', 'GALLERY': 'GALLERI',
+  // skill tree
+  'Skill tree': 'Färdighetsträd', 'respec is free at the hub': 'att fördela om är gratis i navet', 'Reset skills': 'Återställ färdigheter',
+  'Kernel': 'Kärna', 'Integrity and recovery': 'Integritet och återhämtning', 'Shader': 'Skuggare', 'Damage and style': 'Skada och stil', 'Driver': 'Drivrutin', 'Speed and timing': 'Fart och tajming',
+  'Hardened Shell': 'Härdat skal', '+15 maximum integrity': '+15 maximal integritet',
+  'Firm Guard': 'Fast garde', 'Guarding takes half the chip damage': 'Gardet tar halva skrapskadan',
+  'Self-Repair': 'Självreparation', 'Out of combat, recover 2 integrity per second': 'Utanför strid återställs 2 integritet per sekund',
+  'Second Boot': 'Andra uppstarten', 'Once per Shard, survive a lethal hit with 1 integrity': 'En gång per skärva överlever du en dödlig träff med 1 integritet',
+  'Sharp Brush': 'Vass pensel', '+8% attack damage': '+8 % attackskada',
+  'Critical Render': 'Kritisk rendering', 'Hits on staggered foes deal x1.9 instead of x1.5': 'Träffar på vacklande fiender gör x1,9 i stället för x1,5',
+  'Heavy Stroke': 'Tungt penseldrag', 'Heavy attacks, spins and plunges deal +20%': 'Tunga attacker, snurr och störtdyk gör +20 %',
+  'Style Shift': 'Stilbyte', 'For 3 s after a lens switch, attacks deal +35%': 'I 3 s efter ett linsbyte gör attacker +35 %',
+  'Overdrive': 'Överväxel', '+6% movement speed': '+6 % rörelsefart',
+  'Clock Sync': 'Klocksynk', 'Parry window +40 ms': 'Pareringsfönster +40 ms',
+  'Pixel Magnet': 'Pixelmagnet', 'Pixels fly to you from further away; +15% pixels': 'Pixlar flyger till dig från längre håll; +15 % pixlar',
+  'Twin Thrusters': 'Dubbla dysor', 'One extra air dash': 'En extra luftrusning',
+  // wardrobe and swatches
+  'Wardrobe': 'Garderob', '{0}/{1} swatches': '{0}/{1} färgprover', 'PALETTE SWATCH': 'FÄRGPROV', '{0} · wear it in Echo.cfg': '{0} · bär den i Echo.cfg',
+  'Factory White': 'Fabriksvit', 'Dusk Ember': 'Skymningsglöd', 'Cartridge Grey': 'Kassettgrå', 'Night Grid': 'Nattrutnät', 'Seafoam': 'Havsskum', 'Origami Orange': 'Origamiorange',
+  'Sepia Reel': 'Sepiarulle', 'Neon Cyan': 'Neoncyan', 'Shadow Plum': 'Skuggplommon', 'Terracotta': 'Terrakotta', 'Washi': 'Washi', 'Moss Pixel': 'Mosspixel', 'Cyanotype': 'Cyanotypi',
+  'Inkblot': 'Bläckplump', 'Laser Lime': 'Laserlime', 'Phosphor': 'Fosfor', 'Draughtsman': 'Ritare', 'Cartoon Red': 'Tecknad röd', 'Kraft Paper': 'Kraftpapper', 'Glaze Blue': 'Glasyrblå',
+  'Prism Violet': 'Prismaviolett', 'Amber Terminal': 'Bärnstensterminal', 'Root Access': 'Rotåtkomst', 'Eclipse': 'Förmörkelse', 'Full Spectrum': 'Hela spektrumet',
+  // developer notes
+  'DEVELOPER NOTE': 'UTVECKLARANTECKNING', 'Developer notes': 'Utvecklaranteckningar', 'Hidden in {0}, visible in one lens only.': 'Gömd i {0}, synlig i bara en lins.',
+  'Dev Note: The First Lens': 'Utvecklarnotis: Den första linsen',
+  'We built the Silhouette lens first, by accident: the lights failed on a test build and everything turned into shapes. It looked better than the real thing.': 'Vi byggde Silhuettlinsen först, av en slump: ljuset slutade fungera i en testversion och allt blev till former. Det såg bättre ut än originalet.',
+  'Dev Note: Sixteen Colours': 'Utvecklarnotis: Sexton färger',
+  'The pixel palette was argued over for a week. Colour 13 is still called "the compromise".': 'Vi grälade om pixelpaletten i en vecka. Färg 13 kallas fortfarande "kompromissen".',
+  'Dev Note: Wireframes': 'Utvecklarnotis: Trådmodeller',
+  'Gridline started as the debug view. Nobody wanted to turn it off, so it became a Shard.': 'Gridline började som felsökningsvyn. Ingen ville stänga av den, så den blev en skärva.',
+  'Dev Note: Paper Physics': 'Utvecklarnotis: Pappersfysik',
+  'Echo glides because the paper was too light to fall properly. We called it a feature before anyone could call it a bug.': 'Echo glider för att papperet var för lätt för att falla ordentligt. Vi kallade det en funktion innan någon hann kalla det en bugg.',
+  'Dev Note: Boiling Lines': 'Utvecklarnotis: Kokande linjer',
+  'The ink wobble redraws twelve times a second, like old cartoons. At sixty it looked like the world was shivering.': 'Bläckets darrning ritas om tolv gånger i sekunden, som i gamla tecknade filmer. I sextio såg det ut som om världen frös.',
+  'Dev Note: Unbuilt': 'Utvecklarnotis: Obyggt',
+  'Every plan-only platform in Draftworks was a real platform in an earlier draft. We cut them and then could not bear to delete them.': 'Varje ritningsplattform i Draftworks var en riktig plattform i ett tidigare utkast. Vi strök dem och kunde sedan inte förmå oss att radera dem.',
+  'Dev Note: Thumbprints': 'Utvecklarnotis: Tumavtryck',
+  'The clay fingerprints are generated noise, but one of us still checks them for our own prints.': 'Fingeravtrycken i leran är genererat brus, men en av oss letar ändå efter sina egna.',
+  'Dev Note: Plain Text': 'Utvecklarnotis: Ren text',
+  'ASCII was the last lens and the cheapest: one shader, ten glyphs. It is the one people screenshot most.': 'ASCII var den sista linsen och den billigaste: en skuggare, tio tecken. Det är den folk tar flest skärmbilder av.',
+  // OS apps
+  'Skills, job, wardrobe': 'Färdigheter, yrke, garderob', 'Map': 'Karta', 'Shard survey': 'Skärvkartläggning', 'Darkroom': 'Mörkrum', 'Photo mode and roll': 'Fotoläge och rulle',
+  'Arcade.exe': 'Arcade.exe', 'Mini-games for pixels': 'Minispel för pixlar', 'Gallery': 'Galleri', 'Style Gallery time trials': 'Tidslopp i stilgalleriet',
+  // map
+  'No survey data yet. Enter a Shard and the map fills in as you explore.': 'Ingen kartdata än. Gå in i en skärva så fylls kartan i medan du utforskar.',
+  'Explored': 'Utforskat', 'glyph': 'glyf', 'fragment': 'fragment', 'swatch': 'färgprov', 'note': 'anteckning', 'checkpoint': 'kontrollpunkt', 'portal': 'portal',
+  // darkroom + photo mode
+  'Pause in any Shard and choose Photo mode: fly the camera, switch lenses and filters, and take a shot. The last {0} photos are kept here.': 'Pausa i valfri skärva och välj Fotoläge: flyg med kameran, byt linser och filter och ta en bild. De senaste {0} bilderna sparas här.',
+  'No photos yet.': 'Inga foton än.', 'Save PNG': 'Spara PNG', 'Set as wallpaper': 'Använd som bakgrund', 'Remove wallpaper': 'Ta bort bakgrund', 'Delete': 'Radera',
+  'Photo mode': 'Fotoläge', 'PHOTO MODE': 'FOTOLÄGE', 'Filter': 'Filter', 'None': 'Inget', 'Mono': 'Mono', 'Sepia': 'Sepia', 'Vivid': 'Livfull', 'Cool': 'Kylig', 'Noir': 'Noir',
+  'take photo': 'ta foto', 'filter': 'filter', 'lens': 'lins', 'hide Echo': 'dölj Echo', 'up/down': 'upp/ner', 'exit': 'avsluta',
+  'Photo': 'Foto', 'Lens': 'Lins', 'Echo': 'Echo', 'Exit': 'Avsluta', 'PHOTO SAVED': 'FOTO SPARAT', 'in the Darkroom app': 'i appen Mörkrum', 'PHOTO FAILED': 'FOTOT MISSLYCKADES',
+  // arcade
+  'Mini-games from the old style cartridges. Every run pays pixels; medals count toward completion.': 'Minispel från de gamla stilkassetterna. Varje omgång ger pixlar; medaljer räknas mot fullbordan.',
+  'Snap Catch': 'Fånga pixlar', 'Catch falling pixels with the paddle. Dodge the glitches. 40 seconds.': 'Fånga fallande pixlar med paddeln. Undvik glitcharna. 40 sekunder.',
+  'Vector Run': 'Vektorlopp', 'Switch lanes to dodge wire gates. Grab gems. One hit ends the run.': 'Byt fil för att undvika trådgrindar. Ta ädelstenar. En träff avslutar loppet.',
+  'Ink Beat': 'Bläcktakt', 'Press when each note reaches the ring. 32 notes.': 'Tryck när varje not når ringen. 32 noter.',
+  'Restore {0} to unlock.': 'Återställ {0} för att låsa upp.', 'Play': 'Spela', 'Back / B / Esc ends the game. On touch: tap the left or right half.': 'Tillbaka / B / Esc avslutar spelet. På pekskärm: tryck på vänster eller höger halva.',
+  'SCORE': 'POÄNG', 'ACCURACY': 'TRÄFFSÄKERHET', 'Get ready': 'Gör dig redo', 'press confirm to retry': 'tryck bekräfta för att försöka igen', 'pixels': 'pixlar',
+  'MISS': 'MISS', 'GOOD': 'BRA', 'PERFECT': 'PERFEKT', 'SNAP CATCH': 'FÅNGA PIXLAR', 'VECTOR RUN': 'VEKTORLOPP', 'INK BEAT': 'BLÄCKTAKT',
+  // medals
+  'Bronze': 'Brons', 'Silver': 'Silver', 'Gold': 'Guld', 'BRONZE': 'BRONS', 'SILVER': 'SILVER', 'GOLD': 'GULD', 'Par': 'Par',
+  // gallery
+  'Six rooms drawn in styles that never got a Shard of their own. Collect six frames, then reach the portal. Beat par for gold.': 'Sex rum ritade i stilar som aldrig fick en egen skärva. Samla sex ramar och nå sedan portalen. Slå partiden för guld.',
+  'Pop Art Room': 'Popkonstrummet', 'Vaporwave Room': 'Vaporwave-rummet', 'Bauhaus Room': 'Bauhausrummet', 'Pointillist Garden': 'Pointillistträdgården', 'Papyrus Hall': 'Papyrushallen', 'Comic Rooftops': 'Serietaken',
+  'POP ART ROOM': 'POPKONSTRUMMET', 'VAPORWAVE ROOM': 'VAPORWAVE-RUMMET', 'BAUHAUS ROOM': 'BAUHAUSRUMMET', 'POINTILLIST GARDEN': 'POINTILLISTTRÄDGÅRDEN', 'PAPYRUS HALL': 'PAPYRUSHALLEN', 'COMIC ROOFTOPS': 'SERIETAKEN',
+  'Style Gallery · collect 6 frames · par {0}': 'Stilgalleriet · samla 6 ramar · par {0}', 'Clear the room for a frame': 'Rensa rummet för en ram',
+  'FRAME {0}/{1}': 'RAM {0}/{1}', 'GALLERY COMPLETE': 'GALLERIET KLART', 'Reach the portal': 'Nå portalen', 'STYLE GALLERY': 'STILGALLERIET',
+  'Try again': 'Försök igen', 'Restart time trial': 'Starta om tidsloppet',
+  'Ben-Day dots': 'Ben-Day-prickar', 'Sunset grid': 'Solnedgångsrutnät', 'Primary forms': 'Grundformer', 'Dabs of colour': 'Färgprickar', 'Reed paper and pigment': 'Vasspapper och pigment', 'Cel tone and hatching': 'Celtoner och skraffering',
+  // completion, New Game+, speedrun
+  'Completion': 'Fullbordan', 'Shards restored': 'Skärvor återställda', 'Heart fragments': 'Hjärtfragment', 'Palette swatches': 'Färgprover', 'Skills learned': 'Inlärda färdigheter',
+  'Upgrades': 'Uppgraderingar', 'Arcade medals': 'Arkadmedaljer', 'Gallery medals': 'Gallerimedaljer', 'Swatches and notes': 'Färgprover och anteckningar',
+  'Begin New Game+ {0}': 'Börja Nytt spel+ {0}', 'Reset all Shards? Press again.': 'Återställa alla skärvor? Tryck igen.',
+  'Keeps your level, skills, job, upgrades, lenses, powers and collectibles. The Shards reset and Renderers grow stronger.': 'Du behåller nivå, färdigheter, yrke, uppgraderingar, linser, krafter och samlarföremål. Skärvorna återställs och renderarna blir starkare.',
+  'New Game+ {0}: the Shards have reset and every Renderer is stronger.': 'Nytt spel+ {0}: skärvorna har återställts och varje renderare är starkare.',
+  'Speedrun timer': 'Speedrun-timer', 'best split': 'bästa mellantid', 'NEW BEST RUN': 'NYTT BÄSTA LOPP', 'Best full run': 'Bästa hela lopp', 'Saved': 'Sparat',
 });
 
 /* ---- 10-input.js ---- */
@@ -1204,6 +1359,13 @@ PF.audio = (() => {
     clay: { pad: 'sawtooth', padV: 0.025, padF: 700, stab: 0, lead: 'triangle', leadV: 0.06, leadF: 1400, leadDec: 0.6, every: 2, chordArp: false, bass: 'triangle', bassV: 0.14, bassF: 0, bassPat: 'octave', kick: 0.3, hat: 0, snare: 1, delay: 0.3, fb: 0.25 },
     ascii: { pad: 'square', padV: 0.012, padF: 1500, stab: 2, lead: 'square', leadV: 0.03, leadF: 2400, leadDec: 0.3, every: 1, chordArp: true, bass: 'sawtooth', bassV: 0.07, bassF: 600, bassPat: 'eighth', kick: 0.45, hat: 2, snare: 1, delay: 0.19, fb: 0.35 },
     vector: { pad: 'sawtooth', padV: 0.028, padF: 1900, stab: 2, lead: 'sawtooth', leadV: 0.03, leadF: 2800, leadDec: 0.5, every: 2, chordArp: false, bass: 'sawtooth', bassV: 0.07, bassF: 520, bassPat: 'eighth', kick: 0.45, hat: 1, snare: 1, delay: 0.28, fb: 0.42 },
+    // Style Gallery rooms
+    popart: { pad: 'square', padV: 0.018, padF: 2400, stab: 1, lead: 'square', leadV: 0.04, leadF: 0, leadDec: 0.25, every: 1, chordArp: true, bass: 'square', bassV: 0.09, bassF: 0, bassPat: 'octave', kick: 0.4, hat: 2, snare: 1, delay: 0.15, fb: 0.2 },
+    vapor: { pad: 'sawtooth', padV: 0.04, padF: 800, stab: 0, lead: 'sine', leadV: 0.06, leadF: 0, leadDec: 1.4, every: 2, chordArp: false, bass: 'sine', bassV: 0.13, bassF: 0, bassPat: 'hold', kick: 0.3, hat: 1, snare: 1, delay: 0.55, fb: 0.55 },
+    bauhaus: { pad: 'triangle', padV: 0.03, padF: 1400, stab: 2, lead: 'triangle', leadV: 0.05, leadF: 0, leadDec: 0.3, every: 1, chordArp: true, bass: 'triangle', bassV: 0.13, bassF: 0, bassPat: 'eighth', kick: 0.35, hat: 1, snare: 0, delay: 0.2, fb: 0.2 },
+    pointil: { pad: 'sine', padV: 0.045, padF: 1000, stab: 0, lead: 'sine', leadV: 0.05, leadF: 0, leadDec: 0.25, every: 1, chordArp: true, bass: 'sine', bassV: 0.1, bassF: 0, bassPat: 'hold', kick: 0.12, hat: 0, snare: 0, delay: 0.45, fb: 0.45 },
+    papyrus: { pad: 'triangle', padV: 0.035, padF: 900, stab: 0, lead: 'sawtooth', leadV: 0.03, leadF: 1500, leadDec: 0.7, every: 2, chordArp: false, bass: 'triangle', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.3, hat: 1, snare: 1, delay: 0.4, fb: 0.35 },
+    comic: { pad: 'square', padV: 0.015, padF: 1800, stab: 1, lead: 'triangle', leadV: 0.06, leadF: 0, leadDec: 0.4, every: 1, chordArp: false, bass: 'square', bassV: 0.08, bassF: 0, bassPat: 'oompah', kick: 0.4, hat: 2, snare: 1, delay: 0.18, fb: 0.2 },
   };
   let patch = PATCH.prism;
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -1811,6 +1973,153 @@ PF.post = (() => {
         return col*(0.9 + 0.1*sin(uv.y*uRes.y*1.5));
       }
 
+      /* ======== STYLE GALLERY lenses (post-game rooms, M8) ======== */
+      float lumaEdge(vec2 uv, vec2 px){
+        float ll = luma(display(sceneLin(uv-vec2(px.x,0.)))), lr = luma(display(sceneLin(uv+vec2(px.x,0.))));
+        float lu = luma(display(sceneLin(uv+vec2(0.,px.y)))), lb = luma(display(sceneLin(uv-vec2(0.,px.y))));
+        return abs(ll-lr)+abs(lu-lb);
+      }
+      /* ---- 9: POP ART (Ben-Day dots, bold flats, heavy ink) ---- */
+      vec3 lensPop(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 px = 1./uRes;
+        float cell = 7.0*max(1., uRes.y/900.);
+        vec2 q = mat2(0.7071,-0.7071,0.7071,0.7071)*(uv*uRes)/cell; vec2 f = fract(q)-0.5;
+        if (d > 220.) {
+          vec3 bg = mix(vec3(1.0,0.86,0.12), vec3(1.0,0.32,0.45), clamp(uv.y*1.2-0.1,0.,1.));
+          float rr = 0.18+0.22*uv.y; float dd = 1.0-smoothstep(rr-0.06, rr+0.06, length(f));
+          return mix(bg, vec3(1.0,0.97,0.9), dd*0.75);
+        }
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.4);
+        float l = luma(c);
+        c = clamp(mix(vec3(l), c, 2.3), 0., 1.);
+        c = floor(c*2.0+0.5)/2.0;
+        if (dot(c, vec3(1.)) < 0.2) c = vec3(0.1,0.25,0.85)*0.6;
+        float r = sqrt(clamp(1.0-l,0.,1.))*0.6;
+        float dt = 1.0-smoothstep(r-0.07, r+0.07, length(f));
+        vec3 col = mix(c, c*0.3 + vec3(0.02), dt*0.8);
+        float e = max(smoothstep(0.02, 0.06, depthEdge(uv, px*2.6, d)), smoothstep(0.18, 0.4, lumaEdge(uv, px*2.)));
+        return mix(col, vec3(0.03), e);
+      }
+      /* ---- 10: VAPORWAVE (sunset gradients, grid floors, scanlines) ---- */
+      vec3 lensVapor(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 o = vec2(1.6/uRes.x, 0.);
+        if (d > 220.) {
+          vec3 sky = mix(vec3(1.0,0.45,0.62), vec3(0.16,0.04,0.34), smoothstep(0.3,1.0,uv.y));
+          vec2 sc = (uv-vec2(0.5,0.6))*vec2(uAspect,1.);
+          float sun = 1.0-smoothstep(0.17, 0.176, length(sc));
+          float cut = uv.y > 0.6 ? 1.0 : step(0.38*(0.6-uv.y)/0.17, fract((0.6-uv.y)*30.));
+          sky = mix(sky, mix(vec3(1.0,0.3,0.6), vec3(1.0,0.88,0.35), clamp((uv.y-0.43)/0.34,0.,1.)), sun*cut);
+          return sky*(0.92+0.08*sin(uv.y*uRes.y*1.5708));
+        }
+        vec3 c = vec3(display(sceneLin(uv+o)).r, display(sceneLin(uv)).g, display(sceneLin(uv-o)).b) + display(bloom(uv))*0.4;
+        float l = luma(c);
+        vec3 g = l < 0.5 ? mix(vec3(0.12,0.03,0.3), vec3(1.0,0.36,0.75), l*2.) : mix(vec3(1.0,0.36,0.75), vec3(0.45,0.96,1.0), l*2.-1.);
+        vec3 col = mix(g, c, 0.22);
+        vec3 wp = worldPos(uv, z);
+        float up = abs(normalize(cross(dFdx(wp), dFdy(wp))).y);
+        if (up > 0.9) { vec2 gg = abs(fract(wp.xz*0.5)-0.5); float w = 0.03 + d*0.0015; col += vec3(0.3,0.9,1.0)*(1.-smoothstep(0., w, min(gg.x, gg.y)))*0.7*(1.-clamp(d/90.,0.,1.)); }
+        col = mix(col, vec3(0.55,1.0,1.0), smoothstep(0.02, 0.07, depthEdge(uv, 1.5/uRes, d))*0.55);
+        return col*(0.9+0.1*sin(uv.y*uRes.y*1.5708));
+      }
+      /* ---- 11: BAUHAUS (primary flats, black rules, cream ground) ---- */
+      vec3 bauPick(vec3 c){
+        vec3 P[6]; P[0]=vec3(0.95,0.92,0.84); P[1]=vec3(0.86,0.16,0.12); P[2]=vec3(0.97,0.78,0.10); P[3]=vec3(0.10,0.27,0.64); P[4]=vec3(0.07); P[5]=vec3(0.62,0.6,0.56);
+        vec3 b = P[0]; float bd = 9.;
+        for (int i = 0; i < 6; i++) { vec3 e = c-P[i]; float dd = dot(e, e*vec3(1.2,1.6,0.9)); if (dd < bd) { bd = dd; b = P[i]; } }
+        return b;
+      }
+      vec3 lensBauhaus(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 px = 1./uRes;
+        if (d > 220.) {
+          vec2 a = (uv-vec2(0.78,0.74))*vec2(uAspect,1.);
+          vec3 col = vec3(0.95,0.92,0.84);
+          if (length(a) < 0.16) col = vec3(0.86,0.16,0.12);
+          if (abs(uv.y-0.86) < 0.025 && uv.x < 0.62) col = vec3(0.10,0.27,0.64);
+          if (abs(uv.x-0.14) < 0.012) col = vec3(0.07);
+          return col;
+        }
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.3);
+        c = clamp(mix(vec3(luma(c)), c, 2.0)*1.1, 0., 1.);
+        vec3 col = bauPick(c);
+        float e = max(smoothstep(0.02, 0.05, depthEdge(uv, px*3.0, d)), smoothstep(0.25, 0.5, lumaEdge(uv, px*2.5)));
+        return mix(col, vec3(0.07), e);
+      }
+      /* ---- 12: POINTILLISM (dabs of pure colour on canvas) ---- */
+      vec3 dab(vec2 uv, float cell, vec2 off, inout float cov){
+        vec2 p = uv*uRes/cell + off; vec2 i = floor(p); vec2 f = fract(p);
+        vec2 j = vec2(hash(i), hash(i+3.7))*0.5+0.25;
+        vec2 cuv = ((i+j-off)*cell)/uRes;
+        vec3 c = display(sceneLin(cuv) + bloom(cuv)*0.5);
+        c = clamp(mix(vec3(luma(c)), c, 2.0)*1.15, 0., 1.);
+        float r = 0.36 + 0.2*hash(i+9.1);
+        float m = 1.0-smoothstep(r-0.06, r, length(f-j));
+        cov = max(cov, m);
+        return c*m;
+      }
+      vec3 lensPointil(vec2 uv){
+        float d = depthAt(uv);
+        float cell = 6.0*max(1., uRes.y/900.);
+        vec3 canvas = vec3(0.95,0.93,0.86)*(0.95+0.05*vnoise(uv*uRes*0.4));
+        if (d > 220.) {
+          vec3 sky = mix(vec3(0.98,0.9,0.7), vec3(0.55,0.75,0.95), clamp(uv.y,0.,1.));
+          vec2 p = uv*uRes/cell; vec2 i = floor(p); vec2 f = fract(p)-0.5;
+          float m = 1.0-smoothstep(0.32, 0.4, length(f)); vec3 jit = vec3(hash(i), hash(i+1.3), hash(i+2.9))-0.5;
+          return mix(canvas, clamp(sky + jit*0.25, 0., 1.), m);
+        }
+        float c1 = 0., c2 = 0.;
+        vec3 a = dab(uv, cell, vec2(0.), c1);
+        vec3 b = dab(uv, cell, vec2(0.5, 0.37), c2);
+        vec3 col = mix(canvas, a, c1);
+        col = mix(col, b, c2*0.9);
+        return col;
+      }
+      /* ---- 13: PAPYRUS (reed-paper fibres, mineral pigments, ink outline) ---- */
+      vec3 papPick(vec3 c){
+        vec3 P[6]; P[0]=vec3(0.90,0.80,0.58); P[1]=vec3(0.76,0.33,0.18); P[2]=vec3(0.16,0.32,0.62); P[3]=vec3(0.30,0.56,0.42); P[4]=vec3(0.86,0.64,0.24); P[5]=vec3(0.12,0.09,0.07);
+        vec3 b = P[0]; float bd = 9.;
+        for (int i = 0; i < 6; i++) { vec3 e = c-P[i]; float dd = dot(e, e); if (dd < bd) { bd = dd; b = P[i]; } }
+        return b;
+      }
+      vec3 lensPapyrus(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 px = 1./uRes; vec2 p = uv*uRes;
+        float fib = 0.5*vnoise(vec2(p.x*0.02, p.y*0.6)) + 0.5*vnoise(vec2(p.x*0.6, p.y*0.02));
+        vec3 paper = vec3(0.90,0.80,0.58)*(0.88 + 0.16*fib);
+        if (d > 220.) {
+          float reg = step(abs(fract(uv.y*4.)-0.5), 0.004);
+          return paper*(1.0 - reg*0.35);
+        }
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.3);
+        c = clamp(mix(vec3(luma(c)), c, 1.6), 0., 1.);
+        vec3 col = papPick(c)*(0.9 + 0.14*fib);
+        float e = max(smoothstep(0.02, 0.06, depthEdge(uv, px*2.0, d)), smoothstep(0.22, 0.45, lumaEdge(uv, px*1.6)));
+        col = mix(col, vec3(0.12,0.09,0.07), e*0.95);
+        return mix(col, paper, 0.12);
+      }
+      /* ---- 14: COMIC (cel tones, cross-hatched shadow, ink, flat sky) ---- */
+      vec3 lensComic(vec2 uv){
+        float z = rawDepth(uv); float d = linDepth(z);
+        vec2 px = 1./uRes; vec2 p = uv*uRes;
+        if (d > 220.) {
+          vec3 sky = mix(vec3(0.55,0.82,1.0), vec3(0.25,0.5,0.95), clamp(uv.y,0.,1.));
+          float cl = smoothstep(0.55, 0.6, vnoise(uv*vec2(4.,7.)+vec2(uTime*0.01,0.)));
+          return mix(sky, vec3(1.0), cl);
+        }
+        vec3 c = display(sceneLin(uv) + bloom(uv)*0.35);
+        float l = luma(c);
+        vec3 hue = c / max(max(c.r, c.g), max(c.b, 0.04));
+        float tone = l < 0.22 ? 0.35 : l < 0.5 ? 0.68 : 1.0;
+        vec3 col = clamp(hue*tone*0.95 + 0.05, 0., 1.);
+        float h1 = step(0.5, fract((p.x+p.y)/5.0)), h2 = step(0.5, fract((p.x-p.y)/5.0));
+        if (l < 0.5) col *= 1.0 - (1.0-h1)*0.35;
+        if (l < 0.22) col *= 1.0 - (1.0-h2)*0.45;
+        float e = max(smoothstep(0.015, 0.05, depthEdge(uv, px*2.2, d)), smoothstep(0.2, 0.42, lumaEdge(uv, px*1.8)));
+        return mix(col, vec3(0.04,0.03,0.06), e);
+      }
+
       vec3 lens(float id, vec2 uv){
         if (id < 0.5) return lensPrism(uv);
         if (id < 1.5) return lensSilhouette(uv);
@@ -1820,7 +2129,13 @@ PF.post = (() => {
         if (id < 5.5) return lensToon(uv);
         if (id < 6.5) return lensBlueprint(uv);
         if (id < 7.5) return lensClay(uv);
-        return lensAscii(uv);
+        if (id < 8.5) return lensAscii(uv);
+        if (id < 9.5) return lensPop(uv);
+        if (id < 10.5) return lensVapor(uv);
+        if (id < 11.5) return lensBauhaus(uv);
+        if (id < 12.5) return lensPointil(uv);
+        if (id < 13.5) return lensPapyrus(uv);
+        return lensComic(uv);
       }
 
       void main(){
@@ -1907,7 +2222,7 @@ PF.world = (() => {
   let level = null;
   let time = 0;
   const STEP_H = 0.45;
-  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0, blueprint: 0x7fd8ff, clay: 0xff8f6a, ascii: 0x9bff9b };
+  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0, blueprint: 0x7fd8ff, clay: 0xff8f6a, ascii: 0x9bff9b, popart: 0xff4f7a, vapor: 0xff7ad9, bauhaus: 0xe0301e, pointil: 0x7fbf6a, papyrus: 0xd9a441, comic: 0x4f8fff };
 
   /* ---------- materials (per level theme) ---------- */
   let M = {};
@@ -2408,6 +2723,31 @@ PF.props = (() => {
     items.push({ kind: 'pickup', sub: kind, id, x, y: y + 1.4, z, g, core, r1, r2, l, color, onCollect, taken: false });
   }
 
+  /* ---------- lens-phased collectibles: palette swatches, developer notes ---------- */
+  // visible and collectable only in their lens; a faint spark trail hints at them in any other lens
+  function phased(kind, id, x, y, z, lens, have) {
+    const col = PF.world.LENS_COL[lens] || 0xffffff;
+    const g = new THREE.Group(); g.position.set(x, y + 1.3, z);
+    if (kind === 'swatch') {
+      const O = PF.meta.OUTFITS[id] || PF.meta.OUTFITS.default;
+      const card = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.06), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: col, emissiveIntensity: 0.5 }));
+      g.add(card);
+      [O.suit, O.scarf, O.visor].forEach((c, i) => { const chip = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.08), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.6 })); chip.position.y = 0.28 - i * 0.28; g.add(chip); });
+    } else {
+      const disk = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.08), new THREE.MeshStandardMaterial({ color: 0x222233, emissive: col, emissiveIntensity: 0.35, metalness: 0.4, roughness: 0.4 }));
+      g.add(disk);
+      const label = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.1), PF.R.mats.glow(0xffffff, 1.6)); label.position.y = -0.12; g.add(label);
+      const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.1), PF.R.mats.glow(col, 2.5)); shutter.position.y = 0.25; g.add(shutter);
+    }
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.03, 6, 32), PF.R.mats.glow(col, 3)); g.add(halo);
+    if (have) g.traverse((o) => { if (o.material) { o.material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, wireframe: true }); } });
+    group.add(g);
+    const it = { kind, id, x, y: y + 1.3, z, g, lens, col, taken: have, have, sparkT: Math.random() };
+    g.visible = PF.lens.st.to === lens;
+    items.push(it);
+    return it;
+  }
+
   /* ---------- terminal nodes (Command) ---------- */
   function node(id, x, y, z, o = {}) {
     const g = new THREE.Group(); g.position.set(x, y, z);
@@ -2525,11 +2865,16 @@ PF.props = (() => {
         PF.hud.toast('GLYPH RECOVERED', L.title, '#ffd88a');
         sfx('pickup'); fx.presets.parry(it.x, it.y, it.z);
         PF.events.emit('glyph', it.id);
+      } else if ((it.kind === 'swatch' || it.kind === 'note') && d < 1.6 && alive && PF.lens.st.to === it.lens) {
+        it.taken = true; group.remove(it.g);
+        sfx('pickup'); fx.presets.shatter(it.x, it.y, it.z, it.col, 18);
+        PF.events.emit('collect', it);
       } else if (it.kind === 'fragment' && d < 1.6 && alive) {
         it.taken = true; group.remove(it.m); group.remove(it.l);
         const sl = slot(); if (sl && !sl.fragments.includes(it.id)) sl.fragments.push(it.id);
         PF.game.applyStats(); PF.player.heal(999);
         PF.hud.fanfare('HEART FRAGMENT', 'Maximum integrity +10', '#ff5f8f');
+        PF.events.emit('fragment', it.id);
         sfx('wave'); fx.presets.shatter(it.x, it.y, it.z, 0xff5f8f, 20);
       } else if (it.kind === 'pickup' && (d < 1.8 || (Math.abs(P.pos.z - it.z) < 1.2 && Math.abs(P.pos.y + 1 - it.y) < 3 && Math.abs(P.pos.x - it.x) < 6)) && alive) {
         it.taken = true; group.remove(it.g); group.remove(it.l);
@@ -2570,8 +2915,9 @@ PF.props = (() => {
       p.t += dt; p.life -= dt;
       const dx = P.pos.x - p.x, dy = P.pos.y + 1 - p.y, dz = P.pos.z - p.z;
       const d = Math.hypot(dx, dy, dz);
-      if (alive && d < 2.6 && (!p.loose || p.t > 0.4)) {
-        const pull = 16 + (2.6 - d) * 10;
+      const mag = 2.6 * (PF.player.P.mod ? PF.player.P.mod.magnet : 1);
+      if (alive && d < mag && (!p.loose || p.t > 0.4)) {
+        const pull = 16 + Math.max(0, mag - d) * 10;
         p.vx = (dx / d) * pull; p.vy = (dy / d) * pull; p.vz = (dz / d) * pull; p.loose = true;
       } else if (p.loose) {
         p.vy -= 18 * dt; p.vx *= 0.97; p.vz *= 0.97;
@@ -2582,8 +2928,10 @@ PF.props = (() => {
         if (p.y < g && g > -1e8) { p.y = g; p.vy = Math.abs(p.vy) * 0.4; }
       }
       if (alive && d < 0.9) {
-        levelPixels += p.value;
-        const sl = slot(); if (sl) sl.pixels += p.value;
+        const pm = PF.player.P.mod ? PF.player.P.mod.pixelMul : 1;
+        const v = p.value + (Math.random() < pm - 1 ? 1 : 0);
+        levelPixels += v;
+        const sl = slot(); if (sl) sl.pixels += v;
         PF.events.emit('pixels', p.value);
         if (Math.random() < 0.6) sfx('ui');
         group.remove(p.m); pixels.splice(i, 1); continue;
@@ -2597,6 +2945,16 @@ PF.props = (() => {
     for (const it of items) {
       if (it.taken) continue;
       if (it.kind === 'glyph') { it.m.rotation.y = t * 1.2; it.m.position.y = it.y + Math.sin(t * 2) * 0.12; }
+      if (it.kind === 'swatch' || it.kind === 'note') {
+        const on = PF.lens.st.to === it.lens;
+        it.g.visible = on;
+        if (on) { it.g.rotation.y = t * 1.4; it.g.position.y = it.y + Math.sin(t * 2.2) * 0.12; }
+        else if ((it.sparkT -= dt) <= 0) {
+          it.sparkT = 0.35;
+          const P = PF.player.P;
+          if (Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 14) fx.emit('spark', { x: it.x + (Math.random() - 0.5) * 0.6, y: it.y + (Math.random() - 0.5) * 0.6, z: it.z + (Math.random() - 0.5) * 0.6, vy: 0.8, life: 0.6, size: 0.09, color: it.col });
+        }
+      }
       if (it.kind === 'fragment') { it.m.rotation.y = t * 2; it.m.position.y = it.y + Math.sin(t * 2.4) * 0.15; }
       if (it.kind === 'pickup') { it.core.rotation.y = t * 2; it.r1.rotation.set(t * 1.3, t, 0); it.r2.rotation.set(-t * 0.9, 0, t * 0.7); it.g.position.y = it.y + Math.sin(t * 2) * 0.15; }
       if (it.kind === 'checkpoint') { it.p.rotation.y = t * (it.on ? 2 : 0.4); it.p.position.y = 1.4 + (it.on ? Math.sin(t * 3) * 0.1 : 0); }
@@ -2605,7 +2963,7 @@ PF.props = (() => {
   }
 
   return {
-    clear, fixedUpdate, update, node, runNode, checkpoint: checkpointProp, pixel, pixelLine, pixelRing, dropPixels, glyph, fragment, pickup, trigger, encounter, exit,
+    clear, fixedUpdate, update, node, runNode, phased, checkpoint: checkpointProp, pixel, pixelLine, pixelRing, dropPixels, glyph, fragment, pickup, trigger, encounter, exit,
     resetActiveEncounters, startEncounter,
     get respawnPoint() { return checkpoint; },
     get levelPixels() { return levelPixels; },
@@ -3419,6 +3777,145 @@ Object.assign(PF.lore, {
   Object.assign(S.find((s) => s.id === 'term'), { level: L0.term, boss: 'ROOT', needs: 'kiln' });
 })();
 
+/* ---- 49-levels4.js ---- */
+/* ==========================================================================
+   STYLE GALLERY (M8): six post-game time-trial rooms, each drawn in one of
+   the remaining arcade styles. Collect six frames, then reach the portal.
+   One course generator builds the geometry, the frames and the bot route.
+   ========================================================================== */
+(() => {
+  const L0 = PF.levels;
+  const ROOMS = [
+    { id: 'popart', name: 'Pop Art Room', lens: 'popart', feature: 'movers', par: 30, foes: [['shardling', -3], ['shardling', 3], ['shardling', 0]],
+      theme: { sky: ['#ffd84d', '#ff8f5f', '#ff4f7a'], fog: ['#ffb070', 60, 220], hemi: [0xffffff, 0x804040, 1.3], sun: [0xffffff, 2.4], palette: 'prism', sil: 'dawn', mats: { base: 0xffd84d, alt: 0xff4f7a, dark: 0x1a1a40, floorBase: '#fff2c0', floorLine: 'rgba(255,80,120,.4)' } },
+      decor: 'dots' },
+    { id: 'vapor', name: 'Vaporwave Room', lens: 'vapor', feature: 'pillars', par: 28, foes: [['shardling', -3], ['drone', 0], ['shardling', 3]],
+      theme: { sky: ['#1a0838', '#7a2a8a', '#ff7ad9'], fog: ['#6a2a7a', 50, 220], hemi: [0xffc0ff, 0x200840, 1.2], sun: [0xff9ad9, 2.2], palette: 'prism', sil: 'dusk', mats: { base: 0x3a1a6a, alt: 0xff7ad9, dark: 0x100820, floorBase: '#2a1050', floorLine: 'rgba(80,240,255,.5)' } },
+      decor: 'columns' },
+    { id: 'bauhaus', name: 'Bauhaus Room', lens: 'bauhaus', feature: 'stairs', par: 30, foes: [['brute', 0], ['shardling', -4], ['shardling', 4]],
+      theme: { sky: ['#f2ead6', '#efe4cc', '#e8dcc0'], fog: ['#efe6d0', 70, 240], hemi: [0xffffff, 0x807060, 1.3], sun: [0xffffff, 2.6], palette: 'prism', sil: 'dawn', mats: { base: 0xf2ead6, alt: 0xdb2a1e, dark: 0x1a1a1a, floorBase: '#f4ecd8', floorLine: 'rgba(20,20,20,.35)' } },
+      decor: 'forms' },
+    { id: 'pointil', name: 'Pointillist Garden', lens: 'pointil', feature: 'hazards', par: 28, foes: [['toon', -3], ['shardling', 3], ['toon', 0]],
+      theme: { sky: ['#9fc8f0', '#d8e8f0', '#fff0c8'], fog: ['#d8e8d0', 60, 220], hemi: [0xfff8e0, 0x406030, 1.3], sun: [0xfff0d0, 2.4], palette: 'prism', sil: 'dawn', mats: { base: 0x8fbf6a, alt: 0xe0a040, dark: 0x3a5a2a, floorBase: '#a8d080', floorLine: 'rgba(60,100,40,.35)' } },
+      decor: 'trees' },
+    { id: 'papyrus', name: 'Papyrus Hall', lens: 'papyrus', feature: 'stairs', par: 30, foes: [['crab', 0], ['shardling', -3], ['shardling', 3]],
+      theme: { sky: ['#e8d8a8', '#f0e0b0', '#f8ecc8'], fog: ['#ecdcb0', 70, 240], hemi: [0xfff0d0, 0x705030, 1.2], sun: [0xffe8b0, 2.6], palette: 'prism', sil: 'dawn', mats: { base: 0xd9b46a, alt: 0xc0502a, dark: 0x2a4a8a, floorBase: '#e8d098', floorLine: 'rgba(120,70,30,.35)' } },
+      decor: 'pyramids' },
+    { id: 'comic', name: 'Comic Rooftops', lens: 'comic', feature: 'movers', par: 30, foes: [['brute', 0], ['toon', -3], ['shardling', 3]],
+      theme: { sky: ['#3a6ae8', '#6a9af0', '#a8d0ff'], fog: ['#8ab8f0', 60, 220], hemi: [0xffffff, 0x304060, 1.3], sun: [0xffffff, 2.5], palette: 'prism', sil: 'dawn', mats: { base: 0xe8e0d0, alt: 0x4f8fff, dark: 0x1a1a2a, floorBase: '#d8d4c8', floorLine: 'rgba(30,40,80,.35)' } },
+      decor: 'city' },
+  ];
+
+  // pure layout: platforms, frames, encounter, exit and the bot route
+  function layout(R) {
+    const plats = [], frames = [], route = [];
+    const P = (x, z, w, d, top, o = {}) => { plats.push(Object.assign({ x, z, w, d, top }, o)); return plats[plats.length - 1]; };
+    P(0, 0, 14, 14, 0);                                   // start
+    route.push([0, -5]);
+    // A: rising stepping stones
+    let z = -7, y = 0;
+    for (let i = 0; i < 4; i++) {
+      z -= 1.8 + 1.7; y += 0.6;
+      const x = i % 2 ? 0.8 : -0.8;
+      P(x, z, 3.4, 3.4, y, { trim: i }); route.push([x, z]);
+      if (i === 1) frames.push([x, y, z]);
+      z -= 1.7;
+    }
+    // B: fight arena
+    z -= 1.8; const az = z - 8, ay = y;
+    P(0, az, 16, 16, ay); route.push([0, z - 2], [0, az], [0, az - 6]);
+    const arena = { x: 0, y: ay, z: az };
+    frames.push([0, ay, az - 6.6]);     // reward for clearing the fight: spawns at the locked gate
+    frames.push([-5, ay, az + 5]);      // arena entrance
+    z = az - 8;
+    // C: the room's feature
+    if (R.feature === 'movers') {
+      P(0, z - 4, 4, 4, ay, { move: { to: [0, 0, -6], period: 4 }, mover: true });
+      route.push([0, z + 1], [0, z - 4, null, true]);
+      z -= 13.5;
+      P(0, z - 5, 8, 10, ay); route.push([0, z - 1.5, null, true], [0, z - 4]); frames.push([0, ay, z - 6]); z -= 10;
+    } else if (R.feature === 'pillars') {
+      for (let i = 0; i < 4; i++) { z -= 2.0 + 1.4; const x = [0, 0.9, -0.9, 0][i]; P(x, z, 2.8, 2.8, ay, { trim: i + 1 }); route.push([x, z]); if (i === 2) frames.push([x, ay, z]); z -= 1.4; }
+      z -= 2.0; P(0, z - 4, 8, 8, ay); route.push([0, z - 2]); z -= 8;
+    } else if (R.feature === 'stairs') {
+      z -= 0; let yy = ay;
+      for (let i = 0; i < 5; i++) { yy += 0.8; P(0, z - 1.5, 6, 3, yy, { trim: i }); route.push([0, z - 1.5]); z -= 3; }
+      frames.push([0, yy, z + 1.5]);
+      for (let i = 0; i < 2; i++) { z -= 2.0; P(0, z - 1.5, 4, 3, yy, { trim: 2 }); route.push([0, z - 1.5]); z -= 3; }
+      z -= 2.0; P(0, z - 4, 8, 8, yy); route.push([0, z - 2]); z -= 8; y = yy;
+    } else if (R.feature === 'hazards') {
+      P(0, z - 9, 8, 18, ay);
+      for (let i = 0; i < 2; i++) P(0, z - 5 - i * 8, 8, 2, ay, { hazard: true, base: ay });
+      route.push([0, z - 2], [0, z - 9], [0, z - 16]); frames.push([0, ay, z - 9]); z -= 18;
+    }
+    y = Math.max(y, ay);
+    // D: final climb to the portal
+    for (let i = 0; i < 3; i++) { z -= 1.8 + 1.7; y += 0.6; const x = i % 2 ? -0.8 : 0.8; P(x, z, 3.4, 3.4, y, { trim: i + 2 }); route.push([x, z]); if (i === 1) frames.push([x, y, z]); z -= 1.7; }
+    z -= 1.8; const ez = z - 6;
+    P(0, ez, 12, 12, y); route.push([0, z - 2], [0, ez + 3]);
+    frames.push([-3, y, ez + 2]);
+    const exit = [0, y, ez - 3];
+    route.push([0, ez - 3]);
+    return { plats, frames, arena, exit, route, killY: -12 };
+  }
+
+  function decorate(B, R, len) {
+    const M = (c, e = 0) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: e, roughness: 0.6 });
+    const side = (i) => (i % 2 ? 1 : -1) * (16 + (i * 7) % 9);
+    for (let i = 0; i < 12; i++) {
+      const x = side(i), z = -i * (len / 12) - 4, s = 1 + (i % 3) * 0.6;
+      let m;
+      if (R.decor === 'dots') { m = new THREE.Mesh(new THREE.SphereGeometry(2.4 * s, 20, 14), M([0xff4f7a, 0x3d7aff, 0xffd84d][i % 3], 0.15)); m.position.set(x, 3 + (i % 4) * 2, z); }
+      else if (R.decor === 'columns') { m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 10 * s, 14), M(0xf0e8ff, 0.1)); m.position.set(x, 5 * s - 6, z); }
+      else if (R.decor === 'forms') { const g = [new THREE.BoxGeometry(4 * s, 4 * s, 4 * s), new THREE.CylinderGeometry(2 * s, 2 * s, 5 * s, 24), new THREE.ConeGeometry(2.5 * s, 5 * s, 3)][i % 3]; m = new THREE.Mesh(g, M([0xdb2a1e, 0xf2c018, 0x1e46a0, 0x1a1a1a][i % 4])); m.position.set(x, 2 * s - 1, z); m.rotation.y = i; }
+      else if (R.decor === 'trees') { m = new THREE.Group(); const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 6, 8), M(0x6a4a2a)); tr.position.y = 1; m.add(tr); const cr = new THREE.Mesh(new THREE.SphereGeometry(3 * s, 16, 12), M([0x5f9f4a, 0x8fbf4a, 0xe0a040][i % 3])); cr.position.y = 5; m.add(cr); m.position.set(x, -2, z); }
+      else if (R.decor === 'pyramids') { m = new THREE.Mesh(i % 3 ? new THREE.ConeGeometry(6 * s, 7 * s, 4) : new THREE.BoxGeometry(1.2, 12, 1.2), M(i % 3 ? 0xd9b46a : 0x2a4a8a)); m.position.set(x * 1.3, i % 3 ? 3.5 * s - 3 : 3, z); m.rotation.y = Math.PI / 4; }
+      else if (R.decor === 'city') { const h = 10 + (i * 5) % 14; m = new THREE.Mesh(new THREE.BoxGeometry(6, h, 6), M([0xe8e0d0, 0xf0c040, 0x4f8fff, 0xe05050][i % 4])); m.position.set(x * 1.2, h / 2 - 8, z); }
+      m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      B.add(m);
+    }
+    // a gallery frame floor far below, so the void reads as a room
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshStandardMaterial({ color: R.theme.mats.dark, roughness: 0.9 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, -14, -len / 2); floor.receiveShadow = true; B.add(floor);
+  }
+
+  function makeRoom(R) {
+    const lay = layout(R);
+    const id = 'gal_' + R.id;
+    return {
+      id, name: R.name, lens: R.lens, gallery: R, killY: lay.killY, route: lay.route, par: R.par,
+      spawn: { x: 0, y: 0, z: 4, facing: Math.PI },
+      theme: R.theme,
+      build(B, L) {
+        for (const p of lay.plats) {
+          if (p.hazard) { B.box(p.x, p.base, p.z, p.w, 0.3, p.d, { hazard: true }); continue; }
+          const th = p.move ? 0.6 : 1.5;
+          B.box(p.x, p.top - th, p.z, p.w, th, p.d, Object.assign({ mat: p.trim !== undefined ? 'alt' : 'floor' }, p.trim !== undefined ? { trim: p.trim } : {}, p.move ? { move: p.move, mat: 'alt', trim: 3 } : {}));
+        }
+        decorate(B, R, -lay.exit[2]);
+        const ex = L.exit(lay.exit[0], lay.exit[1], lay.exit[2], { hidden: true });
+        const st = PF.game.levelState;
+        st.frames = 0; st.frameTotal = 6;
+        const col = PF.world.LENS_COL[R.lens];
+        const got = () => {
+          st.frames++;
+          PF.hud.toast(PF.i18n.t('FRAME {0}/{1}', st.frames, st.frameTotal), '', '#' + col.toString(16).padStart(6, '0'));
+          if (st.frames >= st.frameTotal) { ex.show(); PF.hud.banner(PF.i18n.t('GALLERY COMPLETE'), PF.i18n.t('Reach the portal'), 1.6); }
+        };
+        lay.frames.forEach(([x, y, z], i) => { if (i !== 1) L.pickup('frame', id + '-f' + i, x, y, z, col, got); });
+        // the arena exit locks until the fight is won (the encounter watchdog guarantees it opens)
+        const gate = B.box(0, lay.arena.y, lay.arena.z - 7.7, 16, 4, 0.6, { barrier: true });
+        const a = lay.arena;
+        L.encounter({ id: id + '-e', x: a.x, y: a.y, z: a.z, r: 7, barriers: [gate], title: PF.i18n.t(R.name).toUpperCase(), sub: PF.i18n.t('Clear the room for a frame'),
+          waves: [R.foes.map(([t, x], k) => [t, x, a.z - 4 - k])],
+          onClear: () => { const f = lay.frames[1]; L.pickup('frame', id + '-f1', f[0], f[1], f[2], col, got); } });
+        L.checkpoint(id + '-c1', 0, a.y, a.z + 6, Math.PI);
+      },
+    };
+  }
+  L0.GALLERY = ROOMS.map((R) => { const lv = makeRoom(R); L0[lv.id] = lv; return { id: R.id, level: lv.id, name: R.name, lens: R.lens, par: R.par }; });
+})();
+
 /* ---- 50-fx.js ---- */
 /* ==========================================================================
    FX: instanced particles, shockwave rings, weapon trails, telegraphs,
@@ -3803,7 +4300,11 @@ PF.player = (() => {
     chargeT: 0, charged: false, lock: null, hang: null, ledgeCooldown: 0, dodgeDir: { x: 0, z: 1 },
     squash: 0, phase: 0, combo: 0, comboT: 0, god: false, perfectT: 0, landed: 0, climbFrom: null,
     groundBox: null, safe: new THREE.Vector3(0, 0, 12), safeT: 0, airJumps: 1, atkMult: 1, fallT: 0,
+    // M6: skill/job modifiers (PF.meta.mods), extra air dashes, style-shift window, second boot
+    mod: { hp: 0, atk: 1, comboMul: 1, heavyMul: 1, critMul: 1.5, shiftMul: 1, spd: 1, dodge: 1, airDashes: 1, dmgTaken: 1, guardMul: 1, regen: 0, secondBoot: false, parry: 0, magnet: 1, pixelMul: 1, finisherHeal: 0, bolt: false },
+    extraDash: 0, shiftT: 0, bootUsed: false, calmT: 0, regenAcc: 0,
   };
+  PF.events.on('lens', () => { P.shiftT = 3; });
 
   /* ---------- attack table ---------- */
   // pose: arm (x,y,z) start->end, torso yaw start->end, blade tilt
@@ -3876,7 +4377,7 @@ PF.player = (() => {
   /* ---------- attacks ---------- */
   function startAttack(key) {
     const a = ATK[key];
-    P.atk = a; P.atkKey = key; P.hitSet.clear(); P.chargeT = 0; P.charged = false; P.nextHit = 0;
+    P.atk = a; P.atkKey = key; P.hitSet.clear(); P.finHealed = false; P.chargeT = 0; P.charged = false; P.nextHit = 0;
     setState('attack');
     const mv = moveWorld();
     const inDir = mv.mag > 0.2 ? Math.atan2(mv.x, mv.z) : P.facing;
@@ -3887,6 +4388,17 @@ PF.player = (() => {
     if (key === 'plunge') { P.vel.set(0, 3, 0); }
     if (!a.heavy && key !== 'plunge') sfx(key === 'spin' ? 'heavySwing' : 'swing', key === 'l3' ? 0.7 : 1 + Math.random() * 0.15);
     trail.color = a.heavy || key === 'spin' || key === 'plunge' ? 0xffd88a : 0x9fe8ff;
+    if (P.mod.bolt && (key === 'l3' || key === 'spin')) setTimeout(() => fireBolt(), key === 'l3' ? 150 : 60);
+  }
+  // Compiler job: a homing bolt that seeks the nearest enemy
+  function fireBolt() {
+    if (P.state === 'dead' || !PF.enemies) return;
+    const ox = P.pos.x + Math.sin(P.facing) * 0.6, oy = P.pos.y + 1.3, oz = P.pos.z + Math.cos(P.facing) * 0.6;
+    let tgt = P.target && P.target.alive ? P.target : autoTarget(P.facing, 14, 1.4);
+    const s = PF.enemies.shoot(ox, oy, oz, Math.sin(P.facing) * 16, 0, Math.cos(P.facing) * 16, { color: 0xb07cff, size: 0.24, life: 1.6, player: true, pdmg: Math.round(14 * P.atkMult),
+      onUpdate: (b, dt) => { if (!tgt || !tgt.alive) return; const dx = tgt.pos.x - b.x, dy = tgt.pos.y + tgt.H * 0.5 - b.y, dz = tgt.pos.z - b.z, d = Math.hypot(dx, dy, dz) || 1, sp = 18; b.vx = damp(b.vx, dx / d * sp, 6, dt); b.vy = damp(b.vy, dy / d * sp, 6, dt); b.vz = damp(b.vz, dz / d * sp, 6, dt); } });
+    sfx('dash', 1.4);
+    return s;
   }
 
   function hitCheck(a, mult = 1, radialOnly = false) {
@@ -3900,7 +4412,9 @@ PF.player = (() => {
       if (!radialOnly && d > e.R + 0.7 && Math.abs(wrapAngle(Math.atan2(dx, dz) - P.facing)) > a.arc / 2) continue;
       const nx = d > 0.01 ? dx / d : Math.sin(P.facing), nz = d > 0.01 ? dz / d : Math.cos(P.facing);
       const crit = e.staggered;
-      const dmg = Math.round(a.dmg * mult * P.atkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
+      const heavyHit = !!(a.heavy || a.spin || P.atkKey === 'plunge');
+      const styleMul = (heavyHit ? P.mod.heavyMul : P.mod.comboMul) * (P.shiftT > 0 ? P.mod.shiftMul : 1);
+      const dmg = Math.round(a.dmg * mult * P.atkMult * styleMul * (crit ? P.mod.critMul : 1) * (0.92 + Math.random() * 0.16));
       const res = e.takeHit({ dmg, nx, nz, knock: a.knock, poise: a.poise, launch: a.fin || P.atkKey === 'plunge' ? 5 : a.air ? 3 : 0, air: a.air, heavy: !!(a.heavy || a.spin || P.atkKey === 'plunge'), src: 'player' });
       if (res === 'blocked') { P.hitSet.add(e); any = true; power = Math.max(power, 2); continue; }
       P.hitSet.add(e);
@@ -3929,6 +4443,7 @@ PF.player = (() => {
       cam.shake(a.shake);
       sfx(power >= 6 ? 'crit' : 'hit', power / 5); PF.haptic(power >= 6 ? 30 : 12);
       if (P.target && P.target.alive) P.vel.x = P.vel.z = 0; // stop lunging on contact
+      if (a.fin && P.mod.finisherHeal && !P.finHealed && power >= a.stop) { P.finHealed = true; heal(P.mod.finisherHeal); }
     }
     return any;
   }
@@ -4001,8 +4516,8 @@ PF.player = (() => {
       if (!P.lock) P.facing = ang;
       sfx('dodge');
       fx.presets.dust(P.pos.x, P.pos.y, P.pos.z, 6, 0.6);
-    } else if (P.airDash) {
-      P.airDash = false;
+    } else if (P.airDash || P.extraDash > 0) {
+      if (P.airDash) P.airDash = false; else P.extraDash--;
       setState('airdash');
       P.facing = ang;
       sfx('dash'); cam.kick(4);
@@ -4035,7 +4550,7 @@ PF.player = (() => {
         return 'parry';
       }
       // guard
-      const d = Math.ceil(h.dmg * 0.2);
+      const d = Math.ceil(h.dmg * 0.2 * P.mod.guardMul);
       if (!P.god && !PF.Save.data.settings.assist) P.hp = Math.max(1, P.hp - d);
       P.vel.x = h.nx * 4; P.vel.z = h.nz * 4;
       fx.presets.hit(P.pos.x + Math.sin(P.facing) * 0.6, P.pos.y + 1.2, P.pos.z + Math.cos(P.facing) * 0.6, -h.nx, -h.nz, 0.5, 0x9fe8ff);
@@ -4043,10 +4558,16 @@ PF.player = (() => {
       PF.events.emit('playerHp');
       return 'guard';
     }
-    if (!P.god && !PF.Save.data.settings.assist) P.hp = Math.max(0, P.hp - h.dmg);
+    const dmgIn = Math.max(1, Math.round(h.dmg * P.mod.dmgTaken));
+    if (!P.god && !PF.Save.data.settings.assist) P.hp = Math.max(0, P.hp - dmgIn);
+    if (P.hp <= 0 && P.mod.secondBoot && !P.bootUsed) {
+      P.bootUsed = true; P.hp = 1;
+      fx.number(P.pos.x, P.pos.y + 2.6, P.pos.z, 'SECOND BOOT', 'txt'); fx.flash(0.5); PF.game.slowmo(0.3, 0.6); sfx('charge');
+    }
+    P.calmT = 0;
     PF.haptic(70);
     P.combo = 0; PF.events.emit('combo', 0);
-    fx.number(P.pos.x, P.pos.y + 2.1, P.pos.z, h.dmg, 'player');
+    fx.number(P.pos.x, P.pos.y + 2.1, P.pos.z, dmgIn, 'player');
     fx.hurt(0.9); cam.shake(0.5); sfx('hurt');
     PF.game.hitstop(5);
     const kr = snapActive() ? 0.2 : 1; // Pixel Snap: knockback resistance
@@ -4066,7 +4587,12 @@ PF.player = (() => {
     P.prev.copy(P.pos);
     P.t += dt;
     P.iframes -= dt; P.coyote -= dt; P.jumpBuf -= dt; P.dodgeBuf -= dt; P.parryBuf -= dt; P.atkBufT -= dt;
-    P.ledgeCooldown -= dt; P.perfectT -= dt; P.comboT -= dt;
+    P.ledgeCooldown -= dt; P.perfectT -= dt; P.comboT -= dt; P.shiftT -= dt; P.calmT += dt;
+    // Self-Repair: out of combat, slowly restore integrity
+    if (P.mod.regen && P.state !== 'dead' && P.hp < P.maxHp && P.calmT > 4 && !(PF.bosses && PF.bosses.active) && !(PF.enemies && PF.enemies.list.some((e) => e.alive))) {
+      P.regenAcc += P.mod.regen * dt;
+      if (P.regenAcc >= 1) { const n = Math.floor(P.regenAcc); P.regenAcc -= n; P.hp = Math.min(P.maxHp, P.hp + n); PF.events.emit('playerHp'); }
+    }
     if (P.comboT <= 0 && P.combo) { P.combo = 0; PF.events.emit('combo', 0); }
     if (P.atkBufT <= 0) P.atkBuf = null;
     retarget();
@@ -4088,7 +4614,7 @@ PF.player = (() => {
       case 'ground':
       case 'air': {
         const lockFace = P.lock && P.lock.alive && P.grounded;
-        const max = 7.6 * mv.mag;
+        const max = 7.6 * mv.mag * P.mod.spd;
         const acc = P.grounded ? 75 : 24;
         P.vel.x = moveToward(P.vel.x, mv.x / (mv.mag || 1) * max, acc * dt);
         P.vel.z = moveToward(P.vel.z, mv.z / (mv.mag || 1) * max, acc * dt);
@@ -4120,7 +4646,7 @@ PF.player = (() => {
             if (L) {
               P.hang = L; setState('hang'); P.vel.set(0, 0, 0);
               P.pos.set(L.x, L.top - 1.72, L.z); P.facing = Math.atan2(-L.nx, -L.nz);
-              P.airDash = true; sfx('land', 0.6); break;
+              P.airDash = true; P.extraDash = P.mod.airDashes - 1; sfx('land', 0.6); break;
             }
           }
         }
@@ -4135,7 +4661,7 @@ PF.player = (() => {
         break;
       }
       case 'dodge': {
-        const D = vdashActive() ? 0.46 : 0.38, k = P.t / D;
+        const D = (vdashActive() ? 0.46 : 0.38) * P.mod.dodge, k = P.t / D;
         const sp = lerp(17, 3, easeOut(k));
         P.vel.x = P.dodgeDir.x * sp; P.vel.z = P.dodgeDir.z * sp;
         if (P.t < 0.26) P.iframes = Math.max(P.iframes, 0.02);
@@ -4214,7 +4740,7 @@ PF.player = (() => {
           const impact = -P.landVy || 0;
           P.squash = clamp(impact / 60, 0.08, 0.3);
           if (impact > 8) { sfx('land', impact / 20); fx.presets.dust(P.pos.x, g, P.pos.z, 6, impact / 18); }
-          P.airDash = true; P.airJumps = 1;
+          P.airDash = true; P.airJumps = 1; P.extraDash = P.mod.airDashes - 1;
           if (P.state === 'air') setState('ground');
         }
         P.pos.y = g; P.vel.y = 0; P.grounded = true;
@@ -4258,11 +4784,12 @@ PF.player = (() => {
     return L === 'pixel' && PF.game && PF.game.hasAbility('snap');
   }
 
+  function heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); }
   function respawn(x = 0, y = 0, z = 12, facing = Math.PI, keepHp = false) {
     P.pos.set(x, y, z); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.safe.copy(P.pos);
     if (!keepHp) P.hp = P.maxHp;
     P.state = 'ground'; P.t = 0; P.iframes = 1.5; P.lock = null; P.atk = null; P.combo = 0;
-    P.facing = P.faceVis = facing; P.grounded = true; P.groundBox = null; P.hang = null;
+    P.facing = P.faceVis = facing; P.grounded = true; P.groundBox = null; P.hang = null; P.extraDash = P.mod.airDashes - 1; P.calmT = 0;
     trail.stop(); trail._on = false;
     cam.snapBehind(P.facing);
     PF.events.emit('playerHp');
@@ -4396,9 +4923,13 @@ PF.player = (() => {
 
   return {
     P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive, vdashActive, foldActive, bounceActive, moldActive, cmdActive,
-    setStats({ maxHp = 100, atk = 1 } = {}) { P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
+    setStats({ maxHp = 100, atk = 1, mod = null } = {}) { if (mod) P.mod = mod; P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
+    fireBolt, heal,
+    setOutfit(o) {
+      M.suit.color.set(o.suit); M.scarf.color.set(o.scarf); M.scarf.emissive.set(o.scarf).multiplyScalar(0.3);
+      M.visor.color.set(o.visor).multiplyScalar(3); M.blade.emissive.set(o.blade);
+    },
     get alive() { return P.state !== 'dead'; },
-    heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); },
   };
 })();
 
@@ -4592,7 +5123,8 @@ PF.enemies = (() => {
     m.scale.setScalar(o.size || 0.28);
     m.position.set(x, y, z);
     scene.add(m);
-    const s = { m, x, y, z, vx, vy, vz, dmg: o.dmg || 10, owner: o.owner || null, life: o.life || 4, homing: o.homing || 0, size: o.size || 0.28, reflected: false, color: o.color || 0xffb84d, onUpdate: o.onUpdate || null, t: 0, pierce: !!o.pierce, noWorld: !!o.noWorld };
+    const s = { m, x, y, z, vx, vy, vz, dmg: o.dmg || 10, owner: o.owner || null, life: o.life || 4, homing: o.homing || 0, size: o.size || 0.28, reflected: false, color: o.color || 0xffb84d, onUpdate: o.onUpdate || null, t: 0, pierce: !!o.pierce, noWorld: !!o.noWorld, pdmg: o.pdmg || 0 };
+    if (o.player) s.reflected = true; // player-owned shots hit enemies, never Echo
     shots.push(s);
     return s;
   }
@@ -4639,7 +5171,7 @@ PF.enemies = (() => {
           const d = Math.hypot(e.pos.x - s.x, e.pos.y + e.H * 0.5 - s.y, e.pos.z - s.z);
           if (d < e.R + 0.6 + (e.boss ? e.H * 0.25 : 0)) {
             const sp = Math.hypot(s.vx, s.vz) || 1;
-            const dmg = Math.round(30 * PF.player.P.atkMult);
+            const dmg = s.pdmg || Math.round(30 * PF.player.P.atkMult);
             e.takeHit({ dmg, nx: s.vx / sp, nz: s.vz / sp, knock: 6, poise: 60, src: 'reflect', heavy: true, reflect: true });
             fx.presets.hit(s.x, s.y, s.z, s.vx / sp, s.vz / sp, 1.2, 0xffd88a);
             fx.number(e.pos.x, e.pos.y + e.H + 0.3, e.pos.z, dmg, 'crit');
@@ -6866,7 +7398,8 @@ PF.ui = (() => {
   }
   PF.events.on('press', (a) => {
     const st = PF.game && PF.game.state;
-    if (st === 'play') return;
+    if (st === 'play' || st === 'photo') return;
+    if (PF.arcade && PF.arcade.running) { PF.arcade.press(a); return; }
     if (st === 'bootseq') { if (PF.game.skipBoot) PF.game.skipBoot(); return; }
     // back: B / Esc / Backspace / Start always unwinds one level
     if (a === 'back' || a === 'dodge' || a === 'pause') {
@@ -6902,6 +7435,7 @@ PF.ui = (() => {
     { k: 'quality', label: 'Graphics quality', type: 'select', opts: [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] },
     { k: 'hints', label: 'Show control hints', type: 'toggle' },
     { k: 'lang', label: 'Language', type: 'select', opts: [['en', 'English'], ['sv', 'Svenska']] },
+    { k: 'speedrun', label: 'Speedrun timer', type: 'toggle' },
     { h: 'Accessibility' },
     { k: 'gameSpeed', label: 'Game speed', type: 'range', min: 0.6, max: 1, step: 0.05, pct: true },
     { k: 'assist', label: 'Assist: take no damage', type: 'toggle' },
@@ -7031,7 +7565,7 @@ PF.ui = (() => {
     if (act === 'slotLoad') PF.game.chooseSlot(+b.dataset.slot, false);
     if (act === 'toOS') PF.game.toOS();
     if (act === 'restartCp') PF.game.restartCheckpoint();
-    if (act === 'enterShard' || act === 'buy' || act === 'saveNow' || act === 'termRun') PF.events.emit('osAct', { act, el: b });
+    PF.events.emit('osAct', { act, el: b }); // apps (PRISM OS, gallery, photo, arcade) pick up their own actions
     if (act === 'resume') PF.game.resume();
     if (act === 'quit') PF.game.toTitle();
     if (act === 'settings') openSettings();
@@ -7045,7 +7579,7 @@ PF.ui = (() => {
   });
 
   function focusEl(el) { const i = items().indexOf(el); setFocus(i >= 0 ? i : 0); }
-  return { setFocus, focusEl, openSettings, openBindings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
+  return { focusIndex: () => focusIdx, setFocus, focusEl, openSettings, openBindings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
 })();
 
 /* ---- 85-lens.js ---- */
@@ -7066,7 +7600,17 @@ PF.lens = (() => {
     { id: 'clay', name: 'CLAY', sub: 'Stop-motion plasticine', color: '#ff8f6a' },
     { id: 'ascii', name: 'ASCII', sub: 'Terminal glyphs', color: '#9bff9b' },
   ];
-  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5, blueprint: 6, clay: 7, ascii: 8 };
+  // Style Gallery lenses: not on the wheel; forced in gallery rooms, usable in the Darkroom once earned
+  const GALLERY = [
+    { id: 'popart', name: 'POP ART', sub: 'Ben-Day dots', color: '#ff4f7a' },
+    { id: 'vapor', name: 'VAPORWAVE', sub: 'Sunset grid', color: '#ff7ad9' },
+    { id: 'bauhaus', name: 'BAUHAUS', sub: 'Primary forms', color: '#e0301e' },
+    { id: 'pointil', name: 'POINTILLISM', sub: 'Dabs of colour', color: '#7fbf6a' },
+    { id: 'papyrus', name: 'PAPYRUS', sub: 'Reed paper and pigment', color: '#d9a441' },
+    { id: 'comic', name: 'COMIC', sub: 'Cel tone and hatching', color: '#4f8fff' },
+  ];
+  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5, blueprint: 6, clay: 7, ascii: 8, popart: 9, vapor: 10, bauhaus: 11, pointil: 12, papyrus: 13, comic: 14 };
+  const info = (id) => LENSES.find((l) => l.id === id) || GALLERY.find((l) => l.id === id) || LENSES[0];
   const ANG = (l) => -Math.PI / 2 + LENSES.indexOf(l) * (Math.PI * 2 / LENSES.length);
   const HALF = Math.PI / LENSES.length - 0.04;
   const DUR = 0.55;
@@ -7094,7 +7638,7 @@ PF.lens = (() => {
     return `<g class="wlab" data-for="${l.id}"><text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}"${l.name.length > 7 ? ' class="long"' : ''}>${l.name}</text>
       <text class="ws" x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}">${i + 1}</text></g>`;
   }).join('')}</svg><div id="wheelInfo"></div>`;
-  const info = document.getElementById('wheelInfo');
+  const infoEl = document.getElementById('wheelInfo');
   const segEls = [...wheel.querySelectorAll('.wseg')];
   wheel.addEventListener('pointerdown', (e) => {
     const g = e.target.closest('.wseg');
@@ -7110,10 +7654,10 @@ PF.lens = (() => {
       g.classList.toggle('locked', !st.owned.has(g.dataset.lens));
     });
     const L = LENSES.find((l) => l.id === (st.wheelSel || st.current));
-    info.innerHTML = `<b style="color:${L.color}">${L.name}</b><span>${PF.i18n.t(L.sub)}</span>`;
+    infoEl.innerHTML = `<b style="color:${L.color}">${L.name}</b><span>${PF.i18n.t(L.sub)}</span>`;
   }
   function renderChip() {
-    const L = LENSES.find((l) => l.id === st.current);
+    const L = info(st.current);
     chip.style.setProperty('--lc', L.color);
     chip.querySelector('span').textContent = L.name;
     const dev = input.device;
@@ -7183,7 +7727,7 @@ PF.lens = (() => {
     const playing = PF.game.state === 'play';
     if (playing) {
       for (let i = 1; i <= LENSES.length; i++) if (input.consume('lens' + i)) switchTo(LENSES[i - 1].id);
-      if (input.consume('lens')) openWheel(input.device === 'touch');
+      if (input.consume('lens') && LENSES.some((l) => st.owned.has(l.id) && l.id !== st.current)) openWheel(input.device === 'touch');
       if (st.wheelOpen) {
         // direction from stick/WASD and from mouse/touch-look motion
         const m = input.move();
@@ -7223,10 +7767,319 @@ PF.lens = (() => {
   }
   renderChip();
   return {
-    LENSES, st, update, switchTo, titleShowcase, openWheel, closeWheel, setOwned, force,
+    LENSES, GALLERY, info, st, update, switchTo, titleShowcase, openWheel, closeWheel, setOwned, force,
     get current() { return st.current; },
     get wheelOpen() { return st.wheelOpen; },
     reset() { showT = 0; showI = 0; force('prism'); },
+  };
+})();
+
+/* ---- 87-meta.js ---- */
+/* ==========================================================================
+   META (M6 + M8): Echo's level and skill tree, jobs, palette swatches and
+   developer notes (lens-phased collectibles), map survey + fog of war,
+   completion tracking, New Game+ and the speedrun timer
+   ========================================================================== */
+PF.meta = (() => {
+  const slot = () => PF.Save.slot;
+  const T = (...a) => PF.i18n.t(...a);
+  const SHARD_IDS = ['boot', 'coast', 'grid', 'fold', 'ink', 'draft', 'kiln', 'term'];
+
+  /* ---------- XP and levels ---------- */
+  const MAX_LV = 13;
+  const need = (lv) => 60 + lv * 40;
+  function levelInfo(xp = (slot() || { xp: 0 }).xp) {
+    let lv = 1, x = xp;
+    while (lv < MAX_LV && x >= need(lv)) { x -= need(lv); lv++; }
+    return { lv, into: x, need: lv < MAX_LV ? need(lv) : 0, max: lv >= MAX_LV };
+  }
+  const XP = { kill: 6, brute: 12, boss: 120, glyph: 15, clear: 60, swatch: 10, note: 25, fragment: 20 };
+  function addXP(n, quiet) {
+    const sl = slot();
+    if (!sl || !n || PF.game.mode !== 'story') return;
+    const before = levelInfo(sl.xp).lv;
+    sl.xp += n;
+    const after = levelInfo(sl.xp).lv;
+    PF.events.emit('xp', n);
+    if (after > before && !quiet) {
+      PF.hud.fanfare(T('LEVEL {0}', after), T('Skill point ready · spend it in Echo.cfg'), '#5ff0c8', 2.4);
+      PF.audio.play('fanfare');
+    }
+  }
+
+  /* ---------- skill tree: three branches of four, bought in order ---------- */
+  const BRANCHES = [
+    { id: 'kernel', name: 'Kernel', color: '#5ff0c8', desc: 'Integrity and recovery' },
+    { id: 'shader', name: 'Shader', color: '#ff5f8f', desc: 'Damage and style' },
+    { id: 'driver', name: 'Driver', color: '#5fa8ff', desc: 'Speed and timing' },
+  ];
+  const SKILLS = [
+    { id: 'k1', br: 'kernel', name: 'Hardened Shell', desc: '+15 maximum integrity' },
+    { id: 'k2', br: 'kernel', name: 'Firm Guard', desc: 'Guarding takes half the chip damage' },
+    { id: 'k3', br: 'kernel', name: 'Self-Repair', desc: 'Out of combat, recover 2 integrity per second' },
+    { id: 'k4', br: 'kernel', name: 'Second Boot', desc: 'Once per Shard, survive a lethal hit with 1 integrity' },
+    { id: 's1', br: 'shader', name: 'Sharp Brush', desc: '+8% attack damage' },
+    { id: 's2', br: 'shader', name: 'Critical Render', desc: 'Hits on staggered foes deal x1.9 instead of x1.5' },
+    { id: 's3', br: 'shader', name: 'Heavy Stroke', desc: 'Heavy attacks, spins and plunges deal +20%' },
+    { id: 's4', br: 'shader', name: 'Style Shift', desc: 'For 3 s after a lens switch, attacks deal +35%' },
+    { id: 'd1', br: 'driver', name: 'Overdrive', desc: '+6% movement speed' },
+    { id: 'd2', br: 'driver', name: 'Clock Sync', desc: 'Parry window +40 ms' },
+    { id: 'd3', br: 'driver', name: 'Pixel Magnet', desc: 'Pixels fly to you from further away; +15% pixels' },
+    { id: 'd4', br: 'driver', name: 'Twin Thrusters', desc: 'One extra air dash' },
+  ];
+  const JOBS = {
+    debugger: { name: 'Debugger', role: 'Melee', color: '#ff5f8f', desc: '+15% combo damage. Combo finishers restore 4 integrity.' },
+    compiler: { name: 'Compiler', role: 'Caster', color: '#b07cff', desc: 'Finishers and charged spins also fire a homing bolt. -10% melee damage.' },
+    overclocker: { name: 'Overclocker', role: 'Speed', color: '#5fa8ff', desc: '+12% speed, longer dodges, one extra air dash. Take 10% more damage.' },
+  };
+  const hasSkill = (id) => !!(slot() && slot().skills[id]);
+  const spent = () => (slot() ? Object.keys(slot().skills).filter((k) => slot().skills[k]).length : 0);
+  const points = () => Math.max(0, levelInfo().lv - 1 - spent());
+  function prereq(id) { const s = SKILLS.find((x) => x.id === id); const br = SKILLS.filter((x) => x.br === s.br); const i = br.indexOf(s); return i > 0 ? br[i - 1].id : null; }
+  function canBuy(id) { const p = prereq(id); return !hasSkill(id) && points() > 0 && (!p || hasSkill(p)); }
+  function buy(id) { if (!canBuy(id)) return false; slot().skills[id] = 1; PF.Save.save(); PF.game.applyStats(); return true; }
+  function respec() { const sl = slot(); if (!sl) return; sl.skills = {}; PF.Save.save(); PF.game.applyStats(); }
+  function setJob(j) { const sl = slot(); if (!sl || !JOBS[j]) return; sl.job = j; PF.Save.save(); PF.game.applyStats(); }
+
+  // the modifiers the player controller reads (story mode only; the arena is neutral)
+  function mods() {
+    const m = { hp: 0, atk: 1, comboMul: 1, heavyMul: 1, critMul: 1.5, shiftMul: 1, spd: 1, dodge: 1, airDashes: 1, dmgTaken: 1, guardMul: 1, regen: 0, secondBoot: false, parry: 0, magnet: 1, pixelMul: 1, finisherHeal: 0, bolt: false };
+    const sl = slot();
+    if (!sl || PF.game.mode !== 'story') return m;
+    const s = (id) => !!sl.skills[id];
+    if (s('k1')) m.hp += 15;
+    if (s('k2')) m.guardMul = 0.5;
+    if (s('k3')) m.regen = 2;
+    if (s('k4')) m.secondBoot = true;
+    if (s('s1')) m.atk *= 1.08;
+    if (s('s2')) m.critMul = 1.9;
+    if (s('s3')) m.heavyMul *= 1.2;
+    if (s('s4')) m.shiftMul = 1.35;
+    if (s('d1')) m.spd *= 1.06;
+    if (s('d2')) m.parry += 0.04;
+    if (s('d3')) { m.magnet = 1.8; m.pixelMul = 1.15; }
+    if (s('d4')) m.airDashes++;
+    if (sl.job === 'debugger') { m.comboMul *= 1.15; m.finisherHeal = 4; }
+    if (sl.job === 'compiler') { m.atk *= 0.9; m.bolt = true; }
+    if (sl.job === 'overclocker') { m.spd *= 1.12; m.dodge = 1.25; m.airDashes++; m.dmgTaken = 1.1; }
+    return m;
+  }
+
+  /* ---------- palette swatches (cosmetic) and developer notes ---------- */
+  // each Shard hides three swatches and one note; each only shows in one lens,
+  // so most need a return visit once later lenses are recovered
+  const PLACE = {
+    boot: { sw: ['silhouette', 'pixel', 'vector'], note: 'ascii' },
+    coast: { sw: ['pixel', 'paper', 'toon'], note: 'blueprint' },
+    grid: { sw: ['vector', 'silhouette', 'clay'], note: 'ascii' },
+    fold: { sw: ['paper', 'pixel', 'blueprint'], note: 'clay' },
+    ink: { sw: ['toon', 'vector', 'ascii'], note: 'blueprint' },
+    draft: { sw: ['blueprint', 'toon', 'paper'], note: 'clay' },
+    kiln: { sw: ['clay', 'prism', 'ascii'], note: 'pixel' },
+    term: { sw: ['ascii', 'silhouette', 'prism'], note: 'toon' },
+  };
+  const OUTFITS = {
+    default: { name: 'Factory White', suit: 0xe9e7f7, scarf: 0xff5f8f, visor: 0x5ff0c8, blade: 0x7fd8ff },
+    'boot-1': { name: 'Dusk Ember', suit: 0x3a2a3a, scarf: 0xf2a07b, visor: 0xffd8b0, blade: 0xf2a07b },
+    'boot-2': { name: 'Cartridge Grey', suit: 0x9a9aa8, scarf: 0x5ff0c8, visor: 0xff5f8f, blade: 0x5ff0c8 },
+    'boot-3': { name: 'Night Grid', suit: 0x1a1d33, scarf: 0x5fa8ff, visor: 0x5fa8ff, blade: 0xb07cff },
+    'coast-1': { name: 'Seafoam', suit: 0xd8fff4, scarf: 0x3fb8a0, visor: 0xffd84d, blade: 0x5ff0c8 },
+    'coast-2': { name: 'Origami Orange', suit: 0xfff0d8, scarf: 0xff9a3d, visor: 0x3d7aff, blade: 0xffb84d },
+    'coast-3': { name: 'Sepia Reel', suit: 0xe8dcc0, scarf: 0x2a2018, visor: 0xffe8a0, blade: 0xd9c8a0 },
+    'grid-1': { name: 'Neon Cyan', suit: 0x10182a, scarf: 0x00e5ff, visor: 0xff3df0, blade: 0x00e5ff },
+    'grid-2': { name: 'Shadow Plum', suit: 0x2a1830, scarf: 0xb07cff, visor: 0xf2a07b, blade: 0xb07cff },
+    'grid-3': { name: 'Terracotta', suit: 0xc06a4a, scarf: 0x6a3020, visor: 0xffd0a0, blade: 0xff8f6a },
+    'fold-1': { name: 'Washi', suit: 0xf6f0e2, scarf: 0xd04040, visor: 0x303030, blade: 0xffffff },
+    'fold-2': { name: 'Moss Pixel', suit: 0x6a8a4a, scarf: 0xd8e870, visor: 0xffffff, blade: 0xd8e870 },
+    'fold-3': { name: 'Cyanotype', suit: 0x2a5a9a, scarf: 0xffffff, visor: 0x7fd8ff, blade: 0xffffff },
+    'ink-1': { name: 'Inkblot', suit: 0x18140f, scarf: 0xf0e6c8, visor: 0xffffff, blade: 0xf0e6c8 },
+    'ink-2': { name: 'Laser Lime', suit: 0x1a2a10, scarf: 0x9bff3d, visor: 0x9bff3d, blade: 0x3dff9b },
+    'ink-3': { name: 'Phosphor', suit: 0x0a1a0a, scarf: 0x9bff9b, visor: 0x9bff9b, blade: 0x9bff9b },
+    'draft-1': { name: 'Draughtsman', suit: 0xdde8f2, scarf: 0x2a3a50, visor: 0x7fd8ff, blade: 0xffffff },
+    'draft-2': { name: 'Cartoon Red', suit: 0xffffff, scarf: 0xe02020, visor: 0x101010, blade: 0xffe040 },
+    'draft-3': { name: 'Kraft Paper', suit: 0xc8a878, scarf: 0x6a4a2a, visor: 0xfff0d0, blade: 0xffd8a0 },
+    'kiln-1': { name: 'Glaze Blue', suit: 0x3a6ac0, scarf: 0xffd060, visor: 0xffffff, blade: 0xffd060 },
+    'kiln-2': { name: 'Prism Violet', suit: 0x2a1a4a, scarf: 0xb07cff, visor: 0xffffff, blade: 0xb07cff },
+    'kiln-3': { name: 'Amber Terminal', suit: 0x1a1208, scarf: 0xffb020, visor: 0xffb020, blade: 0xffd060 },
+    'term-1': { name: 'Root Access', suit: 0x050805, scarf: 0x3dff3d, visor: 0xff3d3d, blade: 0x3dff3d },
+    'term-2': { name: 'Eclipse', suit: 0x101018, scarf: 0xffffff, visor: 0xffd84d, blade: 0xffffff },
+    'term-3': { name: 'Full Spectrum', suit: 0xffffff, scarf: 0xff5f8f, visor: 0xb07cff, blade: 0x5ff0c8 },
+  };
+  const NOTES = {
+    'boot-note': { title: 'Dev Note: The First Lens', text: 'We built the Silhouette lens first, by accident: the lights failed on a test build and everything turned into shapes. It looked better than the real thing.' },
+    'coast-note': { title: 'Dev Note: Sixteen Colours', text: 'The pixel palette was argued over for a week. Colour 13 is still called "the compromise".' },
+    'grid-note': { title: 'Dev Note: Wireframes', text: 'Gridline started as the debug view. Nobody wanted to turn it off, so it became a Shard.' },
+    'fold-note': { title: 'Dev Note: Paper Physics', text: 'Echo glides because the paper was too light to fall properly. We called it a feature before anyone could call it a bug.' },
+    'ink-note': { title: 'Dev Note: Boiling Lines', text: 'The ink wobble redraws twelve times a second, like old cartoons. At sixty it looked like the world was shivering.' },
+    'draft-note': { title: 'Dev Note: Unbuilt', text: 'Every plan-only platform in Draftworks was a real platform in an earlier draft. We cut them and then could not bear to delete them.' },
+    'kiln-note': { title: 'Dev Note: Thumbprints', text: 'The clay fingerprints are generated noise, but one of us still checks them for our own prints.' },
+    'term-note': { title: 'Dev Note: Plain Text', text: 'ASCII was the last lens and the cheapest: one shader, ten glyphs. It is the one people screenshot most.' },
+  };
+  const swatchId = (shard, i) => `${shard}-${i + 1}`;
+  const SWATCH_TOTAL = SHARD_IDS.length * 3;
+
+  // prop: lens-phased collectible, auto-placed on solid ground beside a level's own anchors
+  const placed = [];
+  function findSpot(ax, ay, az, used) {
+    const W = PF.world;
+    const ok = (x, z) => {
+      const g = W.groundAt(x, z, 0.45, ay + 1.6);
+      if (!(g > ay - 0.35 && g < ay + 0.35)) return null;
+      for (const b of W.boxes) {
+        if (b.hazard || (b.mover && b.max.y >= g - 0.5)) { if (x > b.min.x - 1 && x < b.max.x + 1 && z > b.min.z - 1 && z < b.max.z + 1) return null; }
+        if (!b.barrier && x > b.min.x - 0.5 && x < b.max.x + 0.5 && z > b.min.z - 0.5 && z < b.max.z + 0.5 && b.min.y < g + 2.2 && b.max.y > g + 0.2) return null;
+      }
+      // keep clear of the edges: all four neighbours must be ground too
+      for (const [dx, dz] of [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]) { const g2 = W.groundAt(x + dx, z + dz, 0.2, g + 0.6); if (!(g2 > g - 0.3)) return null; }
+      if (used.some((u) => Math.hypot(u.x - x, u.z - z) < 2.2)) return null;
+      return g;
+    };
+    for (const r of [2.6, 3.6, 4.6]) for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + 0.4;
+      const x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
+      const g = ok(x, z); if (g !== null) return { x, y: g, z };
+    }
+    return null;
+  }
+  function placeCollectibles(levelId) {
+    placed.length = 0;
+    const P = PLACE[levelId];
+    const sl = slot();
+    if (!P || !sl || PF.game.mode !== 'story') return;
+    const items = PF.props.items;
+    const anchors = items.filter((i) => i.kind === 'checkpoint' || i.kind === 'glyph' || i.kind === 'fragment').map((i) => ({ x: i.x, y: i.kind === 'glyph' ? i.y - 1.2 : i.kind === 'fragment' ? i.y - 1.3 : i.y, z: i.z }));
+    if (!anchors.length) return;
+    const used = items.map((i) => ({ x: i.x, z: i.z }));
+    const want = P.sw.map((lens, i) => ({ kind: 'swatch', id: swatchId(levelId, i), lens })).concat([{ kind: 'note', id: levelId + '-note', lens: P.note }]);
+    want.forEach((w, n) => {
+      // spread along the level: pick anchors at evenly spaced fractions, then search outward
+      const order = anchors.slice().sort((a, b) => b.z - a.z);
+      const start = Math.floor(((n + 0.5) / want.length) * order.length);
+      let spot = null;
+      for (let j = 0; j < order.length && !spot; j++) { const a = order[(start + j) % order.length]; spot = findSpot(a.x, a.y, a.z, used); }
+      if (!spot) { const a = order[start % order.length]; spot = { x: a.x, y: a.y, z: a.z }; }
+      used.push(spot);
+      const have = w.kind === 'swatch' ? sl.swatches.includes(w.id) : sl.notes.includes(w.id);
+      const it = PF.props.phased(w.kind, w.id, spot.x, spot.y, spot.z, w.lens, have);
+      placed.push(it);
+    });
+  }
+  PF.events.on('collect', (it) => {
+    const sl = slot(); if (!sl) return;
+    if (it.kind === 'swatch' && !sl.swatches.includes(it.id)) {
+      sl.swatches.push(it.id);
+      const O = OUTFITS[it.id];
+      PF.hud.toast(T('PALETTE SWATCH'), T('{0} · wear it in Echo.cfg', T(O ? O.name : it.id)), '#' + PF.world.LENS_COL[it.lens].toString(16).padStart(6, '0'));
+      addXP(XP.swatch);
+    }
+    if (it.kind === 'note' && !sl.notes.includes(it.id)) {
+      sl.notes.push(it.id);
+      PF.hud.toast(T('DEVELOPER NOTE'), T(NOTES[it.id].title), '#ffffff');
+      addXP(XP.note);
+    }
+    PF.Save.save();
+  });
+  function setOutfit(id) { const sl = slot(); if (!sl || (id !== 'default' && !sl.swatches.includes(id))) return; sl.outfit = id; PF.Save.save(); applyOutfit(); }
+  function applyOutfit() { const sl = slot(); const o = OUTFITS[(sl && PF.game.mode === 'story' && sl.outfit) || 'default'] || OUTFITS.default; PF.player.setOutfit(o); }
+
+  /* ---------- map survey + fog of war ---------- */
+  const CELL = 6;
+  const MAPKEY = 'prismfall-maps';
+  let survey = {};
+  try { survey = JSON.parse(localStorage.getItem(MAPKEY) || '{}') || {}; } catch (e) { survey = {}; }
+  function recordSurvey(levelId) {
+    if (!SHARD_IDS.includes(levelId)) return;
+    const W = PF.world, r1 = (v) => Math.round(v * 2) / 2;
+    const b = W.boxes.filter((x) => !x.barrier && x.max.y > W.killY + 2 && x.w * x.d > 0.5 && !x.hazard).map((x) => [r1(x.min.x), r1(x.min.z), r1(x.max.x), r1(x.max.z), Math.round(x.max.y), x.only ? 1 : 0]);
+    const items = PF.props.items.filter((i) => ['glyph', 'fragment', 'checkpoint', 'swatch', 'note', 'exit'].includes(i.kind)).map((i) => [i.kind, i.id || '', r1(i.x), r1(i.z)]);
+    survey[levelId] = { b, items, sp: [PF.levels[levelId].spawn.x, PF.levels[levelId].spawn.z] };
+    try { localStorage.setItem(MAPKEY, JSON.stringify(survey)); } catch (e) {}
+  }
+  let seenSet = null, seenLevel = null, markT = 0;
+  function seen(levelId) {
+    const sl = slot();
+    if (seenLevel !== levelId || !seenSet) { seenLevel = levelId; seenSet = new Set((sl && sl.map[levelId]) || []); }
+    return seenSet;
+  }
+  function markExplored(dt) {
+    const sl = slot();
+    if (!sl || PF.game.mode !== 'story' || !SHARD_IDS.includes(PF.game.levelId)) return;
+    markT -= dt; if (markT > 0) return; markT = 0.3;
+    const P = PF.player.P, S = seen(PF.game.levelId);
+    const cx = Math.floor(P.pos.x / CELL), cz = Math.floor(P.pos.z / CELL);
+    let added = false;
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { if (dx * dx + dz * dz > 5) continue; const k = (cx + dx) + ',' + (cz + dz); if (!S.has(k)) { S.add(k); added = true; } }
+    if (added) sl.map[PF.game.levelId] = [...S];
+  }
+
+  /* ---------- completion ---------- */
+  const ARCADE_GAMES = ['snap', 'vector', 'ink'];
+  const GALLERY_ROOMS = ['popart', 'vapor', 'bauhaus', 'pointil', 'papyrus', 'comic'];
+  function medalOf(rec, par) { if (!rec) return 0; return rec <= par ? 3 : rec <= par * 1.35 ? 2 : 1; }
+  function completion(sl = slot()) {
+    if (!sl) return { pct: 0, parts: [] };
+    const clearedN = SHARD_IDS.filter((id) => (sl.shards[id] && sl.shards[id].cleared) || sl.ng > 0).length;
+    const up = sl.upgrades.hp + sl.upgrades.atk + sl.upgrades.parry;
+    const arc = ARCADE_GAMES.reduce((n, g) => n + ((sl.arcade[g] && sl.arcade[g].medal) || 0), 0);
+    const gal = GALLERY_ROOMS.reduce((n, r) => n + ((sl.gallery[r] && sl.gallery[r].medal) || 0), 0);
+    const parts = [
+      ['Shards restored', clearedN, 8],
+      ['Glyphs', sl.glyphs.length, Object.keys(PF.lore).length],
+      ['Heart fragments', sl.fragments.length, 8],
+      ['Palette swatches', sl.swatches.length, SWATCH_TOTAL],
+      ['Developer notes', sl.notes.length, 8],
+      ['Skills learned', spent(), SKILLS.length],
+      ['Upgrades', up, 9],
+      ['Arcade medals', arc, ARCADE_GAMES.length * 3],
+      ['Gallery medals', gal, GALLERY_ROOMS.length * 3],
+    ];
+    const got = parts.reduce((a, p) => a + Math.min(p[1], p[2]) / p[2], 0);
+    return { pct: Math.floor((got / parts.length) * 100 + 1e-6), parts };
+  }
+
+  /* ---------- New Game+ ---------- */
+  // keeps level, skills, job, upgrades, lenses, powers, collectibles and wardrobe;
+  // the Shards reset and every enemy hits harder and lasts longer
+  function canNewGamePlus() { const sl = slot(); return !!(sl && sl.finished); }
+  function newGamePlus() {
+    const sl = slot(); if (!canNewGamePlus()) return false;
+    sl.ng = (sl.ng || 0) + 1;
+    for (const id in sl.shards) sl.shards[id].cleared = false;
+    sl.run = { t: 0, splits: {} };
+    sl.lastShard = null;
+    PF.Save.save();
+    return true;
+  }
+  const ngScale = () => { const sl = slot(); const n = sl && PF.game.mode === 'story' ? Math.min(sl.ng || 0, 3) : 0; return { hp: 1 + n * 0.5, dmg: 1 + n * 0.35 }; };
+
+  /* ---------- speedrun timer: one run per cycle, split per Shard ---------- */
+  const fmtT = (s) => { if (s == null) return '--:--.-'; const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`; };
+  function split(levelId, t) {
+    const sl = slot(); if (!sl || !SHARD_IDS.includes(levelId)) return;
+    sl.run = sl.run || { t: 0, splits: {} };
+    if (sl.run.splits[levelId] == null) { sl.run.t += t; sl.run.splits[levelId] = +sl.run.t.toFixed(2); }
+    if (SHARD_IDS.every((id) => sl.run.splits[id] != null)) {
+      if (!sl.bestRun || sl.run.t < sl.bestRun.t) { sl.bestRun = { t: +sl.run.t.toFixed(2), splits: Object.assign({}, sl.run.splits), ng: sl.ng || 0 }; PF.hud.toast(T('NEW BEST RUN'), fmtT(sl.run.t), '#ffd88a'); }
+    }
+  }
+  const timerEl = document.getElementById('srTimer');
+  function updateTimer() {
+    const on = PF.Save.data.settings.speedrun && PF.game.state === 'play' && PF.game.mode !== 'arena';
+    timerEl.classList.toggle('hidden', !on);
+    if (!on) return;
+    const sl = slot(), g = PF.game;
+    if (g.mode === 'gallery') { timerEl.innerHTML = `<b>${fmtT(g.levelTime)}</b>`; return; }
+    const total = sl ? (sl.run ? sl.run.t : 0) + (sl.run && sl.run.splits[g.levelId] == null ? g.levelTime : 0) : g.levelTime;
+    const best = sl && sl.bestRun && sl.bestRun.splits[g.levelId];
+    timerEl.innerHTML = `<b>${fmtT(total)}</b><span>${T(PF.levels[g.levelId] ? PF.levels[g.levelId].name : '')} ${fmtT(g.levelTime)}</span>${best ? `<small>${T('best split')} ${fmtT(best)}</small>` : ''}`;
+  }
+
+  return {
+    SHARD_IDS, XP, MAX_LV, BRANCHES, SKILLS, JOBS, OUTFITS, NOTES, PLACE, CELL, ARCADE_GAMES, GALLERY_ROOMS, SWATCH_TOTAL,
+    levelInfo, addXP, hasSkill, points, spent, canBuy, buy, respec, setJob, mods, prereq,
+    placeCollectibles, setOutfit, applyOutfit, get placed() { return placed; },
+    recordSurvey, survey: (id) => survey[id] || null, seen, markExplored,
+    completion, medalOf, canNewGamePlus, newGamePlus, ngScale, split, fmtT, updateTimer,
   };
 })();
 
@@ -7245,11 +8098,16 @@ PF.os = (() => {
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
   const fmt = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '-');
   const cleared = () => { const sl = slot(); return sl ? Object.values(sl.shards).filter((s) => s.cleared).length : 0; };
+  const restored = (id) => { const sl = slot(); return !!(sl && ((sl.shards[id] && sl.shards[id].cleared) || sl.ng > 0 || sl.finished)); };
 
   const APPS = [
     { id: 'launcher', name: 'Launcher', glyph: '◆', color: '#b07cff', desc: 'Enter a Shard' },
-    { id: 'echo', name: 'Echo.cfg', glyph: '◎', color: '#5ff0c8', desc: 'Upgrades and lenses' },
+    { id: 'echo', name: 'Echo.cfg', glyph: '◎', color: '#5ff0c8', desc: 'Skills, job, wardrobe' },
     { id: 'codex', name: 'Codex', glyph: '▤', color: '#ffd88a', desc: 'Lore and bestiary', need: () => cleared() >= 1 || (slot() && slot().glyphs.length) },
+    { id: 'map', name: 'Map', glyph: '⌖', color: '#7fd8ff', desc: 'Shard survey', need: () => restored('boot') },
+    { id: 'darkroom', name: 'Darkroom', glyph: '◐', color: '#f2a07b', desc: 'Photo mode and roll', need: () => restored('coast') },
+    { id: 'arcade', name: 'Arcade.exe', glyph: '▶', color: '#5fa8ff', desc: 'Mini-games for pixels', need: () => restored('grid') },
+    { id: 'gallery', name: 'Gallery', glyph: '▦', color: '#ff4f7a', desc: 'Style Gallery time trials', need: () => !!(slot() && slot().finished) },
     { id: 'arena', name: 'Arena.exe', glyph: '⬡', color: '#ff5f8f', desc: 'Combat simulation' },
     { id: 'saves', name: 'Saves', glyph: '▣', color: '#5fa8ff', desc: 'Slot and export' },
     { id: 'settings', name: 'Settings', glyph: '⚙', color: '#9aa0c0', desc: 'Options' },
@@ -7275,7 +8133,11 @@ PF.os = (() => {
   function renderBar() {
     const sl = slot();
     bar.innerHTML = `<b>PRISM OS</b><span>${PF.i18n.t(sl && sl.finished ? 'all systems restored' : 'recovery mode · KERN online')}</span><i></i>
-      <span>${PF.i18n.t('{0}/8 shards', cleared())}</span><span class="px">${sl ? sl.pixels : 0}</span><span>${sl ? PF.i18n.t('Slot {0}', PF.Save.data.active + 1) : ''}</span>`;
+      <span>${PF.i18n.t('{0}/8 shards', cleared())}</span>${sl && sl.ng ? `<span class="ngtag">NG+${sl.ng}</span>` : ''}<span>${sl ? PF.i18n.t('Lv {0}', PF.meta.levelInfo().lv) : ''}</span><span>${sl ? PF.meta.completion().pct + '%' : ''}</span><span class="px">${sl ? sl.pixels : 0}</span><span>${sl ? PF.i18n.t('Slot {0}', PF.Save.data.active + 1) : ''}</span>`;
+    // wallpaper from the Darkroom
+    const wp = sl && sl.wallpaper && PF.darkroom && PF.darkroom.find(sl.wallpaper);
+    root.style.setProperty('--wall', wp ? `url(${wp.data})` : 'none');
+    root.classList.toggle('haswall', !!wp);
   }
   function renderIcons() {
     icons.innerHTML = APPS.map((a) => {
@@ -7302,9 +8164,20 @@ PF.os = (() => {
   }
   function echo() {
     const sl = slot();
-    const maxHp = 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20;
+    const maxHp = 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20 + (PF.meta.hasSkill('k1') ? 15 : 0);
     const T = PF.i18n.t;
-    return `<div class="stats"><div><span>${T('Integrity')}</span><b>${maxHp}</b></div><div><span>${T('Attack')}</span><b>${Math.round((1 + sl.upgrades.atk * 0.1) * 100)}%</b></div><div><span>${T('Fragments')}</span><b>${sl.fragments.length}</b></div><div><span>${T('Pixels')}</span><b class="px">${sl.pixels}</b></div></div>
+    const M = PF.meta, li = M.levelInfo(), pts = M.points();
+    const top = `<div class="lvl"><b>${T('Level {0}', li.lv)}</b><div class="xpbar"><i style="width:${li.max ? 100 : Math.round((li.into / li.need) * 100)}%"></i></div><span>${li.max ? T('Maximum level') : `${li.into} / ${li.need} XP`}</span><em>${T('{0} skill points', pts)}</em></div>
+      <h3>${T('Job')}</h3><div class="jobs">${Object.entries(M.JOBS).map(([id, j]) => `<button class="btn job${sl.job === id ? ' on' : ''}" data-act="job" data-job="${id}" style="--jc:${j.color}"><b>${T(j.name)}</b><small>${T(j.role)}</small><span>${T(j.desc)}</span></button>`).join('')}</div>
+      <h3>${T('Skill tree')} <small>${T('respec is free at the hub')}</small></h3>
+      <div class="tree">${M.BRANCHES.map((b) => `<div class="branch" style="--bc:${b.color}"><b>${T(b.name)}</b><small>${T(b.desc)}</small>${M.SKILLS.filter((k) => k.br === b.id).map((k) => {
+        const own = M.hasSkill(k.id), can = M.canBuy(k.id);
+        return `<button class="btn skill${own ? ' own' : ''}" data-act="skill" data-k="${k.id}" ${own || !can ? 'aria-disabled="true"' : ''}><b>${T(k.name)}</b><span>${T(k.desc)}</span></button>`;
+      }).join('')}</div>`).join('')}</div>
+      <button class="btn" data-act="respec" ${M.spent() ? '' : 'disabled'}>${T('Reset skills')}</button>`;
+    const outfits = ['default'].concat(sl.swatches.filter((id) => M.OUTFITS[id]));
+    const ward = `<h3>${T('Wardrobe')} <small>${T('{0}/{1} swatches', sl.swatches.length, M.SWATCH_TOTAL)}</small></h3><div class="ward">${outfits.map((id) => { const o = M.OUTFITS[id]; return `<button class="btn sw${sl.outfit === id ? ' on' : ''}" data-act="outfit" data-o="${id}"><i style="background:linear-gradient(90deg,${hex(o.suit)} 0 40%,${hex(o.scarf)} 40% 75%,${hex(o.visor)} 75%)"></i>${T(o.name)}</button>`; }).join('')}</div>`;
+    return top + `<div class="stats"><div><span>${T('Integrity')}</span><b>${maxHp}</b></div><div><span>${T('Attack')}</span><b>${Math.round((1 + sl.upgrades.atk * 0.1) * 100)}%</b></div><div><span>${T('Fragments')}</span><b>${sl.fragments.length}</b></div><div><span>${T('Pixels')}</span><b class="px">${sl.pixels}</b></div></div>
       <h3>${T('Upgrades')}</h3>${UPG.map((u) => {
         const l = sl.upgrades[u.k], max = l >= 3, cost = u.cost(l);
         return `<div class="upg"><div><b>${T(u.name)}</b><span>${T(u.desc)}</span><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div></div>
@@ -7314,6 +8187,7 @@ PF.os = (() => {
         const has = sl.lenses.includes(id);
         return `<div class="lensrow${has ? '' : ' off'}" style="--lc:${hex(PF.world.LENS_COL[id])}"><i></i><b>${has ? LENS_INFO[id][0] : '???'}</b><span>${has ? T(LENS_INFO[id][1]) : T('Not recovered')}</span></div>`;
       }).join('')}
+      ${ward}
       <h3>${T('Abilities')}</h3>${[['snap', 'PIXEL SNAP', 'In PIXEL: double jump, resist knockback.', '#5ff0c8'], ['vdash', 'VECTOR DASH', 'In VECTOR: dash through wire walls.', '#5fa8ff'], ['fold', 'FOLD', 'In PAPER: glide; pass through slits.', '#ffb84d'], ['bounce', 'SQUASH & STRETCH', 'In TOON: much higher jump.', '#d9c8a0'], ['xray', 'X-RAY PLAN', 'In BLUEPRINT: plan platforms are solid.', '#7fd8ff'], ['mold', 'MOLD', 'In CLAY: strike clay columns up or down.', '#ff8f6a'], ['cmd', 'COMMAND', 'In ASCII: run terminal nodes.', '#9bff9b']].map(([k, n, d, c]) => `<div class="lensrow${sl.abilities.includes(k) ? '' : ' off'}" style="--lc:${c}"><i></i><b>${sl.abilities.includes(k) ? T(n) : '???'}</b><span>${sl.abilities.includes(k) ? T(d) : T('Not yet found.')}</span></div>`).join('')}`;
   }
   function codex() {
@@ -7323,6 +8197,8 @@ PF.os = (() => {
     const T = PF.i18n.t;
     return `<h3>${T('Glyphs')} · ${sl.glyphs.length}/${Object.keys(PF.lore).length}</h3>
       ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${T(L.title)}</b><p>${T(L.text)}</p></div>` : `<div class="glyph off"><b>??? </b><p>${T('Undiscovered glyph in {0}.', T((PF.levels.SHARDS.find((x) => id.startsWith(x.id)) || { name: '?' }).name))}</p></div>`).join('')}
+      <h3>${T('Developer notes')} · ${sl.notes.length}/8</h3>
+      ${Object.entries(PF.meta.NOTES).map(([id, N]) => sl.notes.includes(id) ? `<div class="glyph note"><b>${T(N.title)}</b><p>${T(N.text)}</p></div>` : `<div class="glyph off"><b>???</b><p>${T('Hidden in {0}, visible in one lens only.', T(PF.levels.SHARDS.find((x) => id.startsWith(x.id)).name))}</p></div>`).join('')}
       <h3>${T('Bestiary')}</h3>${Object.keys(names).map((k) => k in sl.seen ? `<div class="glyph"><b>${T(names[k])} <small>${T('{0} defeated', sl.seen[k])}</small></b><p>${T(notes[k])}</p></div>` : `<div class="glyph off"><b>???</b><p>${T('Not yet encountered.')}</p></div>`).join('')}`;
   }
   function arena() {
@@ -7335,6 +8211,10 @@ PF.os = (() => {
     const sl = slot();
     const T = PF.i18n.t;
     return `<div class="stats"><div><span>${T('Slot')}</span><b>${PF.Save.data.active + 1}</b></div><div><span>${T('Play time')}</span><b>${T('{0} min', Math.floor(sl.playtime / 60))}</b></div><div><span>${T('Reboots')}</span><b>${sl.deaths}</b></div><div><span>${T('Shards')}</span><b>${cleared()}/8</b></div></div>
+      <h3>${T('Completion')} · ${PF.meta.completion().pct}%</h3>
+      <div class="comp">${PF.meta.completion().parts.map(([n, a, b]) => `<div><span>${T(n)}</span><i><b style="width:${Math.round(Math.min(1, a / b) * 100)}%"></b></i><em>${Math.min(a, b)}/${b}</em></div>`).join('')}</div>
+      ${sl.bestRun ? `<p class="dim">${T('Best full run')}: <b>${PF.meta.fmtT(sl.bestRun.t)}</b>${sl.bestRun.ng ? ' (NG+' + sl.bestRun.ng + ')' : ''}</p>` : ''}
+      ${PF.meta.canNewGamePlus() ? `<button class="btn" data-act="ngplus">${T('Begin New Game+ {0}', (sl.ng || 0) + 1)}</button><p class="dim">${T('Keeps your level, skills, job, upgrades, lenses, powers and collectibles. The Shards reset and Renderers grow stronger.')}</p>` : ''}
       <button class="btn" data-act="saveNow">${T('Save now')}</button>
       <button class="btn" data-act="export">${T('Copy save to clipboard')}</button>
       <button class="btn" data-act="import">${T('Paste save')}</button>
@@ -7345,7 +8225,7 @@ PF.os = (() => {
   function terminal() {
     return `<div class="termout" id="termOut">${termLog.map(escapeHtml).join('\n')}</div>
       <div class="termin"><input id="termIn" placeholder="command" autocomplete="off" spellcheck="false"></div>
-      <div class="termbtns">${['help', 'status', 'shards', 'lenses', 'lore', 'ps', 'credits'].map((c) => `<button class="btn" data-act="termRun" data-cmd="${c}">${c}</button>`).join('')}</div>`;
+      <div class="termbtns">${['help', 'status', 'level', 'completion', 'speedrun', 'shards', 'lenses', 'lore', 'ps', 'credits'].map((c) => `<button class="btn" data-act="termRun" data-cmd="${c}">${c}</button>`).join('')}</div>`;
   }
   function escapeHtml(s) { return String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
   function runCmd(line) {
@@ -7354,7 +8234,17 @@ PF.os = (() => {
     out('> ' + line);
     switch ((cmd || '').toLowerCase()) {
       case '': break;
-      case 'help': out('help, status, shards, lenses, lore [id], ps, credits, whoami, clear'); break;
+      case 'help': out('help, status, shards, lenses, lore [id], ps, credits, whoami, level, completion, speedrun, notes, clear'); break;
+      case 'level': { const li = PF.meta.levelInfo(); out(`level ${li.lv}${li.max ? ' (max)' : ` · ${li.into}/${li.need} xp`}\njob: ${sl.job}\nskills: ${Object.keys(sl.skills).join(' ') || '-'}\npoints: ${PF.meta.points()}`); break; }
+      case 'completion': { const c = PF.meta.completion(); out(c.parts.map(([n, a, b]) => `${n.padEnd(18)} ${Math.min(a, b)}/${b}`).join('\n') + `\ntotal              ${c.pct}%`); break; }
+      case 'speedrun': {
+        const f = PF.meta.fmtT;
+        out(`current run${sl.ng ? ' (NG+' + sl.ng + ')' : ''}: ${f(sl.run.t)}`);
+        PF.meta.SHARD_IDS.forEach((id) => out(`  ${id.padEnd(6)} ${f(sl.run.splits[id])}   best ${f(sl.bestRun && sl.bestRun.splits[id])}`));
+        out(`best run: ${f(sl.bestRun && sl.bestRun.t)}\ntip: Settings > Speedrun timer shows it in-game`);
+        break;
+      }
+      case 'notes': out(sl.notes.map((id) => PF.meta.NOTES[id].title).join('\n') || 'no notes recovered'); break;
       case 'status': out(`shards restored: ${cleared()}/8\npixels: ${sl.pixels}\nglyphs: ${sl.glyphs.length}/${Object.keys(PF.lore).length}\nheart fragments: ${sl.fragments.length}\nplaytime: ${Math.floor(sl.playtime / 60)} min\nreboots: ${sl.deaths}`); break;
       case 'shards': PF.levels.SHARDS.forEach((s, i) => out(`${i + 1}. ${s.name.padEnd(16)} ${s.style.padEnd(11)} ${sl.shards[s.id] && sl.shards[s.id].cleared ? 'RESTORED  best ' + fmt(sl.shards[s.id].best) : '-'}`)); break;
       case 'lenses': sl.lenses.forEach((l) => out(`${l.toUpperCase().padEnd(11)} ${(LENS_INFO[l] || ['', ''])[1]}`)); break;
@@ -7379,6 +8269,8 @@ PF.os = (() => {
   }
   PF.events.on('osAct', ({ act, el }) => { if (act === 'termRun') runCmd(el.dataset.cmd); });
   const RENDER = { launcher, echo, codex, arena, saves, terminal };
+  const render = (id) => (RENDER[id] ? RENDER[id]() : PF.apps[id].render());
+  const after = (id) => { if (PF.apps && PF.apps[id] && PF.apps[id].after) PF.apps[id].after(); };
 
   function openApp(id) {
     const a = APPS.find((x) => x.id === id);
@@ -7386,16 +8278,25 @@ PF.os = (() => {
     if (id === 'settings') { lastApp = id; PF.ui.openSettings(); return; }
     open = id; lastApp = id;
     winTitle.innerHTML = `<i style="--ic:${a.color}">${a.glyph}</i>${PF.i18n.t(a.name)}`;
-    winBody.innerHTML = RENDER[id]();
+    winBody.innerHTML = render(id); after(id);
     if (id === 'terminal') { bindTerm(); setTimeout(() => { const i = document.getElementById('termIn'); if (i && PF.input.device !== 'pad') i.focus(); }, 50); }
     win.classList.remove('hidden');
     root.classList.add('winopen');
     PF.ui.setFocus(0);
     PF.audio.play('uiOk');
   }
-  function refresh() { renderBar(); renderIcons(); if (open) { winBody.innerHTML = RENDER[open](); if (open === 'terminal') bindTerm(); PF.ui.setFocus(0); } else focusLast(); }
+  function refresh() {
+    renderBar(); renderIcons();
+    if (open) {
+      const keep = PF.ui.focusIndex ? PF.ui.focusIndex() : 0;
+      winBody.innerHTML = render(open); after(open);
+      if (open === 'terminal') bindTerm();
+      PF.ui.setFocus(keepFocus ? keep : 0); keepFocus = false;
+    } else focusLast();
+  }
+  let keepFocus = false;
   function focusLast() { const el = lastApp && icons.querySelector(`[data-app="${lastApp}"]`); if (el) PF.ui.focusEl(el); else PF.ui.setFocus(0); }
-  function closeApp() { open = null; win.classList.add('hidden'); root.classList.remove('winopen'); focusLast(); PF.audio.play('ui'); }
+  function closeApp() { if (PF.apps && PF.apps[open] && PF.apps[open].onClose) PF.apps[open].onClose(); open = null; win.classList.add('hidden'); root.classList.remove('winopen'); focusLast(); PF.audio.play('ui'); }
 
   root.addEventListener('click', (e) => {
     const ic = e.target.closest('[data-app]');
@@ -7408,7 +8309,15 @@ PF.os = (() => {
       const u = UPG.find((x) => x.k === el.dataset.k), l = sl.upgrades[u.k], cost = u.cost(l);
       if (l < 3 && sl.pixels >= cost) { sl.pixels -= cost; sl.upgrades[u.k]++; PF.Save.save(); PF.audio.play('fanfare'); refresh(); }
     }
-    if (act === 'saveNow') { PF.Save.save(); el.textContent = 'Saved'; PF.audio.play('pickup'); }
+    if (act === 'saveNow') { PF.Save.save(); el.textContent = PF.i18n.t('Saved'); PF.audio.play('pickup'); }
+    if (act === 'job') { PF.meta.setJob(el.dataset.job); keepFocus = true; refresh(); PF.audio.play('fanfare'); }
+    if (act === 'skill') { if (PF.meta.buy(el.dataset.k)) { PF.audio.play('fanfare'); keepFocus = true; refresh(); } else PF.audio.play('guard'); }
+    if (act === 'respec') { PF.meta.respec(); refresh(); }
+    if (act === 'outfit') { PF.meta.setOutfit(el.dataset.o); keepFocus = true; refresh(); }
+    if (act === 'ngplus') {
+      if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = PF.i18n.t('Reset all Shards? Press again.'); return; }
+      PF.game.newGamePlus();
+    }
     if (act === 'enterShard') PF.game.startShard(el.dataset.shard);
   });
 
@@ -7435,6 +8344,349 @@ PF.os = (() => {
       PF.audio.play('ui');
       setTimeout(() => n.classList.add('out'), 6000); setTimeout(() => n.remove(), 6600);
     },
+  };
+})();
+
+/* ---- 89-apps.js ---- */
+/* ==========================================================================
+   PRISM OS APPS (M6/M8): Map (survey + fog of war), Darkroom (photo roll,
+   PNG export, wallpaper), Arcade.exe (three style mini-games that pay
+   pixels) and the Style Gallery launcher. Registered into PF.os.
+   ========================================================================== */
+PF.darkroom = (() => {
+  const KEY = 'prismfall-photos', MAX = 8;
+  let roll = [];
+  try { roll = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { roll = []; }
+  const persist = () => {
+    for (let i = 0; i < 4; i++) { try { localStorage.setItem(KEY, JSON.stringify(roll)); return true; } catch (e) { if (roll.length > 1) roll.pop(); else return false; } }
+    return false;
+  };
+  function capture(src, filter, lens, where) {
+    const w = Math.min(1280, src.width), h = Math.round(src.height * (w / src.width));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    try { x.filter = filter || 'none'; } catch (e) {}
+    x.drawImage(src, 0, 0, w, h);
+    x.filter = 'none';
+    // caption strip
+    x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, h - 28, w, 28);
+    x.fillStyle = '#fff'; x.font = '600 14px system-ui, sans-serif'; x.textBaseline = 'middle';
+    x.fillText(`PRISMFALL · ${where} · ${lens}`, 12, h - 14);
+    let data;
+    try { data = c.toDataURL('image/jpeg', 0.85); } catch (e) { data = null; }
+    if (!data || data.length < 2000) { PF.hud.toast(PF.i18n.t('PHOTO FAILED'), '', '#ff5f8f'); return null; }
+    const ph = { id: Date.now().toString(36), t: Date.now(), lens, where, data };
+    roll.unshift(ph); if (roll.length > MAX) roll.length = MAX;
+    persist();
+    PF.hud.toast(PF.i18n.t('PHOTO SAVED'), PF.i18n.t('in the Darkroom app'), '#ffffff');
+    PF.events.emit('photo', ph);
+    return ph;
+  }
+  function downloadPNG(id) {
+    const ph = roll.find((p) => p.id === id); if (!ph) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `prismfall-${ph.id}.png`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }, 'image/png');
+    };
+    img.src = ph.data;
+  }
+  function remove(id) { roll = roll.filter((p) => p.id !== id); persist(); const sl = PF.Save.slot; if (sl && sl.wallpaper === id) { sl.wallpaper = null; PF.Save.save(); } }
+  return { capture, downloadPNG, remove, get roll() { return roll; }, find: (id) => roll.find((p) => p.id === id) };
+})();
+
+/* ---------- Arcade.exe: three style mini-games on a 2D canvas ---------- */
+PF.arcade = (() => {
+  const W = 480, H = 270;
+  const GAMES = {
+    snap: { name: 'Snap Catch', style: 'Pixel', color: '#5ff0c8', desc: 'Catch falling pixels with the paddle. Dodge the glitches. 40 seconds.', medals: [15, 35, 60], pay: 0.5, need: null },
+    vector: { name: 'Vector Run', style: 'Vector', color: '#5fa8ff', desc: 'Switch lanes to dodge wire gates. Grab gems. One hit ends the run.', medals: [40, 90, 150], pay: 0.25, need: 'grid' },
+    ink: { name: 'Ink Beat', style: 'Rubber-hose', color: '#d9c8a0', desc: 'Press when each note reaches the ring. 32 notes.', medals: [50, 75, 90], pay: 0.5, need: 'ink' },
+  };
+  let cv = null, cx = null, g = null, raf = 0, last = 0;
+  const slot = () => PF.Save.slot;
+  const T = (...a) => PF.i18n.t(...a);
+  const unlocked = (id) => { const n = GAMES[id].need, sl = slot(); return !n || !!(sl && ((sl.shards[n] && sl.shards[n].cleared) || sl.ng > 0)); };
+  const medalFor = (id, score) => { const m = GAMES[id].medals; return score >= m[2] ? 3 : score >= m[1] ? 2 : score >= m[0] ? 1 : 0; };
+  const rnd = (() => { let s = 1; return { seed(v) { s = v >>> 0 || 1; }, next() { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; } }; })();
+
+  function start(id, canvas) {
+    if (!unlocked(id)) return false;
+    cv = canvas; cx = cv.getContext('2d');
+    g = { id, t: 0, score: 0, over: false, lives: 3, items: [], px: W / 2, lane: 1, laneX: W / 2, notes: [], hits: 0, judged: 0, msg: '', msgT: 0, spawnT: 0, flash: 0, ready: 1.2 };
+    rnd.seed(Date.now());
+    if (id === 'ink') {
+      // a fixed 32-note chart: off-beats and pairs, with rests
+      const beat = 0.5; let tt = 2;
+      for (let i = 0; i < 32; i++) { g.notes.push({ t: tt, hit: null }); tt += [beat, beat, beat / 2, beat * 1.5, beat, beat / 2, beat / 2, beat][i % 8]; }
+      g.dur = tt + 1.5;
+    }
+    last = performance.now();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    bindTouch();
+    PF.audio.play('boot');
+    return true;
+  }
+  function stop() { cancelAnimationFrame(raf); raf = 0; g = null; }
+  function finish() {
+    if (!g || g.over) return;
+    g.over = true;
+    const sl = slot(), id = g.id, score = Math.floor(g.id === 'ink' ? Math.round((g.hits / (g.notes.length * 2)) * 100) : g.score);
+    g.final = score;
+    const rec = sl ? (sl.arcade[id] = sl.arcade[id] || { best: 0, medal: 0, plays: 0 }) : { best: 0, medal: 0, plays: 0 };
+    rec.plays++;
+    const m = medalFor(id, score), newMedal = m > rec.medal;
+    g.newBest = score > rec.best;
+    rec.best = Math.max(rec.best, score); rec.medal = Math.max(rec.medal, m);
+    const pay = Math.min(60, Math.floor(score * GAMES[id].pay));
+    g.pay = pay;
+    if (sl) { sl.pixels += pay; if (newMedal) PF.meta.addXP(10 * m, true); PF.Save.save(); }
+    PF.audio.play(m ? 'fanfare' : 'ui');
+  }
+  function press(a) {
+    if (!g) return;
+    if (a === 'back' || a === 'pause' || a === 'dodge') { if (!g.over) finish(); exit(); return; }
+    if (g.over) { if (a === 'confirm' || a === 'jump' || a === 'light') { const id = g.id; start(id, cv); } return; }
+    if (g.ready > 0) return;
+    if (g.id === 'vector') { if (a === 'left') g.lane = Math.max(0, g.lane - 1); if (a === 'right') g.lane = Math.min(2, g.lane + 1); }
+    if (g.id === 'ink' && (a === 'confirm' || a === 'jump' || a === 'light' || a === 'up' || a === 'down' || a === 'left' || a === 'right')) tapInk();
+  }
+  function tapInk() {
+    let best = null, bd = 9;
+    for (const n of g.notes) if (n.hit === null) { const d = Math.abs(n.t - g.t); if (d < bd) { bd = d; best = n; } }
+    if (!best || bd > 0.25) { g.msg = 'MISS'; g.msgT = 0.4; return; }
+    best.hit = bd < 0.07 ? 2 : bd < 0.15 ? 1 : 0;
+    g.hits += best.hit; g.judged++;
+    g.msg = ['MISS', 'GOOD', 'PERFECT'][best.hit]; g.msgT = 0.4;
+    PF.audio.play(best.hit === 2 ? 'parry' : best.hit ? 'hit' : 'guard');
+  }
+  function exit() { PF.arcade.stop(); PF.os.refresh(); }
+  function bindTouch() {
+    if (cv._bound) return; cv._bound = true;
+    cv.addEventListener('pointerdown', (e) => {
+      if (!g) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+      if (g.over) { press('confirm'); return; }
+      if (g.id === 'vector') press(x < 0.5 ? 'left' : 'right');
+      if (g.id === 'ink') press('confirm');
+      if (g.id === 'snap') { g.touchX = x * W; }
+    });
+    cv.addEventListener('pointermove', (e) => { if (g && g.id === 'snap' && e.buttons) { const r = cv.getBoundingClientRect(); g.touchX = ((e.clientX - r.left) / r.width) * W; } });
+    cv.addEventListener('pointerup', () => { if (g) g.touchX = null; });
+  }
+
+  function loop(now) {
+    if (!g || !cv || !document.body.contains(cv)) { raf = 0; g = null; return; }
+    raf = requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    step(dt); draw();
+  }
+  function step(dt) {
+    if (g.over) return;
+    if (g.ready > 0) { g.ready -= dt; return; }
+    g.t += dt; g.msgT -= dt; g.flash -= dt;
+    const I = PF.input, mvx = I.move().x;
+    if (g.id === 'snap') {
+      if (g.touchX != null) g.px += clamp(g.touchX - g.px, -520 * dt, 520 * dt); else g.px += mvx * 360 * dt;
+      g.px = clamp(g.px, 30, W - 30);
+      g.spawnT -= dt;
+      const rate = 0.55 - Math.min(0.3, g.t * 0.008);
+      if (g.spawnT <= 0) { g.spawnT = rate; const r = rnd.next(); g.items.push({ x: 20 + rnd.next() * (W - 40), y: -10, vy: 90 + g.t * 3 + rnd.next() * 50, k: r < 0.18 ? 'bomb' : r < 0.26 ? 'gold' : 'px' }); }
+      for (let i = g.items.length - 1; i >= 0; i--) {
+        const it = g.items[i]; it.y += it.vy * dt;
+        if (it.y > H - 30 && it.y < H - 14 && Math.abs(it.x - g.px) < 34) {
+          if (it.k === 'bomb') { g.lives--; g.flash = 0.25; PF.audio.play('hurt'); } else { g.score += it.k === 'gold' ? 5 : 1; PF.audio.play('ui'); }
+          g.items.splice(i, 1); continue;
+        }
+        if (it.y > H + 10) g.items.splice(i, 1);
+      }
+      if (g.t >= 40 || g.lives <= 0) finish();
+    }
+    if (g.id === 'vector') {
+      g.laneX += ((W / 2 + (g.lane - 1) * 120) - g.laneX) * Math.min(1, dt * 14);
+      const sp = 160 + g.t * 6;
+      g.score += dt * sp / 40;
+      g.spawnT -= dt;
+      if (g.spawnT <= 0) {
+        g.spawnT = Math.max(0.45, 1.1 - g.t * 0.012);
+        const open = Math.floor(rnd.next() * 3);
+        for (let l = 0; l < 3; l++) if (l !== open) g.items.push({ lane: l, y: -20, k: 'gate' });
+        if (rnd.next() < 0.5) g.items.push({ lane: open, y: -60, k: 'gem' });
+      }
+      for (let i = g.items.length - 1; i >= 0; i--) {
+        const it = g.items[i]; it.y += sp * dt;
+        if (it.lane === g.lane && Math.abs(it.y - (H - 40)) < 14) {
+          if (it.k === 'gem') { g.score += 10; PF.audio.play('pickup'); g.items.splice(i, 1); continue; }
+          g.flash = 0.4; PF.audio.play('shatter'); finish(); return;
+        }
+        if (it.y > H + 30) g.items.splice(i, 1);
+      }
+    }
+    if (g.id === 'ink') {
+      for (const n of g.notes) if (n.hit === null && g.t - n.t > 0.25) { n.hit = 0; g.judged++; g.msg = 'MISS'; g.msgT = 0.4; }
+      if (g.t >= g.dur) finish();
+    }
+  }
+  function draw() {
+    const x = cx, GM = GAMES[g.id];
+    x.save();
+    if (g.id === 'snap') {
+      x.fillStyle = '#0c1a2a'; x.fillRect(0, 0, W, H);
+      x.fillStyle = '#123'; for (let i = 0; i < W; i += 16) for (let j = 0; j < H; j += 16) if ((i + j) % 32 === 0) x.fillRect(i, j, 16, 16);
+      for (const it of g.items) { x.fillStyle = it.k === 'bomb' ? '#ff3d6a' : it.k === 'gold' ? '#ffd84d' : '#5ff0c8'; const s = it.k === 'gold' ? 12 : 10; x.fillRect(Math.round(it.x / 4) * 4 - s / 2, Math.round(it.y / 4) * 4 - s / 2, s, s); if (it.k === 'bomb') { x.fillStyle = '#000'; x.fillRect(Math.round(it.x / 4) * 4 - 2, Math.round(it.y / 4) * 4 - 2, 4, 4); } }
+      x.fillStyle = '#e9e7f7'; x.fillRect(Math.round(g.px / 4) * 4 - 30, H - 24, 60, 8); x.fillStyle = '#ff5f8f'; x.fillRect(Math.round(g.px / 4) * 4 - 30, H - 16, 60, 4);
+      hudLine(`${T('SCORE')} ${g.score}`, `${'♥'.repeat(Math.max(0, g.lives))}`, `${Math.max(0, 40 - g.t).toFixed(0)}s`);
+    }
+    if (g.id === 'vector') {
+      x.fillStyle = '#05060f'; x.fillRect(0, 0, W, H);
+      x.strokeStyle = 'rgba(95,168,255,.35)'; x.lineWidth = 1;
+      for (let i = 0; i < 12; i++) { const yy = ((g.t * 160 + i * 30) % 360) - 40; x.beginPath(); x.moveTo(0, yy); x.lineTo(W, yy); x.stroke(); }
+      for (let l = 0; l <= 3; l++) { x.beginPath(); x.moveTo(W / 2 + (l - 1.5) * 120, 0); x.lineTo(W / 2 + (l - 1.5) * 120, H); x.stroke(); }
+      x.shadowBlur = 12; x.shadowColor = '#5fa8ff';
+      for (const it of g.items) { const lx = W / 2 + (it.lane - 1) * 120; if (it.k === 'gate') { x.strokeStyle = '#ff3df0'; x.lineWidth = 3; x.strokeRect(lx - 50, it.y - 8, 100, 16); } else { x.strokeStyle = '#9bff9b'; x.lineWidth = 2; x.beginPath(); x.moveTo(lx, it.y - 10); x.lineTo(lx + 9, it.y); x.lineTo(lx, it.y + 10); x.lineTo(lx - 9, it.y); x.closePath(); x.stroke(); } }
+      x.strokeStyle = '#5ff0c8'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(g.laneX, H - 54); x.lineTo(g.laneX + 16, H - 28); x.lineTo(g.laneX - 16, H - 28); x.closePath(); x.stroke();
+      x.shadowBlur = 0;
+      hudLine(`${T('SCORE')} ${Math.floor(g.score)}`, '', '');
+    }
+    if (g.id === 'ink') {
+      x.fillStyle = '#efe4c8'; x.fillRect(0, 0, W, H);
+      for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(60,40,20,${((i * 37) % 7) / 60})`; x.fillRect((i * 97 + Math.floor(g.t * 12) * 13) % W, (i * 53) % H, 2, 2); }
+      const tx = 90, ty = H / 2 + 10;
+      x.strokeStyle = '#1a1410'; x.lineWidth = 3; x.beginPath(); x.moveTo(20, ty); x.lineTo(W - 10, ty); x.stroke();
+      x.lineWidth = 5; x.beginPath(); x.arc(tx, ty, 20 + (g.msgT > 0 ? 4 : 0), 0, Math.PI * 2); x.stroke();
+      for (const n of g.notes) {
+        const nx = tx + (n.t - g.t) * 200; if (nx < -20 || nx > W + 20) continue;
+        x.fillStyle = n.hit === null ? '#1a1410' : n.hit ? '#d0a040' : '#b04030';
+        x.beginPath(); x.ellipse(nx, ty + Math.sin(g.t * 12 + n.t) * 3, 13, 11, 0, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#fff'; x.beginPath(); x.arc(nx - 4, ty - 3, 3, 0, Math.PI * 2); x.arc(nx + 4, ty - 3, 3, 0, Math.PI * 2); x.fill();
+      }
+      if (g.msgT > 0) { x.fillStyle = '#1a1410'; x.font = '900 22px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(T(g.msg), tx, ty - 40); }
+      hudLine(`${T('ACCURACY')} ${g.judged ? Math.round((g.hits / (g.judged * 2)) * 100) : 0}%`, `${g.notes.filter((n) => n.hit !== null).length}/${g.notes.length}`, '', '#1a1410');
+    }
+    if (g.flash > 0) { x.fillStyle = `rgba(255,60,100,${g.flash})`; x.fillRect(0, 0, W, H); }
+    if (g.ready > 0) banner(T(GM.name).toUpperCase(), T('Get ready'));
+    if (g.over) {
+      const M = ['', T('BRONZE'), T('SILVER'), T('GOLD')][medalFor(g.id, g.final)];
+      banner(`${T('SCORE')} ${g.final}${g.newBest ? ' ★' : ''}`, `${M ? M + ' · ' : ''}+${g.pay} ${T('pixels')} · ${T('press confirm to retry')}`);
+    }
+    x.restore();
+  }
+  function hudLine(a, b, c, col = '#fff') {
+    cx.fillStyle = col; cx.font = '700 14px ui-monospace, monospace'; cx.textBaseline = 'top';
+    cx.textAlign = 'left'; cx.fillText(a, 10, 8); cx.textAlign = 'center'; cx.fillText(b, W / 2, 8); cx.textAlign = 'right'; cx.fillText(c, W - 10, 8);
+  }
+  function banner(a, b) {
+    cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillRect(0, H / 2 - 40, W, 80);
+    cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.font = '900 24px system-ui, sans-serif'; cx.fillText(a, W / 2, H / 2 - 12);
+    cx.font = '500 13px system-ui, sans-serif'; cx.fillText(b, W / 2, H / 2 + 16);
+  }
+  return {
+    GAMES, W, H, start, stop, press, unlocked, medalFor,
+    get running() { return !!g; }, get state() { return g; },
+  };
+})();
+
+PF.apps = (() => {
+  const T = (...a) => PF.i18n.t(...a);
+  const slot = () => PF.Save.slot;
+  const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+  const MEDAL = ['—', '🥉', '🥈', '🥇'];
+  const medalTxt = (m) => ['—', T('Bronze'), T('Silver'), T('Gold')][m || 0];
+
+  /* ---------- Map ---------- */
+  let mapShard = null;
+  function map() {
+    const sl = slot();
+    const ids = PF.meta.SHARD_IDS.filter((id) => PF.meta.survey(id));
+    if (!ids.length) return `<p>${T('No survey data yet. Enter a Shard and the map fills in as you explore.')}</p>`;
+    if (!mapShard || !ids.includes(mapShard)) mapShard = (sl.lastShard && ids.includes(sl.lastShard)) ? sl.lastShard : ids[0];
+    const S = PF.meta.survey(mapShard), C = PF.meta.CELL;
+    const seen = new Set(sl.map[mapShard] || []);
+    // rotated so the level runs left -> right: screen x = -z, screen y = x
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const b of S.b) { x0 = Math.min(x0, -b[3]); x1 = Math.max(x1, -b[1]); y0 = Math.min(y0, b[0]); y1 = Math.max(y1, b[2]); }
+    const pad = 6; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    const ys = S.b.map((b) => b[4]); const lo = Math.min(...ys), hi = Math.max(...ys, lo + 1);
+    const shade = (y) => { const k = (y - lo) / (hi - lo); return `hsl(${200 - k * 60},45%,${30 + k * 40}%)`; };
+    const fog = [...seen].map((k) => { const [cx, cz] = k.split(',').map(Number); return `<rect x="${-(cz + 1) * C}" y="${cx * C}" width="${C}" height="${C}"/>`; }).join('');
+    const rects = S.b.slice().sort((a, b) => a[4] - b[4]).map((b) => `<rect x="${-b[3]}" y="${b[0]}" width="${b[3] - b[1]}" height="${b[2] - b[0]}" fill="${shade(b[4])}"${b[5] ? ' class="ph"' : ''}/>`).join('');
+    const isSeen = (x, z) => seen.has(Math.floor(x / C) + ',' + Math.floor(z / C));
+    const marks = S.items.filter(([k, , x, z]) => isSeen(x, z) || k === 'exit').map(([k, id, x, z]) => {
+      const got = k === 'glyph' ? sl.glyphs.includes(id) : k === 'fragment' ? sl.fragments.includes(id) : k === 'swatch' ? sl.swatches.includes(id) : k === 'note' ? sl.notes.includes(id) : true;
+      const sym = { glyph: '◆', fragment: '♥', checkpoint: '▲', swatch: '■', note: '✦', exit: '◎' }[k];
+      return `<text x="${-z}" y="${x}" class="mk mk-${k}${got ? ' got' : ''}">${sym}</text>`;
+    }).join('');
+    const cellsWithGround = new Set(); for (const b of S.b) for (let x = Math.floor(b[0] / C); x <= Math.floor((b[2] - 0.01) / C); x++) for (let z = Math.floor(b[1] / C); z <= Math.floor((b[3] - 0.01) / C); z++) cellsWithGround.add(x + ',' + z);
+    let ex = 0; cellsWithGround.forEach((k) => { if (seen.has(k)) ex++; });
+    const pct = cellsWithGround.size ? Math.round((ex / cellsWithGround.size) * 100) : 0;
+    const shard = PF.levels.SHARDS.find((s) => s.id === mapShard);
+    return `<div class="mapbar">${ids.map((id) => `<button class="btn${id === mapShard ? ' on' : ''}" data-act="mapShard" data-shard="${id}">${T(PF.levels.SHARDS.find((s) => s.id === id).name)}</button>`).join('')}</div>
+      <div class="mapsvg" style="--sc:${hex(shard.color)}"><svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" preserveAspectRatio="xMidYMid meet">
+        <defs><filter id="fogb"><feGaussianBlur stdDeviation="2"/></filter><mask id="fogm"><g fill="#fff" filter="url(#fogb)">${fog}</g></mask></defs>
+        <g class="unseen">${rects}</g><g mask="url(#fogm)">${rects}${marks}</g></svg></div>
+      <div class="maplegend"><span>${T('Explored')} <b>${pct}%</b></span><span>◆ ${T('glyph')}</span><span>♥ ${T('fragment')}</span><span>■ ${T('swatch')}</span><span>✦ ${T('note')}</span><span>▲ ${T('checkpoint')}</span><span>◎ ${T('portal')}</span></div>`;
+  }
+
+  /* ---------- Darkroom ---------- */
+  let sel = null;
+  function darkroom() {
+    const R = PF.darkroom.roll, sl = slot();
+    const head = `<p>${T('Pause in any Shard and choose Photo mode: fly the camera, switch lenses and filters, and take a shot. The last {0} photos are kept here.', 8)}</p>`;
+    if (!R.length) return head + `<p class="dim">${T('No photos yet.')}</p>`;
+    if (!sel || !PF.darkroom.find(sel)) sel = R[0].id;
+    const cur = PF.darkroom.find(sel);
+    return head + `<div class="dr-main"><img src="${cur.data}" alt=""><small>${cur.where} · ${cur.lens} · ${new Date(cur.t).toLocaleString()}</small></div>
+      <div class="dr-act"><button class="btn" data-act="drPng" data-id="${cur.id}">${T('Save PNG')}</button><button class="btn" data-act="drWall" data-id="${cur.id}">${T(sl.wallpaper === cur.id ? 'Remove wallpaper' : 'Set as wallpaper')}</button><button class="btn" data-act="drDel" data-id="${cur.id}">${T('Delete')}</button></div>
+      <div class="dr-roll">${R.map((p) => `<button class="btn dr-th${p.id === sel ? ' on' : ''}" data-act="drSel" data-id="${p.id}"><img src="${p.data}" alt=""></button>`).join('')}</div>`;
+  }
+
+  /* ---------- Arcade.exe ---------- */
+  let playing = null;
+  function arcade() {
+    const sl = slot(), G = PF.arcade.GAMES;
+    if (playing) return `<div class="arc-wrap"><canvas id="arcCanvas" width="${PF.arcade.W}" height="${PF.arcade.H}"></canvas></div><p class="dim">${T('Back / B / Esc ends the game. On touch: tap the left or right half.')}</p>`;
+    return `<p>${T('Mini-games from the old style cartridges. Every run pays pixels; medals count toward completion.')}</p>` + Object.entries(G).map(([id, g]) => {
+      const rec = sl.arcade[id], ok = PF.arcade.unlocked(id);
+      return `<div class="upg"><div><b style="color:${g.color}">${T(g.name)}</b><span>${ok ? T(g.desc) : T('Restore {0} to unlock.', T(PF.levels.SHARDS.find((s) => s.id === g.need).name))}</span>
+        <div class="pips">${[1, 2, 3].map((m) => `<i class="${rec && rec.medal >= m ? 'on' : ''}"></i>`).join('')}<small> ${T('Best')} ${rec ? rec.best : 0} · ${T('Gold')} ${g.medals[2]}</small></div></div>
+        <button class="btn" data-act="arcPlay" data-g="${id}" ${ok ? '' : 'disabled'}>${T('Play')}</button></div>`;
+    }).join('');
+  }
+  function afterArcade() {
+    if (!playing) return;
+    const c = document.getElementById('arcCanvas');
+    if (c && !PF.arcade.running) PF.arcade.start(playing, c);
+  }
+
+  /* ---------- Style Gallery ---------- */
+  function gallery() {
+    const sl = slot();
+    return `<p>${T('Six rooms drawn in styles that never got a Shard of their own. Collect six frames, then reach the portal. Beat par for gold.')}</p>` + PF.levels.GALLERY.map((g) => {
+      const rec = sl.gallery[g.id];
+      return `<div class="shard" style="--sc:${hex(PF.world.LENS_COL[g.lens])}"><div class="sh"><i></i><div><b>${T(g.name)}</b><span>${T('Par')} ${PF.meta.fmtT(g.par)} · ${T('Best')} ${PF.meta.fmtT(rec && rec.best)}</span></div><em>${medalTxt(rec && rec.medal)}</em></div>
+        <button class="btn" data-act="gallery" data-room="${g.id}">${T('Enter {0}', T(g.name))}</button></div>`;
+    }).join('');
+  }
+
+  PF.events.on('osAct', ({ act, el }) => {
+    const sl = slot();
+    if (act === 'mapShard') { mapShard = el.dataset.shard; PF.os.refresh(); }
+    if (act === 'drSel') { sel = el.dataset.id; PF.os.refresh(); }
+    if (act === 'drPng') PF.darkroom.downloadPNG(el.dataset.id);
+    if (act === 'drDel') { PF.darkroom.remove(el.dataset.id); sel = null; PF.os.refresh(); }
+    if (act === 'drWall' && sl) { sl.wallpaper = sl.wallpaper === el.dataset.id ? null : el.dataset.id; PF.Save.save(); PF.os.refresh(); }
+    if (act === 'arcPlay') { playing = el.dataset.g; PF.os.refresh(); }
+  });
+  // leaving a game returns to the list
+  const stopOrig = PF.arcade.stop;
+  PF.arcade.stop = () => { stopOrig(); playing = null; };
+
+  return {
+    map: { render: map }, darkroom: { render: darkroom }, arcade: { render: arcade, after: afterArcade, onClose: () => { PF.arcade.stop(); } }, gallery: { render: gallery },
+    get playing() { return playing; },
   };
 })();
 
@@ -7467,6 +8719,7 @@ PF.game = (() => {
   /* ---------- progression helpers ---------- */
   function ownedLenses() {
     if (G.mode === 'arena') return ALL_LENSES;
+    if (G.mode === 'gallery') return [PF.levels[G.levelId].lens];
     const sl = slot();
     const set = new Set(sl ? sl.lenses : ['prism']);
     const L = PF.levels[G.levelId];
@@ -7483,7 +8736,7 @@ PF.game = (() => {
     return fresh;
   }
   function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); world.lensChanged(PF.lens.st.to); syncTouchButtons(); }
-  function hasAbility(id) { if (G.mode === 'arena') return true; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
+  function hasAbility(id) { if (G.mode === 'arena') return true; if (G.mode === 'gallery') return false; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
   // touch buttons appear only once they do something
   function syncTouchButtons() {
     input.touchButton('interact', hasAbility('cmd'));
@@ -7492,8 +8745,10 @@ PF.game = (() => {
   function applyStats() {
     syncTouchButtons();
     const sl = slot();
-    if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1 }); return; }
-    PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20, atk: 1 + sl.upgrades.atk * 0.1 });
+    const mod = PF.meta.mods();
+    PF.meta.applyOutfit();
+    if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1, mod }); return; }
+    PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20 + mod.hp, atk: (1 + sl.upgrades.atk * 0.1) * mod.atk, mod });
   }
   function autosave() {
     const sl = slot();
@@ -7546,7 +8801,8 @@ PF.game = (() => {
     G.kills++;
     PF.Save.data.stats.kills++;
     const sl = slot();
-    if (sl) sl.seen[e.type] = (sl.seen[e.type] || 0) + 1;
+    if (sl && G.mode === 'story') sl.seen[e.type] = (sl.seen[e.type] || 0) + 1;
+    PF.meta.addXP(e.type === 'brute' || e.type === 'crab' ? PF.meta.XP.brute : PF.meta.XP.kill);
     if (G.mode === 'arena') {
       hud.wave(G.wave, G.kills);
       if (e.type === 'brute') dropOrb(e.pos.x, e.pos.y, e.pos.z, 30);
@@ -7561,9 +8817,12 @@ PF.game = (() => {
     if (G.levelState.onBoss) G.levelState.onBoss(type);
     const sl = slot();
     if (sl) sl.seen[type] = (sl.seen[type] || 0) + 1;
+    PF.meta.addXP(PF.meta.XP.boss);
     PF.audio.setIntensity(0.2);
     autosave();
   });
+  PF.events.on('glyph', () => PF.meta.addXP(PF.meta.XP.glyph));
+  PF.events.on('fragment', () => PF.meta.addXP(PF.meta.XP.fragment));
   PF.events.on('playerDead', () => { G.deathT = 0; G.deathShown = false; G.levelDeaths++; const sl = slot(); if (sl && G.mode === 'story') sl.deaths++; });
   PF.events.on('playerFell', () => {
     if (G.fallT > 0 || G.state !== 'play') return;
@@ -7678,6 +8937,7 @@ PF.game = (() => {
       const alive = PF.enemies.list.filter((e) => e.alive).length;
       PF.audio.setIntensity(boss ? 1 : alive ? 0.55 + Math.min(0.4, alive * 0.08) : 0.15);
       G.levelTime += dt;
+      PF.meta.markExplored(dt);
     }
     updateDeath(dt);
     G.runTime += dt;
@@ -7696,6 +8956,8 @@ PF.game = (() => {
 
     let alpha = 1, animDt = rdt;
     PF.lens.update(rdt);
+    PF.meta.updateTimer();
+    if (G.state === 'photo') { photoFrame(rdt); return; }
     if (G.state === 'play') {
       if (input.consume('pause')) pause(true);
       else {
@@ -7722,7 +8984,7 @@ PF.game = (() => {
       if (G.state === 'play') cam.update(rdt, PF.player.root.position, PF.player.P.lock && PF.player.P.lock.alive ? PF.player.P.lock.pos : null);
       if (G.photo) { R.camera.position.copy(G.photo.p); R.camera.lookAt(G.photo.l); }
       fx.update(G.state !== 'play' ? 0 : G.hitstopF > 0 ? rdt * 0.08 : rdt * G.timeScale);
-      if (G.mode === 'story') PF.props.update(rdt, G.time);
+      if (G.mode !== 'arena') PF.props.update(rdt, G.time);
       hud.update(rdt);
       if (G.state === 'play') PF.dialog.update(rdt * Math.max(G.timeScale, 0.5));
       R.followShadow(PF.player.P.pos);
@@ -7773,8 +9035,11 @@ PF.game = (() => {
     PF.lens.setOwned(ownedLenses());
     PF.lens.force(L.lens || 'prism');
     world.load(L);
-    fx.ambient(MOTES[id]);
-    PF.audio.setSong(id);
+    PF.meta.placeCollectibles(id);
+    PF.meta.recordSurvey(id);
+    PF.player.P.bootUsed = false;
+    fx.ambient(MOTES[id] || (L.gallery ? { c: PF.world.LENS_COL[L.lens], n: 160, vy: 0.2, size: 0.07, drift: 0.4 } : null));
+    PF.audio.setSong(L.gallery ? 'hub' : id);
     try { R.renderer.compile(R.scene, R.camera); } catch (e) {} // warm shaders during the fade, not mid-play
     applyStats();
     const s = L.spawn;
@@ -7785,7 +9050,9 @@ PF.game = (() => {
   }
   function enterPlay() {
     G.state = 'play';
-    hud.show(true, G.mode === 'story' ? 'story' : 'arena');
+    hud.show(true, G.mode === 'arena' ? 'arena' : 'story');
+    const sl = slot(), J = sl && G.mode === 'story' ? PF.meta.JOBS[sl.job] : null;
+    $('jobName').textContent = G.mode === 'gallery' ? t('GALLERY') : J ? `${t(J.name).toUpperCase()} · ${t('LV')} ${PF.meta.levelInfo().lv}` : t('SIMULATION');
     if (G.mode === 'arena') hud.wave(1, 0);
     input.showTouch(true);
     input.clear();
@@ -7819,13 +9086,16 @@ PF.game = (() => {
     }, 0.5);
   }
   function completeLevel() {
+    if (G.mode === 'gallery') return completeGallery();
     const sl = slot();
     const id = G.levelId;
     const t = G.levelTime;
     if (sl) {
       const rec = (sl.shards[id] = sl.shards[id] || { cleared: false, best: null, runs: 1 });
+      PF.meta.addXP(rec.cleared ? 20 : PF.meta.XP.clear, true);
       rec.cleared = true;
       if (!rec.best || t < rec.best) rec.best = t;
+      PF.meta.split(id, t);
     }
     autosave();
     sfx('fanfare');
@@ -7835,15 +9105,156 @@ PF.game = (() => {
     const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     const L = PF.levels[id];
     $('resultsBody').innerHTML = `<div class="rk">${PF.i18n.t('SHARD RESTORED')}</div><h2>${PF.i18n.t(L.name).toUpperCase()}</h2>
-      <div class="rgrid"><span>${PF.i18n.t('Time')}</span><b>${fmt(t)}</b><span>${PF.i18n.t('Glyphs')}</span><b>${c.glyphs} / ${c.glyphTotal}</b><span>${PF.i18n.t('Pixels collected')}</span><b>${PF.props.levelPixels}</b><span>${PF.i18n.t('Reboots')}</span><b>${G.levelDeaths}</b></div>
+      <div class="rgrid"><span>${PF.i18n.t('Time')}</span><b>${fmt(t)}</b><span>${PF.i18n.t('Glyphs')}</span><b>${c.glyphs} / ${c.glyphTotal}</b><span>${PF.i18n.t('Swatches and notes')}</span><b>${PF.meta.placed.filter((i) => i.taken).length} / ${PF.meta.placed.length}</b><span>${PF.i18n.t('Echo level')}</span><b>${PF.meta.levelInfo().lv}</b><span>${PF.i18n.t('Pixels collected')}</span><b>${PF.props.levelPixels}</b><span>${PF.i18n.t('Reboots')}</span><b>${G.levelDeaths}</b></div>
       <button class="btn" data-act="toOS">${PF.i18n.t('Return to PRISM OS')}</button>`;
     $('results').classList.remove('hidden');
     PF.ui.setFocus(0);
   }
+  /* ---------- Style Gallery (M8) ---------- */
+  function startGallery(room) {
+    PF.audio.init();
+    const lv = PF.levels.GALLERY.find((g) => g.id === room || g.level === room);
+    if (!lv) return;
+    fadeFlash(() => {
+      hideScreens();
+      loadLevel(lv.level, 'gallery');
+      G.galleryRoom = lv.id;
+      enterPlay();
+      hud.banner(t(lv.name).toUpperCase(), t('Style Gallery · collect 6 frames · par {0}', PF.meta.fmtT(lv.par)), 2.4);
+    }, 0.5);
+  }
+  function completeGallery() {
+    const sl = slot();
+    const lv = PF.levels.GALLERY.find((g) => g.level === G.levelId);
+    const tm = +G.levelTime.toFixed(2);
+    let rec = null, fresh = false;
+    if (sl) {
+      rec = sl.gallery[lv.id] = sl.gallery[lv.id] || { best: null, medal: 0, runs: 0 };
+      rec.runs++;
+      if (!rec.best || tm < rec.best) { rec.best = tm; fresh = true; }
+      rec.medal = Math.max(rec.medal, PF.meta.medalOf(tm, lv.par));
+    }
+    autosave();
+    sfx('fanfare');
+    G.state = 'results';
+    input.unlockPointer(); input.showTouch(false);
+    const medal = PF.meta.medalOf(tm, lv.par);
+    const MN = ['', 'BRONZE', 'SILVER', 'GOLD'], MC = ['', '#d08a4a', '#cfd6e0', '#ffd84d'];
+    $('resultsBody').innerHTML = `<div class="rk">${t('STYLE GALLERY')}</div><h2>${t(lv.name).toUpperCase()}</h2>
+      <div class="medal" style="--mc:${MC[medal]}">${t(MN[medal])}</div>
+      <div class="rgrid"><span>${t('Time')}</span><b>${PF.meta.fmtT(tm)}${fresh ? ' ★' : ''}</b><span>${t('Best')}</span><b>${PF.meta.fmtT(rec && rec.best)}</b><span>${t('Gold')}</span><b>${PF.meta.fmtT(lv.par)}</b><span>${t('Silver')}</span><b>${PF.meta.fmtT(lv.par * 1.35)}</b></div>
+      <button class="btn" data-act="galRetry">${t('Try again')}</button>
+      <button class="btn" data-act="toOS">${t('Return to PRISM OS')}</button>`;
+    $('results').classList.remove('hidden');
+    PF.ui.setFocus(0);
+  }
+  PF.events.on('osAct', ({ act, el }) => {
+    if (act === 'galRetry') { $('pause').classList.add('hidden'); startGallery(G.galleryRoom); }
+    if (act === 'gallery') startGallery(el.dataset.room);
+    if (act === 'photo') enterPhoto();
+  });
+
+  /* ---------- New Game+ ---------- */
+  function newGamePlus() {
+    if (!PF.meta.newGamePlus()) return false;
+    PF.os.notify('KERN', t('New Game+ {0}: the Shards have reset and every Renderer is stronger.', slot().ng));
+    PF.os.refresh();
+    return true;
+  }
+
+  /* ---------- photo mode (Darkroom) ---------- */
+  const FILTERS = [['None', ''], ['Mono', 'grayscale(1) contrast(1.15)'], ['Sepia', 'sepia(0.85) contrast(1.05)'], ['Vivid', 'saturate(1.6) contrast(1.1)'], ['Cool', 'hue-rotate(-25deg) saturate(1.25)'], ['Noir', 'grayscale(1) contrast(1.7) brightness(0.92)']];
+  function darkroomOpen() { const sl = slot(); return G.mode !== 'arena' && !!(sl && ((sl.shards.coast && sl.shards.coast.cleared) || sl.ng > 0)); }
+  function photoLenses() {
+    const sl = slot();
+    const base = G.mode === 'gallery' ? [] : ownedLenses();
+    const gal = PF.levels.GALLERY.filter((g) => (sl && sl.gallery[g.id] && sl.gallery[g.id].medal) || (G.mode === 'gallery' && g.level === G.levelId)).map((g) => g.lens);
+    return base.concat(gal.filter((l) => !base.includes(l)));
+  }
+  function enterPhoto() {
+    if (G.state !== 'pause' || !darkroomOpen()) return;
+    $('pause').classList.add('hidden');
+    G.state = 'photo';
+    const c = R.camera;
+    const dir = new THREE.Vector3(); c.getWorldDirection(dir);
+    G.photo = { p: c.position.clone(), yaw: Math.atan2(-dir.x, -dir.z), pitch: Math.asin(clamp(dir.y, -1, 1)), filter: 0, lenses: photoLenses(), li: 0, origin: c.position.clone(), lens0: PF.lens.st.to, hideEcho: false };
+    G.photo.li = Math.max(0, G.photo.lenses.indexOf(PF.lens.st.to));
+    PF.lens.setOwned(G.photo.lenses.concat(ALL_LENSES.filter((l) => ownedLenses().includes(l))));
+    hud.show(false);
+    $('photoHud').classList.remove('hidden');
+    input.clear();
+    input.showTouch(true);
+    input.lockPointer();
+    renderPhotoHud();
+  }
+  function exitPhoto() {
+    if (G.state !== 'photo') return;
+    $('photoHud').classList.add('hidden');
+    R.renderer.domElement.style.filter = '';
+    PF.player.root.visible = true;
+    PF.lens.setOwned(ownedLenses());
+    if (ownedLenses().includes(G.photo.lens0)) PF.lens.force(G.photo.lens0); else PF.lens.force(ownedLenses()[0]);
+    G.photo = null;
+    G.state = 'pause';
+    resume();
+  }
+  function renderPhotoHud() {
+    const ph = G.photo, L = PF.lens.info(ph.lenses[ph.li] || PF.lens.st.to);
+    const k = (a) => `<kbd>${String(PF.hud.key(a)).replace(' (hold)', '')}</kbd>`;
+    $('photoHud').innerHTML = `<div class="ph-top"><b>${t('PHOTO MODE')}</b><span style="color:${L.color}">${L.name}</span><span>${t('Filter')}: ${t(FILTERS[ph.filter][0])}</span></div>
+      <div class="ph-keys">${k('heavy')} ${t('take photo')} · ${k('light')} ${t('filter')} · ${k('lens')} ${t('lens')} · ${k('parry')} ${t('hide Echo')} · ${k('jump')}/${k('dodge')} ${t('up/down')} · ${k('pause')} ${t('exit')}</div>
+      <div class="ph-btns"><button class="btn" data-ph="shot">◉ ${t('Photo')}</button><button class="btn" data-ph="filter">${t('Filter')}</button><button class="btn" data-ph="lens">${t('Lens')}</button><button class="btn" data-ph="echo">${t('Echo')}</button><button class="btn" data-ph="exit">${t('Exit')}</button></div>`;
+    R.renderer.domElement.style.filter = FILTERS[ph.filter][1];
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ph]'); if (!b || G.state !== 'photo') return;
+    e.stopPropagation();
+    photoAct(b.dataset.ph);
+  });
+  function photoAct(a) {
+    const ph = G.photo; if (!ph) return;
+    if (a === 'shot') { G.wantShot = true; sfx('parry'); fx.flash(0); }
+    if (a === 'filter') { ph.filter = (ph.filter + 1) % FILTERS.length; renderPhotoHud(); sfx('ui'); }
+    if (a === 'lens' && ph.lenses.length) { ph.li = (ph.li + 1) % ph.lenses.length; PF.lens.force(ph.lenses[ph.li]); renderPhotoHud(); sfx('lensShift'); }
+    if (a === 'echo') { ph.hideEcho = !ph.hideEcho; sfx('ui'); }
+    if (a === 'exit') exitPhoto();
+  }
+  function photoFrame(rdt) {
+    const ph = G.photo;
+    if (input.consume('pause') || input.consume('back')) { exitPhoto(); return; }
+    if (input.consume('heavy')) photoAct('shot');
+    if (input.consume('light')) photoAct('filter');
+    if (input.consume('lens')) photoAct('lens');
+    if (input.consume('parry')) photoAct('echo');
+    for (let i = 1; i <= 9; i++) if (input.consume('lens' + i)) { const id = PF.lens.LENSES[i - 1].id; const j = ph.lenses.indexOf(id); if (j >= 0) { ph.li = j; PF.lens.force(id); renderPhotoHud(); } }
+    const st = PF.Save.data.settings;
+    const look = input.takeLook(), pl = input.padLook();
+    ph.yaw -= (look.x * 0.0025 + pl.x * 2.4 * rdt) * (st.sens || 1);
+    ph.pitch = clamp(ph.pitch - (look.y * 0.0025 + pl.y * 2.0 * rdt) * (st.sens || 1) * (st.invertY ? -1 : 1), -1.4, 1.4);
+    const m = input.move(), sp = 6 * rdt;
+    const fx_ = -Math.sin(ph.yaw), fz = -Math.cos(ph.yaw);
+    ph.p.x += (fx_ * m.y + -fz * m.x) * sp; ph.p.z += (fz * m.y + fx_ * m.x) * sp;
+    ph.p.y += ((input.held('jump') ? 1 : 0) - (input.held('dodge') ? 1 : 0)) * sp;
+    // stay within a bubble around where photo mode started
+    const off = ph.p.clone().sub(ph.origin); if (off.length() > 18) ph.p.copy(ph.origin).add(off.setLength(18));
+    const c = R.camera;
+    c.position.copy(ph.p);
+    c.lookAt(ph.p.x + Math.sin(ph.yaw + Math.PI) * Math.cos(ph.pitch), ph.p.y + Math.sin(ph.pitch), ph.p.z + Math.cos(ph.yaw + Math.PI) * Math.cos(ph.pitch));
+    PF.player.root.visible = !ph.hideEcho;
+    PF.player.animate(0, 1, G.time); PF.enemies.animate(0, 1, G.time); renderOrbs(G.time);
+    fx.update(0);
+    if (G.mode !== 'arena') PF.props.update(rdt, G.time);
+    world.update(rdt, G.time);
+    PF.audio.update(rdt);
+    R.render(rdt, G.time);
+    if (G.wantShot) { G.wantShot = false; PF.darkroom.capture(R.renderer.domElement, FILTERS[ph.filter][1], PF.lens.info(PF.lens.st.to).name, t(PF.levels[G.levelId].name)); }
+  }
+
   /* ---------- ending ---------- */
   function ending() {
     const sl = slot();
     unlockLens('ascii');
+    if (G.levelId === 'term' && G.mode === 'story') { PF.meta.split('term', G.levelTime); PF.meta.addXP(PF.meta.XP.clear, true); }
     if (sl) { sl.finished = true; const rec = (sl.shards.term = sl.shards.term || { cleared: false, best: null, runs: 1 }); rec.cleared = true; if (!rec.best || G.levelTime < rec.best) rec.best = G.levelTime; }
     autosave();
     PF.hud.fanfare('PRISM RESTORED', 'ROOT has been rewritten', '#ffffff', 5);
@@ -7872,10 +9283,12 @@ PF.game = (() => {
   function pause(on) {
     if (!on || G.state !== 'play') return;
     G.state = 'pause';
-    const story = G.mode === 'story';
+    const story = G.mode !== 'arena';
     $('pauseMenu').innerHTML = [
       ['resume', 'Resume'],
-      story ? ['restartCp', 'Restart from checkpoint'] : ['restartArena', 'Restart simulation'],
+      G.mode === 'arena' ? ['restartArena', 'Restart simulation'] : ['restartCp', 'Restart from checkpoint'],
+      G.mode === 'gallery' ? ['galRetry', 'Restart time trial'] : null,
+      darkroomOpen() ? ['photo', 'Photo mode'] : null,
       slot() ? ['toOS', 'Return to PRISM OS'] : null,
       ['controls', 'Controls'], ['settings', 'Settings'], ['quit', 'Quit to Title'],
     ].filter(Boolean).map(([a, l]) => `<button class="btn" data-act="${a}">${t(l)}</button>`).join('');
@@ -8073,11 +9486,16 @@ PF.game = (() => {
     startRun: startArena, // used by the M0-M2 tests
     hitstop(f) { G.hitstopF = Math.max(G.hitstopF, Math.round(f)); },
     slowmo(scale, dur) { G.slowScale = scale; G.slowT = Math.max(G.slowT, dur); },
-    difficulty: () => DIFF[PF.Save.data.settings.difficulty] || DIFF.normal,
+    difficulty: () => {
+      const d = DIFF[PF.Save.data.settings.difficulty] || DIFF.normal;
+      const ng = PF.meta.ngScale();
+      return ng.hp === 1 && ng.dmg === 1 ? d : Object.assign({}, d, { hp: d.hp * ng.hp, dmg: d.dmg * ng.dmg });
+    },
     parryWindow: () => {
       const sl = slot();
-      return (DIFF[PF.Save.data.settings.difficulty] || DIFF.normal).parry + (G.mode === 'story' && sl ? sl.upgrades.parry * 0.025 : 0);
+      return (DIFF[PF.Save.data.settings.difficulty] || DIFF.normal).parry + (G.mode === 'story' && sl ? sl.upgrades.parry * 0.025 : 0) + PF.player.P.mod.parry;
     },
+    startGallery, enterPhoto, exitPhoto, darkroomOpen, newGamePlus,
   });
   return G;
 })();

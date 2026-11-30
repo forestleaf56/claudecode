@@ -198,6 +198,13 @@ PF.audio = (() => {
     clay: { pad: 'sawtooth', padV: 0.025, padF: 700, stab: 0, lead: 'triangle', leadV: 0.06, leadF: 1400, leadDec: 0.6, every: 2, chordArp: false, bass: 'triangle', bassV: 0.14, bassF: 0, bassPat: 'octave', kick: 0.3, hat: 0, snare: 1, delay: 0.3, fb: 0.25 },
     ascii: { pad: 'square', padV: 0.012, padF: 1500, stab: 2, lead: 'square', leadV: 0.03, leadF: 2400, leadDec: 0.3, every: 1, chordArp: true, bass: 'sawtooth', bassV: 0.07, bassF: 600, bassPat: 'eighth', kick: 0.45, hat: 2, snare: 1, delay: 0.19, fb: 0.35 },
     vector: { pad: 'sawtooth', padV: 0.028, padF: 1900, stab: 2, lead: 'sawtooth', leadV: 0.03, leadF: 2800, leadDec: 0.5, every: 2, chordArp: false, bass: 'sawtooth', bassV: 0.07, bassF: 520, bassPat: 'eighth', kick: 0.45, hat: 1, snare: 1, delay: 0.28, fb: 0.42 },
+    // Style Gallery rooms
+    popart: { pad: 'square', padV: 0.018, padF: 2400, stab: 1, lead: 'square', leadV: 0.04, leadF: 0, leadDec: 0.25, every: 1, chordArp: true, bass: 'square', bassV: 0.09, bassF: 0, bassPat: 'octave', kick: 0.4, hat: 2, snare: 1, delay: 0.15, fb: 0.2 },
+    vapor: { pad: 'sawtooth', padV: 0.04, padF: 800, stab: 0, lead: 'sine', leadV: 0.06, leadF: 0, leadDec: 1.4, every: 2, chordArp: false, bass: 'sine', bassV: 0.13, bassF: 0, bassPat: 'hold', kick: 0.3, hat: 1, snare: 1, delay: 0.55, fb: 0.55 },
+    bauhaus: { pad: 'triangle', padV: 0.03, padF: 1400, stab: 2, lead: 'triangle', leadV: 0.05, leadF: 0, leadDec: 0.3, every: 1, chordArp: true, bass: 'triangle', bassV: 0.13, bassF: 0, bassPat: 'eighth', kick: 0.35, hat: 1, snare: 0, delay: 0.2, fb: 0.2 },
+    pointil: { pad: 'sine', padV: 0.045, padF: 1000, stab: 0, lead: 'sine', leadV: 0.05, leadF: 0, leadDec: 0.25, every: 1, chordArp: true, bass: 'sine', bassV: 0.1, bassF: 0, bassPat: 'hold', kick: 0.12, hat: 0, snare: 0, delay: 0.45, fb: 0.45 },
+    papyrus: { pad: 'triangle', padV: 0.035, padF: 900, stab: 0, lead: 'sawtooth', leadV: 0.03, leadF: 1500, leadDec: 0.7, every: 2, chordArp: false, bass: 'triangle', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.3, hat: 1, snare: 1, delay: 0.4, fb: 0.35 },
+    comic: { pad: 'square', padV: 0.015, padF: 1800, stab: 1, lead: 'triangle', leadV: 0.06, leadF: 0, leadDec: 0.4, every: 1, chordArp: false, bass: 'square', bassV: 0.08, bassF: 0, bassPat: 'oompah', kick: 0.4, hat: 2, snare: 1, delay: 0.18, fb: 0.2 },
   };
   let patch = PATCH.prism;
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);

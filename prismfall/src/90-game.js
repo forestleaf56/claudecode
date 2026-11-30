@@ -26,6 +26,7 @@ PF.game = (() => {
   /* ---------- progression helpers ---------- */
   function ownedLenses() {
     if (G.mode === 'arena') return ALL_LENSES;
+    if (G.mode === 'gallery') return [PF.levels[G.levelId].lens];
     const sl = slot();
     const set = new Set(sl ? sl.lenses : ['prism']);
     const L = PF.levels[G.levelId];
@@ -42,7 +43,7 @@ PF.game = (() => {
     return fresh;
   }
   function grantAbility(id) { const sl = slot(); if (sl && !sl.abilities.includes(id)) sl.abilities.push(id); PF.Save.save(); world.lensChanged(PF.lens.st.to); syncTouchButtons(); }
-  function hasAbility(id) { if (G.mode === 'arena') return true; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
+  function hasAbility(id) { if (G.mode === 'arena') return true; if (G.mode === 'gallery') return false; const sl = slot(); return !!(sl && sl.abilities.includes(id)); }
   // touch buttons appear only once they do something
   function syncTouchButtons() {
     input.touchButton('interact', hasAbility('cmd'));
@@ -51,8 +52,10 @@ PF.game = (() => {
   function applyStats() {
     syncTouchButtons();
     const sl = slot();
-    if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1 }); return; }
-    PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20, atk: 1 + sl.upgrades.atk * 0.1 });
+    const mod = PF.meta.mods();
+    PF.meta.applyOutfit();
+    if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1, mod }); return; }
+    PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20 + mod.hp, atk: (1 + sl.upgrades.atk * 0.1) * mod.atk, mod });
   }
   function autosave() {
     const sl = slot();
@@ -105,7 +108,8 @@ PF.game = (() => {
     G.kills++;
     PF.Save.data.stats.kills++;
     const sl = slot();
-    if (sl) sl.seen[e.type] = (sl.seen[e.type] || 0) + 1;
+    if (sl && G.mode === 'story') sl.seen[e.type] = (sl.seen[e.type] || 0) + 1;
+    PF.meta.addXP(e.type === 'brute' || e.type === 'crab' ? PF.meta.XP.brute : PF.meta.XP.kill);
     if (G.mode === 'arena') {
       hud.wave(G.wave, G.kills);
       if (e.type === 'brute') dropOrb(e.pos.x, e.pos.y, e.pos.z, 30);
@@ -120,9 +124,12 @@ PF.game = (() => {
     if (G.levelState.onBoss) G.levelState.onBoss(type);
     const sl = slot();
     if (sl) sl.seen[type] = (sl.seen[type] || 0) + 1;
+    PF.meta.addXP(PF.meta.XP.boss);
     PF.audio.setIntensity(0.2);
     autosave();
   });
+  PF.events.on('glyph', () => PF.meta.addXP(PF.meta.XP.glyph));
+  PF.events.on('fragment', () => PF.meta.addXP(PF.meta.XP.fragment));
   PF.events.on('playerDead', () => { G.deathT = 0; G.deathShown = false; G.levelDeaths++; const sl = slot(); if (sl && G.mode === 'story') sl.deaths++; });
   PF.events.on('playerFell', () => {
     if (G.fallT > 0 || G.state !== 'play') return;
@@ -237,6 +244,7 @@ PF.game = (() => {
       const alive = PF.enemies.list.filter((e) => e.alive).length;
       PF.audio.setIntensity(boss ? 1 : alive ? 0.55 + Math.min(0.4, alive * 0.08) : 0.15);
       G.levelTime += dt;
+      PF.meta.markExplored(dt);
     }
     updateDeath(dt);
     G.runTime += dt;
@@ -255,6 +263,8 @@ PF.game = (() => {
 
     let alpha = 1, animDt = rdt;
     PF.lens.update(rdt);
+    PF.meta.updateTimer();
+    if (G.state === 'photo') { photoFrame(rdt); return; }
     if (G.state === 'play') {
       if (input.consume('pause')) pause(true);
       else {
@@ -281,7 +291,7 @@ PF.game = (() => {
       if (G.state === 'play') cam.update(rdt, PF.player.root.position, PF.player.P.lock && PF.player.P.lock.alive ? PF.player.P.lock.pos : null);
       if (G.photo) { R.camera.position.copy(G.photo.p); R.camera.lookAt(G.photo.l); }
       fx.update(G.state !== 'play' ? 0 : G.hitstopF > 0 ? rdt * 0.08 : rdt * G.timeScale);
-      if (G.mode === 'story') PF.props.update(rdt, G.time);
+      if (G.mode !== 'arena') PF.props.update(rdt, G.time);
       hud.update(rdt);
       if (G.state === 'play') PF.dialog.update(rdt * Math.max(G.timeScale, 0.5));
       R.followShadow(PF.player.P.pos);
@@ -332,8 +342,11 @@ PF.game = (() => {
     PF.lens.setOwned(ownedLenses());
     PF.lens.force(L.lens || 'prism');
     world.load(L);
-    fx.ambient(MOTES[id]);
-    PF.audio.setSong(id);
+    PF.meta.placeCollectibles(id);
+    PF.meta.recordSurvey(id);
+    PF.player.P.bootUsed = false;
+    fx.ambient(MOTES[id] || (L.gallery ? { c: PF.world.LENS_COL[L.lens], n: 160, vy: 0.2, size: 0.07, drift: 0.4 } : null));
+    PF.audio.setSong(L.gallery ? 'hub' : id);
     try { R.renderer.compile(R.scene, R.camera); } catch (e) {} // warm shaders during the fade, not mid-play
     applyStats();
     const s = L.spawn;
@@ -344,7 +357,9 @@ PF.game = (() => {
   }
   function enterPlay() {
     G.state = 'play';
-    hud.show(true, G.mode === 'story' ? 'story' : 'arena');
+    hud.show(true, G.mode === 'arena' ? 'arena' : 'story');
+    const sl = slot(), J = sl && G.mode === 'story' ? PF.meta.JOBS[sl.job] : null;
+    $('jobName').textContent = G.mode === 'gallery' ? t('GALLERY') : J ? `${t(J.name).toUpperCase()} · ${t('LV')} ${PF.meta.levelInfo().lv}` : t('SIMULATION');
     if (G.mode === 'arena') hud.wave(1, 0);
     input.showTouch(true);
     input.clear();
@@ -378,13 +393,16 @@ PF.game = (() => {
     }, 0.5);
   }
   function completeLevel() {
+    if (G.mode === 'gallery') return completeGallery();
     const sl = slot();
     const id = G.levelId;
     const t = G.levelTime;
     if (sl) {
       const rec = (sl.shards[id] = sl.shards[id] || { cleared: false, best: null, runs: 1 });
+      PF.meta.addXP(rec.cleared ? 20 : PF.meta.XP.clear, true);
       rec.cleared = true;
       if (!rec.best || t < rec.best) rec.best = t;
+      PF.meta.split(id, t);
     }
     autosave();
     sfx('fanfare');
@@ -394,15 +412,156 @@ PF.game = (() => {
     const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     const L = PF.levels[id];
     $('resultsBody').innerHTML = `<div class="rk">${PF.i18n.t('SHARD RESTORED')}</div><h2>${PF.i18n.t(L.name).toUpperCase()}</h2>
-      <div class="rgrid"><span>${PF.i18n.t('Time')}</span><b>${fmt(t)}</b><span>${PF.i18n.t('Glyphs')}</span><b>${c.glyphs} / ${c.glyphTotal}</b><span>${PF.i18n.t('Pixels collected')}</span><b>${PF.props.levelPixels}</b><span>${PF.i18n.t('Reboots')}</span><b>${G.levelDeaths}</b></div>
+      <div class="rgrid"><span>${PF.i18n.t('Time')}</span><b>${fmt(t)}</b><span>${PF.i18n.t('Glyphs')}</span><b>${c.glyphs} / ${c.glyphTotal}</b><span>${PF.i18n.t('Swatches and notes')}</span><b>${PF.meta.placed.filter((i) => i.taken).length} / ${PF.meta.placed.length}</b><span>${PF.i18n.t('Echo level')}</span><b>${PF.meta.levelInfo().lv}</b><span>${PF.i18n.t('Pixels collected')}</span><b>${PF.props.levelPixels}</b><span>${PF.i18n.t('Reboots')}</span><b>${G.levelDeaths}</b></div>
       <button class="btn" data-act="toOS">${PF.i18n.t('Return to PRISM OS')}</button>`;
     $('results').classList.remove('hidden');
     PF.ui.setFocus(0);
   }
+  /* ---------- Style Gallery (M8) ---------- */
+  function startGallery(room) {
+    PF.audio.init();
+    const lv = PF.levels.GALLERY.find((g) => g.id === room || g.level === room);
+    if (!lv) return;
+    fadeFlash(() => {
+      hideScreens();
+      loadLevel(lv.level, 'gallery');
+      G.galleryRoom = lv.id;
+      enterPlay();
+      hud.banner(t(lv.name).toUpperCase(), t('Style Gallery · collect 6 frames · par {0}', PF.meta.fmtT(lv.par)), 2.4);
+    }, 0.5);
+  }
+  function completeGallery() {
+    const sl = slot();
+    const lv = PF.levels.GALLERY.find((g) => g.level === G.levelId);
+    const tm = +G.levelTime.toFixed(2);
+    let rec = null, fresh = false;
+    if (sl) {
+      rec = sl.gallery[lv.id] = sl.gallery[lv.id] || { best: null, medal: 0, runs: 0 };
+      rec.runs++;
+      if (!rec.best || tm < rec.best) { rec.best = tm; fresh = true; }
+      rec.medal = Math.max(rec.medal, PF.meta.medalOf(tm, lv.par));
+    }
+    autosave();
+    sfx('fanfare');
+    G.state = 'results';
+    input.unlockPointer(); input.showTouch(false);
+    const medal = PF.meta.medalOf(tm, lv.par);
+    const MN = ['', 'BRONZE', 'SILVER', 'GOLD'], MC = ['', '#d08a4a', '#cfd6e0', '#ffd84d'];
+    $('resultsBody').innerHTML = `<div class="rk">${t('STYLE GALLERY')}</div><h2>${t(lv.name).toUpperCase()}</h2>
+      <div class="medal" style="--mc:${MC[medal]}">${t(MN[medal])}</div>
+      <div class="rgrid"><span>${t('Time')}</span><b>${PF.meta.fmtT(tm)}${fresh ? ' ★' : ''}</b><span>${t('Best')}</span><b>${PF.meta.fmtT(rec && rec.best)}</b><span>${t('Gold')}</span><b>${PF.meta.fmtT(lv.par)}</b><span>${t('Silver')}</span><b>${PF.meta.fmtT(lv.par * 1.35)}</b></div>
+      <button class="btn" data-act="galRetry">${t('Try again')}</button>
+      <button class="btn" data-act="toOS">${t('Return to PRISM OS')}</button>`;
+    $('results').classList.remove('hidden');
+    PF.ui.setFocus(0);
+  }
+  PF.events.on('osAct', ({ act, el }) => {
+    if (act === 'galRetry') { $('pause').classList.add('hidden'); startGallery(G.galleryRoom); }
+    if (act === 'gallery') startGallery(el.dataset.room);
+    if (act === 'photo') enterPhoto();
+  });
+
+  /* ---------- New Game+ ---------- */
+  function newGamePlus() {
+    if (!PF.meta.newGamePlus()) return false;
+    PF.os.notify('KERN', t('New Game+ {0}: the Shards have reset and every Renderer is stronger.', slot().ng));
+    PF.os.refresh();
+    return true;
+  }
+
+  /* ---------- photo mode (Darkroom) ---------- */
+  const FILTERS = [['None', ''], ['Mono', 'grayscale(1) contrast(1.15)'], ['Sepia', 'sepia(0.85) contrast(1.05)'], ['Vivid', 'saturate(1.6) contrast(1.1)'], ['Cool', 'hue-rotate(-25deg) saturate(1.25)'], ['Noir', 'grayscale(1) contrast(1.7) brightness(0.92)']];
+  function darkroomOpen() { const sl = slot(); return G.mode !== 'arena' && !!(sl && ((sl.shards.coast && sl.shards.coast.cleared) || sl.ng > 0)); }
+  function photoLenses() {
+    const sl = slot();
+    const base = G.mode === 'gallery' ? [] : ownedLenses();
+    const gal = PF.levels.GALLERY.filter((g) => (sl && sl.gallery[g.id] && sl.gallery[g.id].medal) || (G.mode === 'gallery' && g.level === G.levelId)).map((g) => g.lens);
+    return base.concat(gal.filter((l) => !base.includes(l)));
+  }
+  function enterPhoto() {
+    if (G.state !== 'pause' || !darkroomOpen()) return;
+    $('pause').classList.add('hidden');
+    G.state = 'photo';
+    const c = R.camera;
+    const dir = new THREE.Vector3(); c.getWorldDirection(dir);
+    G.photo = { p: c.position.clone(), yaw: Math.atan2(-dir.x, -dir.z), pitch: Math.asin(clamp(dir.y, -1, 1)), filter: 0, lenses: photoLenses(), li: 0, origin: c.position.clone(), lens0: PF.lens.st.to, hideEcho: false };
+    G.photo.li = Math.max(0, G.photo.lenses.indexOf(PF.lens.st.to));
+    PF.lens.setOwned(G.photo.lenses.concat(ALL_LENSES.filter((l) => ownedLenses().includes(l))));
+    hud.show(false);
+    $('photoHud').classList.remove('hidden');
+    input.clear();
+    input.showTouch(true);
+    input.lockPointer();
+    renderPhotoHud();
+  }
+  function exitPhoto() {
+    if (G.state !== 'photo') return;
+    $('photoHud').classList.add('hidden');
+    R.renderer.domElement.style.filter = '';
+    PF.player.root.visible = true;
+    PF.lens.setOwned(ownedLenses());
+    if (ownedLenses().includes(G.photo.lens0)) PF.lens.force(G.photo.lens0); else PF.lens.force(ownedLenses()[0]);
+    G.photo = null;
+    G.state = 'pause';
+    resume();
+  }
+  function renderPhotoHud() {
+    const ph = G.photo, L = PF.lens.info(ph.lenses[ph.li] || PF.lens.st.to);
+    const k = (a) => `<kbd>${String(PF.hud.key(a)).replace(' (hold)', '')}</kbd>`;
+    $('photoHud').innerHTML = `<div class="ph-top"><b>${t('PHOTO MODE')}</b><span style="color:${L.color}">${L.name}</span><span>${t('Filter')}: ${t(FILTERS[ph.filter][0])}</span></div>
+      <div class="ph-keys">${k('heavy')} ${t('take photo')} · ${k('light')} ${t('filter')} · ${k('lens')} ${t('lens')} · ${k('parry')} ${t('hide Echo')} · ${k('jump')}/${k('dodge')} ${t('up/down')} · ${k('pause')} ${t('exit')}</div>
+      <div class="ph-btns"><button class="btn" data-ph="shot">◉ ${t('Photo')}</button><button class="btn" data-ph="filter">${t('Filter')}</button><button class="btn" data-ph="lens">${t('Lens')}</button><button class="btn" data-ph="echo">${t('Echo')}</button><button class="btn" data-ph="exit">${t('Exit')}</button></div>`;
+    R.renderer.domElement.style.filter = FILTERS[ph.filter][1];
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ph]'); if (!b || G.state !== 'photo') return;
+    e.stopPropagation();
+    photoAct(b.dataset.ph);
+  });
+  function photoAct(a) {
+    const ph = G.photo; if (!ph) return;
+    if (a === 'shot') { G.wantShot = true; sfx('parry'); fx.flash(0); }
+    if (a === 'filter') { ph.filter = (ph.filter + 1) % FILTERS.length; renderPhotoHud(); sfx('ui'); }
+    if (a === 'lens' && ph.lenses.length) { ph.li = (ph.li + 1) % ph.lenses.length; PF.lens.force(ph.lenses[ph.li]); renderPhotoHud(); sfx('lensShift'); }
+    if (a === 'echo') { ph.hideEcho = !ph.hideEcho; sfx('ui'); }
+    if (a === 'exit') exitPhoto();
+  }
+  function photoFrame(rdt) {
+    const ph = G.photo;
+    if (input.consume('pause') || input.consume('back')) { exitPhoto(); return; }
+    if (input.consume('heavy')) photoAct('shot');
+    if (input.consume('light')) photoAct('filter');
+    if (input.consume('lens')) photoAct('lens');
+    if (input.consume('parry')) photoAct('echo');
+    for (let i = 1; i <= 9; i++) if (input.consume('lens' + i)) { const id = PF.lens.LENSES[i - 1].id; const j = ph.lenses.indexOf(id); if (j >= 0) { ph.li = j; PF.lens.force(id); renderPhotoHud(); } }
+    const st = PF.Save.data.settings;
+    const look = input.takeLook(), pl = input.padLook();
+    ph.yaw -= (look.x * 0.0025 + pl.x * 2.4 * rdt) * (st.sens || 1);
+    ph.pitch = clamp(ph.pitch - (look.y * 0.0025 + pl.y * 2.0 * rdt) * (st.sens || 1) * (st.invertY ? -1 : 1), -1.4, 1.4);
+    const m = input.move(), sp = 6 * rdt;
+    const fx_ = -Math.sin(ph.yaw), fz = -Math.cos(ph.yaw);
+    ph.p.x += (fx_ * m.y + -fz * m.x) * sp; ph.p.z += (fz * m.y + fx_ * m.x) * sp;
+    ph.p.y += ((input.held('jump') ? 1 : 0) - (input.held('dodge') ? 1 : 0)) * sp;
+    // stay within a bubble around where photo mode started
+    const off = ph.p.clone().sub(ph.origin); if (off.length() > 18) ph.p.copy(ph.origin).add(off.setLength(18));
+    const c = R.camera;
+    c.position.copy(ph.p);
+    c.lookAt(ph.p.x + Math.sin(ph.yaw + Math.PI) * Math.cos(ph.pitch), ph.p.y + Math.sin(ph.pitch), ph.p.z + Math.cos(ph.yaw + Math.PI) * Math.cos(ph.pitch));
+    PF.player.root.visible = !ph.hideEcho;
+    PF.player.animate(0, 1, G.time); PF.enemies.animate(0, 1, G.time); renderOrbs(G.time);
+    fx.update(0);
+    if (G.mode !== 'arena') PF.props.update(rdt, G.time);
+    world.update(rdt, G.time);
+    PF.audio.update(rdt);
+    R.render(rdt, G.time);
+    if (G.wantShot) { G.wantShot = false; PF.darkroom.capture(R.renderer.domElement, FILTERS[ph.filter][1], PF.lens.info(PF.lens.st.to).name, t(PF.levels[G.levelId].name)); }
+  }
+
   /* ---------- ending ---------- */
   function ending() {
     const sl = slot();
     unlockLens('ascii');
+    if (G.levelId === 'term' && G.mode === 'story') { PF.meta.split('term', G.levelTime); PF.meta.addXP(PF.meta.XP.clear, true); }
     if (sl) { sl.finished = true; const rec = (sl.shards.term = sl.shards.term || { cleared: false, best: null, runs: 1 }); rec.cleared = true; if (!rec.best || G.levelTime < rec.best) rec.best = G.levelTime; }
     autosave();
     PF.hud.fanfare('PRISM RESTORED', 'ROOT has been rewritten', '#ffffff', 5);
@@ -431,10 +590,12 @@ PF.game = (() => {
   function pause(on) {
     if (!on || G.state !== 'play') return;
     G.state = 'pause';
-    const story = G.mode === 'story';
+    const story = G.mode !== 'arena';
     $('pauseMenu').innerHTML = [
       ['resume', 'Resume'],
-      story ? ['restartCp', 'Restart from checkpoint'] : ['restartArena', 'Restart simulation'],
+      G.mode === 'arena' ? ['restartArena', 'Restart simulation'] : ['restartCp', 'Restart from checkpoint'],
+      G.mode === 'gallery' ? ['galRetry', 'Restart time trial'] : null,
+      darkroomOpen() ? ['photo', 'Photo mode'] : null,
       slot() ? ['toOS', 'Return to PRISM OS'] : null,
       ['controls', 'Controls'], ['settings', 'Settings'], ['quit', 'Quit to Title'],
     ].filter(Boolean).map(([a, l]) => `<button class="btn" data-act="${a}">${t(l)}</button>`).join('');
@@ -632,11 +793,16 @@ PF.game = (() => {
     startRun: startArena, // used by the M0-M2 tests
     hitstop(f) { G.hitstopF = Math.max(G.hitstopF, Math.round(f)); },
     slowmo(scale, dur) { G.slowScale = scale; G.slowT = Math.max(G.slowT, dur); },
-    difficulty: () => DIFF[PF.Save.data.settings.difficulty] || DIFF.normal,
+    difficulty: () => {
+      const d = DIFF[PF.Save.data.settings.difficulty] || DIFF.normal;
+      const ng = PF.meta.ngScale();
+      return ng.hp === 1 && ng.dmg === 1 ? d : Object.assign({}, d, { hp: d.hp * ng.hp, dmg: d.dmg * ng.dmg });
+    },
     parryWindow: () => {
       const sl = slot();
-      return (DIFF[PF.Save.data.settings.difficulty] || DIFF.normal).parry + (G.mode === 'story' && sl ? sl.upgrades.parry * 0.025 : 0);
+      return (DIFF[PF.Save.data.settings.difficulty] || DIFF.normal).parry + (G.mode === 'story' && sl ? sl.upgrades.parry * 0.025 : 0) + PF.player.P.mod.parry;
     },
+    startGallery, enterPhoto, exitPhoto, darkroomOpen, newGamePlus,
   });
   return G;
 })();

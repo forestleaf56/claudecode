@@ -80,7 +80,11 @@ PF.player = (() => {
     chargeT: 0, charged: false, lock: null, hang: null, ledgeCooldown: 0, dodgeDir: { x: 0, z: 1 },
     squash: 0, phase: 0, combo: 0, comboT: 0, god: false, perfectT: 0, landed: 0, climbFrom: null,
     groundBox: null, safe: new THREE.Vector3(0, 0, 12), safeT: 0, airJumps: 1, atkMult: 1, fallT: 0,
+    // M6: skill/job modifiers (PF.meta.mods), extra air dashes, style-shift window, second boot
+    mod: { hp: 0, atk: 1, comboMul: 1, heavyMul: 1, critMul: 1.5, shiftMul: 1, spd: 1, dodge: 1, airDashes: 1, dmgTaken: 1, guardMul: 1, regen: 0, secondBoot: false, parry: 0, magnet: 1, pixelMul: 1, finisherHeal: 0, bolt: false },
+    extraDash: 0, shiftT: 0, bootUsed: false, calmT: 0, regenAcc: 0,
   };
+  PF.events.on('lens', () => { P.shiftT = 3; });
 
   /* ---------- attack table ---------- */
   // pose: arm (x,y,z) start->end, torso yaw start->end, blade tilt
@@ -153,7 +157,7 @@ PF.player = (() => {
   /* ---------- attacks ---------- */
   function startAttack(key) {
     const a = ATK[key];
-    P.atk = a; P.atkKey = key; P.hitSet.clear(); P.chargeT = 0; P.charged = false; P.nextHit = 0;
+    P.atk = a; P.atkKey = key; P.hitSet.clear(); P.finHealed = false; P.chargeT = 0; P.charged = false; P.nextHit = 0;
     setState('attack');
     const mv = moveWorld();
     const inDir = mv.mag > 0.2 ? Math.atan2(mv.x, mv.z) : P.facing;
@@ -164,6 +168,17 @@ PF.player = (() => {
     if (key === 'plunge') { P.vel.set(0, 3, 0); }
     if (!a.heavy && key !== 'plunge') sfx(key === 'spin' ? 'heavySwing' : 'swing', key === 'l3' ? 0.7 : 1 + Math.random() * 0.15);
     trail.color = a.heavy || key === 'spin' || key === 'plunge' ? 0xffd88a : 0x9fe8ff;
+    if (P.mod.bolt && (key === 'l3' || key === 'spin')) setTimeout(() => fireBolt(), key === 'l3' ? 150 : 60);
+  }
+  // Compiler job: a homing bolt that seeks the nearest enemy
+  function fireBolt() {
+    if (P.state === 'dead' || !PF.enemies) return;
+    const ox = P.pos.x + Math.sin(P.facing) * 0.6, oy = P.pos.y + 1.3, oz = P.pos.z + Math.cos(P.facing) * 0.6;
+    let tgt = P.target && P.target.alive ? P.target : autoTarget(P.facing, 14, 1.4);
+    const s = PF.enemies.shoot(ox, oy, oz, Math.sin(P.facing) * 16, 0, Math.cos(P.facing) * 16, { color: 0xb07cff, size: 0.24, life: 1.6, player: true, pdmg: Math.round(14 * P.atkMult),
+      onUpdate: (b, dt) => { if (!tgt || !tgt.alive) return; const dx = tgt.pos.x - b.x, dy = tgt.pos.y + tgt.H * 0.5 - b.y, dz = tgt.pos.z - b.z, d = Math.hypot(dx, dy, dz) || 1, sp = 18; b.vx = damp(b.vx, dx / d * sp, 6, dt); b.vy = damp(b.vy, dy / d * sp, 6, dt); b.vz = damp(b.vz, dz / d * sp, 6, dt); } });
+    sfx('dash', 1.4);
+    return s;
   }
 
   function hitCheck(a, mult = 1, radialOnly = false) {
@@ -177,7 +192,9 @@ PF.player = (() => {
       if (!radialOnly && d > e.R + 0.7 && Math.abs(wrapAngle(Math.atan2(dx, dz) - P.facing)) > a.arc / 2) continue;
       const nx = d > 0.01 ? dx / d : Math.sin(P.facing), nz = d > 0.01 ? dz / d : Math.cos(P.facing);
       const crit = e.staggered;
-      const dmg = Math.round(a.dmg * mult * P.atkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
+      const heavyHit = !!(a.heavy || a.spin || P.atkKey === 'plunge');
+      const styleMul = (heavyHit ? P.mod.heavyMul : P.mod.comboMul) * (P.shiftT > 0 ? P.mod.shiftMul : 1);
+      const dmg = Math.round(a.dmg * mult * P.atkMult * styleMul * (crit ? P.mod.critMul : 1) * (0.92 + Math.random() * 0.16));
       const res = e.takeHit({ dmg, nx, nz, knock: a.knock, poise: a.poise, launch: a.fin || P.atkKey === 'plunge' ? 5 : a.air ? 3 : 0, air: a.air, heavy: !!(a.heavy || a.spin || P.atkKey === 'plunge'), src: 'player' });
       if (res === 'blocked') { P.hitSet.add(e); any = true; power = Math.max(power, 2); continue; }
       P.hitSet.add(e);
@@ -206,6 +223,7 @@ PF.player = (() => {
       cam.shake(a.shake);
       sfx(power >= 6 ? 'crit' : 'hit', power / 5); PF.haptic(power >= 6 ? 30 : 12);
       if (P.target && P.target.alive) P.vel.x = P.vel.z = 0; // stop lunging on contact
+      if (a.fin && P.mod.finisherHeal && !P.finHealed && power >= a.stop) { P.finHealed = true; heal(P.mod.finisherHeal); }
     }
     return any;
   }
@@ -278,8 +296,8 @@ PF.player = (() => {
       if (!P.lock) P.facing = ang;
       sfx('dodge');
       fx.presets.dust(P.pos.x, P.pos.y, P.pos.z, 6, 0.6);
-    } else if (P.airDash) {
-      P.airDash = false;
+    } else if (P.airDash || P.extraDash > 0) {
+      if (P.airDash) P.airDash = false; else P.extraDash--;
       setState('airdash');
       P.facing = ang;
       sfx('dash'); cam.kick(4);
@@ -312,7 +330,7 @@ PF.player = (() => {
         return 'parry';
       }
       // guard
-      const d = Math.ceil(h.dmg * 0.2);
+      const d = Math.ceil(h.dmg * 0.2 * P.mod.guardMul);
       if (!P.god && !PF.Save.data.settings.assist) P.hp = Math.max(1, P.hp - d);
       P.vel.x = h.nx * 4; P.vel.z = h.nz * 4;
       fx.presets.hit(P.pos.x + Math.sin(P.facing) * 0.6, P.pos.y + 1.2, P.pos.z + Math.cos(P.facing) * 0.6, -h.nx, -h.nz, 0.5, 0x9fe8ff);
@@ -320,10 +338,16 @@ PF.player = (() => {
       PF.events.emit('playerHp');
       return 'guard';
     }
-    if (!P.god && !PF.Save.data.settings.assist) P.hp = Math.max(0, P.hp - h.dmg);
+    const dmgIn = Math.max(1, Math.round(h.dmg * P.mod.dmgTaken));
+    if (!P.god && !PF.Save.data.settings.assist) P.hp = Math.max(0, P.hp - dmgIn);
+    if (P.hp <= 0 && P.mod.secondBoot && !P.bootUsed) {
+      P.bootUsed = true; P.hp = 1;
+      fx.number(P.pos.x, P.pos.y + 2.6, P.pos.z, 'SECOND BOOT', 'txt'); fx.flash(0.5); PF.game.slowmo(0.3, 0.6); sfx('charge');
+    }
+    P.calmT = 0;
     PF.haptic(70);
     P.combo = 0; PF.events.emit('combo', 0);
-    fx.number(P.pos.x, P.pos.y + 2.1, P.pos.z, h.dmg, 'player');
+    fx.number(P.pos.x, P.pos.y + 2.1, P.pos.z, dmgIn, 'player');
     fx.hurt(0.9); cam.shake(0.5); sfx('hurt');
     PF.game.hitstop(5);
     const kr = snapActive() ? 0.2 : 1; // Pixel Snap: knockback resistance
@@ -343,7 +367,12 @@ PF.player = (() => {
     P.prev.copy(P.pos);
     P.t += dt;
     P.iframes -= dt; P.coyote -= dt; P.jumpBuf -= dt; P.dodgeBuf -= dt; P.parryBuf -= dt; P.atkBufT -= dt;
-    P.ledgeCooldown -= dt; P.perfectT -= dt; P.comboT -= dt;
+    P.ledgeCooldown -= dt; P.perfectT -= dt; P.comboT -= dt; P.shiftT -= dt; P.calmT += dt;
+    // Self-Repair: out of combat, slowly restore integrity
+    if (P.mod.regen && P.state !== 'dead' && P.hp < P.maxHp && P.calmT > 4 && !(PF.bosses && PF.bosses.active) && !(PF.enemies && PF.enemies.list.some((e) => e.alive))) {
+      P.regenAcc += P.mod.regen * dt;
+      if (P.regenAcc >= 1) { const n = Math.floor(P.regenAcc); P.regenAcc -= n; P.hp = Math.min(P.maxHp, P.hp + n); PF.events.emit('playerHp'); }
+    }
     if (P.comboT <= 0 && P.combo) { P.combo = 0; PF.events.emit('combo', 0); }
     if (P.atkBufT <= 0) P.atkBuf = null;
     retarget();
@@ -365,7 +394,7 @@ PF.player = (() => {
       case 'ground':
       case 'air': {
         const lockFace = P.lock && P.lock.alive && P.grounded;
-        const max = 7.6 * mv.mag;
+        const max = 7.6 * mv.mag * P.mod.spd;
         const acc = P.grounded ? 75 : 24;
         P.vel.x = moveToward(P.vel.x, mv.x / (mv.mag || 1) * max, acc * dt);
         P.vel.z = moveToward(P.vel.z, mv.z / (mv.mag || 1) * max, acc * dt);
@@ -397,7 +426,7 @@ PF.player = (() => {
             if (L) {
               P.hang = L; setState('hang'); P.vel.set(0, 0, 0);
               P.pos.set(L.x, L.top - 1.72, L.z); P.facing = Math.atan2(-L.nx, -L.nz);
-              P.airDash = true; sfx('land', 0.6); break;
+              P.airDash = true; P.extraDash = P.mod.airDashes - 1; sfx('land', 0.6); break;
             }
           }
         }
@@ -412,7 +441,7 @@ PF.player = (() => {
         break;
       }
       case 'dodge': {
-        const D = vdashActive() ? 0.46 : 0.38, k = P.t / D;
+        const D = (vdashActive() ? 0.46 : 0.38) * P.mod.dodge, k = P.t / D;
         const sp = lerp(17, 3, easeOut(k));
         P.vel.x = P.dodgeDir.x * sp; P.vel.z = P.dodgeDir.z * sp;
         if (P.t < 0.26) P.iframes = Math.max(P.iframes, 0.02);
@@ -491,7 +520,7 @@ PF.player = (() => {
           const impact = -P.landVy || 0;
           P.squash = clamp(impact / 60, 0.08, 0.3);
           if (impact > 8) { sfx('land', impact / 20); fx.presets.dust(P.pos.x, g, P.pos.z, 6, impact / 18); }
-          P.airDash = true; P.airJumps = 1;
+          P.airDash = true; P.airJumps = 1; P.extraDash = P.mod.airDashes - 1;
           if (P.state === 'air') setState('ground');
         }
         P.pos.y = g; P.vel.y = 0; P.grounded = true;
@@ -535,11 +564,12 @@ PF.player = (() => {
     return L === 'pixel' && PF.game && PF.game.hasAbility('snap');
   }
 
+  function heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); }
   function respawn(x = 0, y = 0, z = 12, facing = Math.PI, keepHp = false) {
     P.pos.set(x, y, z); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.safe.copy(P.pos);
     if (!keepHp) P.hp = P.maxHp;
     P.state = 'ground'; P.t = 0; P.iframes = 1.5; P.lock = null; P.atk = null; P.combo = 0;
-    P.facing = P.faceVis = facing; P.grounded = true; P.groundBox = null; P.hang = null;
+    P.facing = P.faceVis = facing; P.grounded = true; P.groundBox = null; P.hang = null; P.extraDash = P.mod.airDashes - 1; P.calmT = 0;
     trail.stop(); trail._on = false;
     cam.snapBehind(P.facing);
     PF.events.emit('playerHp');
@@ -673,8 +703,12 @@ PF.player = (() => {
 
   return {
     P, R, H, root, update, animate, hurt, respawn, toggleLock, snapActive, vdashActive, foldActive, bounceActive, moldActive, cmdActive,
-    setStats({ maxHp = 100, atk = 1 } = {}) { P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
+    setStats({ maxHp = 100, atk = 1, mod = null } = {}) { if (mod) P.mod = mod; P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
+    fireBolt, heal,
+    setOutfit(o) {
+      M.suit.color.set(o.suit); M.scarf.color.set(o.scarf); M.scarf.emissive.set(o.scarf).multiplyScalar(0.3);
+      M.visor.color.set(o.visor).multiplyScalar(3); M.blade.emissive.set(o.blade);
+    },
     get alive() { return P.state !== 'dead'; },
-    heal(n) { const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { fx.number(P.pos.x, P.pos.y + 2.2, P.pos.z, '+' + (P.hp - before), 'heal'); fx.presets.heal(P.pos.x, P.pos.y, P.pos.z); } PF.events.emit('playerHp'); },
   };
 })();

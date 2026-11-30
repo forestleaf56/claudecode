@@ -187,7 +187,8 @@ PF.enemies = (() => {
     m.scale.setScalar(o.size || 0.28);
     m.position.set(x, y, z);
     scene.add(m);
-    const s = { m, x, y, z, vx, vy, vz, dmg: o.dmg || 10, owner: o.owner || null, life: o.life || 4, homing: o.homing || 0, size: o.size || 0.28, reflected: false, color: o.color || 0xffb84d, onUpdate: o.onUpdate || null, t: 0, pierce: !!o.pierce, noWorld: !!o.noWorld };
+    const s = { m, x, y, z, vx, vy, vz, dmg: o.dmg || 10, owner: o.owner || null, life: o.life || 4, homing: o.homing || 0, size: o.size || 0.28, reflected: false, color: o.color || 0xffb84d, onUpdate: o.onUpdate || null, t: 0, pierce: !!o.pierce, noWorld: !!o.noWorld, pdmg: o.pdmg || 0 };
+    if (o.player) s.reflected = true; // player-owned shots hit enemies, never Echo
     shots.push(s);
     return s;
   }
@@ -234,7 +235,7 @@ PF.enemies = (() => {
           const d = Math.hypot(e.pos.x - s.x, e.pos.y + e.H * 0.5 - s.y, e.pos.z - s.z);
           if (d < e.R + 0.6 + (e.boss ? e.H * 0.25 : 0)) {
             const sp = Math.hypot(s.vx, s.vz) || 1;
-            const dmg = Math.round(30 * PF.player.P.atkMult);
+            const dmg = s.pdmg || Math.round(30 * PF.player.P.atkMult);
             e.takeHit({ dmg, nx: s.vx / sp, nz: s.vz / sp, knock: 6, poise: 60, src: 'reflect', heavy: true, reflect: true });
             fx.presets.hit(s.x, s.y, s.z, s.vx / sp, s.vz / sp, 1.2, 0xffd88a);
             fx.number(e.pos.x, e.pos.y + e.H + 0.3, e.pos.z, dmg, 'crit');

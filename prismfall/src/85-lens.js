@@ -15,7 +15,17 @@ PF.lens = (() => {
     { id: 'clay', name: 'CLAY', sub: 'Stop-motion plasticine', color: '#ff8f6a' },
     { id: 'ascii', name: 'ASCII', sub: 'Terminal glyphs', color: '#9bff9b' },
   ];
-  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5, blueprint: 6, clay: 7, ascii: 8 };
+  // Style Gallery lenses: not on the wheel; forced in gallery rooms, usable in the Darkroom once earned
+  const GALLERY = [
+    { id: 'popart', name: 'POP ART', sub: 'Ben-Day dots', color: '#ff4f7a' },
+    { id: 'vapor', name: 'VAPORWAVE', sub: 'Sunset grid', color: '#ff7ad9' },
+    { id: 'bauhaus', name: 'BAUHAUS', sub: 'Primary forms', color: '#e0301e' },
+    { id: 'pointil', name: 'POINTILLISM', sub: 'Dabs of colour', color: '#7fbf6a' },
+    { id: 'papyrus', name: 'PAPYRUS', sub: 'Reed paper and pigment', color: '#d9a441' },
+    { id: 'comic', name: 'COMIC', sub: 'Cel tone and hatching', color: '#4f8fff' },
+  ];
+  const SHADER_IDX = { prism: 0, silhouette: 1, pixel: 2, vector: 3, paper: 4, toon: 5, blueprint: 6, clay: 7, ascii: 8, popart: 9, vapor: 10, bauhaus: 11, pointil: 12, papyrus: 13, comic: 14 };
+  const info = (id) => LENSES.find((l) => l.id === id) || GALLERY.find((l) => l.id === id) || LENSES[0];
   const ANG = (l) => -Math.PI / 2 + LENSES.indexOf(l) * (Math.PI * 2 / LENSES.length);
   const HALF = Math.PI / LENSES.length - 0.04;
   const DUR = 0.55;
@@ -43,7 +53,7 @@ PF.lens = (() => {
     return `<g class="wlab" data-for="${l.id}"><text x="${lx.toFixed(1)}" y="${(ly - 2).toFixed(1)}"${l.name.length > 7 ? ' class="long"' : ''}>${l.name}</text>
       <text class="ws" x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}">${i + 1}</text></g>`;
   }).join('')}</svg><div id="wheelInfo"></div>`;
-  const info = document.getElementById('wheelInfo');
+  const infoEl = document.getElementById('wheelInfo');
   const segEls = [...wheel.querySelectorAll('.wseg')];
   wheel.addEventListener('pointerdown', (e) => {
     const g = e.target.closest('.wseg');
@@ -59,10 +69,10 @@ PF.lens = (() => {
       g.classList.toggle('locked', !st.owned.has(g.dataset.lens));
     });
     const L = LENSES.find((l) => l.id === (st.wheelSel || st.current));
-    info.innerHTML = `<b style="color:${L.color}">${L.name}</b><span>${PF.i18n.t(L.sub)}</span>`;
+    infoEl.innerHTML = `<b style="color:${L.color}">${L.name}</b><span>${PF.i18n.t(L.sub)}</span>`;
   }
   function renderChip() {
-    const L = LENSES.find((l) => l.id === st.current);
+    const L = info(st.current);
     chip.style.setProperty('--lc', L.color);
     chip.querySelector('span').textContent = L.name;
     const dev = input.device;
@@ -132,7 +142,7 @@ PF.lens = (() => {
     const playing = PF.game.state === 'play';
     if (playing) {
       for (let i = 1; i <= LENSES.length; i++) if (input.consume('lens' + i)) switchTo(LENSES[i - 1].id);
-      if (input.consume('lens')) openWheel(input.device === 'touch');
+      if (input.consume('lens') && LENSES.some((l) => st.owned.has(l.id) && l.id !== st.current)) openWheel(input.device === 'touch');
       if (st.wheelOpen) {
         // direction from stick/WASD and from mouse/touch-look motion
         const m = input.move();
@@ -172,7 +182,7 @@ PF.lens = (() => {
   }
   renderChip();
   return {
-    LENSES, st, update, switchTo, titleShowcase, openWheel, closeWheel, setOwned, force,
+    LENSES, GALLERY, info, st, update, switchTo, titleShowcase, openWheel, closeWheel, setOwned, force,
     get current() { return st.current; },
     get wheelOpen() { return st.wheelOpen; },
     reset() { showT = 0; showI = 0; force('prism'); },

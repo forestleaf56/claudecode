@@ -1,0 +1,91 @@
+/* ==========================================================================
+   SWEDISH (M6 + M8): Echo.cfg skills and jobs, wardrobe, developer notes,
+   Map, Darkroom, Arcade.exe, Style Gallery, New Game+, speedrun timer
+   ========================================================================== */
+PF.i18n.add('sv', {
+  // levels and XP
+  'LEVEL {0}': 'NIVÅ {0}', 'Level {0}': 'Nivå {0}', 'Lv {0}': 'Nv {0}', 'LV': 'NV', 'Echo level': 'Echos nivå', 'Maximum level': 'Högsta nivå',
+  'Skill point ready · spend it in Echo.cfg': 'Färdighetspoäng redo · använd den i Echo.cfg', '{0} skill points': '{0} färdighetspoäng',
+  // jobs
+  'Job': 'Yrke', 'Debugger': 'Felsökare', 'Compiler': 'Kompilator', 'Overclocker': 'Överklockare', 'Melee': 'Närstrid', 'Caster': 'Kastare', 'Speed': 'Fart',
+  '+15% combo damage. Combo finishers restore 4 integrity.': '+15 % kombinationsskada. Kombinationsavslut återställer 4 integritet.',
+  'Finishers and charged spins also fire a homing bolt. -10% melee damage.': 'Avslut och laddade snurr skjuter också en målsökande blixt. −10 % närstridsskada.',
+  '+12% speed, longer dodges, one extra air dash. Take 10% more damage.': '+12 % fart, längre undanmanövrer, en extra luftrusning. Tar 10 % mer skada.',
+  'DEBUGGER': 'FELSÖKARE', 'COMPILER': 'KOMPILATOR', 'OVERCLOCKER': 'ÖVERKLOCKARE', 'SIMULATION': 'SIMULERING', 'GALLERY': 'GALLERI',
+  // skill tree
+  'Skill tree': 'Färdighetsträd', 'respec is free at the hub': 'att fördela om är gratis i navet', 'Reset skills': 'Återställ färdigheter',
+  'Kernel': 'Kärna', 'Integrity and recovery': 'Integritet och återhämtning', 'Shader': 'Skuggare', 'Damage and style': 'Skada och stil', 'Driver': 'Drivrutin', 'Speed and timing': 'Fart och tajming',
+  'Hardened Shell': 'Härdat skal', '+15 maximum integrity': '+15 maximal integritet',
+  'Firm Guard': 'Fast garde', 'Guarding takes half the chip damage': 'Gardet tar halva skrapskadan',
+  'Self-Repair': 'Självreparation', 'Out of combat, recover 2 integrity per second': 'Utanför strid återställs 2 integritet per sekund',
+  'Second Boot': 'Andra uppstarten', 'Once per Shard, survive a lethal hit with 1 integrity': 'En gång per skärva överlever du en dödlig träff med 1 integritet',
+  'Sharp Brush': 'Vass pensel', '+8% attack damage': '+8 % attackskada',
+  'Critical Render': 'Kritisk rendering', 'Hits on staggered foes deal x1.9 instead of x1.5': 'Träffar på vacklande fiender gör x1,9 i stället för x1,5',
+  'Heavy Stroke': 'Tungt penseldrag', 'Heavy attacks, spins and plunges deal +20%': 'Tunga attacker, snurr och störtdyk gör +20 %',
+  'Style Shift': 'Stilbyte', 'For 3 s after a lens switch, attacks deal +35%': 'I 3 s efter ett linsbyte gör attacker +35 %',
+  'Overdrive': 'Överväxel', '+6% movement speed': '+6 % rörelsefart',
+  'Clock Sync': 'Klocksynk', 'Parry window +40 ms': 'Pareringsfönster +40 ms',
+  'Pixel Magnet': 'Pixelmagnet', 'Pixels fly to you from further away; +15% pixels': 'Pixlar flyger till dig från längre håll; +15 % pixlar',
+  'Twin Thrusters': 'Dubbla dysor', 'One extra air dash': 'En extra luftrusning',
+  // wardrobe and swatches
+  'Wardrobe': 'Garderob', '{0}/{1} swatches': '{0}/{1} färgprover', 'PALETTE SWATCH': 'FÄRGPROV', '{0} · wear it in Echo.cfg': '{0} · bär den i Echo.cfg',
+  'Factory White': 'Fabriksvit', 'Dusk Ember': 'Skymningsglöd', 'Cartridge Grey': 'Kassettgrå', 'Night Grid': 'Nattrutnät', 'Seafoam': 'Havsskum', 'Origami Orange': 'Origamiorange',
+  'Sepia Reel': 'Sepiarulle', 'Neon Cyan': 'Neoncyan', 'Shadow Plum': 'Skuggplommon', 'Terracotta': 'Terrakotta', 'Washi': 'Washi', 'Moss Pixel': 'Mosspixel', 'Cyanotype': 'Cyanotypi',
+  'Inkblot': 'Bläckplump', 'Laser Lime': 'Laserlime', 'Phosphor': 'Fosfor', 'Draughtsman': 'Ritare', 'Cartoon Red': 'Tecknad röd', 'Kraft Paper': 'Kraftpapper', 'Glaze Blue': 'Glasyrblå',
+  'Prism Violet': 'Prismaviolett', 'Amber Terminal': 'Bärnstensterminal', 'Root Access': 'Rotåtkomst', 'Eclipse': 'Förmörkelse', 'Full Spectrum': 'Hela spektrumet',
+  // developer notes
+  'DEVELOPER NOTE': 'UTVECKLARANTECKNING', 'Developer notes': 'Utvecklaranteckningar', 'Hidden in {0}, visible in one lens only.': 'Gömd i {0}, synlig i bara en lins.',
+  'Dev Note: The First Lens': 'Utvecklarnotis: Den första linsen',
+  'We built the Silhouette lens first, by accident: the lights failed on a test build and everything turned into shapes. It looked better than the real thing.': 'Vi byggde Silhuettlinsen först, av en slump: ljuset slutade fungera i en testversion och allt blev till former. Det såg bättre ut än originalet.',
+  'Dev Note: Sixteen Colours': 'Utvecklarnotis: Sexton färger',
+  'The pixel palette was argued over for a week. Colour 13 is still called "the compromise".': 'Vi grälade om pixelpaletten i en vecka. Färg 13 kallas fortfarande "kompromissen".',
+  'Dev Note: Wireframes': 'Utvecklarnotis: Trådmodeller',
+  'Gridline started as the debug view. Nobody wanted to turn it off, so it became a Shard.': 'Gridline började som felsökningsvyn. Ingen ville stänga av den, så den blev en skärva.',
+  'Dev Note: Paper Physics': 'Utvecklarnotis: Pappersfysik',
+  'Echo glides because the paper was too light to fall properly. We called it a feature before anyone could call it a bug.': 'Echo glider för att papperet var för lätt för att falla ordentligt. Vi kallade det en funktion innan någon hann kalla det en bugg.',
+  'Dev Note: Boiling Lines': 'Utvecklarnotis: Kokande linjer',
+  'The ink wobble redraws twelve times a second, like old cartoons. At sixty it looked like the world was shivering.': 'Bläckets darrning ritas om tolv gånger i sekunden, som i gamla tecknade filmer. I sextio såg det ut som om världen frös.',
+  'Dev Note: Unbuilt': 'Utvecklarnotis: Obyggt',
+  'Every plan-only platform in Draftworks was a real platform in an earlier draft. We cut them and then could not bear to delete them.': 'Varje ritningsplattform i Draftworks var en riktig plattform i ett tidigare utkast. Vi strök dem och kunde sedan inte förmå oss att radera dem.',
+  'Dev Note: Thumbprints': 'Utvecklarnotis: Tumavtryck',
+  'The clay fingerprints are generated noise, but one of us still checks them for our own prints.': 'Fingeravtrycken i leran är genererat brus, men en av oss letar ändå efter sina egna.',
+  'Dev Note: Plain Text': 'Utvecklarnotis: Ren text',
+  'ASCII was the last lens and the cheapest: one shader, ten glyphs. It is the one people screenshot most.': 'ASCII var den sista linsen och den billigaste: en skuggare, tio tecken. Det är den folk tar flest skärmbilder av.',
+  // OS apps
+  'Skills, job, wardrobe': 'Färdigheter, yrke, garderob', 'Map': 'Karta', 'Shard survey': 'Skärvkartläggning', 'Darkroom': 'Mörkrum', 'Photo mode and roll': 'Fotoläge och rulle',
+  'Arcade.exe': 'Arcade.exe', 'Mini-games for pixels': 'Minispel för pixlar', 'Gallery': 'Galleri', 'Style Gallery time trials': 'Tidslopp i stilgalleriet',
+  // map
+  'No survey data yet. Enter a Shard and the map fills in as you explore.': 'Ingen kartdata än. Gå in i en skärva så fylls kartan i medan du utforskar.',
+  'Explored': 'Utforskat', 'glyph': 'glyf', 'fragment': 'fragment', 'swatch': 'färgprov', 'note': 'anteckning', 'checkpoint': 'kontrollpunkt', 'portal': 'portal',
+  // darkroom + photo mode
+  'Pause in any Shard and choose Photo mode: fly the camera, switch lenses and filters, and take a shot. The last {0} photos are kept here.': 'Pausa i valfri skärva och välj Fotoläge: flyg med kameran, byt linser och filter och ta en bild. De senaste {0} bilderna sparas här.',
+  'No photos yet.': 'Inga foton än.', 'Save PNG': 'Spara PNG', 'Set as wallpaper': 'Använd som bakgrund', 'Remove wallpaper': 'Ta bort bakgrund', 'Delete': 'Radera',
+  'Photo mode': 'Fotoläge', 'PHOTO MODE': 'FOTOLÄGE', 'Filter': 'Filter', 'None': 'Inget', 'Mono': 'Mono', 'Sepia': 'Sepia', 'Vivid': 'Livfull', 'Cool': 'Kylig', 'Noir': 'Noir',
+  'take photo': 'ta foto', 'filter': 'filter', 'lens': 'lins', 'hide Echo': 'dölj Echo', 'up/down': 'upp/ner', 'exit': 'avsluta',
+  'Photo': 'Foto', 'Lens': 'Lins', 'Echo': 'Echo', 'Exit': 'Avsluta', 'PHOTO SAVED': 'FOTO SPARAT', 'in the Darkroom app': 'i appen Mörkrum', 'PHOTO FAILED': 'FOTOT MISSLYCKADES',
+  // arcade
+  'Mini-games from the old style cartridges. Every run pays pixels; medals count toward completion.': 'Minispel från de gamla stilkassetterna. Varje omgång ger pixlar; medaljer räknas mot fullbordan.',
+  'Snap Catch': 'Fånga pixlar', 'Catch falling pixels with the paddle. Dodge the glitches. 40 seconds.': 'Fånga fallande pixlar med paddeln. Undvik glitcharna. 40 sekunder.',
+  'Vector Run': 'Vektorlopp', 'Switch lanes to dodge wire gates. Grab gems. One hit ends the run.': 'Byt fil för att undvika trådgrindar. Ta ädelstenar. En träff avslutar loppet.',
+  'Ink Beat': 'Bläcktakt', 'Press when each note reaches the ring. 32 notes.': 'Tryck när varje not når ringen. 32 noter.',
+  'Restore {0} to unlock.': 'Återställ {0} för att låsa upp.', 'Play': 'Spela', 'Back / B / Esc ends the game. On touch: tap the left or right half.': 'Tillbaka / B / Esc avslutar spelet. På pekskärm: tryck på vänster eller höger halva.',
+  'SCORE': 'POÄNG', 'ACCURACY': 'TRÄFFSÄKERHET', 'Get ready': 'Gör dig redo', 'press confirm to retry': 'tryck bekräfta för att försöka igen', 'pixels': 'pixlar',
+  'MISS': 'MISS', 'GOOD': 'BRA', 'PERFECT': 'PERFEKT', 'SNAP CATCH': 'FÅNGA PIXLAR', 'VECTOR RUN': 'VEKTORLOPP', 'INK BEAT': 'BLÄCKTAKT',
+  // medals
+  'Bronze': 'Brons', 'Silver': 'Silver', 'Gold': 'Guld', 'BRONZE': 'BRONS', 'SILVER': 'SILVER', 'GOLD': 'GULD', 'Par': 'Par',
+  // gallery
+  'Six rooms drawn in styles that never got a Shard of their own. Collect six frames, then reach the portal. Beat par for gold.': 'Sex rum ritade i stilar som aldrig fick en egen skärva. Samla sex ramar och nå sedan portalen. Slå partiden för guld.',
+  'Pop Art Room': 'Popkonstrummet', 'Vaporwave Room': 'Vaporwave-rummet', 'Bauhaus Room': 'Bauhausrummet', 'Pointillist Garden': 'Pointillistträdgården', 'Papyrus Hall': 'Papyrushallen', 'Comic Rooftops': 'Serietaken',
+  'POP ART ROOM': 'POPKONSTRUMMET', 'VAPORWAVE ROOM': 'VAPORWAVE-RUMMET', 'BAUHAUS ROOM': 'BAUHAUSRUMMET', 'POINTILLIST GARDEN': 'POINTILLISTTRÄDGÅRDEN', 'PAPYRUS HALL': 'PAPYRUSHALLEN', 'COMIC ROOFTOPS': 'SERIETAKEN',
+  'Style Gallery · collect 6 frames · par {0}': 'Stilgalleriet · samla 6 ramar · par {0}', 'Clear the room for a frame': 'Rensa rummet för en ram',
+  'FRAME {0}/{1}': 'RAM {0}/{1}', 'GALLERY COMPLETE': 'GALLERIET KLART', 'Reach the portal': 'Nå portalen', 'STYLE GALLERY': 'STILGALLERIET',
+  'Try again': 'Försök igen', 'Restart time trial': 'Starta om tidsloppet',
+  'Ben-Day dots': 'Ben-Day-prickar', 'Sunset grid': 'Solnedgångsrutnät', 'Primary forms': 'Grundformer', 'Dabs of colour': 'Färgprickar', 'Reed paper and pigment': 'Vasspapper och pigment', 'Cel tone and hatching': 'Celtoner och skraffering',
+  // completion, New Game+, speedrun
+  'Completion': 'Fullbordan', 'Shards restored': 'Skärvor återställda', 'Heart fragments': 'Hjärtfragment', 'Palette swatches': 'Färgprover', 'Skills learned': 'Inlärda färdigheter',
+  'Upgrades': 'Uppgraderingar', 'Arcade medals': 'Arkadmedaljer', 'Gallery medals': 'Gallerimedaljer', 'Swatches and notes': 'Färgprover och anteckningar',
+  'Begin New Game+ {0}': 'Börja Nytt spel+ {0}', 'Reset all Shards? Press again.': 'Återställa alla skärvor? Tryck igen.',
+  'Keeps your level, skills, job, upgrades, lenses, powers and collectibles. The Shards reset and Renderers grow stronger.': 'Du behåller nivå, färdigheter, yrke, uppgraderingar, linser, krafter och samlarföremål. Skärvorna återställs och renderarna blir starkare.',
+  'New Game+ {0}: the Shards have reset and every Renderer is stronger.': 'Nytt spel+ {0}: skärvorna har återställts och varje renderare är starkare.',
+  'Speedrun timer': 'Speedrun-timer', 'best split': 'bästa mellantid', 'NEW BEST RUN': 'NYTT BÄSTA LOPP', 'Best full run': 'Bästa hela lopp', 'Saved': 'Sparat',
+});

@@ -59,7 +59,7 @@ const BOT = async ({ level, route, setup, nopower }) => {
       const sl = PF.Save.slot; sl.intro = true;
       sl.lenses = setup.lenses.slice(); sl.abilities = setup.abilities.slice(); setup.cleared.forEach((c) => (sl.shards[c] = { cleared: true }));
       if (nopower) PF.game.grantAbility = () => {}; // negative control: pickups grant nothing
-      PF.game.startShard(level);
+      if (level.startsWith('gal_')) PF.game.startGallery(level); else PF.game.startShard(level);
       await new Promise((r) => setTimeout(r, 900));
       }
       PF.game.state = 'pause'; // freeze the real-time loop; we drive fixed steps ourselves
@@ -149,11 +149,11 @@ const BOT = async ({ level, route, setup, nopower }) => {
         if (stuckT > 40) { log.push(safeLog.slice(-6).join(' ; ')); log.push(`stuck near ${P.pos.x.toFixed(1)},${P.pos.y.toFixed(1)},${P.pos.z.toFixed(1)} heading to wp ${wi} (${wx},${wz}) state ${P.state}`); break; }
       }
       I.move = origMove; I.release('jump');
-      return { done: wi >= route.length, wi, of: route.length, t: t.toFixed(1), falls, pos: [P.pos.x, P.pos.y, P.pos.z].map((v) => v.toFixed(1)).join(','), lenses: PF.Save.slot.lenses.join('+'), fallLog, ability: PF.Save.slot.abilities.join('+'), log };
+      return { state: PF.game.state, frames: PF.game.levelState.frames, done: wi >= route.length, wi, of: route.length, t: t.toFixed(1), falls, pos: [P.pos.x, P.pos.y, P.pos.z].map((v) => v.toFixed(1)).join(','), lenses: PF.Save.slot.lenses.join('+'), fallLog, ability: PF.Save.slot.abilities.join('+'), log };
     };
 
-async function runRoute(page, level, { setup = SETUP[level], nopower = false } = {}) {
-  const res = await page.evaluate(BOT, { level, route: ROUTES[level], setup, nopower });
+async function runRoute(page, level, { setup = SETUP[level], nopower = false, route = ROUTES[level] } = {}) {
+  const res = await page.evaluate(BOT, { level, route, setup, nopower });
   await page.evaluate(() => { PF.game.state = 'play'; });
   return res;
 }

@@ -11,7 +11,7 @@ PF.world = (() => {
   let level = null;
   let time = 0;
   const STEP_H = 0.45;
-  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0, blueprint: 0x7fd8ff, clay: 0xff8f6a, ascii: 0x9bff9b };
+  const LENS_COL = { prism: 0xb07cff, vector: 0x5fa8ff, pixel: 0x5ff0c8, silhouette: 0xf2a07b, paper: 0xffb84d, toon: 0xd9c8a0, blueprint: 0x7fd8ff, clay: 0xff8f6a, ascii: 0x9bff9b, popart: 0xff4f7a, vapor: 0xff7ad9, bauhaus: 0xe0301e, pointil: 0x7fbf6a, papyrus: 0xd9a441, comic: 0x4f8fff };
 
   /* ---------- materials (per level theme) ---------- */
   let M = {};

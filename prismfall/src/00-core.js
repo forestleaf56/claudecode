@@ -3,7 +3,7 @@
    ========================================================================== */
 'use strict';
 const PF = (window.PF = {});
-PF.VERSION = '1.1.0';
+PF.VERSION = '1.2.0';
 PF.STEP = 1 / 60;
 
 /* ---------- math ---------- */
@@ -57,7 +57,7 @@ PF.Save = (() => {
       master: 0.8, music: 0.55, sfx: 0.9,
       sens: 1, invertY: false, shake: 1, reduceFlash: false,
       quality: 'auto', difficulty: 'normal', hints: true,
-      gameSpeed: 1, assist: false, reduceMotion: false, uiScale: 1, bigText: false, colorAid: false, haptics: true, padLayout: 'xbox', keys: {}, lang: 'en',
+      gameSpeed: 1, assist: false, reduceMotion: false, uiScale: 1, bigText: false, colorAid: false, haptics: true, padLayout: 'xbox', keys: {}, lang: 'en', speedrun: false,
     },
     arena: { bestWave: 0 },
     stats: { kills: 0, playtime: 0, runs: 0 },
@@ -68,6 +68,9 @@ PF.Save = (() => {
     created: Date.now(), updated: Date.now(), playtime: 0,
     pixels: 0, fragments: [], glyphs: [], lenses: [], abilities: [],
     shards: {}, upgrades: { hp: 0, atk: 0, parry: 0 }, seen: {}, deaths: 0, intro: false, osIntro: false, lastShard: null, finished: false,
+    // M6 meta + M8 post-game
+    xp: 0, skills: {}, job: 'debugger', swatches: [], notes: [], outfit: 'default', map: {}, arcade: {}, gallery: {},
+    ng: 0, run: { t: 0, splits: {} }, bestRun: null, wallpaper: null,
   });
   const migrations = {
     1: (d) => {

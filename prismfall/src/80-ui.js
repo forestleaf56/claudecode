@@ -221,7 +221,8 @@ PF.ui = (() => {
   }
   PF.events.on('press', (a) => {
     const st = PF.game && PF.game.state;
-    if (st === 'play') return;
+    if (st === 'play' || st === 'photo') return;
+    if (PF.arcade && PF.arcade.running) { PF.arcade.press(a); return; }
     if (st === 'bootseq') { if (PF.game.skipBoot) PF.game.skipBoot(); return; }
     // back: B / Esc / Backspace / Start always unwinds one level
     if (a === 'back' || a === 'dodge' || a === 'pause') {
@@ -257,6 +258,7 @@ PF.ui = (() => {
     { k: 'quality', label: 'Graphics quality', type: 'select', opts: [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] },
     { k: 'hints', label: 'Show control hints', type: 'toggle' },
     { k: 'lang', label: 'Language', type: 'select', opts: [['en', 'English'], ['sv', 'Svenska']] },
+    { k: 'speedrun', label: 'Speedrun timer', type: 'toggle' },
     { h: 'Accessibility' },
     { k: 'gameSpeed', label: 'Game speed', type: 'range', min: 0.6, max: 1, step: 0.05, pct: true },
     { k: 'assist', label: 'Assist: take no damage', type: 'toggle' },
@@ -386,7 +388,7 @@ PF.ui = (() => {
     if (act === 'slotLoad') PF.game.chooseSlot(+b.dataset.slot, false);
     if (act === 'toOS') PF.game.toOS();
     if (act === 'restartCp') PF.game.restartCheckpoint();
-    if (act === 'enterShard' || act === 'buy' || act === 'saveNow' || act === 'termRun') PF.events.emit('osAct', { act, el: b });
+    PF.events.emit('osAct', { act, el: b }); // apps (PRISM OS, gallery, photo, arcade) pick up their own actions
     if (act === 'resume') PF.game.resume();
     if (act === 'quit') PF.game.toTitle();
     if (act === 'settings') openSettings();
@@ -400,5 +402,5 @@ PF.ui = (() => {
   });
 
   function focusEl(el) { const i = items().indexOf(el); setFocus(i >= 0 ? i : 0); }
-  return { setFocus, focusEl, openSettings, openBindings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
+  return { focusIndex: () => focusIdx, setFocus, focusEl, openSettings, openBindings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
 })();

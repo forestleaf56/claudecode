@@ -135,6 +135,31 @@ PF.props = (() => {
     items.push({ kind: 'pickup', sub: kind, id, x, y: y + 1.4, z, g, core, r1, r2, l, color, onCollect, taken: false });
   }
 
+  /* ---------- lens-phased collectibles: palette swatches, developer notes ---------- */
+  // visible and collectable only in their lens; a faint spark trail hints at them in any other lens
+  function phased(kind, id, x, y, z, lens, have) {
+    const col = PF.world.LENS_COL[lens] || 0xffffff;
+    const g = new THREE.Group(); g.position.set(x, y + 1.3, z);
+    if (kind === 'swatch') {
+      const O = PF.meta.OUTFITS[id] || PF.meta.OUTFITS.default;
+      const card = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.06), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: col, emissiveIntensity: 0.5 }));
+      g.add(card);
+      [O.suit, O.scarf, O.visor].forEach((c, i) => { const chip = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.08), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.6 })); chip.position.y = 0.28 - i * 0.28; g.add(chip); });
+    } else {
+      const disk = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.08), new THREE.MeshStandardMaterial({ color: 0x222233, emissive: col, emissiveIntensity: 0.35, metalness: 0.4, roughness: 0.4 }));
+      g.add(disk);
+      const label = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.1), PF.R.mats.glow(0xffffff, 1.6)); label.position.y = -0.12; g.add(label);
+      const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.1), PF.R.mats.glow(col, 2.5)); shutter.position.y = 0.25; g.add(shutter);
+    }
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.03, 6, 32), PF.R.mats.glow(col, 3)); g.add(halo);
+    if (have) g.traverse((o) => { if (o.material) { o.material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, wireframe: true }); } });
+    group.add(g);
+    const it = { kind, id, x, y: y + 1.3, z, g, lens, col, taken: have, have, sparkT: Math.random() };
+    g.visible = PF.lens.st.to === lens;
+    items.push(it);
+    return it;
+  }
+
   /* ---------- terminal nodes (Command) ---------- */
   function node(id, x, y, z, o = {}) {
     const g = new THREE.Group(); g.position.set(x, y, z);
@@ -252,11 +277,16 @@ PF.props = (() => {
         PF.hud.toast('GLYPH RECOVERED', L.title, '#ffd88a');
         sfx('pickup'); fx.presets.parry(it.x, it.y, it.z);
         PF.events.emit('glyph', it.id);
+      } else if ((it.kind === 'swatch' || it.kind === 'note') && d < 1.6 && alive && PF.lens.st.to === it.lens) {
+        it.taken = true; group.remove(it.g);
+        sfx('pickup'); fx.presets.shatter(it.x, it.y, it.z, it.col, 18);
+        PF.events.emit('collect', it);
       } else if (it.kind === 'fragment' && d < 1.6 && alive) {
         it.taken = true; group.remove(it.m); group.remove(it.l);
         const sl = slot(); if (sl && !sl.fragments.includes(it.id)) sl.fragments.push(it.id);
         PF.game.applyStats(); PF.player.heal(999);
         PF.hud.fanfare('HEART FRAGMENT', 'Maximum integrity +10', '#ff5f8f');
+        PF.events.emit('fragment', it.id);
         sfx('wave'); fx.presets.shatter(it.x, it.y, it.z, 0xff5f8f, 20);
       } else if (it.kind === 'pickup' && (d < 1.8 || (Math.abs(P.pos.z - it.z) < 1.2 && Math.abs(P.pos.y + 1 - it.y) < 3 && Math.abs(P.pos.x - it.x) < 6)) && alive) {
         it.taken = true; group.remove(it.g); group.remove(it.l);
@@ -297,8 +327,9 @@ PF.props = (() => {
       p.t += dt; p.life -= dt;
       const dx = P.pos.x - p.x, dy = P.pos.y + 1 - p.y, dz = P.pos.z - p.z;
       const d = Math.hypot(dx, dy, dz);
-      if (alive && d < 2.6 && (!p.loose || p.t > 0.4)) {
-        const pull = 16 + (2.6 - d) * 10;
+      const mag = 2.6 * (PF.player.P.mod ? PF.player.P.mod.magnet : 1);
+      if (alive && d < mag && (!p.loose || p.t > 0.4)) {
+        const pull = 16 + Math.max(0, mag - d) * 10;
         p.vx = (dx / d) * pull; p.vy = (dy / d) * pull; p.vz = (dz / d) * pull; p.loose = true;
       } else if (p.loose) {
         p.vy -= 18 * dt; p.vx *= 0.97; p.vz *= 0.97;
@@ -309,8 +340,10 @@ PF.props = (() => {
         if (p.y < g && g > -1e8) { p.y = g; p.vy = Math.abs(p.vy) * 0.4; }
       }
       if (alive && d < 0.9) {
-        levelPixels += p.value;
-        const sl = slot(); if (sl) sl.pixels += p.value;
+        const pm = PF.player.P.mod ? PF.player.P.mod.pixelMul : 1;
+        const v = p.value + (Math.random() < pm - 1 ? 1 : 0);
+        levelPixels += v;
+        const sl = slot(); if (sl) sl.pixels += v;
         PF.events.emit('pixels', p.value);
         if (Math.random() < 0.6) sfx('ui');
         group.remove(p.m); pixels.splice(i, 1); continue;
@@ -324,6 +357,16 @@ PF.props = (() => {
     for (const it of items) {
       if (it.taken) continue;
       if (it.kind === 'glyph') { it.m.rotation.y = t * 1.2; it.m.position.y = it.y + Math.sin(t * 2) * 0.12; }
+      if (it.kind === 'swatch' || it.kind === 'note') {
+        const on = PF.lens.st.to === it.lens;
+        it.g.visible = on;
+        if (on) { it.g.rotation.y = t * 1.4; it.g.position.y = it.y + Math.sin(t * 2.2) * 0.12; }
+        else if ((it.sparkT -= dt) <= 0) {
+          it.sparkT = 0.35;
+          const P = PF.player.P;
+          if (Math.hypot(P.pos.x - it.x, P.pos.z - it.z) < 14) fx.emit('spark', { x: it.x + (Math.random() - 0.5) * 0.6, y: it.y + (Math.random() - 0.5) * 0.6, z: it.z + (Math.random() - 0.5) * 0.6, vy: 0.8, life: 0.6, size: 0.09, color: it.col });
+        }
+      }
       if (it.kind === 'fragment') { it.m.rotation.y = t * 2; it.m.position.y = it.y + Math.sin(t * 2.4) * 0.15; }
       if (it.kind === 'pickup') { it.core.rotation.y = t * 2; it.r1.rotation.set(t * 1.3, t, 0); it.r2.rotation.set(-t * 0.9, 0, t * 0.7); it.g.position.y = it.y + Math.sin(t * 2) * 0.15; }
       if (it.kind === 'checkpoint') { it.p.rotation.y = t * (it.on ? 2 : 0.4); it.p.position.y = 1.4 + (it.on ? Math.sin(t * 3) * 0.1 : 0); }
@@ -332,7 +375,7 @@ PF.props = (() => {
   }
 
   return {
-    clear, fixedUpdate, update, node, runNode, checkpoint: checkpointProp, pixel, pixelLine, pixelRing, dropPixels, glyph, fragment, pickup, trigger, encounter, exit,
+    clear, fixedUpdate, update, node, runNode, phased, checkpoint: checkpointProp, pixel, pixelLine, pixelRing, dropPixels, glyph, fragment, pickup, trigger, encounter, exit,
     resetActiveEncounters, startEncounter,
     get respawnPoint() { return checkpoint; },
     get levelPixels() { return levelPixels; },
