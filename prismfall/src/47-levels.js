@@ -262,7 +262,7 @@ PF.levels = (() => {
       for (let ix = 0; ix < 7; ix++) for (let iz = 0; iz < 7; iz++) {
         const x = -12 + ix * 4, z = -202 - iz * 4 - 2;
         const keep = (ix === 0 || ix === 6) && (iz === 0 || iz === 6) || (ix >= 2 && ix <= 4 && iz >= 2 && iz <= 4);
-        const b = B.box(x, 12.4, z, 3.92, 1, 3.92, { mat: (ix + iz) % 2 ? 'sand' : 'base' });
+        const b = B.box(x, 12.4, z, 3.92, 1, 3.92, { mat: (ix + iz) % 2 ? 'sand' : 'base', edges: false, noShadow: true });
         b.tile = { ix, iz, keep, baseY: b.mesh.position.y, mat: tileMats[(ix + iz) % 2 ? 0 : 1], state: 'up', t: 0 };
         b.mesh.material = b.tile.mat;
       }

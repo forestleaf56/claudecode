@@ -41,7 +41,7 @@ Object.assign(PF.lore, {
       exit.show();
       PF.game.levelState.bossDone = true;
       const first = PF.game.unlockLens(o.lens);
-      PF.hud.fanfare('RENDERER DEFEATED', first ? `${o.lens.toUpperCase()} lens acquired` : `${o.name} restored`, o.color, 4);
+      PF.hud.fanfare('RENDERER DEFEATED', first ? PF.i18n.t('{0} lens acquired', o.lens.toUpperCase()) : PF.i18n.t('{0} restored', PF.i18n.t(o.name)), o.color, 4);
       say(...o.lines);
     };
   }
@@ -119,7 +119,7 @@ Object.assign(PF.lore, {
     const g = new THREE.Group(); g.position.set(x, y, z);
     const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.4 * s, 1.6 * s, 0.4 * s), B.mats.crate); trunk.position.y = 0.8 * s; trunk.castShadow = true; g.add(trunk);
     for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry((1.6 - i * 0.4) * s, 1.6 * s, 4), B.mats.grass); c.position.y = (1.8 + i * 1.0) * s; c.rotation.y = Math.PI / 4 + i * 0.3; c.castShadow = true; g.add(c); }
-    B.add(g);
+    B.add(g); B.mergeChildren(g);
     const ph = Math.random() * 6;
     B.anim(g, (o, t) => { o.rotation.z = Math.sin(t * 0.9 + ph) * 0.03; });
   }
@@ -190,7 +190,7 @@ Object.assign(PF.lore, {
     const g = new THREE.Group(); g.position.set(x, y, z);
     const t = new THREE.Mesh(new THREE.TorusGeometry(s, s * 0.15, 8, 28), B.mats.dark); g.add(t);
     for (let i = 0; i < 3; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(s * 2, s * 0.12, s * 0.12), B.mats.alt); sp.rotation.z = (i * Math.PI) / 3; g.add(sp); }
-    B.add(g); B.anim(g, (o, tt, dt) => { o.rotation.z += dt * 0.4; });
+    B.add(g); B.mergeChildren(g); B.anim(g, (o, tt, dt) => { o.rotation.z += dt * 0.4; });
   }
   L0.ink = {
     id: 'ink', name: 'Inkwell Studio', lens: 'toon', killY: -10,

@@ -41,13 +41,13 @@ PF.os = (() => {
 
   function renderBar() {
     const sl = slot();
-    bar.innerHTML = `<b>PRISM OS</b><span>recovery mode · KERN online</span><i></i>
-      <span>${cleared()}/8 shards</span><span class="px">${sl ? sl.pixels : 0}</span><span>${sl ? 'Slot ' + (PF.Save.data.active + 1) : ''}</span>`;
+    bar.innerHTML = `<b>PRISM OS</b><span>${PF.i18n.t(sl && sl.finished ? 'all systems restored' : 'recovery mode · KERN online')}</span><i></i>
+      <span>${PF.i18n.t('{0}/8 shards', cleared())}</span><span class="px">${sl ? sl.pixels : 0}</span><span>${sl ? PF.i18n.t('Slot {0}', PF.Save.data.active + 1) : ''}</span>`;
   }
   function renderIcons() {
     icons.innerHTML = APPS.map((a) => {
       const ok = !a.need || a.need();
-      return `<button class="btn osicon${ok ? '' : ' locked'}" data-app="${a.id}" ${ok ? '' : 'aria-disabled="true"'}><i style="--ic:${a.color}">${a.glyph}</i><span>${a.name}</span><small>${a.desc}</small></button>`;
+      return `<button class="btn osicon${ok ? '' : ' locked'}" data-app="${a.id}" ${ok ? '' : 'aria-disabled="true"'}><i style="--ic:${a.color}">${a.glyph}</i><span>${PF.i18n.t(a.name)}</span><small>${PF.i18n.t(a.desc)}</small></button>`;
     }).join('');
   }
 
@@ -59,49 +59,53 @@ PF.os = (() => {
       const playable = !!s.level && (!s.needs || (sl && sl.shards[s.needs] && sl.shards[s.needs].cleared));
       const lore = Object.keys(PF.lore).filter((k) => k.startsWith(s.id));
       const got = sl ? lore.filter((k) => sl.glyphs.includes(k)).length : 0;
-      const status = rec && rec.cleared ? 'RESTORED' : playable ? 'SIGNAL FOUND' : s.level ? 'LOCKED' : 'SIGNAL LOST';
+      const status = PF.i18n.t(rec && rec.cleared ? 'RESTORED' : playable ? 'SIGNAL FOUND' : s.level ? 'LOCKED' : 'SIGNAL LOST');
       return `<div class="shard${playable ? '' : ' off'}" style="--sc:${hex(s.color)}">
-        <div class="sh"><i></i><div><b>${i + 1}. ${s.name}</b><span>${s.style}${s.boss ? ' · Renderer: ' + s.boss : ''}</span></div><em>${status}</em></div>
-        ${s.level ? `<div class="sm">Glyphs ${got}/${lore.length} · Best ${fmt(rec && rec.best)}</div>` : '<div class="sm">Not yet located. Restore more Shards to triangulate.</div>'}
-        ${playable ? `<button class="btn" data-act="enterShard" data-shard="${s.id}">${rec && rec.cleared ? 'Replay' : 'Enter'} ${s.name}</button>` : ''}
+        <div class="sh"><i></i><div><b>${i + 1}. ${PF.i18n.t(s.name)}</b><span>${PF.i18n.t(s.style)}${s.boss ? ' · ' + PF.i18n.t('Renderer') + ': ' + PF.i18n.t(s.boss) : ''}</span></div><em>${status}</em></div>
+        ${s.level ? `<div class="sm">${PF.i18n.t('Glyphs')} ${got}/${lore.length} · ${PF.i18n.t('Best')} ${fmt(rec && rec.best)}</div>` : `<div class="sm">${PF.i18n.t('Not yet located. Restore more Shards to triangulate.')}</div>`}
+        ${playable ? `<button class="btn" data-act="enterShard" data-shard="${s.id}">${PF.i18n.t(rec && rec.cleared ? 'Replay {0}' : 'Enter {0}', PF.i18n.t(s.name))}</button>` : ''}
       </div>`;
     }).join('')}</div>`;
   }
   function echo() {
     const sl = slot();
     const maxHp = 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20;
-    return `<div class="stats"><div><span>Integrity</span><b>${maxHp}</b></div><div><span>Attack</span><b>${Math.round((1 + sl.upgrades.atk * 0.1) * 100)}%</b></div><div><span>Fragments</span><b>${sl.fragments.length}</b></div><div><span>Pixels</span><b class="px">${sl.pixels}</b></div></div>
-      <h3>Upgrades</h3>${UPG.map((u) => {
+    const T = PF.i18n.t;
+    return `<div class="stats"><div><span>${T('Integrity')}</span><b>${maxHp}</b></div><div><span>${T('Attack')}</span><b>${Math.round((1 + sl.upgrades.atk * 0.1) * 100)}%</b></div><div><span>${T('Fragments')}</span><b>${sl.fragments.length}</b></div><div><span>${T('Pixels')}</span><b class="px">${sl.pixels}</b></div></div>
+      <h3>${T('Upgrades')}</h3>${UPG.map((u) => {
         const l = sl.upgrades[u.k], max = l >= 3, cost = u.cost(l);
-        return `<div class="upg"><div><b>${u.name}</b><span>${u.desc}</span><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div></div>
+        return `<div class="upg"><div><b>${T(u.name)}</b><span>${T(u.desc)}</span><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div></div>
           <button class="btn" data-act="buy" data-k="${u.k}" ${max || sl.pixels < cost ? 'disabled' : ''}>${max ? 'MAX' : `<span class="px">${cost}</span>`}</button></div>`;
       }).join('')}
-      <h3>Lenses</h3>${['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'blueprint', 'clay', 'ascii'].map((id) => {
+      <h3>${T('Lenses')}</h3>${['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'blueprint', 'clay', 'ascii'].map((id) => {
         const has = sl.lenses.includes(id);
-        return `<div class="lensrow${has ? '' : ' off'}" style="--lc:${hex(PF.world.LENS_COL[id])}"><i></i><b>${has ? LENS_INFO[id][0] : '???'}</b><span>${has ? LENS_INFO[id][1] : 'Not recovered'}</span></div>`;
+        return `<div class="lensrow${has ? '' : ' off'}" style="--lc:${hex(PF.world.LENS_COL[id])}"><i></i><b>${has ? LENS_INFO[id][0] : '???'}</b><span>${has ? T(LENS_INFO[id][1]) : T('Not recovered')}</span></div>`;
       }).join('')}
-      <h3>Abilities</h3>${[['snap', 'PIXEL SNAP', 'In PIXEL: double jump, resist knockback.', '#5ff0c8'], ['vdash', 'VECTOR DASH', 'In VECTOR: dash through wire walls.', '#5fa8ff'], ['fold', 'FOLD', 'In PAPER: glide; pass through slits.', '#ffb84d'], ['bounce', 'SQUASH & STRETCH', 'In TOON: much higher jump.', '#d9c8a0'], ['xray', 'X-RAY PLAN', 'In BLUEPRINT: plan platforms are solid.', '#7fd8ff'], ['mold', 'MOLD', 'In CLAY: strike clay columns up or down.', '#ff8f6a'], ['cmd', 'COMMAND', 'In ASCII: run terminal nodes.', '#9bff9b']].map(([k, n, d, c]) => `<div class="lensrow${sl.abilities.includes(k) ? '' : ' off'}" style="--lc:${c}"><i></i><b>${sl.abilities.includes(k) ? n : '???'}</b><span>${sl.abilities.includes(k) ? d : 'Not yet found.'}</span></div>`).join('')}`;
+      <h3>${T('Abilities')}</h3>${[['snap', 'PIXEL SNAP', 'In PIXEL: double jump, resist knockback.', '#5ff0c8'], ['vdash', 'VECTOR DASH', 'In VECTOR: dash through wire walls.', '#5fa8ff'], ['fold', 'FOLD', 'In PAPER: glide; pass through slits.', '#ffb84d'], ['bounce', 'SQUASH & STRETCH', 'In TOON: much higher jump.', '#d9c8a0'], ['xray', 'X-RAY PLAN', 'In BLUEPRINT: plan platforms are solid.', '#7fd8ff'], ['mold', 'MOLD', 'In CLAY: strike clay columns up or down.', '#ff8f6a'], ['cmd', 'COMMAND', 'In ASCII: run terminal nodes.', '#9bff9b']].map(([k, n, d, c]) => `<div class="lensrow${sl.abilities.includes(k) ? '' : ' off'}" style="--lc:${c}"><i></i><b>${sl.abilities.includes(k) ? T(n) : '???'}</b><span>${sl.abilities.includes(k) ? T(d) : T('Not yet found.')}</span></div>`).join('')}`;
   }
   function codex() {
     const sl = slot();
     const names = { shardling: 'Shardling', brute: 'Brute', sentry: 'Sentry', crab: 'Crab', drone: 'Drone', crane: 'Paper Crane', toon: 'Toon', compass: 'Compass', mud: 'Mud', mudlet: 'Mudlet', glitch: 'Glitch', post: 'POST', spriteKing: 'Sprite King', hydra: 'Raster Hydra', origamist: 'The Origamist', baron: 'Reel Baron', architect: 'Architect Prime', gorgo: 'Gorgo the Unbaked', root: 'ROOT' };
     const notes = { compass: 'Spreads its legs, then spins. Step back first.', mud: 'Splits into two mudlets when broken.', mudlet: 'Small, quick, fragile.', glitch: 'Blinks in beside you. Clearest in ASCII.', architect: 'Renderer of Draftworks. Break its Plan Nodes in BLUEPRINT.', gorgo: 'Renderer of Kiln Hollow. Slam a clay column up under him.', root: 'The core process. Hurt only in its aura lens; firewalls fall to Command.', drone: 'Hovers low and keeps its distance. Reflect its shots.', crane: 'Dives from above, then lands dazed. Punish the landing.', toon: 'Hops in and leaps for a slam. Watch for the ring.', hydra: 'Renderer of Gridline. Dash out of its wire cages in VECTOR.', origamist: 'Renderer of Foldwood. Glide back from her gusts in PAPER.', baron: 'Renderer of Inkwell Studio. Bounce up to the gantry in TOON.', shardling: 'Fast lunger. Glows red before it strikes.', brute: 'Armoured during its wind-up. Jump the slam or parry it.', sentry: 'Stationary turret. Parry its shots back.', crab: 'Blocks frontal hits. Flank it or use a heavy attack.', post: 'Renderer of the Boot Sector. Its core opens after a slam.', spriteKing: 'Renderer of Cartridge Coast. Only hurt in the lens his aura shows.' };
-    return `<h3>Glyphs · ${sl.glyphs.length}/${Object.keys(PF.lore).length}</h3>
-      ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${L.title}</b><p>${L.text}</p></div>` : `<div class="glyph off"><b>??? </b><p>Undiscovered glyph in ${(PF.levels.SHARDS.find((x) => id.startsWith(x.id)) || { name: '?' }).name}.</p></div>`).join('')}
-      <h3>Bestiary</h3>${Object.keys(names).map((k) => k in sl.seen ? `<div class="glyph"><b>${names[k]} <small>${sl.seen[k]} defeated</small></b><p>${notes[k]}</p></div>` : `<div class="glyph off"><b>???</b><p>Not yet encountered.</p></div>`).join('')}`;
+    const T = PF.i18n.t;
+    return `<h3>${T('Glyphs')} · ${sl.glyphs.length}/${Object.keys(PF.lore).length}</h3>
+      ${Object.entries(PF.lore).map(([id, L]) => sl.glyphs.includes(id) ? `<div class="glyph"><b>${T(L.title)}</b><p>${T(L.text)}</p></div>` : `<div class="glyph off"><b>??? </b><p>${T('Undiscovered glyph in {0}.', T((PF.levels.SHARDS.find((x) => id.startsWith(x.id)) || { name: '?' }).name))}</p></div>`).join('')}
+      <h3>${T('Bestiary')}</h3>${Object.keys(names).map((k) => k in sl.seen ? `<div class="glyph"><b>${T(names[k])} <small>${T('{0} defeated', sl.seen[k])}</small></b><p>${T(notes[k])}</p></div>` : `<div class="glyph off"><b>???</b><p>${T('Not yet encountered.')}</p></div>`).join('')}`;
   }
   function arena() {
-    return `<p>A combat simulation running in PRISM's spare memory. Every lens is available in the simulation and nothing you earn there carries over.</p>
-      <div class="stats"><div><span>Best wave</span><b>${PF.Save.data.arena.bestWave || '-'}</b></div><div><span>Total defeated</span><b>${PF.Save.data.stats.kills}</b></div></div>
-      <button class="btn" data-act="arena">Start simulation</button>`;
+    const T = PF.i18n.t;
+    return `<p>${T("A combat simulation running in PRISM's spare memory. Every lens is available in the simulation and nothing you earn there carries over.")}</p>
+      <div class="stats"><div><span>${T('Best wave')}</span><b>${PF.Save.data.arena.bestWave || '-'}</b></div><div><span>${T('Total defeated')}</span><b>${PF.Save.data.stats.kills}</b></div></div>
+      <button class="btn" data-act="arena">${T('Start simulation')}</button>`;
   }
   function saves() {
     const sl = slot();
-    return `<div class="stats"><div><span>Slot</span><b>${PF.Save.data.active + 1}</b></div><div><span>Play time</span><b>${Math.floor(sl.playtime / 60)} min</b></div><div><span>Reboots</span><b>${sl.deaths}</b></div><div><span>Shards</span><b>${cleared()}/8</b></div></div>
-      <button class="btn" data-act="saveNow">Save now</button>
-      <button class="btn" data-act="export">Copy save to clipboard</button>
-      <button class="btn" data-act="import">Paste save</button>
-      <button class="btn" data-act="quit">Quit to title</button>`;
+    const T = PF.i18n.t;
+    return `<div class="stats"><div><span>${T('Slot')}</span><b>${PF.Save.data.active + 1}</b></div><div><span>${T('Play time')}</span><b>${T('{0} min', Math.floor(sl.playtime / 60))}</b></div><div><span>${T('Reboots')}</span><b>${sl.deaths}</b></div><div><span>${T('Shards')}</span><b>${cleared()}/8</b></div></div>
+      <button class="btn" data-act="saveNow">${T('Save now')}</button>
+      <button class="btn" data-act="export">${T('Copy save to clipboard')}</button>
+      <button class="btn" data-act="import">${T('Paste save')}</button>
+      <button class="btn" data-act="quit">${T('Quit to title')}</button>`;
   }
   /* ---------- Terminal: a tiny shell over the save data (post-game) ---------- */
   let termLog = ['PRISM shell 0.93 (recovery complete)', "type 'help'", ''];
@@ -148,7 +152,7 @@ PF.os = (() => {
     if (!a || (a.need && !a.need())) { PF.audio.play('guard'); return; }
     if (id === 'settings') { lastApp = id; PF.ui.openSettings(); return; }
     open = id; lastApp = id;
-    winTitle.innerHTML = `<i style="--ic:${a.color}">${a.glyph}</i>${a.name}`;
+    winTitle.innerHTML = `<i style="--ic:${a.color}">${a.glyph}</i>${PF.i18n.t(a.name)}`;
     winBody.innerHTML = RENDER[id]();
     if (id === 'terminal') { bindTerm(); setTimeout(() => { const i = document.getElementById('termIn'); if (i && PF.input.device !== 'pad') i.focus(); }, 50); }
     win.classList.remove('hidden');
@@ -186,7 +190,7 @@ PF.os = (() => {
       renderBar(); renderIcons();
       PF.ui.setFocus(0);
       const sl = slot();
-      if (sl && !sl.osIntro) { sl.osIntro = true; PF.Save.save(); setTimeout(() => PF.os.notify('KERN', 'Desktop restored. Open the Launcher to pick a Shard. Spend pixels in Echo.cfg.'), 600); }
+      if (sl && !sl.osIntro) { sl.osIntro = true; PF.Save.save(); setTimeout(() => PF.os.notify('KERN', PF.i18n.t('Desktop restored. Open the Launcher to pick a Shard. Spend pixels in Echo.cfg.')), 600); }
     },
     hide() { root.classList.add('hidden'); },
     back() { if (open) closeApp(); },

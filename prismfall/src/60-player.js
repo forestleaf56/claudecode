@@ -204,7 +204,7 @@ PF.player = (() => {
     if (any) {
       PF.game.hitstop(power);
       cam.shake(a.shake);
-      sfx(power >= 6 ? 'crit' : 'hit', power / 5);
+      sfx(power >= 6 ? 'crit' : 'hit', power / 5); PF.haptic(power >= 6 ? 30 : 12);
       if (P.target && P.target.alive) P.vel.x = P.vel.z = 0; // stop lunging on contact
     }
     return any;
@@ -307,20 +307,21 @@ PF.player = (() => {
         fx.presets.parry(P.pos.x + Math.sin(P.facing) * 0.8, P.pos.y + 1.3, P.pos.z + Math.cos(P.facing) * 0.8);
         fx.number(P.pos.x, P.pos.y + 2.3, P.pos.z, 'PARRY', 'txt');
         cam.shake(0.3); cam.kick(-5);
-        sfx('parry');
+        sfx('parry'); PF.haptic(40);
         P.parried = 0.3;
         return 'parry';
       }
       // guard
       const d = Math.ceil(h.dmg * 0.2);
-      if (!P.god) P.hp = Math.max(1, P.hp - d);
+      if (!P.god && !PF.Save.data.settings.assist) P.hp = Math.max(1, P.hp - d);
       P.vel.x = h.nx * 4; P.vel.z = h.nz * 4;
       fx.presets.hit(P.pos.x + Math.sin(P.facing) * 0.6, P.pos.y + 1.2, P.pos.z + Math.cos(P.facing) * 0.6, -h.nx, -h.nz, 0.5, 0x9fe8ff);
       cam.shake(0.2); sfx('guard');
       PF.events.emit('playerHp');
       return 'guard';
     }
-    if (!P.god) P.hp = Math.max(0, P.hp - h.dmg);
+    if (!P.god && !PF.Save.data.settings.assist) P.hp = Math.max(0, P.hp - h.dmg);
+    PF.haptic(70);
     P.combo = 0; PF.events.emit('combo', 0);
     fx.number(P.pos.x, P.pos.y + 2.1, P.pos.z, h.dmg, 'player');
     fx.hurt(0.9); cam.shake(0.5); sfx('hurt');

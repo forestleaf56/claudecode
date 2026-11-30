@@ -136,7 +136,7 @@ PF.game = (() => {
       if (g > s.y - 0.5 && g < s.y + 0.5) PF.player.respawn(s.x, g, s.z, P.facing, true);
       else if (cp) PF.player.respawn(cp.x, cp.y, cp.z, cp.facing, true);
       else { const sp = PF.levels[G.levelId].spawn; PF.player.respawn(sp.x, sp.y, sp.z, sp.facing, true); }
-      P.hp = Math.max(1, P.hp - 15);
+      if (!PF.Save.data.settings.assist) P.hp = Math.max(1, P.hp - 15);
       P.iframes = 1.2;
       cam.snapBehind(P.facing);
       PF.events.emit('playerHp');
@@ -233,6 +233,7 @@ PF.game = (() => {
     } else {
       PF.props.fixedUpdate(dt);
       const boss = PF.bosses.active && PF.bosses.active.alive;
+      PF.audio.setBoss(!!boss && PF.bosses.active.state !== 'dying');
       const alive = PF.enemies.list.filter((e) => e.alive).length;
       PF.audio.setIntensity(boss ? 1 : alive ? 0.55 + Math.min(0.4, alive * 0.08) : 0.15);
       G.levelTime += dt;
@@ -259,7 +260,7 @@ PF.game = (() => {
       else {
         if (input.consume('confirm')) PF.dialog.skip();
         if (PF.lens.wheelOpen) G.timeScale = 0.12;
-        else if (G.slowT > 0) { G.slowT -= rdt; G.timeScale = G.slowScale; } else G.timeScale = G.debugTime || damp(G.timeScale, G.debugSlow ? 0.3 : 1, 10, rdt);
+        else if (G.slowT > 0) { G.slowT -= rdt; G.timeScale = G.slowScale; } else G.timeScale = G.debugTime || damp(G.timeScale, (G.debugSlow ? 0.3 : 1) * (PF.Save.data.settings.gameSpeed || 1), 10, rdt);
         acc += rdt * G.timeScale;
         let steps = 0;
         while (acc >= PF.STEP && steps < 6) {
@@ -298,7 +299,9 @@ PF.game = (() => {
     }
     world.update(rdt, G.time);
     PF.audio.update(rdt);
+    if (G.debug) { R.renderer.info.autoReset = false; R.renderer.info.reset(); }
     R.render(rdt, G.time);
+    if (G.debug) { G.calls = R.renderer.info.render.calls; G.tris = R.renderer.info.render.triangles; R.renderer.info.autoReset = true; }
     if (G.debug) updateDebug(rdt);
   }
 
@@ -314,6 +317,13 @@ PF.game = (() => {
     PF.enemies.clear(); PF.bosses.reset(); fx.clear(); hud.clear(); PF.dialog.clear(); clearOrbs();
     G.wave = 0; G.kills = 0; G.between = 0; G.queue = []; G.deathT = 0; G.hitstopF = 0; G.slowT = 0; G.levelTime = 0; G.levelDeaths = 0; G.fallT = 0;
   }
+  const MOTES = {
+    arena: { c: 0xb07cff, n: 150, vy: 0.2, size: 0.05 }, hub: { c: 0xb07cff, n: 220, vy: 0.25, size: 0.08 },
+    boot: { c: 0xffd8b0, n: 220, vy: 0.15, size: 0.06, drift: 0.3 }, coast: { c: 0xffffff, n: 120, vy: 0.08, size: 0.05, drift: 0.7 },
+    grid: { c: 0x5fa8ff, n: 260, vy: 0.7, size: 0.07, drift: 0.05 }, fold: { c: 0xfff6e0, n: 170, vy: -0.6, size: 0.13, drift: 0.9 },
+    ink: { c: 0x1a1410, n: 220, vy: -0.08, size: 0.05, dark: true }, draft: { c: 0xffffff, n: 180, vy: 0.12, size: 0.05 },
+    kiln: { c: 0xff8f4a, n: 260, vy: 1.1, size: 0.07, drift: 0.4 }, term: { c: 0x9bff9b, n: 320, vy: -2.4, size: 0.06, drift: 0 },
+  };
   function loadLevel(id, mode) {
     resetRuntime();
     G.mode = mode; G.levelId = id; G.levelState = {};
@@ -322,6 +332,8 @@ PF.game = (() => {
     PF.lens.setOwned(ownedLenses());
     PF.lens.force(L.lens || 'prism');
     world.load(L);
+    fx.ambient(MOTES[id]);
+    PF.audio.setSong(id);
     try { R.renderer.compile(R.scene, R.camera); } catch (e) {} // warm shaders during the fade, not mid-play
     applyStats();
     const s = L.spawn;
@@ -362,7 +374,7 @@ PF.game = (() => {
       PF.Save.save();
       enterPlay();
       const L = PF.levels[id];
-      hud.banner(L.name.toUpperCase(), `Shard ${PF.levels.SHARDS.findIndex((s) => s.id === id) + 1} · ${PF.levels.SHARDS.find((s) => s.id === id).style}`, 2.6);
+      hud.banner(t(L.name).toUpperCase(), t('Shard {0} · {1}', PF.levels.SHARDS.findIndex((s) => s.id === id) + 1, t(PF.levels.SHARDS.find((s) => s.id === id).style)), 2.6);
     }, 0.5);
   }
   function completeLevel() {
@@ -381,9 +393,9 @@ PF.game = (() => {
     const c = PF.props.counts();
     const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     const L = PF.levels[id];
-    $('resultsBody').innerHTML = `<div class="rk">SHARD RESTORED</div><h2>${L.name.toUpperCase()}</h2>
-      <div class="rgrid"><span>Time</span><b>${fmt(t)}</b><span>Glyphs</span><b>${c.glyphs} / ${c.glyphTotal}</b><span>Pixels collected</span><b>${PF.props.levelPixels}</b><span>Reboots</span><b>${G.levelDeaths}</b></div>
-      <button class="btn" data-act="toOS">Return to PRISM OS</button>`;
+    $('resultsBody').innerHTML = `<div class="rk">${PF.i18n.t('SHARD RESTORED')}</div><h2>${PF.i18n.t(L.name).toUpperCase()}</h2>
+      <div class="rgrid"><span>${PF.i18n.t('Time')}</span><b>${fmt(t)}</b><span>${PF.i18n.t('Glyphs')}</span><b>${c.glyphs} / ${c.glyphTotal}</b><span>${PF.i18n.t('Pixels collected')}</span><b>${PF.props.levelPixels}</b><span>${PF.i18n.t('Reboots')}</span><b>${G.levelDeaths}</b></div>
+      <button class="btn" data-act="toOS">${PF.i18n.t('Return to PRISM OS')}</button>`;
     $('results').classList.remove('hidden');
     PF.ui.setFocus(0);
   }
@@ -400,15 +412,16 @@ PF.game = (() => {
         G.state = 'results';
         input.unlockPointer(); input.showTouch(false); hud.show(false);
         const lens = (id, n) => `<span style="color:#${PF.world.LENS_COL[id].toString(16).padStart(6, '0')}">${n}</span>`;
-        const c = sl ? `${sl.glyphs.length}/${Object.keys(PF.lore).length} glyphs · ${sl.fragments.length} heart fragments · ${Math.floor(sl.playtime / 60)} min · ${sl.deaths} reboots` : '';
-        $('creditsRoll').innerHTML = `<h1 class="logo">PRISMFALL</h1><p class="ck">PRISM RESTORED</p>
+        const c = sl ? t('{0}/{1} glyphs · {2} heart fragments · {3} min · {4} reboots', sl.glyphs.length, Object.keys(PF.lore).length, sl.fragments.length, Math.floor(sl.playtime / 60), sl.deaths) : '';
+        $('creditsRoll').innerHTML = `<h1 class="logo">PRISMFALL</h1><p class="ck">${t('PRISM RESTORED')}</p>
           <p>${lens('prism', 'Prism')} · ${lens('silhouette', 'Silhouette')} · ${lens('pixel', 'Pixel')} · ${lens('vector', 'Vector')} · ${lens('paper', 'Paper')} · ${lens('toon', 'Toon')} · ${lens('blueprint', 'Blueprint')} · ${lens('clay', 'Clay')} · ${lens('ascii', 'ASCII')}</p>
-          <h3>Renderers</h3><p>POST · the Sprite King · the Raster Hydra · the Origamist · the Reel Baron · Architect Prime · Gorgo the Unbaked · ROOT</p>
-          <h3>Starring</h3><p>ECHO, a process with no style of its own<br>KERN, what was left of the kernel</p>
-          <h3>Made of</h3><p>One HTML file. Every model, texture, sound and note is generated in code.<br>Rendering by Three.js r158 (MIT).</p>
-          <h3>Your run</h3><p>${c}</p>
-          <p class="ck">Thank you for playing.</p>`;
+          <h3>${t('Renderers')}</h3><p>${['POST', 'Sprite King', 'Raster Hydra', 'The Origamist', 'Reel Baron', 'Architect Prime', 'Gorgo the Unbaked', 'ROOT'].map((x) => t(x)).join(' · ')}</p>
+          <h3>${t('Starring')}</h3><p>${t('ECHO, a process with no style of its own')}<br>${t('KERN, what was left of the kernel')}</p>
+          <h3>${t('Made of')}</h3><p>${t('One HTML file. Every model, texture, sound and note is generated in code.')}<br>${t('Rendering by Three.js r158 (MIT).')}</p>
+          <h3>${t('Your run')}</h3><p>${c}</p>
+          <p class="ck">${t('Thank you for playing.')}</p>`;
         $('credits').classList.remove('hidden');
+        $('creditsBtn').textContent = t('Return to PRISM OS');
         PF.audio.setIntensity(0.3);
         const roll = $('creditsRoll'); roll.style.animation = 'none'; void roll.offsetWidth; roll.style.animation = '';
         setTimeout(() => { $('creditsBtn').classList.remove('hidden'); PF.ui.setFocus(0); }, 2500);
@@ -424,8 +437,9 @@ PF.game = (() => {
       story ? ['restartCp', 'Restart from checkpoint'] : ['restartArena', 'Restart simulation'],
       slot() ? ['toOS', 'Return to PRISM OS'] : null,
       ['controls', 'Controls'], ['settings', 'Settings'], ['quit', 'Quit to Title'],
-    ].filter(Boolean).map(([a, l]) => `<button class="btn" data-act="${a}">${l}</button>`).join('');
-    $('pauseSub').textContent = story ? `${PF.levels[G.levelId].name} · ${slot() ? slot().pixels : 0} pixels` : `Proving Ground · wave ${G.wave}`;
+    ].filter(Boolean).map(([a, l]) => `<button class="btn" data-act="${a}">${t(l)}</button>`).join('');
+    $('pauseSub').textContent = story ? `${t(PF.levels[G.levelId].name)} · ${t('{0} pixels', slot() ? slot().pixels : 0)}` : `${t('Proving Ground')} · ${t('wave {0}', G.wave)}`;
+    $('pause').querySelector('h2').textContent = t('PAUSED');
     $('pause').classList.remove('hidden');
     input.unlockPointer();
     input.showTouch(false);
@@ -448,6 +462,7 @@ PF.game = (() => {
       resetRuntime(); hud.show(false);
       PF.props.clear();
       world.load(PF.levels.arena);
+      fx.ambient(MOTES.arena); PF.audio.setSong('title');
       PF.player.respawn(0, 0, 12, Math.PI);
       G.state = 'title'; G.mode = 'arena'; G.levelId = 'arena';
       input.showTouch(false); input.unlockPointer();
@@ -464,6 +479,7 @@ PF.game = (() => {
       G.mode = 'story'; G.levelId = 'hub';
       PF.lens.setOwned(ALL_LENSES); PF.lens.force('prism');
       world.load(PF.levels.hub);
+      fx.ambient(MOTES.hub); PF.audio.setSong('hub');
       G.state = 'os';
       input.showTouch(false); input.unlockPointer();
       PF.audio.setIntensity(0.08);
@@ -477,24 +493,27 @@ PF.game = (() => {
       sl ? ['continue', 'Continue', slotLabel(sl)] : null,
       ['newgame', 'New Game', ''],
       any ? ['load', 'Load Game', ''] : null,
-      ['arena', 'Proving Ground', PF.Save.data.arena.bestWave ? `Best: wave ${PF.Save.data.arena.bestWave}` : 'Sandbox'],
+      ['arena', 'Proving Ground', PF.Save.data.arena.bestWave ? t('Best: wave {0}', PF.Save.data.arena.bestWave) : 'Sandbox'],
       ['controls', 'Controls', ''], ['settings', 'Settings', ''],
-    ].filter(Boolean).map(([a, l, s]) => `<button class="btn" data-act="${a}">${l}<small>${s}</small></button>`).join('');
+    ].filter(Boolean).map(([a, l, s]) => `<button class="btn" data-act="${a}">${t(l)}<small>${t(s)}</small></button>`).join('');
+    $('ver').textContent = PF.VERSION;
+    document.querySelector('#title .tag').childNodes[0].textContent = t('Build') + ' ';
+    $('titleFoot').textContent = t('Keyboard & mouse · Gamepad · Touch · Nine lenses');
     $('title').classList.remove('hidden');
     PF.ui.setFocus(0);
   }
   function slotLabel(sl) {
     const n = Object.values(sl.shards).filter((s) => s.cleared).length;
     const m = Math.floor(sl.playtime / 60);
-    return `${n}/8 shards · ${m} min`;
+    return t('{0}/8 shards · {1} min', n, m);
   }
   function openSlots(mode) {
     const S = PF.Save.data.slots;
-    $('sheetBody').innerHTML = `<h2>${mode === 'new' ? 'NEW GAME' : 'LOAD GAME'}</h2>
-      <p class="sheetSub">${mode === 'new' ? 'Choose a slot. Starting over an existing slot erases it.' : 'Choose a save to continue.'}</p>
+    $('sheetBody').innerHTML = `<h2>${t(mode === 'new' ? 'NEW GAME' : 'LOAD GAME')}</h2>
+      <p class="sheetSub">${t(mode === 'new' ? 'Choose a slot. Starting over an existing slot erases it.' : 'Choose a save to continue.')}</p>
       ${S.map((sl, i) => `<button class="btn slotbtn" data-act="${mode === 'new' ? 'slotNew' : 'slotLoad'}" data-slot="${i}" ${mode === 'load' && !sl ? 'disabled' : ''}>
-        <span class="sn">SLOT ${i + 1}</span>${sl ? `${slotLabel(sl)} · ${sl.pixels} pixels<small>${new Date(sl.updated).toLocaleDateString()}</small>` : '<em>Empty</em>'}</button>`).join('')}
-      <button class="btn" data-act="close" style="margin-top:10px">Back</button>`;
+        <span class="sn">${t('SLOT {0}', i + 1)}</span>${sl ? `${slotLabel(sl)} · ${t('{0} pixels', sl.pixels)}<small>${new Date(sl.updated).toLocaleDateString()}</small>` : `<em>${t('Empty')}</em>`}</button>`).join('')}
+      <button class="btn" data-act="close" style="margin-top:10px">${t('Back')}</button>`;
     $('sheet').classList.remove('hidden');
     PF.ui.setFocus(0);
   }
@@ -502,7 +521,7 @@ PF.game = (() => {
     if (fresh && PF.Save.data.slots[i] && !G.confirmOverwrite) {
       G.confirmOverwrite = i;
       const b = document.querySelector(`[data-slot="${i}"]`);
-      if (b) b.innerHTML = `<span class="sn">SLOT ${i + 1}</span><b style="color:var(--p1)">Erase and start over? Press again.</b>`;
+      if (b) b.innerHTML = `<span class="sn">${t('SLOT {0}', i + 1)}</span><b style="color:var(--p1)">${t('Erase and start over? Press again.')}</b>`;
       return;
     }
     G.confirmOverwrite = null;
@@ -547,8 +566,8 @@ PF.game = (() => {
       if (i >= lines.length) { if (++ch > 20) finish(); return; }
       const L = lines[i];
       ch += 3;
-      out.textContent = lines.slice(0, i).join('\n') + (i ? '\n' : '') + L.slice(0, ch) + '▌';
-      if (ch >= L.length) { i++; ch = 0; sfx('boot'); }
+      out.textContent = lines.slice(0, i).map((x) => t(x)).join('\n') + (i ? '\n' : '') + t(L).slice(0, ch) + '▌';
+      if (ch >= t(L).length) { i++; ch = 0; sfx('boot'); }
     }, 22);
     setTimeout(() => { addEventListener('keydown', skip); el.addEventListener('pointerdown', skip); G.skipBoot = finish; }, 300);
   }
@@ -572,7 +591,7 @@ PF.game = (() => {
     const P = PF.player.P, info = R.renderer.info.render;
     dbg.textContent =
       `PRISMFALL ${PF.VERSION}   ${G.fps.toFixed(0)} fps  ${G.frameMs.toFixed(1)} ms\n` +
-      `calls ${info.calls}  tris ${(info.triangles / 1000).toFixed(1)}k  pr ${R.pixelRatio.toFixed(2)}  boxes ${world.boxes.length}\n` +
+      `calls ${G.calls || 0}  tris ${((G.tris || 0) / 1000).toFixed(1)}k  pr ${R.pixelRatio.toFixed(2)}  tier ${R.tier.name}  boxes ${world.boxes.length}\n` +
       `${G.state}/${G.mode} ${G.levelId}  player ${P.state}${P.atkKey && P.state === 'attack' ? ':' + P.atkKey : ''}  hp ${P.hp}/${P.maxHp}\n` +
       `pos ${P.pos.x.toFixed(1)} ${P.pos.y.toFixed(2)} ${P.pos.z.toFixed(1)}  vel ${P.vel.x.toFixed(1)} ${P.vel.y.toFixed(1)} ${P.vel.z.toFixed(1)}\n` +
       `enemies ${PF.enemies.list.length}  shots ${PF.enemies.shots.length}  ts ${G.timeScale.toFixed(2)}  lens ${PF.lens.current}\n` +
@@ -580,11 +599,22 @@ PF.game = (() => {
   }
 
   /* ---------- boot ---------- */
+  // apply accessibility / presentation settings that live outside the sim
+  function applySettings() {
+    const st = PF.Save.data.settings;
+    input.applyBindings();
+    document.documentElement.style.setProperty('--uis', st.uiScale || 1);
+    document.body.classList.toggle('bigtext', !!st.bigText);
+    document.body.classList.toggle('reduce-motion', !!st.reduceMotion);
+    if (PF.i18n) PF.i18n.apply();
+  }
   function boot() {
     PF.Save.load();
+    applySettings();
     R.init();
     G.mode = 'arena'; G.levelId = 'arena';
     world.load(PF.levels.arena);
+    fx.ambient(MOTES.arena);
     $('ver').textContent = PF.VERSION;
     const unlockAudio = () => { PF.audio.init(); PF.audio.music(true); PF.audio.setIntensity(0.1); removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); };
     addEventListener('pointerdown', unlockAudio);
@@ -598,7 +628,7 @@ PF.game = (() => {
 
   Object.assign(G, {
     startArena, startShard, pause, resume, ending, toTitle, toOS, boot, fixed, completeLevel, restartCheckpoint, openSlots, chooseSlot, showTitle,
-    unlockLens, grantAbility, hasAbility, applyStats, autosave, ownedLenses, slotLabel,
+    unlockLens, grantAbility, hasAbility, applyStats, autosave, ownedLenses, slotLabel, applySettings,
     startRun: startArena, // used by the M0-M2 tests
     hitstop(f) { G.hitstopF = Math.max(G.hitstopF, Math.round(f)); },
     slowmo(scale, dur) { G.slowScale = scale; G.slowT = Math.max(G.slowT, dur); },

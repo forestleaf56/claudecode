@@ -254,6 +254,22 @@ button{font-family:inherit}
 #creditsBtn{background:rgba(10,10,24,.95)}
 .osnote{pointer-events:none}
 
+/* ---------- settings extras + accessibility ---------- */
+.rowh{font-family:'Cinzel',serif;letter-spacing:.25em;font-size:12px;color:var(--gold);margin:18px 0 4px;text-transform:uppercase}
+.row .rv{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);min-width:38px;text-align:right}
+.row input[type=range]{width:44%}
+.bindrow{margin-bottom:6px}.bindrow.listening{border-color:var(--p3);box-shadow:0 0 0 2px rgba(95,240,200,.35)}
+#hpWrap,#waveBox,#lensChip,#combo,#dialog,#bossBar,#ctxHint,#toasts,.menu,.sheet,#osIcons,#osWin,#wheel svg,#wheelInfo,#fanfare{zoom:var(--uis,1)}
+body.bigtext #dialog p{font-size:19px;line-height:1.5}
+body.bigtext #ctxHint{font-size:18px}
+body.bigtext .toast span{font-size:16px}
+body.bigtext #osWinBody{font-size:16px}
+body.bigtext .glyph p{font-size:15px}
+body.bigtext #hint{font-size:14px}
+body.reduce-motion .logo,body.reduce-motion #reticle svg{animation:none}
+body.reduce-motion #combo.pop .n{animation:none}
+body.reduce-motion *{transition-duration:.01s!important}
+
 /* ---------- debug ---------- */
 #debug{position:fixed;left:10px;bottom:10px;z-index:80;font:11px/1.5 'JetBrains Mono',monospace;background:rgba(0,0,0,.72);border:1px solid #444;border-radius:8px;padding:8px 10px;white-space:pre;pointer-events:none;color:#cfe}
 </style>

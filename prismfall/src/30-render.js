@@ -55,29 +55,41 @@ PF.R = (() => {
   rim.position.set(20, 12, -30);
   scene.add(rim);
 
-  /* ---------- adaptive quality ---------- */
+  /* ---------- quality tiers ----------
+     low:    0.75x resolution, no shadows, no MSAA, no bloom, half the particles
+     medium: 1x, 1024 shadows, MSAA, bloom
+     high:   device resolution (max 2x), 2048 shadows, MSAA, bloom
+     auto:   starts at medium-ish, lowers resolution first, then drops to the
+             low feature set if frames stay slow, and climbs back when fast */
   const Q = {
-    low: { pr: 0.75, shadow: 1024 },
-    medium: { pr: 1, shadow: 2048 },
-    high: { pr: Math.min(devicePixelRatio, 2), shadow: 2048 },
+    low: { pr: 0.75, shadow: 0, msaa: 0, bloom: false, fx: 0.5 },
+    medium: { pr: 1, shadow: 1024, msaa: 4, bloom: true, fx: 1 },
+    high: { pr: Math.min(devicePixelRatio, 2), shadow: 2048, msaa: 4, bloom: true, fx: 1 },
   };
-  let pixelRatio = 1, autoPR = isMobile ? 1.25 : Math.min(devicePixelRatio, 2);
+  let pixelRatio = 1, autoPR = isMobile ? 1.25 : Math.min(devicePixelRatio, 2), autoLow = false;
   let slowTime = 0, fastTime = 0;
+  const tier = { shadow: 2048, msaa: 4, bloom: true, fx: 1, name: 'auto' };
   function applyQuality() {
     const q = PF.Save.data.settings.quality;
-    pixelRatio = q === 'auto' ? autoPR : Q[q].pr;
+    const base = q === 'auto' ? (autoLow ? Q.low : { pr: autoPR, shadow: isMobile ? 1024 : 2048, msaa: 4, bloom: true, fx: 1 }) : Q[q];
+    pixelRatio = q === 'auto' ? autoPR : base.pr;
     renderer.setPixelRatio(Math.min(pixelRatio, devicePixelRatio || 1));
-    const sm = q === 'auto' ? (isMobile ? 1024 : 2048) : Q[q].shadow;
-    if (sun.shadow.mapSize.x !== sm) {
-      sun.shadow.mapSize.set(sm, sm);
+    Object.assign(tier, { shadow: base.shadow, msaa: base.msaa, bloom: base.bloom, fx: base.fx, name: q === 'auto' ? (autoLow ? 'auto-low' : 'auto') : q });
+    const castNow = base.shadow > 0;
+    if (sun.castShadow !== castNow) sun.castShadow = castNow;
+    if (castNow && sun.shadow.mapSize.x !== base.shadow) {
+      sun.shadow.mapSize.set(base.shadow, base.shadow);
       if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     }
+    if (PF.post) PF.post.setFeatures(tier);
     resize();
   }
   function autoQuality(dt) {
     if (PF.Save.data.settings.quality !== 'auto') return;
     if (dt > 1 / 45) { slowTime += dt; fastTime = 0; } else { fastTime += dt; slowTime = Math.max(0, slowTime - dt * 0.5); }
     if (slowTime > 2 && autoPR > 0.6) { autoPR = Math.max(0.6, autoPR - 0.2); slowTime = 0; applyQuality(); }
+    else if (slowTime > 3 && !autoLow) { autoLow = true; slowTime = 0; applyQuality(); }
+    else if (fastTime > 10 && autoLow) { autoLow = false; fastTime = 0; applyQuality(); }
     else if (fastTime > 8 && autoPR < Math.min(devicePixelRatio, isMobile ? 1.5 : 2)) { autoPR += 0.1; fastTime = 0; applyQuality(); }
   }
   function resize() {
@@ -108,7 +120,7 @@ PF.R = (() => {
     rim.color.set(t.rim ? t.rim[0] : 0x8a7cff); rim.intensity = t.rim ? t.rim[1] : 0.9;
   }
   return {
-    renderer, scene, camera, sun, hemi, sky, skyMat, mats, isMobile, setTheme,
+    renderer, scene, camera, sun, hemi, sky, skyMat, mats, isMobile, setTheme, tier,
     init() { applyQuality(); },
     applyQuality, resize,
     followShadow(p) {
@@ -186,8 +198,8 @@ PF.cam = (() => {
   }
   return {
     st, update,
-    shake(a) { st.trauma = Math.min(1, st.trauma + a); },
-    kick(f) { st.fovKick += f; },
+    shake(a) { if (!PF.Save.data.settings.reduceMotion) st.trauma = Math.min(1, st.trauma + a); },
+    kick(f) { if (!PF.Save.data.settings.reduceMotion) st.fovKick += f; },
     // camera-relative basis on XZ plane
     forward: () => ({ x: -Math.sin(st.yaw), z: -Math.cos(st.yaw) }),
     right: () => ({ x: Math.cos(st.yaw), z: -Math.sin(st.yaw) }),

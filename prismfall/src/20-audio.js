@@ -139,16 +139,55 @@ PF.audio = (() => {
   /* ---------- adaptive music: one composition, re-voiced per lens ----------
      16th-note sequencer. The melody and harmony are shared; each lens patch
      chooses instruments, rhythm density and drums. Combat intensity adds layers. */
-  const BPM = 96, SPB = 60 / BPM, STEP16 = SPB / 4;
-  const ROOTS = [57, 53, 60, 55]; // A F C G (midi)
-  const SCALE = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17];
-  // scale-degree melody per bar (-1 = rest), shared by every lens
-  const MEL = [
+  /* ---------- songs: every Shard has its own key, mode, tempo and melody ---------- */
+  const MINOR = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17], MAJOR = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17];
+  const BASE_MEL = [
     [4, -1, -1, 3, 2, -1, 0, -1, 2, -1, 3, -1, 4, -1, 7, -1],
     [5, -1, -1, 4, 2, -1, 4, -1, 5, -1, 7, -1, 5, 4, 2, -1],
     [4, -1, -1, 2, 0, -1, 2, -1, 4, -1, 5, -1, 7, -1, 9, -1],
     [8, -1, 7, -1, 5, -1, 4, -1, 2, -1, 4, -1, 1, -1, -1, -1],
   ];
+  // melody generator: seeded random walk on the scale, phrase-shaped rhythm
+  function genMel(seed) {
+    const r = PF.makeRng(seed);
+    const rhythms = [[0, 3, 4, 6, 8, 10, 12, 14], [0, 2, 4, 7, 8, 11, 12], [0, 4, 6, 8, 9, 10, 12], [0, 3, 6, 8, 11, 12, 14]];
+    let deg = 4;
+    return [0, 1, 2, 3].map((bar) => {
+      const row = new Array(16).fill(-1);
+      for (const st of rhythms[(bar + seed) % 4]) { deg = clamp(deg + r.pick([-2, -1, -1, 0, 1, 1, 2, 3]), 0, 9); row[st] = deg; }
+      if (bar === 3) row[14] = -1, row[12] = r.pick([0, 2, 4]);
+      return row;
+    });
+  }
+  const SONGS = {
+    title: { roots: [57, 53, 60, 55], scale: MINOR, bpm: 84, mel: BASE_MEL },
+    hub: { roots: [57, 53, 50, 52], scale: MINOR, bpm: 76, seed: 3 },
+    arena: { roots: [57, 53, 60, 55], scale: MINOR, bpm: 100, mel: BASE_MEL },
+    boot: { roots: [57, 53, 60, 55], scale: MINOR, bpm: 92, mel: BASE_MEL },
+    coast: { roots: [60, 65, 67, 60], scale: MAJOR, bpm: 112, seed: 11 },
+    grid: { roots: [52, 48, 55, 50], scale: MINOR, bpm: 120, seed: 23 },
+    fold: { roots: [62, 67, 59, 64], scale: MAJOR, bpm: 88, seed: 37 },
+    ink: { roots: [55, 60, 62, 55], scale: MAJOR, bpm: 132, seed: 41 },
+    draft: { roots: [50, 46, 53, 48], scale: MINOR, bpm: 100, seed: 53 },
+    kiln: { roots: [53, 48, 50, 52], scale: MAJOR, bpm: 84, seed: 67 },
+    term: { roots: [45, 41, 48, 43], scale: MINOR, bpm: 104, seed: 71 },
+  };
+  let song = SONGS.title, ROOTS = song.roots, SCALE = song.scale, MEL = BASE_MEL, BPM = 84, SPB = 60 / BPM, STEP16 = SPB / 4, bossMode = false, bossMel = genMel(99);
+  function setTempo() { BPM = song.bpm * (bossMode ? 1.12 : 1); SPB = 60 / BPM; STEP16 = SPB / 4; }
+  function setSong(id) {
+    song = SONGS[id] || SONGS.arena;
+    if (!song.mel) song.mel = genMel(song.seed || 1);
+    ROOTS = song.roots; SCALE = song.scale; MEL = song.mel; bossMode = false;
+    bossMel = genMel((song.seed || 5) * 7 + 3);
+    setTempo(); beat = 0;
+  }
+  function setBoss(on) {
+    if (on === bossMode) return;
+    bossMode = on; setTempo();
+    MEL = on ? bossMel : song.mel;
+    // boss fights drop the progression a semitone-darker: swap to minor
+    SCALE = on ? MINOR : song.scale;
+  }
   const PATCH = {
     prism: { pad: 'sawtooth', padV: 0.035, padF: 900, stab: 0, lead: 'triangle', leadV: 0.05, leadF: 0, leadDec: 0.85, every: 2, chordArp: false, bass: 'sine', bassV: 0.12, bassF: 0, bassPat: 'hold', kick: 0.35, hat: 1, snare: 1, delay: 0.35, fb: 0.35 },
     silhouette: { pad: 'sine', padV: 0.05, padF: 700, stab: 0, lead: 'sine', leadV: 0.07, leadF: 0, leadDec: 2.0, every: 4, chordArp: false, bass: 'sine', bassV: 0.1, bassF: 0, bassPat: 'hold', kick: 0.18, hat: 0, snare: 0, delay: 0.5, fb: 0.5 },
@@ -221,7 +260,7 @@ PF.audio = (() => {
   }
 
   return {
-    init, applyVolumes, sfx, update, setLens,
+    init, applyVolumes, sfx, update, setLens, setSong, setBoss,
     get ctx() { return ctx; },
     get lens() { return lensId; },
     play(name, ...args) { if (ctx && sfx[name]) sfx[name](...args); },

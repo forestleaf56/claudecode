@@ -59,7 +59,7 @@ PF.lens = (() => {
       g.classList.toggle('locked', !st.owned.has(g.dataset.lens));
     });
     const L = LENSES.find((l) => l.id === (st.wheelSel || st.current));
-    info.innerHTML = `<b style="color:${L.color}">${L.name}</b><span>${L.sub}</span>`;
+    info.innerHTML = `<b style="color:${L.color}">${L.name}</b><span>${PF.i18n.t(L.sub)}</span>`;
   }
   function renderChip() {
     const L = LENSES.find((l) => l.id === st.current);
@@ -146,7 +146,7 @@ PF.lens = (() => {
     } else if (st.wheelOpen) closeWheel(false);
 
     if (st.t < 1) {
-      st.t = Math.min(1, st.t + dt / DUR);
+      st.t = Math.min(1, st.t + dt / (PF.Save.data.settings.reduceMotion ? 0.12 : DUR));
       post.U.uMix.value = st.t < 1 ? easeOut(st.t) : 1;
       if (st.t >= 1) finish();
     }

@@ -23,6 +23,7 @@ PF.fx = (() => {
   shards.mesh.castShadow = true;
 
   function emit(pool, o) {
+    if (PF.R.tier.fx < 1 && Math.random() > PF.R.tier.fx) return; // low tier: fewer particles
     if (pool.list.length >= MAX) pool.list.shift();
     pool.list.push({
       x: o.x, y: o.y, z: o.z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0,
@@ -204,7 +205,7 @@ PF.fx = (() => {
   function number(x, y, z, text, cls = '') {
     const el = document.createElement('div');
     el.className = 'dmg ' + cls;
-    el.textContent = text;
+    el.textContent = cls.includes('txt') ? t(String(text)) : text;
     dmgLayer.appendChild(el);
     nums.push({ el, x: x + R() * 0.5, y, z: z + R() * 0.5, t: 0, life: cls.includes('txt') ? 1.1 : 0.8, vx: R() * 40 });
     if (nums.length > 40) { nums[0].el.remove(); nums.shift(); }
@@ -229,14 +230,49 @@ PF.fx = (() => {
   const hurtEl = document.getElementById('hurt');
   let flashA = 0, hurtA = 0;
 
+  /* ---------- ambient motes: one Points cloud that wraps around the camera ---------- */
+  let amb = null;
+  function ambient(cfg) {
+    if (amb) { scene.remove(amb.pts); amb.pts.geometry.dispose(); amb.pts.material.dispose(); amb = null; }
+    if (!cfg) return;
+    const n = Math.round(cfg.n * (PF.R.tier.fx < 1 ? 0.5 : 1)), BOX = 36;
+    const pos = new Float32Array(n * 3), seed = new Float32Array(n);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * BOX; pos[i * 3 + 1] = (Math.random() - 0.5) * 16; pos[i * 3 + 2] = (Math.random() - 0.5) * BOX; seed[i] = Math.random() * 6.28; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    const dark = cfg.dark;
+    const mat = new THREE.PointsMaterial({ color: new THREE.Color(cfg.c).multiplyScalar(dark ? 1 : 2.2), size: cfg.size || 0.06, transparent: true, opacity: dark ? 0.6 : 0.85, depthWrite: false, blending: dark ? THREE.NormalBlending : THREE.AdditiveBlending, toneMapped: false });
+    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
+    scene.add(pts);
+    amb = { pts, pos, seed, n, BOX, cfg, t: 0 };
+  }
+  function updateAmbient(dt) {
+    if (!amb) return;
+    const c = PF.R.camera.position, { pos, seed, n, BOX, cfg } = amb;
+    amb.t += dt;
+    const sp = PF.Save.data.settings.reduceMotion ? 0.3 : 1;
+    for (let i = 0; i < n; i++) {
+      const k = i * 3;
+      pos[k] += Math.sin(amb.t * 0.5 + seed[i]) * (cfg.drift || 0.2) * dt * sp;
+      pos[k + 1] += (cfg.vy || 0) * dt * sp;
+      pos[k + 2] += Math.cos(amb.t * 0.4 + seed[i]) * (cfg.drift || 0.2) * dt * sp;
+      // wrap into a box around the camera so the field never runs out
+      for (const [ax, half] of [[0, BOX / 2], [1, 8], [2, BOX / 2]]) {
+        const rel = pos[k + ax] - c.getComponent(ax);
+        if (rel > half) pos[k + ax] -= half * 2; else if (rel < -half) pos[k + ax] += half * 2;
+      }
+    }
+    amb.pts.geometry.attributes.position.needsUpdate = true;
+  }
   const trails = [];
   return {
+    ambient,
     emit: (kind, o) => emit(kind === 'shard' ? shards : sparks, o),
     ring, telegraph, presets, number,
     trail(c, s) { const t = trail(c, s); trails.push(t); return t; },
     flash(a = 0.5) { flashA = Math.max(flashA, PF.Save.data.settings.reduceFlash ? a * 0.25 : a); },
     hurt(a = 0.8) { hurtA = Math.max(hurtA, a); },
     update(dt) {
+      updateAmbient(dt);
       updatePool(sparks, dt);
       updatePool(shards, dt);
       for (let i = rings.length - 1; i >= 0; i--) {

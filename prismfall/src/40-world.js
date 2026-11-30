@@ -121,6 +121,7 @@ PF.world = (() => {
     g.position.set(x, y, z);
     g.rotation.y = Math.random() * 6;
     add(g);
+    mergeChildren(g);
     const ph = Math.random() * 6;
     anim(g, (o, t) => { o.rotation.z = Math.sin(t * 0.8 + ph) * 0.03; });
     return g;
@@ -136,6 +137,57 @@ PF.world = (() => {
     const l = new THREE.PointLight(color, intensity, dist, 2);
     l.position.set(x, y, z);
     return add(l);
+  }
+
+  /* ---------- geometry batching (draw-call budget) ----------
+     Static level meshes are merged per material after build(): one draw call
+     per material instead of one per box/edge/trim. Moving, phased, barrier,
+     clay and tile boxes stay separate because they change at runtime. */
+  function mergeInto(parent, objs) {
+    const groups = new Map();
+    parent.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(parent.matrixWorld).invert();
+    for (const o of objs) {
+      if (!o.geometry || Array.isArray(o.material)) continue;
+      const key = (o.isLineSegments ? 'L' : 'M') + o.material.uuid + (o.castShadow ? 's' : '');
+      if (!groups.has(key)) groups.set(key, { line: !!o.isLineSegments, mat: o.material, shadow: o.castShadow, recv: o.receiveShadow, list: [] });
+      groups.get(key).list.push(o);
+    }
+    for (const g of groups.values()) {
+      let n = 0;
+      const geos = g.list.map((o) => {
+        let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        n += geo.attributes.position.count;
+        return geo;
+      });
+      const merged = new THREE.BufferGeometry();
+      for (const name of g.line ? ['position'] : ['position', 'normal', 'uv']) {
+        const size = name === 'uv' ? 2 : 3;
+        const arr = new Float32Array(n * size);
+        let off = 0;
+        for (const geo of geos) { const at = geo.attributes[name]; if (at) arr.set(at.array.subarray(0, at.count * size), off); off += geo.attributes.position.count * size; }
+        merged.setAttribute(name, new THREE.BufferAttribute(arr, size));
+      }
+      geos.forEach((geo) => geo.dispose());
+      const m = g.line ? new THREE.LineSegments(merged, g.mat) : new THREE.Mesh(merged, g.mat);
+      m.castShadow = g.shadow; m.receiveShadow = g.recv;
+      parent.add(m);
+      for (const o of g.list) { o.parent && o.parent.remove(o); if (o.geometry) o.geometry.dispose(); }
+    }
+  }
+  // collapse a decoration group (palm, tree, prop) into one mesh per material
+  function mergeChildren(grp) { const objs = []; grp.traverse((o) => { if (o !== grp && (o.isMesh || o.isLineSegments)) objs.push(o); }); mergeInto(grp, objs); }
+  function batchStatic() {
+    const objs = [];
+    for (const b of boxes) {
+      if (b.mover || b.only || b.barrier || b.mold || b.tile || b.wire || b.slit) continue;
+      b.mesh.updateMatrixWorld(true);
+      objs.push(b.mesh, ...b.mesh.children.filter((c) => c.isMesh || c.isLineSegments));
+      b.mesh = null;
+    }
+    // dynamic-but-unbatched boxes keep their meshes; everything else becomes a handful of batches
+    mergeInto(group, objs);
   }
 
   /* ---------- level lifecycle ---------- */
@@ -158,6 +210,7 @@ PF.world = (() => {
     PF.R.setTheme(def.theme);
     PF.post.setLook(def.theme.palette, def.theme.sil);
     def.build(api, PF.props);
+    batchStatic();
     lensChanged(PF.lens ? PF.lens.st.to : 'prism');
   }
   function lensChanged(id) {
@@ -311,7 +364,7 @@ PF.world = (() => {
   function setBarrier(b, on) { b.active = on; b.mesh.visible = on; }
 
   const api = {
-    load, clear, fixedUpdate, update, box, slab, add, anim, crystal, palm, water, light,
+    load, clear, fixedUpdate, update, box, slab, add, anim, mergeChildren, crystal, palm, water, light,
     groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove, toggleMold, get molds() { return molds; },
     get boxes() { return boxes; }, get level() { return level; }, get lastGround() { return lastGround; },
     get mats() { return M; }, trimColors, LENS_COL,

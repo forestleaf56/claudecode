@@ -14,7 +14,7 @@ PF.input = (() => {
   let pointerLocked = false;
   const canvas = document.getElementById('view');
 
-  const KEYS = {
+  const DEFAULT_KEYS = {
     KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
     KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
     Space: 'jump', ShiftLeft: 'dodge', ShiftRight: 'dodge',
@@ -23,8 +23,18 @@ PF.input = (() => {
     Enter: 'confirm', Backspace: 'back',
     KeyE: 'lens', Digit1: 'lens1', Digit2: 'lens2', Digit3: 'lens3', Digit4: 'lens4', Digit5: 'lens5', Digit6: 'lens6', Digit7: 'lens7', Digit8: 'lens8', Digit9: 'lens9', KeyC: 'interact',
   };
-  // standard gamepad mapping
-  const PAD = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'interact', 10: 'lens', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  // effective key map = defaults + player overrides (settings.keys: code -> action | null)
+  let KEYS = Object.assign({}, DEFAULT_KEYS);
+  function applyBindings() {
+    KEYS = Object.assign({}, DEFAULT_KEYS);
+    const o = (PF.Save.data.settings && PF.Save.data.settings.keys) || {};
+    for (const c in o) { if (o[c]) KEYS[c] = o[c]; else delete KEYS[c]; }
+    KEYS.Escape = 'pause'; // always available
+  }
+  // standard gamepad mapping (A/B and X/Y swap with the Nintendo layout setting)
+  const PAD_XBOX = { 0: 'jump', 1: 'dodge', 2: 'light', 3: 'heavy', 4: 'parry', 5: 'lock', 6: 'parry', 7: 'heavy', 9: 'pause', 8: 'interact', 10: 'lens', 11: 'lock', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const PAD_NIN = Object.assign({}, PAD_XBOX, { 0: 'dodge', 1: 'jump', 2: 'heavy', 3: 'light' });
+  let PAD = PAD_XBOX;
   const padPrev = {};
 
   function setDevice(d) {
@@ -46,6 +56,7 @@ PF.input = (() => {
 
   /* ---------- keyboard ---------- */
   addEventListener('keydown', (e) => {
+    if (api.capture) { e.preventDefault(); api.capture(e.code); return; }
     const a = KEYS[e.code];
     if (!a) return;
     if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Backspace') e.preventDefault();
@@ -189,7 +200,14 @@ PF.input = (() => {
   }
   addEventListener('gamepadconnected', () => PF.events.emit('toast', 'Controller connected'));
 
+  const keyName = (c) => ({ Space: 'Space', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Backquote: '`', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab', Backspace: 'Bksp', ControlLeft: 'L-Ctrl', AltLeft: 'L-Alt' }[c] || c.replace(/^Key|^Digit|^Numpad/, ''));
   const api = {
+    capture: null,
+    DEFAULT_KEYS, keyName,
+    applyBindings() { applyBindings(); PAD = PF.Save.data.settings.padLayout === 'nintendo' ? PAD_NIN : PAD_XBOX; },
+    codesFor: (a) => Object.keys(KEYS).filter((c) => KEYS[c] === a),
+    actionFor: (c) => KEYS[c],
+    keyLabel(a) { const c = Object.keys(KEYS).find((k) => KEYS[k] === a); return c ? keyName(c) : '—'; },
     get device() { return device; },
     get pointerLocked() { return pointerLocked; },
     held: (a) => !!held[a],

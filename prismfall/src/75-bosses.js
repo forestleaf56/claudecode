@@ -307,7 +307,7 @@ PF.bosses = (() => {
         e.blocks = (e.blocks || 0) + 1;
         if (e.blocks === 1 || e.blocks % 8 === 0) {
           fx.number(e.pos.x, e.pos.y + e.H + 0.6, e.pos.z, 'SHIELDED', 'txt');
-          say(`KERN: His palette shield ignores this lens. The aura is ${LENS_NAMES[e.vuln]}: switch to it!`);
+          say('KERN: ' + PF.i18n.t('His palette shield ignores this lens. The aura is {0}: switch to it!', LENS_NAMES[e.vuln]));
         }
         return 'blocked';
       }
@@ -327,7 +327,7 @@ PF.bosses = (() => {
       updateTiles(e, dt);
       if (e.phase === 3) {
         e.swapT += dt;
-        if (e.swapT > 9) { e.swapT = 0; const opts = ['pixel', 'prism', PF.lens.st.owned.has('silhouette') ? 'silhouette' : 'pixel']; e.vuln = opts[(opts.indexOf(e.vuln) + 1) % opts.length]; sfx('lensShift'); fx.ring(e.pos.x, e.groundY + 0.2, e.pos.z, { color: PF.world.LENS_COL[e.vuln], from: 1, to: 9, life: 0.6 }); PF.hud.hint(`Aura: ${LENS_NAMES[e.vuln]}`, 2); }
+        if (e.swapT > 9) { e.swapT = 0; const opts = ['pixel', 'prism', PF.lens.st.owned.has('silhouette') ? 'silhouette' : 'pixel']; e.vuln = opts[(opts.indexOf(e.vuln) + 1) % opts.length]; sfx('lensShift'); fx.ring(e.pos.x, e.groundY + 0.2, e.pos.z, { color: PF.world.LENS_COL[e.vuln], from: 1, to: 9, life: 0.6 }); PF.hud.hint(PF.i18n.t('Aura: {0}', LENS_NAMES[e.vuln]), 2); }
       }
       switch (e.state) {
         case 'intro':

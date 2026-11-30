@@ -131,8 +131,13 @@ const check = (n, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PAS
   await setup('fold', ALL, [0, -2.5, -190]); await powers();
   r = await page.evaluate(() => {
     const P = PF.player.P; let pushed = 0;
-    const s = __run(30, () => { pushed = Math.max(pushed, Math.hypot(P.vel.x, P.vel.z)); P.iframes = 0; });
-    const b = PF.bosses.active; return { type: b && b.type, s, pushed: pushed.toFixed(1) };
+    const s = __run(30, () => { P.iframes = 0; });
+    // deterministic gust check: start a gust and stand within its range
+    const b = PF.bosses.active;
+    PF.enemies.setState(b, 'gust'); b.gusted = false;
+    P.pos.set(b.pos.x + 5, b.groundY, b.pos.z); P.prev.copy(P.pos); P.vel.set(0, 0, 0); P.state = 'ground'; P.grounded = true;
+    for (let i = 0; i < 90; i++) { P.iframes = 0; PF.game.fixed(1 / 60); pushed = Math.max(pushed, Math.hypot(P.vel.x, P.vel.z)); }
+    return { type: b && b.type, s, pushed: pushed.toFixed(1) };
   });
   check('Origamist spawns and cycles cranes, sheet, gust, blink', r.type === 'origamist' && ['cranes', 'sheet', 'gust', 'blink'].every((x) => r.s.includes(x)), r.s.join(','));
   check('gust throws Echo outward', +r.pushed > 12, 'speed ' + r.pushed);
@@ -285,7 +290,8 @@ const check = (n, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PAS
     b.takeHit({ dmg: 50, nx: 0, nz: -1, knock: 0, poise: 0, src: 'player' });
     __run(6);
     PF.game.state = 'play';
-    await new Promise((r) => setTimeout(r, 7800));
+    const t0 = performance.now();
+    while (document.getElementById('credits').classList.contains('hidden') && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 200));
     return { finished: PF.Save.slot.finished, credits: !document.getElementById('credits').classList.contains('hidden'), term: PF.Save.slot.shards.term && PF.Save.slot.shards.term.cleared };
   });
   check('ROOT defeat rolls the credits and finishes the save', r.finished && r.credits && r.term, JSON.stringify(r));

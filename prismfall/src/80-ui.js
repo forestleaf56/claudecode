@@ -12,7 +12,7 @@ PF.hud = (() => {
   };
   const bars = new Map();
   const v = new THREE.Vector3();
-  let bannerT = 0, hintT = 0, fanT = 0, ctxT = 0, boss = null, mode = 'arena';
+  let bannerT = 0, hintT = 0, fanT = 0, ctxT = 0, boss = null, mode = 'arena', bossSub = '';
 
   function hp() {
     const P = PF.player.P;
@@ -43,8 +43,16 @@ PF.hud = (() => {
     dodge: { kbm: 'Shift', pad: 'B', touch: 'DODGE' }, parry: { kbm: 'Q', pad: 'LB', touch: 'PARRY' }, lock: { kbm: 'Tab', pad: 'RB', touch: 'LOCK' },
     lens: { kbm: 'E (hold)', pad: 'L3 (hold)', touch: 'LENS' }, interact: { kbm: 'C', pad: 'Back', touch: 'CMD' }, quick: { kbm: '1–9', pad: 'L3', touch: 'LENS' },
   };
-  const key = (a) => (KEYS[a] ? KEYS[a][PF.input.device] || KEYS[a].kbm : a);
-  function setHint() { el.hint.innerHTML = HINTS[PF.input.device] || HINTS.kbm; }
+  const key = (a) => {
+    const dev = PF.input.device;
+    if (dev === 'kbm' && a !== 'move' && a !== 'look' && a !== 'quick' && PF.input.codesFor(a).length) {
+      const mouse = { light: 'LMB', heavy: 'RMB' }[a];
+      const k = PF.input.keyLabel(a);
+      return mouse && (a === 'light' || a === 'heavy') ? `${mouse} / ${k}` : k + (a === 'lens' ? ' (hold)' : '');
+    }
+    return KEYS[a] ? KEYS[a][dev] || KEYS[a].kbm : a;
+  };
+  function setHint() { el.hint.innerHTML = (HINTS[PF.input.device] || HINTS.kbm).replace(/(<\/span>) ([a-z][a-z -]*?)( ·|$)/g, (m, a, w, b) => `${a} ${t(w)}${b}`).replace(/^([A-Z][^<]*)$/, (m) => t(m)); }
   PF.events.on('device', setHint);
 
   function screenPos(x, y, z) {
@@ -53,7 +61,7 @@ PF.hud = (() => {
   }
   function area() {
     const L = PF.world.level;
-    el.wave.textContent = L ? L.name.toUpperCase() : '';
+    el.wave.textContent = L ? t(L.name).toUpperCase() : '';
     el.kills.innerHTML = `<span class="px"></span>${PF.Save.slot ? PF.Save.slot.pixels : 0}`;
   }
 
@@ -61,38 +69,39 @@ PF.hud = (() => {
     key,
     show(on, m = 'arena') { mode = m; el.hud.classList.toggle('hidden', !on); if (on) { hp(); setHint(); hintT = 0; if (m === 'story') area(); } },
     hp, area,
-    wave(n, kills) { el.wave.textContent = 'WAVE ' + n; el.kills.textContent = kills + ' DEFEATED'; },
+    wave(n, kills) { el.wave.textContent = t('WAVE {0}', n); el.kills.textContent = t('{0} DEFEATED', kills); },
     banner(text, sub = '', dur = 2) {
+      text = t(text); sub = t(sub);
       el.banner.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
       el.banner.classList.add('show');
       bannerT = dur;
     },
     toast(title, sub = '', color = '#fff') {
-      const t = document.createElement('div');
-      t.className = 'toast';
-      t.style.setProperty('--tc', color);
-      t.innerHTML = `<b>${title}</b><span>${sub}</span>`;
-      el.toasts.appendChild(t);
-      setTimeout(() => t.classList.add('out'), 2800);
-      setTimeout(() => t.remove(), 3300);
+      const tt = document.createElement('div');
+      tt.className = 'toast';
+      tt.style.setProperty('--tc', color);
+      tt.innerHTML = `<b>${t(title)}</b><span>${t(sub)}</span>`;
+      el.toasts.appendChild(tt);
+      setTimeout(() => tt.classList.add('out'), 2800);
+      setTimeout(() => tt.remove(), 3300);
       while (el.toasts.children.length > 4) el.toasts.firstChild.remove();
     },
     fanfare(title, sub = '', color = '#fff', dur = 3.4) {
-      el.fan.innerHTML = `<i></i><b>${title}</b><span>${sub}</span>`;
+      el.fan.innerHTML = `<i></i><b>${t(title)}</b><span>${t(sub)}</span>`;
       el.fan.style.setProperty('--fc', color);
       el.fan.classList.remove('show'); void el.fan.offsetWidth; el.fan.classList.add('show');
       fanT = dur;
     },
     // short contextual prompt; {light} etc. are replaced by the current device's binding
     hint(text, dur = 3) {
-      el.ctx.innerHTML = text.replace(/\{(\w+)\}/g, (_, a) => `<span class="kbd">${key(a)}</span>`);
+      el.ctx.innerHTML = t(text).replace(/\{(\w+)\}/g, (_, a) => `<span class="kbd">${key(a)}</span>`);
       el.ctx.classList.add('show');
       ctxT = dur;
     },
     bossBar(e, sub = '') {
       boss = e;
       el.boss.classList.toggle('show', !!e);
-      if (e) { el.bossName.textContent = e.name; el.bossSub.textContent = sub; el.bossFill.style.width = el.bossTrail.style.width = '100%'; }
+      if (e) { el.bossName.textContent = t(e.name); el.bossSub.textContent = sub; bossSub = sub; el.bossFill.style.width = el.bossTrail.style.width = '100%'; }
     },
     update(dt) {
       if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) el.banner.classList.remove('show'); }
@@ -104,6 +113,10 @@ PF.hud = (() => {
         const k = Math.max(0, boss.hp / boss.maxHp) * 100;
         el.bossFill.style.width = k + '%'; el.bossTrail.style.width = k + '%';
         el.boss.classList.toggle('stag', boss.staggered);
+        // colour-blind aid: name the lens a boss is vulnerable in, in words
+        const aura = boss.vuln && PF.Save.data.settings.colorAid ? ` · ${PF.i18n ? PF.i18n.t('AURA') : 'AURA'}: ${boss.vuln.toUpperCase()}` : '';
+        const want = (PF.i18n ? PF.i18n.t(bossSub) : bossSub) + aura;
+        if (el.bossSub.textContent !== want) el.bossSub.textContent = want;
       }
       const lock = PF.player.P.lock;
       if (lock && lock.alive) {
@@ -145,7 +158,7 @@ PF.dialog = (() => {
   function parse(l) {
     if (typeof l === 'object') return l;
     const m = /^([A-Z]{2,12}):\s*(.*)$/.exec(l);
-    return m ? { who: m[1], text: m[2] } : { who: '', text: l };
+    return m ? { who: m[1], text: t(m[2]) } : { who: '', text: t(l) };
   }
   function next() {
     cur = queue.shift() || null;
@@ -243,16 +256,30 @@ PF.ui = (() => {
     { k: 'difficulty', label: 'Difficulty', type: 'select', opts: [['story', 'Story'], ['normal', 'Normal'], ['hard', 'Hard']] },
     { k: 'quality', label: 'Graphics quality', type: 'select', opts: [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] },
     { k: 'hints', label: 'Show control hints', type: 'toggle' },
+    { k: 'lang', label: 'Language', type: 'select', opts: [['en', 'English'], ['sv', 'Svenska']] },
+    { h: 'Accessibility' },
+    { k: 'gameSpeed', label: 'Game speed', type: 'range', min: 0.6, max: 1, step: 0.05, pct: true },
+    { k: 'assist', label: 'Assist: take no damage', type: 'toggle' },
+    { k: 'reduceMotion', label: 'Reduce motion', type: 'toggle' },
+    { k: 'uiScale', label: 'Interface size', type: 'range', min: 0.8, max: 1.4, step: 0.05, pct: true },
+    { k: 'bigText', label: 'Large subtitles and text', type: 'toggle' },
+    { k: 'colorAid', label: 'Colour-blind aid (name lens cues)', type: 'toggle' },
+    { k: 'haptics', label: 'Vibration (touch)', type: 'toggle' },
+    { k: 'padLayout', label: 'Gamepad layout', type: 'select', opts: [['xbox', 'A confirm · B back'], ['nintendo', 'Swap A/B and X/Y']] },
   ];
   function rowHtml(r) {
+    if (r.h) return `<div class="rowh">${T(r.h)}</div>`;
     const v = S()[r.k];
     let ctl = '';
-    if (r.type === 'range') ctl = `<input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${v}">`;
+    if (r.type === 'range') ctl = `<span class="rv">${r.pct ? Math.round(v * 100) + '%' : ''}</span><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${v}">`;
     if (r.type === 'toggle') ctl = `<div class="toggle${v ? ' on' : ''}"></div>`;
-    if (r.type === 'select') ctl = `<select>${r.opts.map(([val, l]) => `<option value="${val}"${val === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-    return `<div class="row" data-k="${r.k}"><span>${r.label}</span>${ctl}</div>`;
+    if (r.type === 'select') ctl = `<select>${r.opts.map(([val, l]) => `<option value="${val}"${val === v ? ' selected' : ''}>${T(l)}</option>`).join('')}</select>`;
+    return `<div class="row" data-k="${r.k}"><span>${T(r.label)}</span>${ctl}</div>`;
   }
+  const T = (x) => (PF.i18n ? PF.i18n.t(x) : x);
   function applySetting(k) {
+    if (['keys', 'padLayout', 'uiScale', 'bigText', 'reduceMotion', 'lang'].includes(k)) PF.game.applySettings();
+    if (k === 'lang') { openSettings(); if (PF.game.state === 'title') PF.game.showTitle(); }
     if (k === 'master' || k === 'music' || k === 'sfx') PF.audio.applyVolumes();
     if (k === 'quality') PF.R.applyQuality();
     PF.Save.save();
@@ -260,6 +287,7 @@ PF.ui = (() => {
   function adjustRow(row, dir, toggleOnly) {
     if (!row || !row.dataset.k) return;
     const r = ROWS.find((x) => x.k === row.dataset.k);
+    if (!r) return;
     const s = S();
     if (r.type === 'toggle') s[r.k] = !s[r.k];
     else if (toggleOnly) return;
@@ -274,17 +302,47 @@ PF.ui = (() => {
   function bindRows() {
     sheetBody.querySelectorAll('.row[data-k]').forEach((row) => {
       const r = ROWS.find((x) => x.k === row.dataset.k);
+      if (!r) return;
       const inp = row.querySelector('input,select'), tg = row.querySelector('.toggle');
-      if (inp) inp.addEventListener(r.type === 'range' ? 'input' : 'change', () => { S()[r.k] = r.type === 'range' ? +inp.value : inp.value; applySetting(r.k); });
+      if (inp) inp.addEventListener(r.type === 'range' ? 'input' : 'change', () => { S()[r.k] = r.type === 'range' ? +inp.value : inp.value; const rv = row.querySelector('.rv'); if (rv && r.pct) rv.textContent = Math.round(S()[r.k] * 100) + '%'; applySetting(r.k); });
       if (tg) tg.addEventListener('click', () => adjustRow(row, 1, true));
     });
   }
   function openSettings() {
     sheetBody.innerHTML = `<h2>SETTINGS</h2>${ROWS.map(rowHtml).join('')}
-      <div style="display:flex;gap:10px;margin-top:16px"><button class="btn" data-act="export">Copy save</button><button class="btn" data-act="import">Paste save</button></div>
-      <button class="btn" data-act="close" style="margin-top:10px">Done</button>`;
+      <button class="btn" data-act="bindings" style="margin-top:16px">${T('Keyboard bindings')}</button>
+      <div style="display:flex;gap:10px;margin-top:10px"><button class="btn" data-act="export">${T('Copy save')}</button><button class="btn" data-act="import">${T('Paste save')}</button></div>
+      <button class="btn" data-act="close" style="margin-top:10px">${T('Done')}</button>`;
+    sheetBody.querySelector('h2').textContent = T('SETTINGS');
     bindRows();
     openSheet();
+  }
+  /* ---------- keyboard remapping ---------- */
+  const BIND_ACTIONS = [['up', 'Move forward'], ['down', 'Move back'], ['left', 'Move left'], ['right', 'Move right'], ['jump', 'Jump'], ['light', 'Attack'], ['heavy', 'Heavy attack'], ['dodge', 'Dodge / air dash'], ['parry', 'Parry'], ['lock', 'Lock-on'], ['lens', 'Lens wheel'], ['interact', 'Run terminal command'], ['pause', 'Pause']];
+  function openBindings(msg = '') {
+    const I = PF.input;
+    sheetBody.innerHTML = `<h2>${T('KEYBOARD')}</h2><p class="sheetSub">${msg || T('Select an action, then press the new key. Esc cancels.')}</p>
+      ${BIND_ACTIONS.map(([a, l]) => `<button class="btn bindrow" data-act="bind" data-a="${a}">${T(l)}<small>${I.codesFor(a).map(I.keyName).join(' · ') || '—'}</small></button>`).join('')}
+      <div style="display:flex;gap:10px;margin-top:12px"><button class="btn" data-act="bindReset">${T('Reset to defaults')}</button><button class="btn" data-act="settings">${T('Back')}</button></div>`;
+    openSheet();
+  }
+  function startBind(btn) {
+    const a = btn.dataset.a, I = PF.input;
+    btn.querySelector('small').textContent = T('press a key…');
+    btn.classList.add('listening');
+    I.capture = (code) => {
+      I.capture = null;
+      if (code === 'Escape') { openBindings(); return; }
+      const keys = PF.Save.data.settings.keys;
+      const was = I.actionFor(code);
+      // the action loses its old keys; the new key leaves whatever it did before
+      for (const c of I.codesFor(a)) keys[c] = null;
+      keys[code] = a;
+      PF.Save.save(); PF.game.applySettings();
+      const orphan = was && was !== a && !I.codesFor(was).length;
+      openBindings(orphan ? `${I.keyName(code)} ${T('was used by')} “${T((BIND_ACTIONS.find((x) => x[0] === was) || [0, was])[1])}”, ${T('which is now unbound.')}` : '');
+      PF.audio.play('uiOk');
+    };
   }
   function openControls() {
     const rows = [
@@ -304,9 +362,10 @@ PF.ui = (() => {
       ['Pause', 'Esc / P', 'Start', 'II'],
       ['Debug overlay', '` (then G N B X M H)', '-', '-'],
     ];
-    sheetBody.innerHTML = `<h2>CONTROLS</h2><div class="keys"><b></b><span>Keyboard · Mouse</span><span>Gamepad · Touch</span>${rows.map((r) => `<b>${r[0]}</b><span>${r[1]}</span><span>${r[2]} · ${r[3]}</span>`).join('')}</div>
-      <p style="color:var(--dim);font-size:13px;line-height:1.5;margin:16px 0 0">Parry just before an attack lands to break the enemy's guard; staggered enemies take 50% more damage. A dodge that slips through an attack at the last moment slows time. Brutes wear armour while they wind up: parry them, or jump over the shockwave.</p>
-      <button class="btn" data-act="close" style="margin-top:16px">Done</button>`;
+    const T = (x) => PF.i18n.t(x);
+    sheetBody.innerHTML = `<h2>${T('CONTROLS')}</h2><div class="keys"><b></b><span>${T('Keyboard · Mouse')}</span><span>${T('Gamepad · Touch')}</span>${rows.map((r) => `<b>${T(r[0])}</b><span>${T(r[1])}</span><span>${T(r[2])} · ${T(r[3])}</span>`).join('')}</div>
+      <p style="color:var(--dim);font-size:13px;line-height:1.5;margin:16px 0 0">${T("Parry just before an attack lands to break the enemy's guard; staggered enemies take 50% more damage. A dodge that slips through an attack at the last moment slows time. Brutes wear armour while they wind up: parry them, or jump over the shockwave.")}</p>
+      <button class="btn" data-act="close" style="margin-top:16px">${T('Done')}</button>`;
     openSheet();
   }
   function openSheet() { sheet.classList.remove('hidden'); focusIdx = 0; setFocus(0); }
@@ -333,10 +392,13 @@ PF.ui = (() => {
     if (act === 'settings') openSettings();
     if (act === 'controls') openControls();
     if (act === 'close') closeSheet();
+    if (act === 'bindings') openBindings();
+    if (act === 'bind') startBind(b);
+    if (act === 'bindReset') { PF.Save.data.settings.keys = {}; PF.Save.save(); PF.game.applySettings(); openBindings(); }
     if (act === 'export') { const t = PF.Save.exportText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => (b.textContent = 'Copied!'), () => prompt('Save data:', t)); }
     if (act === 'import') { const t = prompt('Paste save data:'); if (t) { try { PF.Save.importText(t); if (PF.game.state === 'os') PF.os.refresh(); else if (PF.game.state === 'title') { closeSheet(); PF.game.showTitle(); } else openSettings(); } catch (err) { alert('That save data could not be read.'); } } }
   });
 
   function focusEl(el) { const i = items().indexOf(el); setFocus(i >= 0 ? i : 0); }
-  return { setFocus, focusEl, openSettings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
+  return { setFocus, focusEl, openSettings, openBindings, openControls, closeSheet, get sheetOpen() { return !sheet.classList.contains('hidden'); } };
 })();

@@ -41,7 +41,7 @@ Object.assign(PF.lore, {
       if (o.onWin) return o.onWin();
       exit.show();
       const first = PF.game.unlockLens(o.lens);
-      PF.hud.fanfare('RENDERER DEFEATED', first ? `${o.lens.toUpperCase()} lens acquired` : `${o.name} restored`, o.color, 4);
+      PF.hud.fanfare('RENDERER DEFEATED', first ? PF.i18n.t('{0} lens acquired', o.lens.toUpperCase()) : PF.i18n.t('{0} restored', PF.i18n.t(o.name)), o.color, 4);
       say(...o.lines);
     };
   }

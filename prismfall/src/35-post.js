@@ -10,10 +10,12 @@ PF.post = (() => {
   const size = new THREE.Vector2();
   const isGL2 = renderer.capabilities.isWebGL2;
 
+  let msaa = 4, bloomOn = true;
+  const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
   function makeSceneRT(w, h) {
     const rt = new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType,
-      samples: isGL2 ? 4 : 0,
+      samples: isGL2 ? msaa : 0,
       depthTexture: new THREE.DepthTexture(w, h),
     });
     rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter;
@@ -374,12 +376,14 @@ PF.post = (() => {
 
   return {
     U, setSize,
+    setFeatures(t) { const m = t.msaa || 0; bloomOn = !!t.bloom; if (m !== msaa) { msaa = m; setSize(); } },
     setLook(pal = 'prism', sil = 'dusk', floorY = 0) { U.uPal.value = hexes(PALETTES[pal] || PALETTES.prism); U.uSil.value = hexes(SILS[sil] || SILS.dusk); U.uFloorY.value = floorY; },
     get sceneRT() { return sceneRT; },
     render(t) {
       renderer.setRenderTarget(sceneRT);
       renderer.render(scene, camera);
-      // bloom
+      // bloom (skipped on the low tier)
+      if (bloomOn) {
       brightMat.uniforms.tSrc.value = sceneRT.texture;
       brightMat.uniforms.uTexel.value.set(1 / w, 1 / h);
       pass(brightMat, bloomA);
@@ -387,10 +391,11 @@ PF.post = (() => {
       pass(blurMat, bloomB);
       blurMat.uniforms.tSrc.value = bloomB.texture; blurMat.uniforms.uDir.value.set(0, 1.6 / bloomA.height);
       pass(blurMat, bloomA);
+      }
       // lens composite
       U.tScene.value = sceneRT.texture;
       U.tDepth.value = sceneRT.depthTexture;
-      U.tBloom.value = bloomA.texture;
+      U.tBloom.value = bloomOn ? bloomA.texture : black;
       U.uTime.value = t;
       U.uNear.value = camera.near; U.uFar.value = camera.far;
       U.uProjInv.value.copy(camera.projectionMatrixInverse);

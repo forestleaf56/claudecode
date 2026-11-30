@@ -137,7 +137,7 @@ Each milestone ends with a playable build that is committed, plus Playwright scr
 | ✅ **M4: Shards 3–5** | Gridline, Foldwood, Inkwell, with their powers, enemies and bosses | Each Shard is completable and has a puzzle that uses its power |
 | ✅ **M5: Shards 6–8** | Draftworks, Kiln Hollow, Terminal Depths, ROOT finale, ending | The whole campaign can be finished |
 | **M6: OS & meta** | All hub apps, skill tree, jobs, collectibles, Darkroom, Arcade.exe | 100% completion is achievable and tracked |
-| **M7: Polish** | Adaptive music pass, VFX pass, accessibility, localisation, performance presets, mobile UI | Hits the budgets on low-end hardware; no blocking bugs |
+| ✅ **M7: Polish** | Adaptive music pass, VFX pass, accessibility, localisation, performance presets, mobile UI | Hits the budgets on low-end hardware; no blocking bugs |
 | **M8: Post-game** | Style Gallery rooms, New Game+, speedrun timer | Ready to release |
 
 ## 12. Quality process

@@ -77,6 +77,28 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
   - An **encounter watchdog** removes any enemy that ends up stranded outside the arena, or that nobody has touched for 75 s, so a fight's barriers always open.
   - Exit portals arm after a moment, so victory lines always finish before you leave.
 
+## Settings, accessibility and performance
+
+- **Quality presets:** Low, Medium, High and Auto.
+  - Low drops shadows, MSAA and bloom, and halves particle counts.
+  - Auto watches frame time and steps down, all the way to Low on weak devices.
+  - Static level geometry is batched, so every Shard draws in under 300 draw calls.
+- **Accessibility:**
+  - Game speed from 50% to 100%.
+  - Assist mode: no damage, and falls don't hurt.
+  - Reduce motion: no screen shake or camera kick, and fast lens transitions.
+  - UI scale and large text.
+  - Colour aid: boss weak-lens auras are also named in text.
+  - Haptics on/off.
+- **Controls:**
+  - Every keyboard action can be remapped in Settings → Controls. Esc always pauses.
+  - The gamepad layout can be Xbox or Nintendo (swaps A/B and X/Y).
+- **Language:** English and Svenska. Everything is translated: UI, KERN's dialogue, all 40 lore entries, boss names and credits.
+- **Music and atmosphere:**
+  - Every Shard has its own generated song, which shifts into a faster minor boss mode during fights.
+  - Every lens re-voices the instruments.
+  - Each world has its own ambient particles.
+
 ## Develop
 
 ```
@@ -86,6 +108,7 @@ node tests/gamepad.cjs   # 33 checks: every screen driven by a mocked standard g
 node tests/mobile.cjs    # 58 checks: phone portrait + landscape with touch; overflow, overlap and tap-size audits
 node tests/smoke.cjs     # 26 checks: controller, combat, lenses (arena)
 node tests/story.cjs     # 15 checks: new game, collectibles, checkpoints, death/fall, encounter watchdog, upgrades, save persistence
+node tests/polish.cjs    # 16 checks: draw-call budget per level, quality tiers, accessibility settings, remapping, pad layout, save merge, Swedish coverage
 node tests/bosses.cjs    # 43 checks: every boss mechanic, the ending, credits and the Terminal app
 node tests/traverse.cjs  # autopilot runs all eight levels spawn -> boss gate with real physics
 NOPOWER=1 node tests/traverse.cjs grid,fold,ink,draft,kiln,term   # negative control: each power gate must stop the bot
@@ -95,7 +118,8 @@ The source lives in `src/` and is numbered by load order:
 
 | File | Contents |
 |---|---|
-| `00-core` | Core helpers |
+| `00-core` | Core helpers, saves, settings |
+| `05-i18n`, `06-i18n-sv` | Localisation and the Swedish dictionary |
 | `10-input` | Input handling |
 | `20-audio` | Audio |
 | `30-render` | Rendering and camera |

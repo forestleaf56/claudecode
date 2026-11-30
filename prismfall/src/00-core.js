@@ -3,7 +3,7 @@
    ========================================================================== */
 'use strict';
 const PF = (window.PF = {});
-PF.VERSION = '1.0.0';
+PF.VERSION = '1.1.0';
 PF.STEP = 1 / 60;
 
 /* ---------- math ---------- */
@@ -57,6 +57,7 @@ PF.Save = (() => {
       master: 0.8, music: 0.55, sfx: 0.9,
       sens: 1, invertY: false, shake: 1, reduceFlash: false,
       quality: 'auto', difficulty: 'normal', hints: true,
+      gameSpeed: 1, assist: false, reduceMotion: false, uiScale: 1, bigText: false, colorAid: false, haptics: true, padLayout: 'xbox', keys: {}, lang: 'en',
     },
     arena: { bestWave: 0 },
     stats: { kills: 0, playtime: 0, runs: 0 },
@@ -77,10 +78,15 @@ PF.Save = (() => {
       return d;
     },
   };
+  // Deep-merge saved data over defaults. Objects that are empty in the defaults
+  // are free-form maps (shards, seen, keys): take the saved map wholesale.
   const merge = (base, over) => {
     for (const k in over) {
-      if (over[k] && typeof over[k] === 'object' && !Array.isArray(over[k]) && base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) merge(base[k], over[k]);
-      else if (k in base) base[k] = over[k];
+      const bo = base[k], ov = over[k];
+      const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+      if (isObj(ov) && isObj(bo) && Object.keys(bo).length === 0) base[k] = ov;
+      else if (isObj(ov) && isObj(bo)) merge(bo, ov);
+      else if (k in base) base[k] = ov;
     }
     return base;
   };
@@ -126,3 +132,6 @@ PF.Save = (() => {
   };
   return api;
 })();
+
+/* ---------- haptics (touch devices) ---------- */
+PF.haptic = (ms) => { try { if (PF.Save.data.settings.haptics && PF.input && PF.input.device === 'touch' && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };

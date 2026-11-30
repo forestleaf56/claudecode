@@ -314,7 +314,7 @@
       if (e.state !== 'dying') B.pushPlayerOut(e);
       if (e.state !== 'firewall' && e.state !== 'dying' && e.state !== 'intro') {
         e.swapT += dt;
-        if (e.swapT > 8) { e.swapT = 0; e.vi = (e.vi + 1) % e.vulnList.length; e.vuln = e.vulnList[e.vi]; sfx('lensShift'); fx.ring(e.pos.x, e.groundY + 0.2, e.pos.z, { color: PF.world.LENS_COL[e.vuln], from: 1, to: 10, life: 0.6 }); PF.hud.hint(`ROOT aura: ${LN(e.vuln)}`, 2); }
+        if (e.swapT > 8) { e.swapT = 0; e.vi = (e.vi + 1) % e.vulnList.length; e.vuln = e.vulnList[e.vi]; sfx('lensShift'); fx.ring(e.pos.x, e.groundY + 0.2, e.pos.z, { color: PF.world.LENS_COL[e.vuln], from: 1, to: 10, life: 0.6 }); PF.hud.hint(PF.i18n.t('ROOT aura: {0}', LN(e.vuln)), 2); }
       }
       if (e.state === 'firewall') {
         if (e.t > 1 && e.t % 3.2 < dt) ringShot(e, 14, 8, 0xff3d3d, e.t);
