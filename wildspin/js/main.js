@@ -98,20 +98,55 @@ function refocus() {
   focusIdx = (focusIdx + f.length) % f.length;
   if (input.lastDevice === 'keyboard' || input.lastDevice === 'gamepad') { f[focusIdx].classList.add('focus'); f[focusIdx].scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }
 }
+/* Spatial menu navigation (gamepad / keyboard): moves to the nearest control in the pressed direction. */
+function spatialMove(f, cur, dx, dy) {
+  if (!cur) return 0;
+  const r0 = cur.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+  let best = -1, bestScore = Infinity;
+  f.forEach((el, i) => {
+    if (el === cur) return;
+    const r = el.getBoundingClientRect(), ex = r.left + r.width / 2, ey = r.top + r.height / 2;
+    const px = (ex - cx) * dx + (ey - cy) * dy; // distance along the direction
+    if (px <= 4) return;
+    const side = Math.abs(dx ? ey - cy : ex - cx); // sideways offset
+    const score = px + side * 2.5;
+    if (score < bestScore) { bestScore = score; best = i; }
+  });
+  return best;
+}
+const navRepeat = { dir: null, t: 0 };
 function menuNav() {
   if (performance.now() < menuLock) return;
   const f = focusables();
   if (!f.length) return;
-  const cur = f[focusIdx % f.length];
-  const P = input.pressed;
+  const P = input.pressed, H = input.held;
+  const usingNavDevice = input.lastDevice === 'gamepad' || input.lastDevice === 'keyboard';
+  const anyNav = P.up || P.down || P.left || P.right || P.confirm;
+  // first press after using touch/mouse only reveals the focus ring
+  if (anyNav && usingNavDevice && !document.querySelector('.screen.on .focus')) { refocus(); return; }
+  focusIdx = ((focusIdx % f.length) + f.length) % f.length;
+  const cur = f[focusIdx];
+  // held-direction auto repeat
+  const dirHeld = H.up ? 'up' : H.down ? 'down' : H.left ? 'left' : H.right ? 'right' : null;
+  let dir = P.up ? 'up' : P.down ? 'down' : P.left ? 'left' : P.right ? 'right' : null;
+  const now = performance.now();
+  if (dir) { navRepeat.dir = dir; navRepeat.t = now + 420; }
+  else if (dirHeld && dirHeld === navRepeat.dir && now > navRepeat.t) { dir = dirHeld; navRepeat.t = now + 120; }
+  else if (!dirHeld) navRepeat.dir = null;
   const isRange = cur && cur.type === 'range';
-  if (isRange && (P.left || P.right)) {
-    cur.value = Math.max(0, Math.min(1, +cur.value + (P.right ? 0.1 : -0.1))).toFixed(2);
-    cur.dispatchEvent(new Event('input'));
-    sfx.select();
-  } else if (P.up || P.left) { focusIdx--; refocus(); sfx.select(); }
-  else if (P.down || P.right) { focusIdx++; refocus(); sfx.select(); }
-  if (P.confirm && cur && !isRange) { cur.click(); }
+  if (dir) {
+    if (isRange && (dir === 'left' || dir === 'right')) {
+      cur.value = Math.max(0, Math.min(1, +cur.value + (dir === 'right' ? 0.05 : -0.05))).toFixed(2);
+      cur.dispatchEvent(new Event('input'));
+      if (cur.id !== 'sSfx') sfx.select();
+    } else {
+      const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
+      let n = spatialMove(f, cur, dx, dy);
+      if (n < 0) n = focusIdx + (dir === 'up' || dir === 'left' ? -1 : 1); // wrap around
+      focusIdx = n; refocus(); sfx.select();
+    }
+  }
+  if (P.confirm && cur && !isRange) { cur.click(); return; }
   if (P.back || (P.pause && state !== 'pause')) backAction();
   else if (P.pause && state === 'pause') resume();
 }
@@ -121,6 +156,9 @@ function backAction() {
   else if (state === 'pause') resume();
   else if (state === 'map') toTitle();
   else if (state === 'menu') { $('title').classList.remove('menu-on'); state = 'title'; }
+  else if (state === 'results' || state === 'credits') fade(toMap);
+  else if (state === 'ability') $('bAbOk').click();
+  else if (state === 'gameover') $('bGoMap').click();
 }
 document.addEventListener('click', (e) => { if (e.target.closest('.btn,.lvl,.seg button')) { initAudio(); sfx.select(); } }, true);
 
@@ -147,6 +185,7 @@ function exitFullscreen() { if (document.fullscreenElement && document.exitFulls
 addEventListener('pointerdown', (e) => {
   initAudio();
   input.lastDevice = e.pointerType === 'touch' ? 'touch' : 'mouse';
+  document.body.classList.remove('pad');
   document.querySelectorAll('.focus').forEach((el) => el.classList.remove('focus'));
   if (e.pointerType === 'touch' && save.settings.touch === 'auto') document.body.classList.add('touch');
   if (state === 'play' || state === 'title' || state === 'menu' || state === 'map') wantFullscreen();
@@ -325,7 +364,7 @@ function openMenu() {
   state = 'menu'; $('title').classList.add('menu-on'); menuLock = performance.now() + 300;
   $('bContinue').disabled = !hasProgress();
   $('bContinue').textContent = save.current ? `Continue ${LEVELS[save.current.level].id}` : 'Continue';
-  focusIdx = hasProgress() ? 0 : 1; refocus();
+  focusIdx = 0; refocus();
 }
 
 /* ------------------------------------------------------------------ */
@@ -441,7 +480,10 @@ function updateTitle(dt) {
 /* ------------------------------------------------------------------ */
 /* Main loop                                                           */
 /* ------------------------------------------------------------------ */
-input.onAnyInput = () => {
+addEventListener('gamepadconnected', (e) => { toast('🎮 Gamepad connected'); input.lastDevice = 'gamepad'; document.body.classList.add('pad'); if (state !== 'play') refocus(); void e; });
+addEventListener('gamepaddisconnected', () => { toast('Gamepad disconnected'); if (state === 'play') openPause(); });
+input.onAnyInput = (e) => {
+  if (e && e.gamepad) document.body.classList.add('pad'); else if (e && e.code) document.body.classList.remove('pad');
   if (state === 'title') { initAudio(); playMusic('title'); setTimeout(() => { if (state === 'title') openMenu(); }, 0); }
 };
 $('title').addEventListener('click', (e) => { if (state === 'title' && !e.target.closest('.btn')) { initAudio(); playMusic('title'); openMenu(); } });

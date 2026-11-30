@@ -23,3 +23,6 @@ A 3D side-scrolling platformer with a chunky, saturated cartoon look. Pip the re
 | Boomerang | C / K | Y / RB / RT | boomerang |
 | Ground slam (in air) | V / L | B / LB / LT | ⬇ |
 | Pause | Esc / P | Start | ❚❚ |
+| Menus | Arrows · Enter · Esc | D-pad / stick · A select · B back | tap |
+
+Gamepads use the standard layout (Xbox/PlayStation/Switch Pro in Chrome, Edge, Firefox and Safari). Browsers only expose gamepads on secure pages (`https://` or `localhost`) and only after you press a button with the page focused. On-screen touch buttons hide automatically while a gamepad is in use.

@@ -74,34 +74,39 @@ export function bindTouch(root) {
   root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end); root.addEventListener('lostpointercapture', end);
 }
 
-/* Gamepad */
+/* Gamepad: merges every connected pad (standard mapping; analog stick fallback for others) */
 let padPrevButtons = [];
+input.padAxisY = 0;
 function pollPad() {
   src.pad = {};
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  let ax = 0;
+  let pads = [];
+  try { pads = navigator.getGamepads ? [...navigator.getGamepads()] : []; } catch (_) { pads = []; }
+  let ax = 0, ay = 0;
   input.padConnected = false;
+  const now = new Set();
   for (const p of pads) {
-    if (!p || !p.connected) continue;
+    if (!p || !p.connected || !p.buttons || p.buttons.length < 4) continue;
     input.padConnected = true;
-    const b = (i) => p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5);
-    const x = Math.abs(p.axes[0]) > 0.25 ? p.axes[0] : 0;
-    const y = Math.abs(p.axes[1]) > 0.5 ? p.axes[1] : 0;
+    const b = (i) => !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5);
+    const rx = p.axes[0] || 0, ry = p.axes[1] || 0;
+    const x = Math.abs(rx) > 0.25 ? rx : 0;
+    const y = Math.abs(ry) > 0.25 ? ry : 0;
     const map = {
-      left: b(14) || x < -0.4, right: b(15) || x > 0.4, up: b(12) || y < -0.5, down: b(13) || y > 0.5,
+      left: b(14) || x < -0.45, right: b(15) || x > 0.45, up: b(12) || y < -0.55, down: b(13) || y > 0.55,
       jump: b(0), spin: b(2), throw: b(3) || b(5) || b(7), slam: b(1) || b(4) || b(6),
       pause: b(9), confirm: b(0), back: b(1) || b(8),
     };
-    if (b(14)) ax = -1; else if (b(15)) ax = 1; else if (x) ax = x;
-    const nowButtons = [];
-    for (const [a, v] of Object.entries(map)) {
-      if (v) { src.pad['p:' + a] = a; nowButtons.push(a); }
-    }
-    for (const a of nowButtons) if (!padPrevButtons.includes(a)) { pressedBuf[a] = true; input.lastDevice = 'gamepad'; input.onAnyInput && input.onAnyInput({ gamepad: true }); }
-    padPrevButtons = nowButtons;
-    break;
+    if (b(14)) ax = -1; else if (b(15)) ax = 1; else if (x && Math.abs(x) > Math.abs(ax)) ax = x;
+    if (y && Math.abs(y) > Math.abs(ay)) ay = y;
+    for (const [a, v] of Object.entries(map)) if (v) { src.pad['p:' + a] = a; now.add(a); }
   }
-  if (!input.padConnected) padPrevButtons = [];
+  for (const a of now) if (!padPrevButtons.includes(a)) {
+    pressedBuf[a] = true;
+    input.lastDevice = 'gamepad';
+    input.onAnyInput && input.onAnyInput({ gamepad: true, action: a });
+  }
+  padPrevButtons = [...now];
+  input.padAxisY = ay;
   return ax;
 }
 
