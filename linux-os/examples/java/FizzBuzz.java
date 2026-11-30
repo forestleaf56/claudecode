@@ -1,5 +1,7 @@
 import java.util.Scanner;
 
+// FizzBuzz - the counting game. Take turns with the computer: say the next number,
+// but Fizz for multiples of 3, Buzz for 5 and FizzBuzz for both.
 public class FizzBuzz {
     static final Scanner IN = new Scanner(System.in);
 
@@ -25,16 +27,27 @@ public class FizzBuzz {
     }
 
     static boolean again() {
-        return ask("Run again? (y/n) ").toLowerCase().startsWith("y");
+        return ask("Play again? (y/n) ").toLowerCase().startsWith("y");
+    }
+
+
+    static String answer(int n) {
+        String s = (n % 3 == 0 ? "Fizz" : "") + (n % 5 == 0 ? "Buzz" : "");
+        return s.isEmpty() ? String.valueOf(n) : s;
     }
 
     public static void main(String[] args) {
         do {
-            int n = askInt("Count up to", 20, 1, 1000);
-            for (int i = 1; i <= n; i++) {
-                String out = (i % 3 == 0 ? "Fizz" : "") + (i % 5 == 0 ? "Buzz" : "");
-                System.out.println(out.isEmpty() ? String.valueOf(i) : out);
+            int lives = askInt("How many lives", 3, 1, 9), n = 1, best = 0;
+            System.out.println("I start! Type your answer when it's your turn.");
+            while (lives > 0) {
+                System.out.println("Computer: " + answer(n++));
+                String reply = ask("You (" + "♥".repeat(lives) + "): ");
+                if (reply.equalsIgnoreCase(answer(n))) best = n;
+                else { lives--; System.out.println("Oops! The answer was " + answer(n) + "."); }
+                n++;
             }
+            System.out.println("Game over - you got as far as " + best + ".");
         } while (again());
     }
 }

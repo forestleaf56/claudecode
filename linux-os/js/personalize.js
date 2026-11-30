@@ -136,20 +136,48 @@
     if (on && !pet) {
       const el = OS.el(`<div class="pet" title="Hi! I'm Sprig."><svg viewBox="0 0 64 64"><path d="M32 10c-3 6-2 10 0 12 2-2 9-5 12-12-6-1-10 0-12 0z" fill="#3fdc77"/><path d="M32 22c0-5-6-9-12-8 1 6 6 9 12 8z" fill="#2bb35a"/><ellipse cx="32" cy="42" rx="20" ry="17" fill="#8ee0a0"/><ellipse cx="32" cy="46" rx="13" ry="9" fill="#c8f5d2"/><g class="pet-eyes"><circle cx="25" cy="38" r="3" fill="#233"/><circle cx="39" cy="38" r="3" fill="#233"/></g><path class="pet-mouth" d="M28 46q4 4 8 0" stroke="#233" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="20" cy="45" rx="3" ry="2" fill="#ff9fb8" opacity=".7"/><ellipse cx="44" cy="45" rx="3" ry="2" fill="#ff9fb8" opacity=".7"/></svg><b class="pet-z">z</b></div>`);
       document.getElementById('screen')?.appendChild(el);
-      pet = { el, x: innerWidth / 2, y: innerHeight - 140, tx: null, ty: null, idle: 0, flip: false };
-      let mx = null, my = null; const mm = (e) => { if (e.pointerType === 'mouse') { mx = e.clientX; my = e.clientY; pet.idle = 0; } }; document.addEventListener('pointermove', mm, { passive: true });
-      el.onclick = () => { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); const h = document.createElement('i'); h.className = 'pet-heart'; h.textContent = '♥'; h.style.left = pet.x + 'px'; h.style.top = pet.y - 30 + 'px'; document.body.appendChild(h); setTimeout(() => h.remove(), 1000); OS.sound('click'); };
+      // Sprig lives its own life: wanders, looks around, naps, hops and dances — it never follows the cursor
+      const bounds = () => { const b = document.getElementById('panel')?.getBoundingClientRect(); const top = OS.settings.panelPos === 'top'; const floor = top ? innerHeight - 60 : (b ? b.top - 56 : innerHeight - 110); return { minX: 8, maxX: innerWidth - 60, minY: Math.max(top ? 70 : 20, Math.min(floor - 40, innerHeight * 0.42)), maxY: floor }; };
+      const B0 = bounds();
+      pet = { el, x: B0.minX + Math.random() * (B0.maxX - B0.minX), y: B0.maxY - Math.random() * 30, flip: false, state: 'idle', until: 0, tx: 0, ty: 0, speed: 1.4, carried: false };
+      const rnd = (a, b2) => a + Math.random() * (b2 - a), now = () => performance.now();
+      const setState = (st, ms) => { pet.state = st; pet.until = now() + ms; ['walk', 'sleep', 'dance', 'look'].forEach((c) => el.classList.toggle(c, c === st || (c === 'walk' && st === 'run'))); };
+      const say = (txt) => { const s2 = OS.el(`<i class="pet-say">${txt}</i>`); s2.style.left = pet.x + 26 + 'px'; s2.style.top = pet.y - 30 + 'px'; (el.parentNode || document.body).appendChild(s2); setTimeout(() => s2.remove(), 1800); };
+      const hop = () => { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); setTimeout(() => el.classList.remove('hop'), 520); };
+      function next() {
+        const r = Math.random(), B = bounds();
+        if (pet.state === 'sleep') { setState('idle', rnd(800, 1600)); say('☀️'); return; }
+        if (r < 0.42) { pet.tx = rnd(B.minX, B.maxX); pet.ty = rnd(B.minY, B.maxY); pet.speed = rnd(0.9, 1.7); setState('walk', 15000); }
+        else if (r < 0.50) { pet.tx = rnd(B.minX, B.maxX); pet.ty = rnd(B.minY, B.maxY); pet.speed = rnd(2.6, 3.6); setState('run', 8000); }
+        else if (r < 0.66) { setState('look', rnd(1500, 3500)); }
+        else if (r < 0.76) { setState('sleep', rnd(8000, 20000)); }
+        else if (r < 0.84) { setState('idle', rnd(900, 1800)); hop(); }
+        else if (r < 0.92) { setState('dance', rnd(1800, 3200)); say('♪'); }
+        else { setState('idle', rnd(1500, 3000)); say(['❓', '❗', '💭', '🍃', '♥', '✨', '🌸'][Math.floor(Math.random() * 7)]); }
+      }
+      // pick up and carry Sprig by dragging; a tap/click wakes it up and makes it happy
+      let drag = null;
+      el.addEventListener('pointerdown', (e) => { drag = { sx: e.clientX, sy: e.clientY, ox: pet.x, oy: pet.y, moved: false }; try { el.setPointerCapture(e.pointerId); } catch (er) {} e.preventDefault(); });
+      el.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; if (!drag.moved && Math.hypot(dx, dy) < 6) return; drag.moved = true; pet.carried = true; el.classList.add('carried'); el.classList.remove('sleep', 'walk', 'dance', 'look'); pet.x = drag.ox + dx; pet.y = drag.oy + dy; });
+      const drop = () => { if (!drag) return; const moved = drag.moved; drag = null; el.classList.remove('carried'); pet.carried = false;
+        if (!moved) { hop(); const h = document.createElement('i'); h.className = 'pet-heart'; h.textContent = '♥'; h.style.left = pet.x + 20 + 'px'; h.style.top = pet.y - 20 + 'px'; document.body.appendChild(h); setTimeout(() => h.remove(), 1000); OS.sound('click'); setState('dance', 1600); }
+        else { const B = bounds(); pet.x = Math.max(B.minX, Math.min(B.maxX, pet.x)); pet.y = Math.max(B.minY, Math.min(B.maxY, pet.y)); setState('look', 1500); say('😮'); } };
+      el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop);
+      let blinkAt = now() + rnd(2000, 5000);
+      setState('idle', 1200);
       pet.t = setInterval(() => {
-        const b = document.getElementById('panel')?.getBoundingClientRect(); const floor = OS.settings.panelPos === 'top' ? innerHeight - 60 : (b ? b.top - 54 : innerHeight - 110);
-        let tx = mx != null ? mx : pet.tx, ty = mx != null ? Math.min(my, floor) : pet.ty;
-        if (tx == null || (mx == null && Math.random() < 0.01)) { pet.tx = 40 + Math.random() * (innerWidth - 120); pet.ty = floor - Math.random() * 60; tx = pet.tx; ty = pet.ty; }
-        const dx = tx - pet.x - 24, dy = ty - pet.y - 24, d = Math.hypot(dx, dy);
-        pet.idle++;
-        if (d > 40) { const sp = Math.min(6, d / 12); pet.x += dx / d * sp; pet.y += dy / d * sp; pet.flip = dx < 0; el.classList.add('walk'); el.classList.remove('sleep'); }
-        else { el.classList.remove('walk'); if (pet.idle > 160) el.classList.add('sleep'); }
+        if (document.hidden || pet.carried) { el.style.transform = `translate(${pet.x}px,${pet.y}px) scaleX(${pet.flip ? -1 : 1})`; return; }
+        const t = now();
+        if (pet.state === 'walk' || pet.state === 'run') {
+          const dx = pet.tx - pet.x, dy = pet.ty - pet.y, d = Math.hypot(dx, dy);
+          if (d < 3 || t > pet.until) next(); else { const sp = Math.min(pet.speed, d); pet.x += (dx / d) * sp; pet.y += (dy / d) * sp; if (Math.abs(dx) > 1) pet.flip = dx < 0; }
+        } else if (pet.state === 'look') { if (Math.random() < 0.02) pet.flip = !pet.flip; if (t > pet.until) next(); }
+        else if (t > pet.until) next();
+        if (pet.state !== 'sleep' && t > blinkAt) { el.classList.add('blink'); setTimeout(() => el.classList.remove('blink'), 140); blinkAt = t + rnd(2500, 6000); }
+        const B = bounds(); pet.x = Math.max(B.minX - 4, Math.min(B.maxX + 4, pet.x)); pet.y = Math.max(B.minY - 4, Math.min(B.maxY + 4, pet.y));
         el.style.transform = `translate(${pet.x}px,${pet.y}px) scaleX(${pet.flip ? -1 : 1})`;
       }, 40);
-      pet.off = () => document.removeEventListener('pointermove', mm);
+      pet.off = () => {};
     } else if (!on && pet) { clearInterval(pet.t); pet.off(); pet.el.remove(); pet = null; }
   }
   OS.setPet = (on) => OS.set('pet', on);
@@ -225,7 +253,7 @@
         ${row('Startup style', '', seg('bootStyle', [['verbose', 'Boot log'], ['splash', 'Splash'], ['quick', 'Quick']]))}
       </div>
       <div class="set-gtitle">Fun</div><div class="set-group">
-        ${row('Desktop pet', 'Sprig follows your cursor and naps when you are away', sw('pet'))}
+        ${row('Desktop pet', 'Sprig wanders around, naps and plays — tap it, or drag it somewhere', sw('pet'))}
         ${row('Wobbly windows', 'Windows wobble while you drag them', sw('wobbly'))}
         ${row('Party mode', 'Cycle the accent color through the rainbow', sw('party'))}
         ${row('Sparkle cursor trail', 'Mouse only', sw('trail'))}

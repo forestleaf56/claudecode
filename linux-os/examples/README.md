@@ -1,6 +1,6 @@
 # Example programs
 
-84 small programs in 18 languages, ready to run. Open any file and press **F5** or the ▶ **Run** button.
+93 programs in 18 languages, ready to run. Open any file and press **F5** or the ▶ **Run** button.
 
 | Folder | Run with |
 |---|---|
@@ -17,4 +17,4 @@
 | `web/` | Live preview |
 
 Compiled languages use real compilers on an online build service. Offline, simple programs still run with the built-in lite runner.
-Almost every program is **interactive**: it asks for its settings in the terminal (press Enter to accept the default shown in [brackets]) and offers to run again. Answer prompts right in the terminal panel.
+These are real programs you **play or use** — nothing solves itself: Towers of Hanoi where *you* move the disks (with hints), tic-tac-toe against an unbeatable computer, hangman, FizzBuzz as a counting game, Nim, blackjack, a text adventure, quizzes, a Game of Life editor, a Mandelbrot explorer, a turtle drawing program, an address book, a todo list, converters and more. Answer the prompts right in the terminal panel (press Enter to accept a default shown in [brackets]).

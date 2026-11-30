@@ -147,6 +147,8 @@
       if (OS.fs.exists(p)) { let old = ''; try { old = OS.fs.read(p); } catch (e) {} if (old === src) return; if (upgrading) { const b = OS.fs.join(exRoot() + '/.previous', rel); OS.fs.mkdir(OS.fs.dirname(b), { p: true }); OS.fs.write(b, old); } }
       OS.fs.write(p, src);
     });
+    // examples that are no longer part of the set (replaced or renamed) move to .previous
+    if (upgrading) OS.fs.find(exRoot(), (n, nd, p) => nd.t === 'f' && !p.includes('/.previous/'), 1000).forEach((p) => { const rel = p.slice(exRoot().length + 1); if (OS.codeExamples[rel] === undefined) { try { const b = OS.fs.join(exRoot() + '/.previous', rel); OS.fs.mkdir(OS.fs.dirname(b), { p: true }); OS.fs.write(b, OS.fs.read(p)); OS.fs.rm(p); } catch (e) {} } });
   };
   const EXLANG = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', c: 'C', cpp: 'C++', java: 'Java', csharp: 'C#', go: 'Go', rust: 'Rust', kotlin: 'Kotlin', swift: 'Swift', ruby: 'Ruby', php: 'PHP', perl: 'Perl', lua: 'Lua', sql: 'SQL', shell: 'Shell', web: 'Web (HTML/CSS/JS)' };
   /* ======================= app ======================= */

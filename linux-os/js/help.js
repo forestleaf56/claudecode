@@ -93,7 +93,7 @@ Open the app menu and use the buttons at the bottom right to **lock**, **log out
 The first time Cirrus starts it asks for your **name, user name, password and computer name**. Your home folder becomes \`/home/<user name>\`, and your password is needed every time you log in or unlock, and for \`sudo\`. Change any of it in *Settings → Users* (changing the user name renames your home folder and updates every file that pointed to it).
 
 ## Starting up
-Cirrus boots like a real PC: firmware check, boot menu (counts down from 5), kernel and service messages, then the splash screen. Press **Esc**, **Space** or tap to skip ahead. Choose *Boot log*, *Splash* or *Quick* in *Settings → Personalize*.
+Cirrus shows a short boot log and a splash screen. Press any key or tap to skip ahead. Choose *Boot log*, *Splash* or *Quick* in *Settings → Personalize*.
 `,
     '02 Files and Folders.md': `# Files and folders
 
@@ -391,7 +391,7 @@ Press **F5** or the ▶ button:
 | HTML / CSS / Markdown | Live preview beside the editor |
 | JSON | Validated in the Output panel |
 
-**Example programs:** 84 ready-to-run programs in 18 languages live in \`~/Projects/examples\` — open them from *Browse example programs…* on the welcome page, the Run panel, or the command palette (Ctrl+Shift+P → *Examples*).
+**Example programs:** 93 ready-to-run programs in 18 languages live in \`~/Projects/examples\` — open them from *Browse example programs…* on the welcome page, the Run panel, or the command palette (Ctrl+Shift+P → *Examples*).
 
 Compiled languages are built by real compilers on an online build service. Without internet, a built-in "lite" runner handles simple programs (printing, variables, loops, functions). Programs that read input ask for it right in the terminal — type your answer and press Enter. Python reads input live; compiled languages re-run in the cloud with your answers so far, so each answer takes a moment. You can use the same commands yourself in any terminal, or run any file with \`run <file>\`.
 
@@ -544,7 +544,7 @@ Clock, calendar, system monitor, sticky note, quote of the day, weather and a ph
 Sound themes: Classic, Soft chimes, Retro 8-bit, Bubbly pop, Glass or Silent. Startup style: boot log, splash or quick.
 
 ## Fun
-- **Desktop pet** — Sprig follows your cursor, naps when you're away and loves to be petted.
+- **Desktop pet** — Sprig wanders around the desktop on its own: it explores, naps, hops and dances. Tap it to make it happy, or drag it somewhere else.
 - **Wobbly windows**, **party mode** (rainbow accent), **sparkle cursor trail**, **confetti** celebrations.
 
 ## Accessibility
@@ -655,7 +655,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 9; if (upd) OS.store.set('help-ver', 9);
+    const upd = OS.store.get('help-ver', 1) < 11; if (upd) OS.store.set('help-ver', 11);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;

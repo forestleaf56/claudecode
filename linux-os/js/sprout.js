@@ -23,21 +23,87 @@
   const mk = (op, args) => { const sp = S[op]; const n = (sp[2].match(/%[a-zA-Z]/g) || []).length; const d = sp[3] || []; return { op, args: args || Array.from({ length: n }, (_, i) => (d[i] !== undefined ? d[i] : '')), next: null, sub: null, sub2: null }; };
   const chain = (...bs) => { for (let i = 0; i < bs.length - 1; i++) bs[i].next = bs[i + 1]; return bs[0]; };
   const uid = () => Math.random().toString(36).slice(2, 8);
-  function demoProject() {
-    const sp = { id: uid(), name: 'Sprig', costumes: ['🌱', '🌿', '🌳'], c: 0, x: -60, y: -40, dir: 90, size: 100, visible: true, rot: 'left-right', scripts: [] };
-    const st = { id: uid(), name: 'Star', costumes: ['⭐', '🌟'], c: 0, x: 120, y: 90, dir: 90, size: 80, visible: true, rot: 'all', scripts: [] };
-    const f = mk('ev_flag'); const say = mk('lk_sayfor', ["Hi! I'm Sprig. Drag blocks to program me!", 2]); const fo = mk('ct_forever'); fo.sub = chain(mk('mv_move', [4]), mk('mv_bounce'), mk('lk_next'), mk('ct_wait', [0.15])); chain(f, mk('mv_goto', [-60, -40]), mk('vr_set', ['score', 0]), say, fo);
-    sp.scripts.push({ x: 20, y: 20, top: f });
-    const c = mk('ev_click'); chain(c, mk('vr_change', ['score', 1]), mk('sd_play', ['coin']), mk('mv_rand'), mk('lk_csize', [10]));
-    const f2 = mk('ev_flag'); const fo2 = mk('ct_forever'); fo2.sub = mk('mv_turnr', [3]); chain(f2, mk('lk_ssize', [80]), mk('vr_show', ['score']), fo2);
-    st.scripts.push({ x: 20, y: 20, top: c }, { x: 20, y: 200, top: f2 });
-    return { v: 1, name: 'My first project', sprites: [sp, st], backdrop: 'sky', vars: { score: 0 }, cur: sp.id };
-  }
+  /* ---------- example projects: real games and toys you play, not animations that run by themselves ---------- */
+  const spr = (name, costumes, x, y, o = {}) => Object.assign({ id: uid(), name, costumes, c: 0, x, y, dir: 90, size: 100, visible: true, rot: 'all', scripts: [] }, o);
+  const V = (n) => mk('vr_get', [n]);
+  const key = (k) => mk('sn_key', [k]);
+  const iff = (cond, ...body) => { const b = mk('ct_if', [cond]); b.sub = chain(...body); return b; };
+  const ifelse = (cond, a, b2) => { const b = mk('ct_ifelse', [cond]); b.sub = a; b.sub2 = b2; return b; };
+  const forever = (...body) => { const b = mk('ct_forever'); b.sub = chain(...body); return b; };
+  const repeat = (n, ...body) => { const b = mk('ct_repeat', [n]); b.sub = chain(...body); return b; };
+  const until = (cond, ...body) => { const b = mk('ct_until', [cond]); b.sub = chain(...body); return b; };
+  const script = (sprite, x, y, ...blocks) => { sprite.scripts.push({ x, y, top: chain(...blocks) }); };
+  const EXAMPLES = {
+    'Catch the Star': () => { // arrow keys move Sprig; catch as many stars as you can in 30 seconds
+      const me = spr('Sprig', ['🌱', '🌿'], 0, -100, { rot: 'left-right' }), star = spr('Star', ['⭐', '🌟'], 120, 90, { size: 80 });
+      script(me, 20, 20, mk('ev_flag'), mk('mv_goto', [0, -100]), mk('vr_set', ['score', 0]),
+        forever(iff(key('left arrow'), mk('mv_point', [-90]), mk('mv_move', [8])), iff(key('right arrow'), mk('mv_point', [90]), mk('mv_move', [8])), iff(key('up arrow'), mk('mv_cy', [8])), iff(key('down arrow'), mk('mv_cy', [-8])),
+          iff(mk('sn_touch', ['Star']), mk('vr_change', ['score', 1]), mk('sd_play', ['coin']), mk('lk_next'), mk('ev_bcastw', ['caught']))));
+      script(me, 20, 420, mk('ev_flag'), mk('lk_sayfor', ['Use the arrow keys to catch the stars!', 2]));
+      script(me, 20, 500, mk('ev_flag'), mk('vr_set', ['time', 30]), until(mk('op_lt', [V('time'), 1]), mk('ct_wait', [1]), mk('vr_change', ['time', -1])),
+        mk('ct_stop', ['other scripts in sprite']), mk('sd_play', ['chime']), mk('lk_say', [mk('op_join', ["Time's up! You caught ", mk('op_join', [V('score'), ' stars!'])])]));
+      script(star, 20, 20, mk('ev_flag'), mk('mv_rand'), forever(mk('mv_turnr', [4])));
+      script(star, 20, 160, mk('ev_recv', ['caught']), mk('mv_rand'), mk('lk_next'));
+      return { proj: { v: 1, name: 'Catch the Star', sprites: [me, star], backdrop: 'sky', vars: { score: 0, time: 30 }, cur: me.id }, show: ['score', 'time'] };
+    },
+    'Meteor Dodge': () => { // move the rocket left and right; how long can you survive?
+      const rocket = spr('Rocket', ['🚀'], 0, -140, { dir: 0, size: 90 }), rock = spr('Meteor', ['🌑', '☄️'], 0, 190, { visible: false, size: 70 });
+      const playing = mk('op_eq', [V('over'), 0]);
+      script(rocket, 20, 20, mk('ev_flag'), mk('vr_set', ['over', 0]), mk('mv_goto', [0, -140]), mk('sn_rtimer'), mk('vr_set', ['score', 0]),
+        forever(iff(key('left arrow'), mk('mv_cx', [-10])), iff(key('right arrow'), mk('mv_cx', [10])), mk('vr_set', ['score', mk('op_round', [mk('r_timer')])])));
+      script(rocket, 20, 330, mk('ev_flag'), mk('lk_sayfor', ['Dodge the meteors with ← and →!', 2]));
+      script(rocket, 20, 420, mk('ev_recv', ['hit']), iff(mk('op_eq', [V('over'), 0]), mk('vr_set', ['over', 1]), mk('ct_stop', ['other scripts in sprite']), mk('sd_play', ['oops']),
+        mk('lk_say', [mk('op_join', ['Boom! You survived ', mk('op_join', [V('score'), ' seconds.'])])])));
+      script(rock, 20, 20, mk('ev_flag'), mk('lk_hide'), mk('ct_wait', [2]), until(mk('op_eq', [V('over'), 1]), mk('ct_clone'), mk('ct_wait', [mk('op_div', [6, mk('op_add', [V('score'), 8])])])));
+      script(rock, 20, 200, mk('ct_cloneh'), mk('mv_goto', [mk('op_rand', [-220, 220]), 190]), mk('lk_show'),
+        until(mk('op_or', [mk('op_lt', [mk('r_y'), -170]), mk('op_eq', [V('over'), 1])]), mk('mv_cy', [mk('op_sub', [-4, mk('op_div', [V('score'), 4])])]), mk('mv_turnr', [6]),
+          iff(mk('op_and', [mk('sn_touch', ['Rocket']), playing]), mk('ev_bcast', ['hit']))), mk('ct_delc'));
+      return { proj: { v: 1, name: 'Meteor Dodge', sprites: [rocket, rock], backdrop: 'space', vars: { score: 0, over: 0 }, cur: rocket.id }, show: ['score'] };
+    },
+    'Bounce Paddle': () => { // move the paddle with the mouse (or your finger) and keep the ball up
+      const pad = spr('Paddle', ['🧱'], 0, -150, { size: 110 }), ball = spr('Ball', ['⚽'], 0, 100, { size: 70 });
+      script(pad, 20, 20, mk('ev_flag'), forever(mk('mv_sx', [mk('r_mx')]), mk('mv_sy', [-150])));
+      script(ball, 20, 20, mk('ev_flag'), mk('mv_goto', [0, 100]), mk('mv_point', [mk('op_rand', [130, 160])]), mk('vr_set', ['score', 0]), mk('lk_sayfor', ['Move the mouse to bounce me!', 2]),
+        forever(mk('mv_move', [mk('op_add', [7, mk('op_div', [V('score'), 3])])]), mk('mv_bounce'),
+          iff(mk('sn_touch', ['Paddle']), mk('mv_point', [mk('op_sub', [180, mk('r_dir')])]), mk('mv_move', [12]), mk('vr_change', ['score', 1]), mk('sd_play', ['pop'])),
+          iff(mk('op_lt', [mk('r_y'), -165]), mk('sd_play', ['oops']), mk('lk_say', [mk('op_join', ['Missed! Score: ', V('score')])]), mk('ct_stop', ['this script']))));
+      return { proj: { v: 1, name: 'Bounce Paddle', sprites: [pad, ball], backdrop: 'grass', vars: { score: 0 }, cur: ball.id }, show: ['score'] };
+    },
+    'Times-table Quiz': () => { // answer 5 questions; the fox checks your answers
+      const fox = spr('Fox', ['🦊'], 0, -40, { size: 140 });
+      script(fox, 20, 20, mk('ev_flag'), mk('vr_set', ['score', 0]), mk('lk_sayfor', ["Let's practise times tables!", 2]),
+        repeat(5, mk('vr_set', ['a', mk('op_rand', [2, 12])]), mk('vr_set', ['b', mk('op_rand', [2, 12])]),
+          mk('sn_ask', [mk('op_join', ['What is ', mk('op_join', [V('a'), mk('op_join', [' × ', mk('op_join', [V('b'), '?'])])])])]),
+          ifelse(mk('op_eq', [mk('r_ans'), mk('op_mul', [V('a'), V('b')])]), chain(mk('vr_change', ['score', 1]), mk('sd_play', ['coin']), mk('lk_sayfor', ['Correct! 🎉', 1])),
+            chain(mk('sd_play', ['oops']), mk('lk_sayfor', [mk('op_join', ["No, it's ", mk('op_mul', [V('a'), V('b')])]), 2])))),
+        mk('lk_say', [mk('op_join', ['You got ', mk('op_join', [V('score'), ' out of 5!'])])]));
+      return { proj: { v: 1, name: 'Times-table Quiz', sprites: [fox], backdrop: 'sunset', vars: { score: 0, a: 0, b: 0 }, cur: fox.id }, show: ['score'] };
+    },
+    'Drawing Pad': () => { // hold the mouse button to draw; keys change the pen
+      const pen = spr('Pen', ['🖍️'], 0, 0, { size: 60 });
+      script(pen, 300, 20, mk('ev_flag'), mk('lk_sayfor', ['Hold the mouse button to draw. C = colour, ↑↓ = size, Space = clear', 3]));
+      script(pen, 20, 20, mk('ev_flag'), mk('pn_clear'), mk('pn_size', [4]), mk('pn_color', ['#3b82f6']),
+        forever(mk('mv_mouse'), ifelse(mk('sn_mdown'), mk('pn_down'), mk('pn_up'))));
+      script(pen, 20, 300, mk('ev_key', ['space']), mk('pn_clear'), mk('sd_play', ['pop']));
+      script(pen, 20, 400, mk('ev_key', ['c']), mk('pn_chue', [30]), mk('lk_next'));
+      script(pen, 300, 300, mk('ev_key', ['up arrow']), mk('pn_csize', [2]));
+      script(pen, 300, 400, mk('ev_key', ['down arrow']), mk('pn_csize', [-2]));
+      return { proj: { v: 1, name: 'Drawing Pad', sprites: [pen], backdrop: 'white', vars: {}, cur: pen.id }, show: [] };
+    },
+    'Keyboard Piano': () => { // play notes with the keys A S D F G H J K
+      const cat = spr('Cat', ['🐱', '😺', '😸'], 0, -30, { size: 150 });
+      script(cat, 20, 20, mk('ev_flag'), mk('lk_say', ['Play me with the keys A S D F G H J K!']));
+      'asdfghjk'.split('').forEach((k, i) => script(cat, 20 + (i % 2) * 280, 120 + Math.floor(i / 2) * 110, mk('ev_key', [k]), mk('lk_next'), mk('lk_say', [k.toUpperCase() + ' ♪']), mk('sd_note', [[60, 62, 64, 65, 67, 69, 71, 72][i], 0.3])));
+      return { proj: { v: 1, name: 'Keyboard Piano', sprites: [cat], backdrop: 'night', vars: {}, cur: cat.id }, show: [] };
+    },
+  };
+  OS.sproutExamples = Object.keys(EXAMPLES);
+  const demoProject = () => EXAMPLES['Catch the Star']().proj;
 
   OS.registerApp({
     id: 'sprout', name: 'Sprout', icon: 'blocks', color: ['#22c55e', '#0d9488'], cat: 'Development', w: 1120, h: 720, desc: 'Visual block programming', keywords: 'scratch blocks coding programming kids games animation visual',
     launch(win, args) {
-      let proj = demoProject(), path = null, dirty = false, cat = 'Events', mtab = 'code', running = [], raf = 0, keysDown = new Set(), mouse = { x: 0, y: 0, down: false }, timerStart = performance.now(), answer = '', asking = null, penCv = null, penG = null, clones = [], volume = 1, tempo = 120, shownVars = new Set(['score']);
+      let proj = demoProject(), path = null, dirty = false, cat = 'Events', mtab = 'code', running = [], raf = 0, keysDown = new Set(), mouse = { x: 0, y: 0, down: false }, timerStart = performance.now(), answer = '', asking = null, penCv = null, penG = null, clones = [], volume = 1, tempo = 120, shownVars = new Set(['score', 'time']);
       win.body.innerHTML = `<div class="sp">
         <div class="toolbar sp-tb"><button class="ibtn" data-a="menu">${gl('menu')}</button><input class="inp sp-name" spellcheck="false"><span class="grow"></span><div class="seg sp-mtabs"><button data-t="code">Code</button><button data-t="stage">Stage</button></div><button class="sp-go" data-a="go" title="Start (▶)">${gl('play')}</button><button class="sp-stop" data-a="stop" title="Stop">${gl('square')}</button></div>
         <div class="sp-main"><div class="sp-cats"></div><div class="sp-palette"></div><div class="sp-ws"><div class="sp-canvas"></div><div class="sp-trash">${gl('trash')}</div></div>
@@ -339,6 +405,7 @@
       function pickEmoji(cb) { const p = OS.dialog({ title: 'Choose a costume', html: `<div class="sp-emoji">${EMOJI.map((e) => `<button data-e="${e}">${e}</button>`).join('')}</div><input class="inp" placeholder="…or type/paste any emoji" data-custom maxlength="8">`, buttons: [{ label: 'Cancel', value: null }, { label: 'Use typed', value: 'typed', primary: true }] }); const d = OS._dlg.el; d.querySelectorAll('[data-e]').forEach((b) => (b.onclick = () => OS._dlg.done(b.dataset.e))); const ci = d.querySelector('[data-custom]'); p.then((v) => { if (v === 'typed') v = ci.value.trim(); if (v) cb(v); }); }
       /* ---------- file ---------- */
       const dir = () => OS.home() + '/Documents/Sprout';
+      win.sproutState = () => ({ proj, clones: clones.slice(), running: running.length, pen: penCv }); // read-only peek (used by tests)
       const serialize = () => JSON.stringify(Object.assign({}, proj, { shown: [...shownVars] }));
       const save = async (as) => { let p = path; if (!p || as) { OS.fs.mkdir(dir(), { p: true }); p = await OS.pickFile({ mode: 'save', path: dir(), name: proj.name + '.sprout' }); if (!p) return false; if (!p.endsWith('.sprout')) p += '.sprout'; } try { OS.fs.write(p, serialize()); path = p; dirty = false; title(); return true; } catch (e) { OS.alert('Save failed', e.message); return false; } };
       const load = (p) => { try { const d = JSON.parse(OS.fs.read(p)); if (!d.sprites) throw new Error('Not a Sprout project'); stopAll(); proj = d; shownVars = new Set(d.shown || []); path = p; dirty = false; penG.clearRect(0, 0, W, H); $('.sp-name').value = proj.name; title(); renderAll(); } catch (e) { OS.alert('Could not open', e.message); } };
@@ -349,7 +416,7 @@
         { label: 'New project', icon: 'plus', action: async () => { if (!(await confirmLose())) return; stopAll(); const s0 = { id: uid(), name: 'Sprite1', costumes: ['🌱'], c: 0, x: 0, y: 0, dir: 90, size: 100, visible: true, rot: 'all', scripts: [] }; proj = { v: 1, name: 'Untitled', sprites: [s0], backdrop: 'white', vars: { score: 0 }, cur: s0.id }; shownVars = new Set(); path = null; dirty = false; penG.clearRect(0, 0, W, H); $('.sp-name').value = proj.name; title(); renderAll(); } },
         { label: 'Open…', icon: 'folder', action: async () => { if (!(await confirmLose())) return; OS.fs.mkdir(dir(), { p: true }); const p = await OS.pickFile({ mode: 'open', path: dir(), filter: (n) => n.endsWith('.sprout') }); if (p) load(p); } },
         { label: 'Save', icon: 'save', action: () => save() }, { label: 'Save As…', icon: 'save', action: () => save(true) }, '-',
-        { label: 'Load example: Sprig & Star', icon: 'star', action: async () => { if (await confirmLose()) { stopAll(); proj = demoProject(); shownVars = new Set(['score']); path = null; dirty = false; $('.sp-name').value = proj.name; title(); renderAll(); } } },
+        ...Object.keys(EXAMPLES).map((n) => ({ label: 'Example: ' + n, icon: 'star', action: async () => { if (await confirmLose()) { stopAll(); const ex = EXAMPLES[n](); proj = ex.proj; shownVars = new Set(ex.show); path = null; dirty = false; $('.sp-name').value = proj.name; title(); renderAll(); } } })),
         { label: 'Save stage as picture', icon: 'image', action: () => { OS.fs.mkdir(OS.home() + '/Pictures', { p: true }); const p = OS.fs.uniqueName(OS.home() + '/Pictures', proj.name + '.png'); OS.fs.write(p, stageCv.toDataURL('image/png')); OS.notify('Saved', OS.fs.pretty(p), { app: 'sprout' }); } },
         { label: 'How to use Sprout', icon: 'info', action: () => OS.alert('Sprout', '• Drag blocks from the palette into the workspace and snap them together.\n• Start scripts with a yellow "when ▶ clicked" block, then press ▶.\n• Click a script to run it; click a palette block to try it.\n• Drop blocks back on the palette to delete them.\n• Round blocks are values — drop them into white slots. Pointy blocks are true/false.\n• On touch screens, press and hold a palette block, or drag it sideways, to pick it up.') },
       ]); };
@@ -361,7 +428,8 @@
       win.onArgs = async (a) => { if (a.path && (await confirmLose())) load(a.path); };
       $('.sp-name').value = proj.name; title(); renderAll(); raf = requestAnimationFrame(loop);
       if (args.path) load(args.path);
-      if (!OS.store.get('sprout-demo')) { OS.store.set('sprout-demo', 1); try { OS.fs.mkdir(dir(), { p: true }); OS.fs.write(dir() + '/Sprig and Star.sprout', JSON.stringify(Object.assign(demoProject(), { shown: ['score'] }))); } catch (e) {} }
+      // save the example games as files the first time (and replace the old self-running demo)
+      if (!OS.store.get('sprout-ex3')) { OS.store.set('sprout-ex3', 1); try { OS.fs.mkdir(dir(), { p: true }); const old = dir() + '/Sprig and Star.sprout'; if (OS.fs.exists(old)) OS.fs.rm(old); Object.keys(EXAMPLES).forEach((n) => { const ex = EXAMPLES[n](); OS.fs.write(dir() + '/' + n + '.sprout', JSON.stringify(Object.assign(ex.proj, { shown: ex.show }))); }); } catch (e) {} }
     },
   });
 })();

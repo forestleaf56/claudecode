@@ -1,4 +1,5 @@
-// FizzBuzz with a one-liner per number
+// FizzBuzz - the counting game: take turns with the computer
+// Say the next number, but Fizz for multiples of 3, Buzz for 5 and FizzBuzz for both.
 const readline = require('readline/promises');
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
@@ -12,13 +13,23 @@ async function askInt(question, def, lo = 1, hi = 1e6) {
     console.log(`Please enter a number from ${lo} to ${hi}.`);
   }
 }
-const again = async () => /^y/i.test(await rl.question('Run again? (y/n) '));
+const again = async () => /^y/i.test(await rl.question('Play again? (y/n) '));
 
+const answer = (n) => (n % 3 ? '' : 'Fizz') + (n % 5 ? '' : 'Buzz') || String(n);
 
 async function main() {
   do {
-    const limit = await askInt('Count up to', 30, 1, 1000);
-    for (let i = 1; i <= limit; i++) console.log((i % 3 ? '' : 'Fizz') + (i % 5 ? '' : 'Buzz') || i);
+    let lives = await askInt('How many lives', 3, 1, 9), n = 1, best = 0;
+    console.log("I start! Type your answer when it's your turn.");
+    while (lives > 0) {
+      console.log(`Computer: ${answer(n)}`);
+      n++;
+      const reply = (await rl.question(`You (${'♥'.repeat(lives)}): `)).trim();
+      if (reply.toLowerCase() === answer(n).toLowerCase()) best = n;
+      else { lives--; console.log(`Oops! The answer was ${answer(n)}.`); }
+      n++;
+    }
+    console.log(`Game over - you got as far as ${best}.`);
   } while (await again());
   rl.close();
 }

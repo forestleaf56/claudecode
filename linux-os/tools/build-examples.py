@@ -3,8 +3,11 @@
 import json, os
 root = os.path.join(os.path.dirname(__file__), '..', 'examples')
 files = {}
-for d, _, names in os.walk(root):
+for d, dirs, names in os.walk(root):
+    dirs[:] = [x for x in dirs if x != '__pycache__']
     for n in sorted(names):
+        if n.endswith('.pyc') or n == '.gitignore':
+            continue
         p = os.path.join(d, n)
         files[os.path.relpath(p, root).replace(os.sep, '/')] = open(p, encoding='utf-8').read()
 out = os.path.join(os.path.dirname(__file__), '..', 'js', 'code-examples.js')
