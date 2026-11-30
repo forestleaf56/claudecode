@@ -24,3 +24,13 @@ A 3D vertical-scrolling space shooter in a dark crimson, neon-glow art style (Th
 - **Controls:** touch (relative drag, autofire, on-screen Bomb/Special), keyboard, and gamepad (also navigates every menu).
 - **Saving:** autosaves every 30 seconds (including mid-run state), on tab hide, and on quit; Continue resumes the run, and death lets you retry from the sector start or boss checkpoint.
 - **Fullscreen** is on by default (engaged on your first tap/click; toggle in Settings). Graphics quality Low/Med/High.
+
+**Long-term progression**
+
+- **Pilot ranks (1–99):** XP from kills, bosses, clears and contracts. Ranks pay out shards and unlock module slots (2/3/4 at ranks 5/12/24), the Daily Challenge (rank 3), Boss Rush (rank 8) and Overclock upgrade caps (rank 15).
+- **Modules (20, four rarities):** equippable perks such as Razor Halo, Arc Coil, Second Wind and Tail Guns. Elites, bosses, salvage haulers and dailies drop them; finding one again levels it up (max 5).
+- **Threat 1–10:** liberate the frontier to unlock tougher replays with bigger rewards and rarer modules. Each sector records the highest threat cleared and a flawless (no hull damage) medal.
+- **Contracts:** three rotating goals at a time for shards and XP; a new one arrives as you claim.
+- **Ship mastery (1–10):** each ship gains damage as you fly it and unlocks Obsidian, Bone and Inferno paint jobs.
+- **Modes:** Campaign, Endless Wake (a new mutator every 3 waves), Daily Challenge (fixed sector, loaner ship, 2 mutators), Boss Rush (all 8 dreadnoughts back to back).
+- **Variety:** 4 more enemy types (Striker, Lancer, Hive, Bastion), elite traits (Armored, Swift, Volatile, Bulwark, Splitter, Frenzied), in-run events (salvage hauler, meteor storm, supply drop, ambush), 10 mutators, 35 medals and a Records screen.
