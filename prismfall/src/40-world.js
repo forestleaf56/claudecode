@@ -30,10 +30,49 @@ PF.world = (() => {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
+  /* ---------- surface detail: world-space value noise on albedo and roughness ----------
+     breaks up flat colour so large surfaces read as material, not paint */
+  function detail(mat, amt = 0.07, scale = 0.45) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uDet = { value: amt }; sh.uniforms.uDetS = { value: scale };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vWP; uniform float uDet, uDetS;
+        float dh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float dn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+          return mix(mix(mix(dh(i), dh(i+vec3(1,0,0)), f.x), mix(dh(i+vec3(0,1,0)), dh(i+vec3(1,1,0)), f.x), f.y),
+                     mix(mix(dh(i+vec3(0,0,1)), dh(i+vec3(1,0,1)), f.x), mix(dh(i+vec3(0,1,1)), dh(i+vec3(1,1,1)), f.x), f.y), f.z); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        float dN = dn(vWP*uDetS)*0.6 + dn(vWP*uDetS*4.3)*0.3 + dn(vWP*uDetS*17.)*0.1;
+        diffuseColor.rgb *= 1. + (dN - 0.5)*2.*uDet;`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (dN - 0.5)*uDet*2.5, 0.04, 1.);`);
+    };
+    mat.customProgramCacheKey = () => 'det' + amt + '_' + scale;
+    return mat;
+  }
+  // chamfered box (port of the RoundedBoxGeometry idea, one segment per bevel):
+  // edges catch the light, which is most of what makes blockouts look finished
+  function bevelBox(w, h, d, r) {
+    const geo = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3).toNonIndexed();
+    const pos = geo.attributes.position, nor = geo.attributes.normal;
+    const bx = w / 2 - r, by = h / 2 - r, bz = d / 2 - r, hs = 0.5 / 3;
+    const n = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const sx = Math.sign(x), sy = Math.sign(y), sz = Math.sign(z);
+      n.set(x - sx * hs, y - sy * hs, z - sz * hs).normalize();
+      pos.setXYZ(i, bx * sx + n.x * r, by * sy + n.y * r, bz * sz + n.z * r);
+      nor.setXYZ(i, n.x, n.y, n.z);
+    }
+    geo.computeBoundingBox(); geo.computeBoundingSphere();
+    return geo;
+  }
   function makeMats(theme) {
     for (const k in M) { if (M[k].map) M[k].map.dispose(); M[k].dispose(); }
     const m = theme.mats || {};
-    const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.75, metalness: 0.05 }, o));
+    const std = (c, o = {}) => detail(new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.75, metalness: 0.05 }, o)));
     M = {
       base: std(m.base ?? 0x8c88a8),
       alt: std(m.alt ?? 0x6d6990, { roughness: 0.8 }),
@@ -47,21 +86,24 @@ PF.world = (() => {
       barrier: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5f8f).multiplyScalar(1.6), transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
       wire: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5fa8ff).multiplyScalar(2.2), wireframe: true, toneMapped: false }),
       slit: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffb84d, emissiveIntensity: 0.25, roughness: 0.9, transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
-      clay: new THREE.MeshStandardMaterial({ color: 0xd9784a, roughness: 0.85, emissive: 0x501a08, emissiveIntensity: 0.25 }),
+      clay: detail(new THREE.MeshStandardMaterial({ color: 0xd9784a, roughness: 0.85, emissive: 0x501a08, emissiveIntensity: 0.25 }), 0.1, 0.8),
       ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false, wireframe: true }),
     };
   }
 
   /* ---------- builder ---------- */
   function box(x, y, z, w, h, d, o = {}) {
-    const geo = new THREE.BoxGeometry(w, h, d);
+    const bevel = !o.wire && !o.slit && !o.barrier && !o.mold && Math.min(w, h, d) > 0.12;
+    const geo = bevel ? bevelBox(w, h, d, Math.min(0.1, Math.min(w, h, d) * 0.18)) : new THREE.BoxGeometry(w, h, d);
     if (o.mat === 'floor') {
-      // world-scale UVs: one grid cell per 2 units on every face
-      const uv = geo.attributes.uv, n = geo.attributes.normal;
+      // world-aligned UVs: one grid cell per 2 units, continuous across neighbouring boxes
+      const uv = geo.attributes.uv, n = geo.attributes.normal, p = geo.attributes.position, cy = y + h / 2;
       for (let i = 0; i < uv.count; i++) {
-        const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
-        const su = ax > 0.5 ? d : w, sv = ay > 0.5 ? d : h;
-        uv.setXY(i, (uv.getX(i) * su) / 2, (uv.getY(i) * sv) / 2);
+        const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+        const px = p.getX(i) + x, py = p.getY(i) + cy, pz = p.getZ(i) + z;
+        if (ay >= ax && ay >= az) uv.setXY(i, px / 2, pz / 2);
+        else if (ax >= az) uv.setXY(i, pz / 2, py / 2);
+        else uv.setXY(i, px / 2, py / 2);
       }
     }
     if (o.plan) o.only = ['blueprint'];
@@ -70,7 +112,7 @@ PF.world = (() => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y + h / 2, z);
     mesh.castShadow = !o.barrier && !o.noShadow; mesh.receiveShadow = !o.barrier;
-    if (o.edges !== false && !o.barrier) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+    if (o.edges !== false && !o.barrier) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(bevel ? new THREE.BoxGeometry(w, h, d) : geo), edgeMat));
     if (o.trim !== undefined) {
       const tr = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.06, d + 0.04), PF.R.mats.glow(o.trim > 10 ? o.trim : trimColors[o.trim % 5]));
       tr.position.y = h / 2 - 0.03;
@@ -211,6 +253,7 @@ PF.world = (() => {
     PF.post.setLook(def.theme.palette, def.theme.sil);
     def.build(api, PF.props);
     batchStatic();
+    if (PF.backdrop) PF.backdrop.build(def, api);
     lensChanged(PF.lens ? PF.lens.st.to : 'prism');
   }
   function lensChanged(id) {

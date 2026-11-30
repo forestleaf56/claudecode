@@ -109,13 +109,46 @@ PF.R = (() => {
     std: (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6, metalness: 0.05 }, o)),
   };
 
+  /* ---------- environment light: each world's sky + sun, prefiltered (PMREM) ----------
+     gives every PBR surface sky-coloured ambient and soft reflections */
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const envMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vP; uniform vec3 uTop, uHor, uGround, uSun, uSunDir;
+      void main(){
+        float y = vP.y;
+        vec3 c = y > 0. ? mix(uHor, uTop, smoothstep(0., 0.6, y)) : mix(uHor, uGround, smoothstep(0., -0.25, y));
+        float s = max(dot(vP, uSunDir), 0.);
+        c += uSun*pow(s, 300.)*40.;
+        gl_FragColor = vec4(c, 1.);
+      }`,
+  });
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), envMat));
+  let envRT = null;
+  function buildEnv(t) {
+    const u = envMat.uniforms;
+    // kept dim: it adds sky-tinted fill and reflections without washing out the lights
+    u.uTop.value.set(t.sky[1]).multiplyScalar(0.32); u.uHor.value.set(t.sky[2]).lerp(new THREE.Color(t.fog[0]), 0.3).multiplyScalar(0.32);
+    u.uGround.value.set(t.hemi[1]).multiplyScalar(0.3);
+    u.uSun.value.set(t.sun[0]).multiplyScalar(t.sun[1] * 0.5);
+    u.uSunDir.value.copy(SUN_OFF).normalize();
+    const old = envRT;
+    envRT = pmrem.fromScene(envScene, 0.035);
+    scene.environment = envRT.texture;
+    if (old) old.dispose();
+  }
+
   // per-level look: colours are display-space hex values
   function setTheme(t) {
     const u = skyMat.uniforms;
     u.uTop.value.set(t.sky[0]).convertLinearToSRGB(); u.uMid.value.set(t.sky[1]).convertLinearToSRGB(); u.uHor.value.set(t.sky[2]).convertLinearToSRGB();
     u.uAur.value = t.aurora ?? 0.22; u.uStars.value = t.stars ?? 0.9;
     scene.fog.color.set(t.fog[0]); scene.fog.near = t.fog[1]; scene.fog.far = t.fog[2];
-    hemi.color.set(t.hemi[0]); hemi.groundColor.set(t.hemi[1]); hemi.intensity = t.hemi[2];
+    hemi.color.set(t.hemi[0]); hemi.groundColor.set(t.hemi[1]); hemi.intensity = t.hemi[2] * 0.8; // the env map supplies a little sky fill on top
+    buildEnv(t);
     sun.color.set(t.sun[0]); sun.intensity = t.sun[1];
     rim.color.set(t.rim ? t.rim[0] : 0x8a7cff); rim.intensity = t.rim ? t.rim[1] : 0.9;
   }

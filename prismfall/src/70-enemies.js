@@ -31,6 +31,18 @@ PF.enemies = (() => {
     unit: new THREE.BoxGeometry(1, 1, 1),
     cyl: new THREE.CylinderGeometry(0.5, 0.6, 1, 10),
     ball: new THREE.SphereGeometry(1, 10, 8),
+    // M8 art pass: richer silhouettes
+    xtal: (() => { const g = new THREE.OctahedronGeometry(1, 0); g.scale(1, 1, 1); return g; })(),
+    core: new THREE.IcosahedronGeometry(1, 1),
+    rock: new THREE.DodecahedronGeometry(1, 0),
+    dome: new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    claw: (() => { const g = new THREE.ConeGeometry(0.09, 0.62, 4); g.rotateX(Math.PI / 2); return g; })(),
+    pincer: (() => { const g = new THREE.ConeGeometry(0.11, 0.5, 4); g.rotateX(Math.PI / 2); g.scale(1, 0.45, 1); return g; })(),
+    tower: new THREE.CylinderGeometry(0.42, 0.62, 1.1, 8),
+    head: new THREE.SphereGeometry(1, 16, 12),
+    lens: new THREE.CylinderGeometry(0.2, 0.2, 0.06, 20),
+    ring: new THREE.TorusGeometry(0.5, 0.03, 6, 28),
+    barrel: new THREE.CylinderGeometry(0.09, 0.12, 0.6, 10),
   };
 
   function baseMats(T) {
@@ -46,38 +58,74 @@ PF.enemies = (() => {
     const { mat, eyeMat, shardMat } = baseMats(T);
     const m = { g, inner, mat, eyeMat, shardMat, fists: [], orbit: new THREE.Group(), body: null, halo: null, extra: {} };
     const mesh = (gm, mt, sx, sy, sz, x, y, z, parent = inner) => { const o = new THREE.Mesh(gm, mt); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+    const k = T.scale;
+    const crystal = (r, len, mt, x, y, z, rx = 0, rz = 0, parent = inner) => { const o = new THREE.Mesh(geo.xtal, mt); o.scale.set(r, len, r); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.castShadow = true; parent.add(o); return o; };
     if (type === 'sentry') {
-      mesh(geo.cyl, mat, 1.1, 1.0, 1.1, 0, 0.5, 0, g);
+      // ribbed tower with a turning lens head
+      const base = new THREE.Mesh(geo.tower, mat); base.position.y = 0.55; base.castShadow = true; g.add(base);
+      for (let i = 0; i < 3; i++) { const rib = new THREE.Mesh(geo.ring, eyeMat); rib.rotation.x = Math.PI / 2; rib.scale.setScalar(0.62 - i * 0.05); rib.position.y = 0.25 + i * 0.35; g.add(rib); }
       inner.position.y = 1.35;
-      m.body = mesh(geo.unit, mat, 0.9, 0.7, 0.9, 0, 0, 0);
-      mesh(geo.eye, eyeMat, 1.6, 1.6, 1, 0, 0.02, 0.46);
-      m.extra.barrel = mesh(geo.unit, mat, 0.22, 0.22, 0.7, 0, -0.1, 0.6);
+      m.body = mesh(geo.head, mat, 0.62, 0.5, 0.62, 0, 0, 0);
+      const lens = mesh(geo.lens, eyeMat, 1, 1, 1, 0, 0.02, 0.46); lens.rotation.x = Math.PI / 2;
+      mesh(geo.ring, shardMat, 0.42, 0.42, 0.42, 0, 0.02, 0.47);
+      m.extra.barrel = mesh(geo.barrel, mat, 1, 1, 1, 0, -0.16, 0.62); m.extra.barrel.rotation.x = Math.PI / 2;
+      [-1, 1].forEach((sd) => crystal(0.1, 0.35, shardMat, sd * 0.42, 0.26, -0.1, 0, sd * -0.5));
       m.halo = mesh(geo.halo, eyeMat, 0.9, 0.9, 0.9, 0, -0.45, 0); m.halo.rotation.x = Math.PI / 2;
       inner.add(m.orbit);
     } else if (type === 'crab') {
       inner.position.y = 0.55;
-      m.body = mesh(geo.unit, mat, 1.5, 0.55, 1.05, 0, 0, 0);
-      mesh(geo.unit, shardMat, 1.2, 0.18, 0.8, 0, 0.32, 0); // shell plate
+      m.body = mesh(geo.dome, mat, 0.78, 0.55, 0.62, 0, -0.08, 0);
+      mesh(geo.dome, shardMat, 0.6, 0.36, 0.46, 0, 0.1, -0.02); // shell crest
+      [-0.3, 0, 0.3].forEach((x) => crystal(0.07, 0.24, shardMat, x, 0.36, -0.08, -0.4, 0));
       [-1, 1].forEach((sd) => {
         const claw = new THREE.Group(); claw.position.set(sd * 0.75, 0.05, 0.55); inner.add(claw);
-        mesh(geo.unit, shardMat, 0.42, 0.42, 0.62, 0, 0, 0.25, claw);
-        mesh(geo.unit, mat, 0.18, 0.14, 0.4, sd * -0.1, 0.12, 0.6, claw);
+        mesh(geo.ball, mat, 0.2, 0.18, 0.26, 0, 0, 0.05, claw);
+        const upper = mesh(geo.pincer, shardMat, 1, 1, 1, sd * 0.02, 0.08, 0.38, claw); upper.rotation.x = -0.25;
+        const lower = mesh(geo.pincer, mat, 0.8, 0.8, 0.8, sd * 0.02, -0.08, 0.34, claw); lower.rotation.x = 0.35;
         m.fists.push(claw);
-        for (let i = 0; i < 3; i++) { const leg = mesh(geo.unit, mat, 0.6, 0.1, 0.1, sd * 0.95, -0.25, -0.3 + i * 0.3); leg.rotation.z = sd * -0.6; }
-        mesh(geo.unit, eyeMat, 0.08, 0.35, 0.08, sd * 0.25, 0.45, 0.4);
+        for (let i = 0; i < 3; i++) {
+          const hip = new THREE.Group(); hip.position.set(sd * 0.62, -0.1, -0.3 + i * 0.3); hip.rotation.z = sd * -0.7; inner.add(hip);
+          const a = mesh(geo.unit, mat, 0.42, 0.08, 0.08, sd * 0.2, 0, 0, hip);
+          const knee = new THREE.Group(); knee.position.set(sd * 0.4, 0, 0); knee.rotation.z = sd * 1.3; hip.add(knee);
+          mesh(geo.xtal, mat, 0.06, 0.28, 0.06, sd * 0.12, 0, 0, knee).rotation.z = sd * Math.PI / 2;
+        }
+        mesh(geo.ball, eyeMat, 0.06, 0.06, 0.06, sd * 0.2, 0.32, 0.5);
+        mesh(geo.unit, mat, 0.03, 0.22, 0.03, sd * 0.2, 0.2, 0.48);
       });
       inner.add(m.orbit);
     } else {
-      inner.position.y = 0.9 * T.scale;
-      m.body = mesh(geo.body, mat, 0.95 * T.scale, 1.45 * T.scale, 0.95 * T.scale, 0, 0, 0);
-      mesh(geo.eye, eyeMat, T.scale, T.scale, T.scale, 0, 0.12 * T.scale, 0.36 * T.scale);
-      m.halo = mesh(geo.halo, eyeMat, T.scale, T.scale, T.scale, 0, -0.15 * T.scale, 0); m.halo.rotation.x = Math.PI / 2;
+      inner.position.y = 0.9 * k;
+      if (T.slamR) {
+        // brute: stone golem grown through with crystal
+        m.body = new THREE.Group(); inner.add(m.body);
+        const torso = mesh(geo.rock, mat, 0.62 * k, 0.7 * k, 0.55 * k, 0, 0.05 * k, 0, m.body);
+        mesh(geo.rock, mat, 0.36 * k, 0.3 * k, 0.32 * k, 0, -0.42 * k, 0, m.body);
+        [[-0.4, 0.42, -0.1, -0.6], [0.4, 0.42, -0.1, 0.6], [0, 0.55, -0.25, 0], [-0.2, 0.3, -0.4, -0.3], [0.22, 0.2, -0.42, 0.4]].forEach(([x, y, z, r]) => crystal(0.11 * k, 0.42 * k, shardMat, x * k, y * k, z * k, -0.35, r, m.body));
+        const core = mesh(geo.core, eyeMat, 0.11 * k, 0.11 * k, 0.11 * k, 0, 0.12 * k, 0.33 * k, m.body);
+        mesh(geo.eye, eyeMat, k * 0.8, k * 0.9, k, 0, 0.42 * k, 0.3 * k);
+        void torso; void core;
+        [-1, 1].forEach((sd) => {
+          const fist = new THREE.Group(); fist.position.set(sd * 0.79 * k, -0.1, 0.25); inner.add(fist);
+          mesh(geo.rock, mat, 0.3 * k, 0.3 * k, 0.3 * k, 0, 0, 0, fist);
+          crystal(0.09 * k, 0.32 * k, shardMat, sd * 0.12 * k, 0.12 * k, 0.1 * k, 0.4, sd * -0.6, fist);
+          crystal(0.07 * k, 0.26 * k, shardMat, 0, 0.2 * k, -0.05 * k, -0.2, 0, fist);
+          m.fists.push(fist);
+        });
+      } else {
+        // shardling: a crystal cluster around a glowing core, with three blade-claws
+        m.body = new THREE.Group(); inner.add(m.body);
+        mesh(geo.body, mat, 0.82 * k, 1.35 * k, 0.82 * k, 0, 0, 0, m.body);
+        [[0.26, 0.2, 0.12, 0.6, 0.35], [-0.28, 0.12, 0.05, -0.7, 0.3], [0.05, 0.35, -0.25, 0.1, -0.5], [-0.12, -0.3, 0.2, -0.5, 0.8]].forEach(([x, y, z, rz, rx]) => crystal(0.1 * k, 0.34 * k, shardMat, x * k, y * k, z * k, rx, rz, m.body));
+        mesh(geo.core, eyeMat, 0.13 * k, 0.13 * k, 0.13 * k, 0, -0.02 * k, 0.12 * k, m.body);
+      }
+      mesh(geo.eye, eyeMat, k, k, k, 0, 0.12 * k, 0.36 * k);
+      m.halo = mesh(geo.halo, eyeMat, k, k, k, 0, -0.15 * k, 0); m.halo.rotation.x = Math.PI / 2;
       inner.add(m.orbit);
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2;
-        mesh(geo.shard, shardMat, T.scale, T.scale, T.scale, Math.cos(a) * 0.85 * T.scale, 0, Math.sin(a) * 0.85 * T.scale, m.orbit);
+        const cl = mesh(geo.claw, shardMat, k, k, k, Math.cos(a) * 0.72 * k, -0.35 * k, Math.sin(a) * 0.72 * k, m.orbit);
+        cl.rotation.set(0, -a, 0.5); cl.rotateZ(0); cl.lookAt(0, 0.8 * k, 0);
       }
-      if (T.slamR) [-1, 1].forEach((sd) => m.fists.push(mesh(geo.fist, mat, 1, 1, 1, sd * 1.05 * T.scale * 0.75, -0.1, 0.25)));
     }
     m.baseY = inner.position.y;
     scene.add(g);

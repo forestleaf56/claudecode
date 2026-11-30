@@ -10,7 +10,8 @@ PF.post = (() => {
   const size = new THREE.Vector2();
   const isGL2 = renderer.capabilities.isWebGL2;
 
-  let msaa = 4, bloomOn = true;
+  let msaa = 4, bloomOn = true, aoOn = true;
+  const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
   function makeSceneRT(w, h) {
     const rt = new THREE.WebGLRenderTarget(w, h, {
@@ -25,6 +26,8 @@ PF.post = (() => {
   const half = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   let sceneRT = makeSceneRT(1, 1);
   const bloomA = half(), bloomB = half();
+  const aoRT = () => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const aoA = aoRT(), aoB = aoRT();
 
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -57,9 +60,45 @@ PF.post = (() => {
       }`,
   });
 
+  /* ---------- ambient obscurance (SAO-style, half resolution) ----------
+     view-space positions from linear depth; normals from neighbouring depth;
+     occlusion = sum max(0, v.n - bias) / (v.v + e) over a rotated spiral */
+  const aoMat = new THREE.ShaderMaterial({
+    uniforms: { tDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uNear: { value: 0.1 }, uFar: { value: 400 }, uTanFov: { value: new THREE.Vector2(1, 1) }, uRadius: { value: 0.9 } },
+    vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: `uniform sampler2D tDepth; uniform vec2 uRes, uTanFov; uniform float uNear, uFar, uRadius; varying vec2 vUv;
+      float lin(vec2 uv){ float n = texture2D(tDepth, uv).x*2.-1.; return (2.*uNear*uFar)/(uFar+uNear-n*(uFar-uNear)); }
+      vec3 vpos(vec2 uv){ float d = lin(uv); return vec3((uv*2.-1.)*uTanFov*d, -d); }
+      void main(){
+        float d = lin(vUv);
+        if (d > 150.) { gl_FragColor = vec4(1.); return; }
+        vec2 px = 1./uRes;
+        vec3 P = vpos(vUv);
+        vec3 Px = vpos(vUv+vec2(px.x,0.)), Py = vpos(vUv+vec2(0.,px.y));
+        vec3 Px2 = vpos(vUv-vec2(px.x,0.)), Py2 = vpos(vUv-vec2(0.,px.y));
+        vec3 dx = abs(Px.z-P.z) < abs(Px2.z-P.z) ? Px-P : P-Px2;
+        vec3 dy = abs(Py.z-P.z) < abs(Py2.z-P.z) ? Py-P : P-Py2;
+        vec3 N = normalize(cross(dx, dy));
+        float rot = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))*6.2831;
+        float rpx = uRadius / (d*uTanFov.y*2.) ; // radius in uv units
+        float occ = 0.;
+        const int S = 12;
+        for (int i = 0; i < S; i++) {
+          float a = (float(i)+0.5)/float(S);
+          float ang = a*6.2831*3. + rot;
+          vec2 o = vec2(cos(ang), sin(ang))*a*rpx*vec2(uRes.y/uRes.x, 1.);
+          vec3 v = vpos(vUv+o) - P;
+          float vv = dot(v,v);
+          occ += max(0., dot(v, N) - 0.015*d) / (vv + 0.02) * step(vv, uRadius*uRadius*4.);
+        }
+        float ao = clamp(1. - occ*uRadius*1.6/float(S), 0., 1.);
+        gl_FragColor = vec4(vec3(ao*ao), 1.);
+      }`,
+  });
+
   /* ---------- lens uber-shader ---------- */
   const U = {
-    tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null },
+    tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tAO: { value: white }, uAO: { value: 1 },
     uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uAspect: { value: 1 },
     uLensA: { value: 0 }, uLensB: { value: 0 }, uMix: { value: 0 }, uOrigin: { value: new THREE.Vector2(0.5, 0.5) },
     uNear: { value: camera.near }, uFar: { value: camera.far }, uExposure: { value: 1.05 },
@@ -82,7 +121,7 @@ PF.post = (() => {
   const lensMat = new THREE.ShaderMaterial({
     uniforms: U, vertexShader: VS, depthTest: false, depthWrite: false,
     fragmentShader: /* glsl */ `
-      uniform sampler2D tScene, tDepth, tBloom;
+      uniform sampler2D tScene, tDepth, tBloom, tAO; uniform float uAO;
       uniform vec2 uRes, uOrigin; uniform float uTime, uAspect, uLensA, uLensB, uMix, uNear, uFar, uExposure, uPixelW, uFlash;
       uniform mat4 uProjInv, uCamWorld;
       uniform vec3 uSil[5]; uniform float uFloorY;
@@ -97,7 +136,7 @@ PF.post = (() => {
       vec3 toSRGB(vec3 c){ return mix(pow(c, vec3(0.41666))*1.055-0.055, c*12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
       vec3 display(vec3 lin){ return toSRGB(aces(lin)); }
       float luma(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
-      vec3 sceneLin(vec2 uv){ return texture2D(tScene, uv).rgb; }
+      vec3 sceneLin(vec2 uv){ return texture2D(tScene, uv).rgb * mix(1., texture2D(tAO, uv).r, uAO); }
       vec3 bloom(vec2 uv){ return texture2D(tBloom, uv).rgb; }
       float rawDepth(vec2 uv){ return texture2D(tDepth, uv).x; }
       float linDepth(float z){ float n = z*2.-1.; return (2.*uNear*uFar)/(uFar+uNear-n*(uFar-uNear)); }
@@ -521,6 +560,9 @@ PF.post = (() => {
     sceneRT = makeSceneRT(w, h);
     const bw = Math.max(1, Math.round(w / 4)), bh = Math.max(1, Math.round(h / 4));
     bloomA.setSize(bw, bh); bloomB.setSize(bw, bh);
+    const aw = Math.max(1, Math.round(w / 2)), ah = Math.max(1, Math.round(h / 2));
+    aoA.setSize(aw, ah); aoB.setSize(aw, ah);
+    aoMat.uniforms.uRes.value.set(aw, ah);
     U.uRes.value.set(w, h);
     U.uAspect.value = w / h;
     // pixel grid: ~320 cells across on desktop, fewer on small screens
@@ -529,7 +571,7 @@ PF.post = (() => {
 
   return {
     U, setSize,
-    setFeatures(t) { const m = t.msaa || 0; bloomOn = !!t.bloom; if (m !== msaa) { msaa = m; setSize(); } },
+    setFeatures(t) { const m = t.msaa || 0; bloomOn = !!t.bloom; aoOn = t.ao !== false && !!t.bloom; if (m !== msaa) { msaa = m; setSize(); } },
     setLook(pal = 'prism', sil = 'dusk', floorY = 0) { U.uPal.value = hexes(PALETTES[pal] || PALETTES.prism); U.uSil.value = hexes(SILS[sil] || SILS.dusk); U.uFloorY.value = floorY; },
     get sceneRT() { return sceneRT; },
     render(t) {
@@ -545,6 +587,19 @@ PF.post = (() => {
       blurMat.uniforms.tSrc.value = bloomB.texture; blurMat.uniforms.uDir.value.set(0, 1.6 / bloomA.height);
       pass(blurMat, bloomA);
       }
+      // ambient obscurance (medium/high), blurred at half resolution
+      if (aoOn) {
+        aoMat.uniforms.tDepth.value = sceneRT.depthTexture;
+        aoMat.uniforms.uNear.value = camera.near; aoMat.uniforms.uFar.value = camera.far;
+        const ty = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+        aoMat.uniforms.uTanFov.value.set(ty * camera.aspect, ty);
+        pass(aoMat, aoA);
+        blurMat.uniforms.tSrc.value = aoA.texture; blurMat.uniforms.uDir.value.set(0.7 / aoA.width, 0);
+        pass(blurMat, aoB);
+        blurMat.uniforms.tSrc.value = aoB.texture; blurMat.uniforms.uDir.value.set(0, 0.7 / aoA.height);
+        pass(blurMat, aoA);
+      }
+      U.tAO.value = aoOn ? aoA.texture : white;
       // lens composite
       U.tScene.value = sceneRT.texture;
       U.tDepth.value = sceneRT.depthTexture;

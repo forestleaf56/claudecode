@@ -2,7 +2,7 @@
 
 A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** v1.2.0. Every milestone in the plan is done (M0–M8). The full campaign is complete:
+**Status:** v1.3.0. Every milestone in the plan is done (M0–M8). The full campaign is complete:
 
 - 8 Shards, 9 lenses and 9 boss fights: 7 Renderers, ROOT, and POST in the tutorial.
 - An ending with credits.
@@ -153,7 +153,8 @@ The source lives in `src/` and is numbered by load order:
 | `20-audio` | Audio |
 | `30-render` | Rendering and camera |
 | `35-post` | HDR target, bloom and the lens uber-shader |
-| `40-world` | Level loader and builder, themes, collision (lens-phased, moving and hazard boxes) |
+| `40-world` | Level loader and builder, themes, collision (lens-phased, moving and hazard boxes), bevelled geometry, surface detail |
+| `41-backdrop` | Far-field ridges, clouds and landmarks for each Shard |
 | `45-props` | Checkpoints, collectibles, pickups, triggers, encounters, exit portal |
 | `47-levels` | Arena, hub backdrop, Boot Sector, Cartridge Coast, lore |
 | `50-fx` | Effects |
@@ -177,6 +178,16 @@ The source lives in `src/` and is numbered by load order:
 `index.html` is the built output and is committed so the game can be played straight from the repository.
 
 Three.js r158 (MIT) is vendored in `vendor/`.
+
+## Art pass (v1.3)
+
+Everything is still generated in code; this pass replaced prototype shapes with designed ones.
+
+- **Echo** is sculpted from lathe-turned and extruded forms on the same animation rig: a helmet with a curved visor band, a breastplate, belt and tabard, shoulder pads, gauntlets, boots, a two-segment cloth scarf with follow-through, a prism pack, and a bevelled Brush blade with a glowing core. Body parts share one vertex-coloured material and are merged per rigid part, so the model costs about the same to draw as the old one. Outfits repaint it by role.
+- **Enemies** have real anatomy: crystal-cluster shardlings with blade claws, stone-and-crystal golem brutes, domed crabs with pincers and jointed legs, and lens-eyed sentry turrets.
+- **Worlds** get a far field from `41-backdrop`: layered low-poly ridges on both sides and past the end of each Shard (fog turns them into aerial perspective), cloud banks, and themed landmarks (Boot Sector monoliths, Coast palm islands, Gridline neon pylons over wire ranges, Foldwood paper pines, Inkwell smokestacks, Draftworks cranes, Kiln Hollow furnaces, Terminal Depths data towers). All instanced or merged: a few draw calls per Shard.
+- **Rendering:** ambient occlusion from depth (half resolution, medium and high quality), a prefiltered environment map built from each world's sky for ambient fill and reflections, bevelled level geometry with world-aligned UVs, and world-space surface variation on level materials.
+- Every level stays under the 300 draw-call budget.
 
 ## Rendering pipeline
 

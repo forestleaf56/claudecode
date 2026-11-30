@@ -5,16 +5,26 @@ PF.player = (() => {
   const { world, fx, cam, input } = PF;
   const sfx = (n, ...a) => PF.audio.play(n, ...a);
 
-  /* ---------- model built from primitives ---------- */
+  /* ---------- model: sculpted from lathe-turned and extruded forms ----------
+     same rig as before (root > body > spine > limbs, pivots at the joints),
+     so every animation and attack pose is unchanged */
   const M = {
-    suit: new THREE.MeshStandardMaterial({ color: 0xe9e7f7, roughness: 0.45, metalness: 0.1 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x272540, roughness: 0.6, metalness: 0.3 }),
+    suit: new THREE.MeshStandardMaterial({ color: 0xe9e7f7, roughness: 0.38, metalness: 0.08 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x272540, roughness: 0.42, metalness: 0.55 }),
     visor: PF.R.mats.glow(0x5ff0c8, 3),
-    scarf: new THREE.MeshStandardMaterial({ color: 0xff5f8f, roughness: 0.7, emissive: 0x501020 }),
-    blade: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.6 }),
+    scarf: new THREE.MeshStandardMaterial({ color: 0xff5f8f, roughness: 0.75, emissive: 0x501020, side: THREE.DoubleSide }),
+    blade: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 0.8, roughness: 0.15, metalness: 0.7 }),
+    joint: new THREE.MeshStandardMaterial({ color: 0x15142a, roughness: 0.7, metalness: 0.2 }),
   };
   const shadowed = (m) => { m.castShadow = true; return m; };
-  const box = (w, h, d, mat) => shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat));
+  const mesh = (g, mat) => shadowed(new THREE.Mesh(g, mat));
+  const V2 = (x, y) => new THREE.Vector2(x, y);
+  // a smooth tapered segment hanging down from its pivot (0 .. -len)
+  function taper(len, r0, r1, mat, seg = 14) {
+    const pts = [V2(0, 0.02), V2(r0 * 0.7, 0.01), V2(r0, -0.03), V2(r0 * 1.02, -len * 0.3), V2((r0 + r1) / 2, -len * 0.65), V2(r1, -len + 0.03), V2(r1 * 0.7, -len - 0.01), V2(0, -len - 0.02)];
+    return mesh(new THREE.LatheGeometry(pts, seg), mat);
+  }
+  const sph = (r, mat, sx = 1, sy = 1, sz = 1) => { const m = mesh(new THREE.SphereGeometry(r, 18, 12), mat); m.scale.set(sx, sy, sz); return m; };
 
   const root = new THREE.Group();
   const body = new THREE.Group(); // facing + squash + roll
@@ -22,51 +32,141 @@ PF.player = (() => {
   const ROLL_C = new THREE.Vector3(0, 0.6, 0), tmpV = new THREE.Vector3();
   root.add(body);
   const spine = new THREE.Group(); spine.position.y = 0.95; body.add(spine); // torso twist/pitch
-  const torso = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 4, 12), M.suit));
-  torso.position.y = 0.42; spine.add(torso);
-  const belt = box(0.66, 0.1, 0.5, M.dark); belt.position.y = 0.12; spine.add(belt);
-  const chest = box(0.5, 0.26, 0.12, M.dark); chest.position.set(0, 0.55, 0.24); spine.add(chest);
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), M.visor); core.position.set(0, 0.56, 0.31); spine.add(core);
+  // torso: narrow waist, broad chest, sloped shoulders
+  const torso = mesh(new THREE.LatheGeometry([V2(0, -0.04), V2(0.19, -0.02), V2(0.23, 0.06), V2(0.205, 0.2), V2(0.25, 0.36), V2(0.3, 0.52), V2(0.295, 0.63), V2(0.22, 0.73), V2(0.1, 0.79), V2(0, 0.81)], 20), M.suit);
+  torso.scale.set(1, 1, 0.74); spine.add(torso);
+  M.plate = new THREE.MeshStandardMaterial({ color: 0xc9c6e2, roughness: 0.3, metalness: 0.35 });
+  const chest = sph(0.27, M.plate, 1.08, 0.66, 0.62); chest.position.set(0, 0.52, 0.06); spine.add(chest);
+  const chestTrim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 32, Math.PI), M.visor); chestTrim.position.set(0, 0.44, 0.19); chestTrim.rotation.set(0.25, 0, Math.PI); spine.add(chestTrim);
+  const belt = mesh(new THREE.TorusGeometry(0.215, 0.045, 8, 28), M.dark); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.76, 1); belt.position.y = 0.11; spine.add(belt);
+  const buckle = mesh(new THREE.BoxGeometry(0.1, 0.08, 0.03), M.dark); buckle.position.set(0, 0.11, 0.17); spine.add(buckle);
+  const tabard = mesh(new THREE.LatheGeometry([V2(0.21, 0.08), V2(0.24, -0.02), V2(0.27, -0.16), V2(0.25, -0.2)], 18, 0, Math.PI * 2), M.dark); tabard.scale.set(1, 1, 0.8); spine.add(tabard);
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), M.visor); core.position.set(0, 0.56, 0.24); spine.add(core);
+  // prism pack: two crystal shards floating behind the shoulders
+  [-1, 1].forEach((sd) => { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), M.visor); c.scale.set(0.7, 1.9, 0.7); c.position.set(0.13 * sd, 0.62, -0.22); c.rotation.z = -0.35 * sd; spine.add(c); });
+  // head: helmet, curved visor band, ear discs, floating prism crest
   const head = new THREE.Group(); head.position.y = 1.0; spine.add(head);
-  const skull = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 14), M.suit)); head.add(skull);
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.1), M.visor); visor.position.set(0, 0.02, 0.2); head.add(visor);
-  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), M.visor); crest.scale.set(0.6, 1.8, 0.6); crest.position.set(0, 0.32, -0.02); head.add(crest);
-  // scarf: two trailing strips
+  const neck = mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.16, 12), M.joint); neck.position.y = -0.2; head.add(neck);
+  const skull = sph(0.25, M.suit, 0.94, 1.04, 1.02); head.add(skull);
+  const jaw = sph(0.2, M.suit, 0.95, 0.7, 1.0); jaw.position.set(0, -0.1, 0.04); head.add(jaw);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.248, 28, 6, Math.PI * 0.5 - 0.95, 1.9, Math.PI * 0.47, Math.PI * 0.14), M.visor); visor.scale.set(0.96, 1.04, 1.06); visor.rotation.y = Math.PI; head.add(visor);
+  const brow = new THREE.Mesh(new THREE.SphereGeometry(0.256, 28, 4, Math.PI * 0.5 - 1.0, 2.0, Math.PI * 0.4, Math.PI * 0.06), M.dark); brow.scale.copy(visor.scale); brow.rotation.y = Math.PI; head.add(brow);
+  [-1, 1].forEach((sd) => {
+    const ear = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 18), M.dark); ear.rotation.z = Math.PI / 2; ear.position.set(0.235 * sd, -0.01, -0.01); head.add(ear);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 20), M.visor); ring.rotation.y = Math.PI / 2; ring.position.set(0.262 * sd, -0.01, -0.01); head.add(ring);
+  });
+  const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), M.visor); crest.scale.set(0.6, 1.8, 0.6); crest.position.set(0, 0.38, -0.02); head.add(crest);
+  // scarf: a wrapped collar and two cloth tails, each in two hinged segments
   const scarfRoot = new THREE.Group(); scarfRoot.position.set(0, 0.8, -0.12); spine.add(scarfRoot);
-  const scarfRing = box(0.5, 0.12, 0.42, M.scarf); scarfRing.position.set(0, 0.02, 0.1); scarfRoot.add(scarfRing);
+  const scarfRing = mesh(new THREE.TorusGeometry(0.17, 0.065, 10, 28), M.scarf); scarfRing.rotation.x = Math.PI / 2 - 0.15; scarfRing.scale.set(1.05, 1, 0.9); scarfRing.position.set(0, 0.0, 0.12); scarfRoot.add(scarfRing);
+  const ribbon = (len, w0, w1) => { const g = new THREE.PlaneGeometry(1, len, 1, 4); const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const t = (p.getY(k) + len / 2) / len; p.setX(k, p.getX(k) * (w1 + (w0 - w1) * t)); p.setZ(k, Math.sin(t * Math.PI) * 0.025); } g.translate(0, -len / 2, 0); g.computeVertexNormals(); return mesh(g, M.scarf); };
   const tails = [0, 1].map((i) => {
-    const g = new THREE.Group(); g.position.set(i ? 0.1 : -0.1, 0, -0.08);
-    const s = box(0.12, 0.6, 0.03, M.scarf); s.position.y = -0.3; g.add(s);
+    const g = new THREE.Group(); g.position.set(i ? 0.09 : -0.09, 0, -0.06);
+    const a = ribbon(0.34, 0.13, 0.11); g.add(a);
+    const knee = new THREE.Group(); knee.position.y = -0.33; g.add(knee);
+    const b = ribbon(0.32, 0.11, 0.06); knee.add(b);
+    g.userData.knee = knee;
     scarfRoot.add(g); return g;
   });
-
-  function limb(len, w, mat) {
+  function limb(len, r0, r1, mat) {
     const pivot = new THREE.Group();
-    const m = box(w, len, w, mat); m.position.y = -len / 2; pivot.add(m);
+    pivot.add(taper(len, r0, r1, mat));
     const joint = new THREE.Group(); joint.position.y = -len; pivot.add(joint);
     return { pivot, joint };
   }
   // arms (right arm at -x since the character faces +z)
-  const armR = limb(0.42, 0.13, M.suit), foreR = limb(0.4, 0.12, M.dark);
-  const armL = limb(0.42, 0.13, M.suit), foreL = limb(0.4, 0.12, M.dark);
+  const armR = limb(0.42, 0.085, 0.07, M.suit), foreR = limb(0.4, 0.072, 0.058, M.dark);
+  const armL = limb(0.42, 0.085, 0.07, M.suit), foreL = limb(0.4, 0.072, 0.058, M.dark);
   armR.pivot.position.set(-0.4, 0.72, 0); armL.pivot.position.set(0.4, 0.72, 0);
   armR.pivot.rotation.order = armL.pivot.rotation.order = 'YXZ';
   armR.joint.add(foreR.pivot); armL.joint.add(foreL.pivot);
+  [armR, armL].forEach((a) => {
+    const pad = mesh(new THREE.SphereGeometry(0.15, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), M.dark); pad.scale.set(1, 0.85, 0.95); pad.position.y = 0.02; a.pivot.add(pad);
+    const padTrim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.01, 6, 24), M.visor); padTrim.rotation.x = Math.PI / 2; padTrim.position.y = -0.02; a.pivot.add(padTrim);
+    a.joint.add(sph(0.075, M.joint));
+  });
+  [foreR, foreL].forEach((f) => {
+    const cuff = mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.16, 14), M.suit); cuff.position.y = -0.3; f.pivot.add(cuff);
+    const hand = sph(0.07, M.joint, 0.9, 1.15, 1.0); hand.position.y = -0.44; f.pivot.add(hand);
+  });
   spine.add(armR.pivot, armL.pivot);
   // legs
-  const legR = limb(0.46, 0.17, M.suit), shinR = limb(0.46, 0.15, M.dark);
-  const legL = limb(0.46, 0.17, M.suit), shinL = limb(0.46, 0.15, M.dark);
-  legR.pivot.position.set(-0.16, 0.95, 0); legL.pivot.position.set(0.16, 0.95, 0);
+  const legR = limb(0.46, 0.12, 0.09, M.suit), shinR = limb(0.46, 0.09, 0.068, M.dark);
+  const legL = limb(0.46, 0.12, 0.09, M.suit), shinL = limb(0.46, 0.09, 0.068, M.dark);
+  legR.pivot.position.set(-0.15, 0.95, 0); legL.pivot.position.set(0.15, 0.95, 0);
   legR.joint.add(shinR.pivot); legL.joint.add(shinL.pivot);
-  [shinR, shinL].forEach((s) => { const f = box(0.17, 0.08, 0.3, M.dark); f.position.set(0, -0.46, 0.06); s.pivot.add(f); });
+  [legR, legL].forEach((l) => { const knee = sph(0.085, M.dark, 1, 1.1, 0.9); knee.position.set(0, 0.0, 0.05); l.joint.add(knee); });
+  [shinR, shinL].forEach((sh) => {
+    const boot = mesh(new THREE.LatheGeometry([V2(0.075, 0.13), V2(0.1, 0.1), V2(0.105, 0.0), V2(0.098, -0.1), V2(0.09, -0.13)], 16), M.suit); boot.position.y = -0.33; sh.pivot.add(boot);
+    const bootTrim = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.009, 6, 20), M.visor); bootTrim.rotation.x = Math.PI / 2; bootTrim.position.y = -0.22; sh.pivot.add(bootTrim);
+    const foot = sph(0.1, M.dark, 0.95, 0.62, 1.7); foot.position.set(0, -0.44, 0.07); sh.pivot.add(foot);
+    const sole = mesh(new THREE.BoxGeometry(0.17, 0.035, 0.32), M.joint); sole.position.set(0, -0.48, 0.07); sh.pivot.add(sole);
+  });
   body.add(legR.pivot, legL.pivot);
-  // the Brush (sword)
+  // the Brush (sword): bevelled extruded blade with a glowing core line
   const swordPivot = new THREE.Group(); foreR.joint.add(swordPivot);
-  const hilt = box(0.06, 0.24, 0.06, M.dark); hilt.position.y = 0.02; swordPivot.add(hilt);
-  const guard = box(0.26, 0.05, 0.08, M.dark); guard.position.y = -0.1; swordPivot.add(guard);
-  const blade = box(0.09, 1.2, 0.025, M.blade); blade.position.y = -0.72; swordPivot.add(blade);
+  const hilt = mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.24, 10), M.joint); hilt.position.y = 0.02; swordPivot.add(hilt);
+  const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), M.visor); pommel.position.y = 0.16; swordPivot.add(pommel);
+  const guard = mesh(new THREE.TorusGeometry(0.11, 0.022, 8, 18, Math.PI), M.dark); guard.position.y = -0.07; guard.rotation.z = Math.PI; swordPivot.add(guard);
+  const bs = new THREE.Shape();
+  bs.moveTo(-0.05, 0); bs.lineTo(0.05, 0); bs.lineTo(0.045, -0.95); bs.lineTo(0, -1.2); bs.lineTo(-0.045, -0.95); bs.lineTo(-0.05, 0);
+  const bladeGeo = new THREE.ExtrudeGeometry(bs, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.012, bevelSegments: 1, steps: 1 });
+  bladeGeo.translate(0, 0, -0.004);
+  const blade = mesh(bladeGeo, M.blade); blade.position.y = -0.1; swordPivot.add(blade);
+  const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.9, 0.03), PF.R.mats.glow(0x7fd8ff, 2.2)); fuller.position.y = -0.6; swordPivot.add(fuller);
   const bladeBase = new THREE.Object3D(); bladeBase.position.y = -0.2; swordPivot.add(bladeBase);
   const bladeTip = new THREE.Object3D(); bladeTip.position.y = -1.3; swordPivot.add(bladeTip);
+  // one vertex-coloured material for suit, plate, dark metal and joints, so each
+  // rigid part draws once; outfits repaint the colours by role
+  const ROLE = new Map([[M.suit, 0], [M.plate, 1], [M.dark, 2], [M.joint, 3]]);
+  const pal = [new THREE.Color(0xe9e7f7), new THREE.Color(0xc9c6e2), new THREE.Color(0x272540), new THREE.Color(0x15142a)];
+  M.body = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.28 });
+  root.traverse((o) => {
+    if (!o.isMesh || !ROLE.has(o.material)) return;
+    if (o.geometry.index) { const g = o.geometry.toNonIndexed(); o.geometry.dispose(); o.geometry = g; }
+    const n = o.geometry.attributes.position.count;
+    o.geometry.setAttribute('role', new THREE.BufferAttribute(new Float32Array(n).fill(ROLE.get(o.material)), 1));
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    o.material = M.body;
+  });
+  function paint() {
+    root.traverse((o) => {
+      const g = o.isMesh && o.geometry.attributes.role; if (!g) return;
+      const c = o.geometry.attributes.color;
+      for (let i = 0; i < g.count; i++) { const col = pal[g.getX(i)]; c.setXYZ(i, col.r, col.g, col.b); }
+      c.needsUpdate = true;
+    });
+  }
+  // collapse each rigid part (spine, head, each limb segment, sword) into one mesh
+  // per material: the joints stay separate, so the rig animates exactly as before
+  const keepLive = new Set([core, crest]);
+  function mergeRigid(grp) {
+    const byMat = new Map();
+    for (const o of grp.children.slice()) {
+      if (!o.isMesh || o.children.length || keepLive.has(o)) continue;
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push(o);
+    }
+    for (const [mat, list] of byMat) {
+      if (list.length < 2) continue;
+      const geos = list.map((o) => { o.updateMatrix(); let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrix); return g; });
+      let n = 0; geos.forEach((g) => (n += g.attributes.position.count));
+      const out = new THREE.BufferGeometry();
+      for (const [name, sz] of [['position', 3], ['normal', 3], ['color', 3], ['role', 1]]) {
+        if (!geos[0].attributes[name]) continue;
+        const arr = new Float32Array(n * sz); let off = 0; for (const g of geos) { arr.set(g.attributes[name].array, off); off += g.attributes[name].array.length; }
+        out.setAttribute(name, new THREE.BufferAttribute(arr, sz));
+      }
+      out.computeBoundingSphere();
+      geos.forEach((g) => g.dispose());
+      const m = new THREE.Mesh(out, mat); m.castShadow = list.some((o) => o.castShadow);
+      list.forEach((o) => { grp.remove(o); o.geometry.dispose(); });
+      grp.add(m);
+    }
+  }
+  const groups = []; root.traverse((o) => { if (!o.isMesh) groups.push(o); });
+  groups.forEach(mergeRigid);
+  paint();
   PF.R.scene.add(root);
   const trail = fx.trail(0x9fe8ff, 16);
 
@@ -690,7 +790,9 @@ PF.player = (() => {
     body.scale.set(1 + P.squash * 0.5, 1 - P.squash, 1 + P.squash * 0.5);
     // scarf trails behind motion
     const sw = Math.sin(time * 9) * 0.15;
-    tails.forEach((g, i) => { g.rotation.x = clamp(0.25 + speed * 0.12 + (P.vel.y < 0 ? -P.vel.y * 0.03 : 0), 0, 1.4) + sw * (i ? 1 : -1); g.rotation.z = sw * 0.5; });
+    tails.forEach((g, i) => { g.rotation.x = -clamp(0.25 + speed * 0.12 + (P.vel.y < 0 ? -P.vel.y * 0.03 : 0), 0, 1.4) + sw * (i ? 1 : -1); g.rotation.z = sw * 0.5; });
+    // cloth follow-through: the lower segment lags and over-swings
+    tails.forEach((g, i) => { const k = g.userData.knee; k.rotation.x = damp(k.rotation.x, g.rotation.x * 0.55 + Math.sin(time * 7 + i * 1.7) * (0.06 + speed * 0.02), 7, dt || 0.016); k.rotation.z = damp(k.rotation.z, g.rotation.z * 0.8, 6, dt || 0.016); });
     head.rotation.y = P.lock && P.lock.alive ? clamp(wrapAngle(angleTo(P.lock) - P.faceVis), -0.8, 0.8) : 0;
     crest.rotation.y = time * 2;
     core.rotation.y = time * 3;
@@ -706,7 +808,7 @@ PF.player = (() => {
     setStats({ maxHp = 100, atk = 1, mod = null } = {}) { if (mod) P.mod = mod; P.maxHp = maxHp; P.atkMult = atk; P.hp = Math.min(P.hp, maxHp); PF.events.emit('playerHp'); },
     fireBolt, heal,
     setOutfit(o) {
-      M.suit.color.set(o.suit); M.scarf.color.set(o.scarf); M.scarf.emissive.set(o.scarf).multiplyScalar(0.3);
+      pal[0].set(o.suit); pal[1].set(o.suit).multiplyScalar(0.82); paint(); M.scarf.color.set(o.scarf); M.scarf.emissive.set(o.scarf).multiplyScalar(0.3);
       M.visor.color.set(o.visor).multiplyScalar(3); M.blade.emissive.set(o.blade);
     },
     get alive() { return P.state !== 'dead'; },
