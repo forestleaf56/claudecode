@@ -150,6 +150,12 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
 #fade{position:fixed;inset:0;background:#000;z-index:45;opacity:0;pointer-events:none;transition:opacity .35s}
 #fade.on{opacity:1}
 #credits .panel{max-width:600px}
+.ic{width:1.15em;height:1.15em;vertical-align:-.22em;display:inline-block;flex:none}
+.ic.big{width:40px;height:40px;vertical-align:middle}
+.ic.gold{color:#ffcf2a}.ic.silver{color:#d4dce6}.ic.bronze{color:#d8843a}
+#pauseBtn svg{width:26px;height:26px}
+.lvl .done svg{width:18px;height:18px}
+.item .hat{width:40px;height:40px}
 /* Map tabs, detail, shop, trophies, runs */
 .tabs{display:flex;gap:8px;margin:4px 0 10px}
 .tab{appearance:none;border:0;cursor:pointer;font:400 clamp(16px,2.4vw,22px) "Lilita One",sans-serif;color:#fff;padding:.35em 1.1em;border-radius:14px;background:rgba(0,0,0,.3);box-shadow:0 0 0 3px var(--ink);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}
@@ -159,7 +165,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
 #map.night{background:linear-gradient(180deg,#03061a 0%,#1a2458 60%,#5a4a8a 100%)}
 .world.nightw{filter:saturate(.7) brightness(.75) hue-rotate(200deg)}
 .world.nightw.locked{filter:grayscale(1) brightness(.5)}
-.lvl .medal{position:absolute;right:8px;bottom:6px;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px var(--ink)}
+.lvl{padding-right:44px!important}.lvl .medal{position:absolute;right:6px;bottom:4px;width:20px;height:20px}.lvl .medal .ic{width:20px;height:20px}
 .medal.gold{background:radial-gradient(#fff6b0,#f2b51a)}.medal.silver{background:radial-gradient(#fff,#a8b4c4)}.medal.bronze{background:radial-gradient(#ffd0a0,#c0702a)}
 .lvl .done{right:28px}
 .maprow .btn{min-width:0;font-size:clamp(15px,2.2vw,22px);padding:.4em 1em}
@@ -189,7 +195,9 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
 .tro.focus{outline:4px solid #2a9ae8;outline-offset:2px}
 .tro .bar{height:8px;border-radius:5px;background:#e8dcc8;margin-top:5px;overflow:hidden}.tro .bar i{display:block;height:100%;background:linear-gradient(90deg,#4ad04a,#2ab83a)}
 .tro .rw{position:absolute;right:8px;top:8px;font-size:12px;color:#e8641a}
-.runw{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0}
+#wildrun .panel{width:min(820px,94vw)}
+#wildrun .runw .btn{min-width:0;width:100%;margin:0}
+.runw{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0}
 .runw .btn{min-width:0;font-size:16px;padding:.5em .5em;white-space:normal;line-height:1.05;-webkit-text-stroke:4px var(--ink)}
 .runw .btn small{display:block;font:900 12px Nunito;-webkit-text-stroke:0;color:#2a1206;opacity:.85}
 #hTimer{position:absolute;left:50%;top:calc(10px + var(--safe-t));transform:translateX(-50%);font-family:"Lilita One";font-size:clamp(24px,4vw,40px);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;text-shadow:0 4px 0 var(--ink);display:none}
@@ -235,7 +243,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
   <div id="toast"></div>
   <div id="hTimer"></div>
   <div id="intro"><div class="a" id="introA">1-1</div><div class="b" id="introB">Coconut Cove</div></div>
-  <button id="pauseBtn" aria-label="Pause">❚❚</button>
+  <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 64 64"><use href="#i-pause"/></svg></button>
 </div>
 
 <div id="touch">
@@ -246,7 +254,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
   <div class="tb" id="tThrow" data-act="throw"><svg viewBox="0 0 64 64"><use href="#i-boom"/></svg></div>
   <div class="tb" id="tSlam" data-act="slam"><svg viewBox="0 0 64 64"><use href="#i-slam"/></svg></div>
 </div>
-<div id="rotate">↻ Rotate to landscape for the best view</div>
+<div id="rotate"><svg class="ic" viewBox="0 0 64 64"><use href="#i-rotate"/></svg> Rotate to landscape for the best view</div>
 
 <!-- Title -->
 <div class="screen on" id="title">
@@ -265,7 +273,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
 <div class="screen" id="map">
   <h1>ISLAND MAP</h1>
   <div class="mapstats" id="mapStats"></div>
-  <div class="tabs"><button class="tab sel" data-nav id="tabClassic">Classic</button><button class="tab night" data-nav id="tabNight">🌙 Night Remix</button></div>
+  <div class="tabs"><button class="tab sel" data-nav id="tabClassic">Classic</button><button class="tab night" data-nav id="tabNight"><svg class="ic" viewBox="0 0 64 64"><use href="#i-moon"/></svg> Night Remix</button></div>
   <div class="worlds" id="worlds"></div>
   <div class="row maprow"><button class="btn green" data-nav id="bMapRun">Wild Run</button><button class="btn" data-nav id="bMapShop">Shop</button><button class="btn" data-nav id="bMapTro">Trophies</button><button class="btn alt" data-nav id="bMapSettings">Settings</button><button class="btn alt" data-nav id="bMapBack">Title</button></div>
 </div>
@@ -279,7 +287,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
     <div class="medals" id="dMedals"></div>
     <div style="display:flex;flex-direction:column;align-items:center">
       <button class="btn green" data-nav id="dPlay">Play</button>
-      <button class="btn" data-nav id="dTrial">⏱ Time Trial</button>
+      <button class="btn" data-nav id="dTrial"><svg class="ic" viewBox="0 0 64 64"><use href="#i-clock"/></svg> Time Trial</button>
       <button class="btn alt" data-nav id="dBack">Back</button>
     </div>
   </div>
@@ -362,7 +370,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
   <div class="panel">
     <h2>HOW TO PLAY</h2>
     <div class="ctrls">
-      <div><b>Move</b> ← → / A D · Left stick / D-pad · ◀ ▶ buttons</div>
+      <div><b>Move</b> Arrow keys / A D · Left stick / D-pad · <svg class="ic" viewBox="0 0 64 64"><use href="#i-left"/></svg><svg class="ic" viewBox="0 0 64 64"><use href="#i-right"/></svg> buttons</div>
       <div><b>Jump</b> Space / W / Z · Gamepad A · JUMP</div>
       <div><b>Spin attack</b> X / J / Shift · Gamepad X · SPIN</div>
       <div><b>Boomerang</b> C / K · Gamepad Y / RB / RT</div>
@@ -371,8 +379,8 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
       <div><b>Pause</b> Esc / P · Start</div>
       <div><b>Menus</b> Arrows / D-pad / stick to move · Enter / A to select · Esc / B to go back</div>
     </div>
-    <p style="font-weight:800">Collect 100 apples for an extra life. Break every crate and find the hidden gem in each level. Purple ★ crates hold power-ups: Spirit Shield (stack 3 for invincibility), Turbo Sneakers, Apple Magnet and Super Star. Jump on enemies or spin into them, but never jump on spiky ones! Red BOOM crates explode 3 seconds after you jump on them; green VOLT crates explode on touch.</p>
-    <p style="font-weight:800;text-align:left"><b>Keep playing:</b> beat a world boss to unlock its 🌙 <b>Night Remix</b> (harder remixed stages and Nightmare bosses). Clear a level to unlock its ⏱ <b>Time Trial</b>, where yellow clock crates freeze the timer; chase gold medals. <b>Wild Run</b> is an endless dash, with a new shared <b>Daily Run</b> every day. Every apple you collect goes into your <b>Apple Bank</b>: spend it in the <b>Shop</b> on fur, hats, scarves, shoes and spin trails. Earn 43 <b>Trophies</b> for bonus apples and secret cosmetics.</p>
+    <p style="font-weight:800">Collect 100 apples for an extra life. Break every crate and find the hidden gem in each level. Purple <svg class="ic" viewBox="0 0 64 64"><use href="#i-star"/></svg> crates hold power-ups: Spirit Shield (stack 3 for invincibility), Turbo Sneakers, Apple Magnet and Super Star. Jump on enemies or spin into them, but never jump on spiky ones! Red BOOM crates explode 3 seconds after you jump on them; green VOLT crates explode on touch.</p>
+    <p style="font-weight:800;text-align:left"><b>Keep playing:</b> beat a world boss to unlock its <svg class="ic" viewBox="0 0 64 64"><use href="#i-moon"/></svg> <b>Night Remix</b> (harder remixed stages and Nightmare bosses). Clear a level to unlock its <svg class="ic" viewBox="0 0 64 64"><use href="#i-clock"/></svg> <b>Time Trial</b>, where yellow clock crates freeze the timer; chase gold medals. <b>Wild Run</b> is an endless dash, with a new shared <b>Daily Run</b> every day. Every apple you collect goes into your <b>Apple Bank</b>: spend it in the <b>Shop</b> on fur, hats, scarves, shoes and spin trails. Earn 43 <b>Trophies</b> for bonus apples and secret cosmetics.</p>
     <button class="btn green" data-nav id="bHowBack">Got it!</button>
   </div>
 </div>
@@ -439,6 +447,32 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
     <symbol id="i-speed" viewBox="0 0 64 64"><path d="M14 22h24l8 14 10 4v12H14z" fill="#ff5a3a" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><path d="M2 30h10M4 40h8" stroke="#fff" stroke-width="4" stroke-linecap="round"/></symbol>
     <symbol id="i-magnet" viewBox="0 0 64 64"><path d="M14 10v22a18 18 0 0 0 36 0V10H38v22a6 6 0 0 1-12 0V10z" fill="#e8302a" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><path d="M14 10h12v8H14zM38 10h12v8H38z" fill="#e8e8f0" stroke="#2a1206" stroke-width="4"/></symbol>
     <symbol id="i-star" viewBox="0 0 64 64"><path d="M32 4l8 18 20 2-15 13 5 20-18-11-18 11 5-20L4 24l20-2z" fill="#ffd23a" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/></symbol>
+
+    <symbol id="i-moon" viewBox="0 0 64 64"><path d="M40 6a26 26 0 1 0 18 40A22 22 0 0 1 40 6z" fill="#ffe27a" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><circle cx="26" cy="30" r="4" fill="#f2c84a"/><circle cx="34" cy="46" r="3" fill="#f2c84a"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 64 64"><rect x="26" y="3" width="12" height="7" rx="2" fill="#ff8a1a" stroke="#2a1206" stroke-width="4"/><path d="M47 13l5-5" stroke="#2a1206" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="36" r="23" fill="#fff6d0" stroke="#2a1206" stroke-width="4"/><path d="M32 36V21M32 36l10 6" stroke="#2a1206" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="36" r="3" fill="#e8302a"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 64 64"><path d="M16 10h32v12c0 12-7 20-16 20S16 34 16 22z" fill="#ffd23a" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><path d="M16 14H7c0 10 5 14 11 15M48 14h9c0 10-5 14-11 15" fill="none" stroke="#2a1206" stroke-width="4" stroke-linecap="round"/><path d="M27 42h10l2 9H25z" fill="#f2a81a" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><rect x="18" y="51" width="28" height="8" rx="2" fill="#a8682a" stroke="#2a1206" stroke-width="4"/><path d="M24 16v8" stroke="#fff" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 64 64"><path d="M20 28v-8a12 12 0 0 1 24 0v8" fill="none" stroke="#2a1206" stroke-width="6"/><path d="M20 28v-8a12 12 0 0 1 24 0v8" fill="none" stroke="#c8d0dc" stroke-width="2.5"/><rect x="12" y="28" width="40" height="30" rx="6" fill="#ffc23a" stroke="#2a1206" stroke-width="4"/><circle cx="32" cy="40" r="4" fill="#2a1206"/><path d="M32 42v8" stroke="#2a1206" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-skull" viewBox="0 0 64 64"><path d="M32 6C18 6 9 15 9 28c0 8 4 13 9 15v9h28v-9c5-2 9-7 9-15C55 15 46 6 32 6z" fill="#fff6e8" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><ellipse cx="23" cy="30" rx="6" ry="7" fill="#2a1206"/><ellipse cx="41" cy="30" rx="6" ry="7" fill="#2a1206"/><path d="M32 37l-3 6h6z" fill="#2a1206"/><path d="M26 46v6M32 46v6M38 46v6" stroke="#2a1206" stroke-width="3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 64 64"><path d="M10 34l14 14L54 16" fill="none" stroke="#2a1206" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 34l14 14L54 16" fill="none" stroke="#4ad04a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 64 64"><path d="M18 4h12l6 18H24zM46 4H34l-6 18h12z" fill="#e8302a" stroke="#2a1206" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="40" r="19" fill="currentColor" stroke="#2a1206" stroke-width="4"/><circle cx="32" cy="40" r="12" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/><path d="M26 34a9 9 0 0 1 8-3" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 64 64"><path d="M14 18h36c7 0 12 8 12 20 0 10-4 15-9 15-6 0-8-8-14-8H25c-6 0-8 8-14 8-5 0-9-5-9-15 0-12 5-20 12-20z" fill="#5a6aff" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><path d="M18 28v12M12 34h12" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="44" cy="30" r="3.5" fill="#ffd23a"/><circle cx="51" cy="36" r="3.5" fill="#4ad04a"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 64 64"><path d="M50 32a18 18 0 1 1-6-13" fill="none" stroke="#2a1206" stroke-width="10" stroke-linecap="round"/><path d="M50 32a18 18 0 1 1-6-13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M38 8l10 12-15 3z" fill="#fff" stroke="#2a1206" stroke-width="3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 64 64"><rect x="14" y="10" width="13" height="44" rx="4" fill="#fff" stroke="#2a1206" stroke-width="4"/><rect x="37" y="10" width="13" height="44" rx="4" fill="#fff" stroke="#2a1206" stroke-width="4"/></symbol>
+    <symbol id="i-left" viewBox="0 0 64 64"><path d="M44 8L14 32l30 24z" fill="#fff" stroke="#2a1206" stroke-width="5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-right" viewBox="0 0 64 64"><path d="M20 8l30 24-30 24z" fill="#fff" stroke="#2a1206" stroke-width="5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 64 64"><path d="M32 56S6 40 6 22c0-9 7-15 14-15 6 0 10 4 12 8 2-4 6-8 12-8 7 0 14 6 14 15 0 18-26 34-26 34z" fill="#ff4a6a" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/></symbol>
+    <symbol id="i-h-none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#fff" stroke="#2a1206" stroke-width="5"/><path d="M17 47L47 17" stroke="#e8302a" stroke-width="7" stroke-linecap="round"/></symbol>
+    <symbol id="i-h-party" viewBox="0 0 64 64"><path d="M32 6L16 54h32z" fill="#ff5aa0" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><path d="M24 30h16M20 42h24" stroke="#5ad8ff" stroke-width="5"/><circle cx="32" cy="7" r="5" fill="#ffe14a" stroke="#2a1206" stroke-width="3"/></symbol>
+    <symbol id="i-h-flowers" viewBox="0 0 64 64"><ellipse cx="32" cy="40" rx="25" ry="9" fill="none" stroke="#3aa83a" stroke-width="5"/><circle cx="12" cy="38" r="6" fill="#ff5aa0" stroke="#2a1206" stroke-width="3"/><circle cx="24" cy="32" r="6" fill="#ffe14a" stroke="#2a1206" stroke-width="3"/><circle cx="40" cy="32" r="6" fill="#fff" stroke="#2a1206" stroke-width="3"/><circle cx="52" cy="38" r="6" fill="#b05aff" stroke="#2a1206" stroke-width="3"/><circle cx="32" cy="48" r="6" fill="#ff7a3a" stroke="#2a1206" stroke-width="3"/></symbol>
+    <symbol id="i-h-headphones" viewBox="0 0 64 64"><path d="M12 40V32a20 20 0 0 1 40 0v8" fill="none" stroke="#2a1206" stroke-width="7"/><rect x="6" y="36" width="12" height="20" rx="5" fill="#ff3a8a" stroke="#2a1206" stroke-width="4"/><rect x="46" y="36" width="12" height="20" rx="5" fill="#ff3a8a" stroke="#2a1206" stroke-width="4"/></symbol>
+    <symbol id="i-h-chef" viewBox="0 0 64 64"><path d="M18 36c-8 0-12-6-10-12 2-7 10-8 13-5 1-8 8-12 13-10 4-6 15-3 15 5 6-2 12 4 9 11-2 6-7 7-10 7v8H18z" fill="#fff" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><rect x="18" y="40" width="30" height="14" rx="3" fill="#fff" stroke="#2a1206" stroke-width="4"/></symbol>
+    <symbol id="i-h-propeller" viewBox="0 0 64 64"><path d="M10 46a22 22 0 0 1 44 0z" fill="#3a8af0" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><path d="M32 24V14" stroke="#2a1206" stroke-width="4"/><path d="M8 12h24M32 12h24" stroke="#2a1206" stroke-width="9" stroke-linecap="round"/><path d="M10 12h20" stroke="#ff3a3a" stroke-width="5" stroke-linecap="round"/><path d="M34 12h20" stroke="#3ad85a" stroke-width="5" stroke-linecap="round"/><path d="M40 46h18" stroke="#2a1206" stroke-width="6" stroke-linecap="round"/><path d="M40 46h16" stroke="#ffd23a" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-h-pirate" viewBox="0 0 64 64"><path d="M4 42c6-20 16-28 28-28s22 8 28 28c-10-4-18-5-28-5S14 38 4 42z" fill="#222230" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="27" r="5" fill="#fff"/><path d="M26 34l12-4M26 30l12 4" stroke="#fff" stroke-width="2.5"/></symbol>
+    <symbol id="i-h-tophat" viewBox="0 0 64 64"><rect x="18" y="8" width="28" height="36" rx="3" fill="#1a1a24" stroke="#2a1206" stroke-width="4"/><rect x="18" y="34" width="28" height="7" fill="#c81a3a"/><rect x="6" y="44" width="52" height="8" rx="4" fill="#1a1a24" stroke="#2a1206" stroke-width="4"/></symbol>
+    <symbol id="i-h-viking" viewBox="0 0 64 64"><path d="M8 18c2 12 8 18 14 20M56 18c-2 12-8 18-14 20" fill="none" stroke="#2a1206" stroke-width="10" stroke-linecap="round"/><path d="M8 18c2 12 8 18 14 20M56 18c-2 12-8 18-14 20" fill="none" stroke="#fff0d0" stroke-width="5" stroke-linecap="round"/><path d="M12 48a20 20 0 0 1 40 0z" fill="#9aa4b4" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><rect x="10" y="46" width="44" height="7" rx="3" fill="#ffd23a" stroke="#2a1206" stroke-width="3"/></symbol>
+    <symbol id="i-h-wizard" viewBox="0 0 64 64"><path d="M38 4L16 50h34z" fill="#4a2ad8" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><ellipse cx="32" cy="52" rx="27" ry="6" fill="#4a2ad8" stroke="#2a1206" stroke-width="4"/><path d="M28 30l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z" fill="#ffe14a"/></symbol>
+    <symbol id="i-h-crown" viewBox="0 0 64 64"><path d="M8 50L6 18l14 14 12-20 12 20 14-14-2 32z" fill="#ffd23a" stroke="#2a1206" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="40" r="5" fill="#ff3a5a" stroke="#2a1206" stroke-width="3"/><rect x="8" y="48" width="48" height="8" rx="2" fill="#f2a81a" stroke="#2a1206" stroke-width="4"/></symbol>
+    <symbol id="i-h-halo" viewBox="0 0 64 64"><ellipse cx="32" cy="32" rx="26" ry="11" fill="none" stroke="#2a1206" stroke-width="12"/><ellipse cx="32" cy="32" rx="26" ry="11" fill="none" stroke="#ffe86a" stroke-width="6"/><path d="M14 28c4-3 10-4 16-4" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none"/></symbol>
   </defs>
 </svg>
 

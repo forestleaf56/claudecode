@@ -168,7 +168,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('.btn,.lvl,.seg
 
 let toastT;
 function toast(msg) {
-  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  const t = $('toast'); t.innerHTML = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1500);
 }
 function fade(cb) {
@@ -261,8 +261,10 @@ function fmtTime(t, tenths = false) {
   return m + ':' + (tenths ? sec.toFixed(1).padStart(4, '0') : String(Math.floor(sec)).padStart(2, '0'));
 }
 const lookNow = () => resolveLook(save.equip);
+/** Inline drawn icon (SVG symbol from index.html) — the game uses no emoji. */
+const ico = (id, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 64 64"><use href="#i-${id}"/></svg>`;
 const remixUnlocked = (w) => !!(save.levels[LEVELS.find((l) => l.w === w && l.boss).index] || {}).done;
-const MODE_LABEL = { normal: '', remix: '🌙 NIGHT REMIX · ', trial: '⏱ TIME TRIAL · ' };
+const MODE_LABEL = { normal: '', remix: ico('moon') + ' NIGHT REMIX · ', trial: ico('clock') + ' TIME TRIAL · ' };
 
 function enterPlay(introA, introB) {
   state = 'play';
@@ -273,7 +275,7 @@ function enterPlay(introA, introB) {
   const timerOn = game.mode === 'trial' || game.mode === 'endless';
   $('hTimer').style.display = timerOn ? 'block' : 'none';
   $('hTimer').textContent = game.mode === 'endless' ? '0 m' : '0:00.0';
-  $('introA').textContent = introA; $('introB').textContent = introB;
+  $('introA').innerHTML = introA; $('introB').innerHTML = introB;
   $('intro').classList.add('on');
   setTimeout(() => $('intro').classList.remove('on'), 2600);
   clearInput();
@@ -290,7 +292,7 @@ function startLevel(idx, resume = null, mode = 'normal') {
     resize();
     const L = LEVELS[idx];
     enterPlay(MODE_LABEL[mode] + (L.boss ? 'BOSS · ' : 'LEVEL ') + L.id + ' · ' + WORLDS[L.w].name, L.name);
-    if (mode === 'trial') { const T = trialTargets(idx); $('introB').textContent = L.name + '  ·  🥇 ' + fmtTime(T.gold); }
+    if (mode === 'trial') { const T = trialTargets(idx); $('introB').innerHTML = L.name + '  ·  ' + ico('medal', 'gold') + ' ' + fmtTime(T.gold); }
     save.current = mode === 'normal' || mode === 'remix' ? game.snapshot() : null;
     writeSave(false);
   });
@@ -325,7 +327,7 @@ function onRunOver(r) {
   checkAch(); writeSave(true);
   state = 'runover';
   $('roTitle').textContent = rec ? 'NEW RECORD!' : 'RUN OVER';
-  $('roBody').innerHTML = `<span>Distance</span><span class="v">${r.dist} m</span><span>Apples banked</span><span class="v">${r.apples}</span><span>Best (${WORLDS.find((w) => w.theme === r.theme).name})</span><span class="v">${Math.max(prevBest, r.dist)} m</span>` + (r.daily ? `<span>Today's best</span><span class="v">${save.endless.daily.best} m${dailyRec ? ' ★' : ''}</span>` : '');
+  $('roBody').innerHTML = `<span>Distance</span><span class="v">${r.dist} m</span><span>Apples banked</span><span class="v">${r.apples}</span><span>Best (${WORLDS.find((w) => w.theme === r.theme).name})</span><span class="v">${Math.max(prevBest, r.dist)} m</span>` + (r.daily ? `<span>Today's best</span><span class="v">${save.endless.daily.best} m${dailyRec ? ' ' + ico('star') : ''}</span>` : '');
   if (rec) sfx.win();
   show('runover');
 }
@@ -344,8 +346,8 @@ function onComplete(stats) {
     checkAch(); writeSave(true);
     state = 'results';
     $('resTitle').textContent = m ? m.toUpperCase() + ' MEDAL!' : 'TRIAL COMPLETE';
-    $('resGems').innerHTML = m ? `<div class="medal ${m}" style="width:54px;height:54px;border-radius:50%;box-shadow:0 0 0 4px #2a1206"></div>` : '';
-    $('resBody').innerHTML = `<span>Your time</span><span class="v">${fmtTime(t, true)}${newBest ? ' ★' : ''}</span><span>Best</span><span class="v">${fmtTime(rec.trial, true)}</span><span>🥇 Gold</span><span class="v">${fmtTime(T.gold)}</span><span>🥈 Silver</span><span class="v">${fmtTime(T.silver)}</span><span>🥉 Bronze</span><span class="v">${fmtTime(T.bronze)}</span>`;
+    $('resGems').innerHTML = m ? `<svg class="ic ${m}" style="width:64px;height:64px" viewBox="0 0 64 64"><use href="#i-medal"/></svg>` : '';
+    $('resBody').innerHTML = `<span>Your time</span><span class="v">${fmtTime(t, true)}${newBest ? ' ' + ico('star') : ''}</span><span>Best</span><span class="v">${fmtTime(rec.trial, true)}</span><span>${ico('medal', 'gold')} Gold</span><span class="v">${fmtTime(T.gold)}</span><span>${ico('medal', 'silver')} Silver</span><span class="v">${fmtTime(T.silver)}</span><span>${ico('medal', 'bronze')} Bronze</span><span class="v">${fmtTime(T.bronze)}</span>`;
     $('bNext').style.display = 'none';
     resultsCtx = { idx, mode };
     show('results');
@@ -372,7 +374,7 @@ function onComplete(stats) {
   $('resTitle').textContent = (mode === 'remix' ? 'NIGHT ' : '') + (L.boss ? 'BOSS DEFEATED!' : 'LEVEL CLEAR!');
   const g = save.levels[key].gems;
   $('resGems').innerHTML = L.boss ? '' : `<div class="gem ${g.includes('hidden') ? 'got' : ''}" title="Hidden gem"></div><div class="gem g2 ${g.includes('crates') ? 'got' : ''}" title="All crates gem"></div>`;
-  $('resBody').innerHTML = `<span>Apples</span><span class="v">${stats.apples}</span>` + (stats.total ? `<span>Crates</span><span class="v">${stats.crates} / ${stats.total}${stats.crates >= stats.total ? ' ✔' : ''}</span>` : '') + `<span>Time</span><span class="v">${fmtTime(stats.time)}</span>` + (stats.deaths === 0 ? '<span>Lives lost</span><span class="v">0 ★</span>' : '') + (L.boss && mode === 'normal' ? `<span>Unlocked</span><span class="v">${WORLDS[Math.min(3, L.w + 1)].name} + ${WORLDS[L.w].name} Night Remix</span>` : '');
+  $('resBody').innerHTML = `<span>Apples</span><span class="v">${stats.apples}</span>` + (stats.total ? `<span>Crates</span><span class="v">${stats.crates} / ${stats.total}${stats.crates >= stats.total ? ' ' + ico('check') : ''}</span>` : '') + `<span>Time</span><span class="v">${fmtTime(stats.time)}</span>` + (stats.deaths === 0 ? '<span>Lives lost</span><span class="v">0 ' + ico('star') + '</span>' : '') + (L.boss && mode === 'normal' ? `<span>Unlocked</span><span class="v">${WORLDS[Math.min(3, L.w + 1)].name} + ${WORLDS[L.w].name} Night Remix</span>` : '');
   const nx = idx + 1;
   $('bNext').style.display = nx < LEVELS.length && (mode === 'normal' || remixUnlocked(LEVELS[nx].w)) ? '' : 'none';
   show('results');
@@ -417,7 +419,7 @@ function buildMap() {
     el.className = 'world' + (locked ? ' locked' : '') + (night ? ' nightw' : '');
     const t = THEMES[w.theme];
     el.style.background = `linear-gradient(160deg, ${t.top} 0%, ${t.body} 100%)`;
-    el.innerHTML = `<h3>${wi + 1}. ${night && w.theme === 'lava' ? 'Toxic Foundry' : w.name}</h3><div class="lvls"></div>` + (night && locked ? `<div style="font-weight:900;margin-top:6px">🔒 Clear ${LEVELS.find((l) => l.w === wi && l.boss).id} (world boss) to unlock</div>` : '');
+    el.innerHTML = `<h3>${wi + 1}. ${night && w.theme === 'lava' ? 'Toxic Foundry' : w.name}</h3><div class="lvls"></div>` + (night && locked ? `<div style="font-weight:900;margin-top:6px">${ico('lock')} Clear ${LEVELS.find((l) => l.w === wi && l.boss).id} (world boss) to unlock</div>` : '');
     const grid = el.querySelector('.lvls');
     for (const l of lvls) {
       const b = document.createElement('button');
@@ -426,21 +428,21 @@ function buildMap() {
       b.disabled = night ? locked : l.index > save.unlocked;
       b.setAttribute('data-nav', '');
       const gems = rec?.gems || [];
-      const medal = !night && rec?.medal ? `<span class="medal ${rec.medal}"></span>` : '';
-      b.innerHTML = `<b>${l.boss ? '☠ ' : ''}${l.id}</b>${l.name}` + (l.boss ? '' : `<span class="gems"><span class="gem ${gems.includes('hidden') ? 'got' : ''}"></span><span class="gem g2 ${gems.includes('crates') ? 'got' : ''}"></span></span>`) + (rec?.done ? '<span class="done">✔</span>' : b.disabled ? '<span class="done" style="color:#888">🔒</span>' : '') + medal;
+      const medal = !night && rec?.medal ? `<span class="medal">${ico('medal', rec.medal)}</span>` : '';
+      b.innerHTML = `<b>${l.boss ? ico('skull') + ' ' : ''}${l.id}</b>${l.name}` + (l.boss ? '' : `<span class="gems"><span class="gem ${gems.includes('hidden') ? 'got' : ''}"></span><span class="gem g2 ${gems.includes('crates') ? 'got' : ''}"></span></span>`) + (rec?.done ? `<span class="done cleared">${ico('check')}</span>` : b.disabled ? `<span class="done">${ico('lock')}</span>` : '') + medal;
       b.onclick = () => openDetail(l.index, night ? 'remix' : 'normal');
       grid.appendChild(b);
     }
     box.appendChild(el);
   });
   let gems = 0; for (const v of Object.values(save.levels)) gems += (v.gems || []).length;
-  $('mapStats').innerHTML = `<span><svg viewBox="0 0 64 64"><use href="#i-gem"/></svg> ${gems}/48</span><span><svg viewBox="0 0 64 64"><use href="#i-head"/></svg> ×${save.player.lives}</span><span><svg viewBox="0 0 64 64"><use href="#i-apple"/></svg> ${save.bank} banked</span><span>🏆 ${save.ach.length}/${ACHIEVEMENTS.length}</span>`;
+  $('mapStats').innerHTML = `<span><svg viewBox="0 0 64 64"><use href="#i-gem"/></svg> ${gems}/48</span><span><svg viewBox="0 0 64 64"><use href="#i-head"/></svg> ×${save.player.lives}</span><span><svg viewBox="0 0 64 64"><use href="#i-apple"/></svg> ${save.bank} banked</span><span>${ico('trophy')} ${save.ach.length}/${ACHIEVEMENTS.length}</span>`;
 }
 function toMap(keepFocus) {
   state = 'map'; $('hud').classList.remove('on'); document.body.classList.remove('playing');
   buildMap(); show('map');
   if (keepFocus !== true) {
-    const f = focusables(); const i = f.findIndex((e) => e.classList.contains('lvl') && !e.disabled && !e.querySelector('.done')?.textContent.includes('✔'));
+    const f = focusables(); const i = f.findIndex((e) => e.classList.contains('lvl') && !e.disabled && !e.querySelector('.done.cleared'));
     focusIdx = i >= 0 ? i : 0; setTimeout(refocus, 0);
   } else setTimeout(refocus, 0);
   playMusic('title');
@@ -456,9 +458,9 @@ function openDetail(idx, mode) {
   detailCtx = { idx, mode };
   state = 'detail';
   $('dTitle').textContent = L.id + ' ' + L.name;
-  $('dSub').textContent = (night ? '🌙 Night Remix · ' : '') + WORLDS[L.w].name + (L.boss ? ' · Boss' : '');
+  $('dSub').innerHTML = (night ? ico('moon') + ' Night Remix · ' : '') + WORLDS[L.w].name + (L.boss ? ' · Boss' : '');
   const crec = save.levels[idx] || {};
-  let html = `<span>Cleared</span><span class="v">${rec.done ? '✔' : '—'}</span>`;
+  let html = `<span>Cleared</span><span class="v">${rec.done ? ico('check') : '—'}</span>`;
   if (!L.boss) html += `<span>Gems</span><span class="v">${(rec.gems || []).length} / 2</span><span>Crates</span><span class="v">${rec.total ? rec.crates + ' / ' + rec.total : '—'}</span>`;
   if (rec.time) html += `<span>Best clear</span><span class="v">${fmtTime(rec.time)}</span>`;
   const trialOk = !night && !L.boss && crec.done;
@@ -466,7 +468,7 @@ function openDetail(idx, mode) {
   $('dRecs').innerHTML = html;
   if (trialOk) {
     const T = trialTargets(idx);
-    $('dMedals').innerHTML = `<span><i class="medal gold"></i>${fmtTime(T.gold)}</span><span><i class="medal silver"></i>${fmtTime(T.silver)}</span><span><i class="medal bronze"></i>${fmtTime(T.bronze)}</span>`;
+    $('dMedals').innerHTML = `<span>${ico('medal', 'gold')}${fmtTime(T.gold)}</span><span>${ico('medal', 'silver')}${fmtTime(T.silver)}</span><span>${ico('medal', 'bronze')}${fmtTime(T.bronze)}</span>`;
   } else $('dMedals').innerHTML = !night && !L.boss ? '<span>Clear the level to unlock its Time Trial</span>' : '';
   $('dTrial').style.display = trialOk ? '' : 'none';
   show('detail');
@@ -490,7 +492,7 @@ function openWildRun() {
     const b = document.createElement('button');
     const ok = open.includes(w);
     b.className = 'btn' + (ok ? '' : ' alt'); b.disabled = !ok; b.setAttribute('data-nav', '');
-    b.innerHTML = `${w.name}<small>${ok ? 'Best ' + (save.endless.best[w.theme] || 0) + ' m' : '🔒 Reach world ' + (wi + 1)}</small>`;
+    b.innerHTML = `${w.name}<small>${ok ? 'Best ' + (save.endless.best[w.theme] || 0) + ' m' : ico('lock') + ' Reach world ' + (wi + 1)}</small>`;
     b.onclick = () => startRun(w.theme, false);
     $('wrWorlds').appendChild(b);
   });
@@ -518,10 +520,10 @@ function buildShop() {
     b.setAttribute('data-nav', '');
     const sw = shopSlot === 'fur' ? `linear-gradient(90deg,${it.c[0]} 50%,${it.c[1]} 50% 75%,${it.c[2]} 75%)` : it.c || '#fff';
     const reqA = it.req && ACHIEVEMENTS.find((a) => a.id === it.req);
-    b.innerHTML = (shopSlot === 'hat' ? `<span style="font-size:22px">${{ none: '🚫', party: '🥳', flowers: '🌸', headphones: '🎧', chef: '👨‍🍳', propeller: '🧢', pirate: '🏴‍☠️', tophat: '🎩', viking: '⚔️', wizard: '🧙', crown: '👑', halo: '😇' }[it.id] || '🎩'}</span>` : `<span class="sw" style="background:${sw}"></span>`) + `<span>${it.name}</span><span class="pr">${eq ? 'Equipped' : owned ? 'Owned' : reqA ? '🏆 ' + reqA.name : '🍎 ' + it.price.toLocaleString()}</span>`;
+    b.innerHTML = (shopSlot === 'hat' ? `<svg class="hat" viewBox="0 0 64 64"><use href="#i-h-${it.id}"/></svg>` : `<span class="sw" style="background:${sw}"></span>`) + `<span>${it.name}</span><span class="pr">${eq ? 'Equipped' : owned ? 'Owned' : reqA ? ico('trophy') + ' ' + reqA.name : ico('apple') + ' ' + it.price.toLocaleString()}</span>`;
     b.onclick = () => {
       if (!owned) {
-        if (it.req) { toast('Earn the trophy “' + reqA.name + '”'); sfx.back(); return; }
+        if (it.req) { toast('Earn the trophy: ' + reqA.name); sfx.back(); return; }
         if (save.bank < it.price) { toast('Need ' + (it.price - save.bank).toLocaleString() + ' more apples'); sfx.back(); return; }
         save.bank -= it.price; save.owned.push(shopSlot + ':' + it.id); events.stat('purchases', 1); sfx.power();
       } else sfx.select();
@@ -542,7 +544,7 @@ function openTrophies() {
     const got = save.ach.includes(a.id);
     const [p, g] = a.check(save);
     const pct = got ? 100 : Math.min(100, Math.floor((p / g) * 100));
-    return `<div class="tro ${got ? 'got' : ''}" data-nav tabindex="-1"><span class="rw">🍎 ${a.reward.toLocaleString()}</span><b>${got ? '🏆 ' : ''}${a.name}</b>${a.desc}${got ? '' : `<div class="bar"><i style="width:${pct}%"></i></div><small>${Math.min(p, g).toLocaleString()} / ${g.toLocaleString()}</small>`}</div>`;
+    return `<div class="tro ${got ? 'got' : ''}" data-nav tabindex="-1"><span class="rw">${ico('apple')} ${a.reward.toLocaleString()}</span><b>${got ? ico('trophy') + ' ' : ''}${a.name}</b>${a.desc}${got ? '' : `<div class="bar"><i style="width:${pct}%"></i></div><small>${Math.min(p, g).toLocaleString()} / ${g.toLocaleString()}</small>`}</div>`;
   });
   $('troList').innerHTML = list.join('');
   $('troSum').textContent = `${save.ach.length} of ${ACHIEVEMENTS.length} trophies earned`;
@@ -567,7 +569,7 @@ function showTrophy() {
   if (!a) { checkAch.busy = false; return; }
   checkAch.busy = true;
   const el = $('trophyToast');
-  el.innerHTML = `<b>🏆 ${a.name}</b>${a.desc} · +${a.reward.toLocaleString()} 🍎`;
+  el.innerHTML = `<b>${ico('trophy')} ${a.name}</b>${a.desc} · +${a.reward.toLocaleString()} ${ico('apple')}`;
   el.classList.add('on'); sfx.gem();
   setTimeout(() => { el.classList.remove('on'); setTimeout(showTrophy, 450); }, 3000);
 }
@@ -712,7 +714,7 @@ function updateTitle(dt) {
 /* ------------------------------------------------------------------ */
 /* Main loop                                                           */
 /* ------------------------------------------------------------------ */
-addEventListener('gamepadconnected', (e) => { toast('🎮 Gamepad connected'); input.lastDevice = 'gamepad'; document.body.classList.add('pad'); if (state !== 'play') refocus(); void e; });
+addEventListener('gamepadconnected', (e) => { toast(ico('pad') + ' Gamepad connected'); input.lastDevice = 'gamepad'; document.body.classList.add('pad'); if (state !== 'play') refocus(); void e; });
 addEventListener('gamepaddisconnected', () => { toast('Gamepad disconnected'); if (state === 'play') openPause(); });
 input.onAnyInput = (e) => {
   if (e && e.gamepad) document.body.classList.add('pad'); else if (e && e.code) document.body.classList.remove('pad');

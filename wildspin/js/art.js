@@ -203,9 +203,13 @@ function crateCanvas(kind) {
       g.lineWidth = 9; g.beginPath(); g.moveTo(s / 2, s / 2); g.lineTo(s / 2, s / 2 - 50); g.moveTo(s / 2, s / 2); g.lineTo(s / 2 + 36, s / 2 + 10); g.stroke();
       label(kind.slice(5), '#e8302a', 70, '#3a1a08');
     }
-    if (kind === 'power') { panel('rgba(255,255,255,.2)'); label('★', '#fff36a', 130, '#40106a'); }
+    // drawn symbols (no font glyphs/emoji): star and heart paths
+    const shape = (pts, fill, stroke) => { g.beginPath(); pts(); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = stroke; g.stroke(); g.fillStyle = fill; g.fill(); };
+    const star = () => { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 34 : 78; g.lineTo(s / 2 + Math.cos(a) * r, s / 2 + 6 + Math.sin(a) * r); } };
+    const heart = () => { const cx = s / 2, cy = s / 2; g.moveTo(cx, cy + 66); g.bezierCurveTo(cx - 90, cy + 6, cx - 70, cy - 74, cx, cy - 34); g.bezierCurveTo(cx + 70, cy - 74, cx + 90, cy + 6, cx, cy + 66); };
+    if (kind === 'power') { panel('rgba(255,255,255,.2)'); shape(star, '#fff36a', '#40106a'); }
     if (kind === 'check') { panel('rgba(255,255,255,.25)'); label('C', '#4ad8ff', 130, '#0a3a5a'); }
-    if (kind === 'life') { panel('rgba(255,255,255,.25)'); label('♥', '#ff4a6a', 140, '#5a0a1a'); }
+    if (kind === 'life') { panel('rgba(255,255,255,.25)'); shape(heart, '#ff4a6a', '#5a0a1a'); }
     if (kind === 'bounce') {
       g.fillStyle = '#ffe14a'; g.strokeStyle = '#3a1a08'; g.lineWidth = 10;
       g.beginPath(); g.moveTo(s / 2, 48); g.lineTo(s - 60, 140); g.lineTo(s / 2 + 34, 140); g.lineTo(s / 2 + 34, s - 50); g.lineTo(s / 2 - 34, s - 50); g.lineTo(s / 2 - 34, 140); g.lineTo(60, 140); g.closePath(); g.stroke(); g.fill();
