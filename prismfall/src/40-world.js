@@ -410,7 +410,7 @@ PF.world = (() => {
     load, clear, fixedUpdate, update, box, slab, add, anim, mergeChildren, crystal, palm, water, light,
     groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove, toggleMold, get molds() { return molds; },
     get boxes() { return boxes; }, get level() { return level; }, get lastGround() { return lastGround; },
-    get mats() { return M; }, trimColors, LENS_COL,
+    get mats() { return M; }, trimColors, LENS_COL, bevelBox, detail,
     get killY() { return level ? (level.killY ?? -10) : -10; },
     get time() { return time; },
   };

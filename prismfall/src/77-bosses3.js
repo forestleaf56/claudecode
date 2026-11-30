@@ -97,10 +97,27 @@
     build(e) {
       const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
       const steel = new THREE.MeshStandardMaterial({ color: 0xd8ecff, metalness: 0.7, roughness: 0.3, emissive: 0x7fd8ff, emissiveIntensity: 0.15 });
-      const ring = mesh(new THREE.TorusGeometry(2.3, 0.12, 8, 64), steel, inner, 0, 2.6, 0);
+      // drafting titan: protractor torso, compass legs, set-square head, blueprint mantle, T-square arm
+      const paperB = new THREE.MeshStandardMaterial({ color: 0x2a5a90, roughness: 0.8, emissive: 0x1a4a80, emissiveIntensity: 0.3, side: THREE.DoubleSide });
+      const lineM = glow(0xd8ecff, 1.6);
+      const ring = mesh(new THREE.TorusGeometry(2.6, 0.08, 8, 72), steel, inner, 0, 2.6, 0);
+      // protractor torso: a half disc with tick marks
+      const prot = mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.22, 32, 1, false, -Math.PI / 2, Math.PI), steel, inner, 0, 2.2, 0); prot.rotation.x = Math.PI / 2; prot.rotation.z = Math.PI;
+      for (let i = 0; i <= 12; i++) { const a = Math.PI * (i / 12); const tk = mesh(new THREE.BoxGeometry(0.04, i % 3 ? 0.16 : 0.3, 0.05), lineM, inner, Math.cos(a) * 1.2, 2.2 + Math.sin(a) * 1.2, 0.13); tk.rotation.z = a - Math.PI / 2; }
+      // compass legs hanging below
+      [-1, 1].forEach((sd) => { const leg = mesh(new THREE.CylinderGeometry(0.07, 0.03, 2.4, 8), steel, inner, sd * 0.45, 1.0, 0); leg.rotation.z = sd * 0.2; mesh(new THREE.ConeGeometry(0.07, 0.3, 8), lineM, inner, sd * 0.69, -0.28, 0).rotation.x = Math.PI; });
+      mesh(new THREE.SphereGeometry(0.2, 12, 10), steel, inner, 0, 2.25, 0);
+      // set-square head with a lens eye
+      const sq = new THREE.Shape(); sq.moveTo(-0.7, 0); sq.lineTo(0.7, 0); sq.lineTo(0, 1.25); sq.lineTo(-0.7, 0);
+      const hole = new THREE.Path(); hole.moveTo(-0.32, 0.18); hole.lineTo(0.32, 0.18); hole.lineTo(0, 0.75); hole.lineTo(-0.32, 0.18); sq.holes.push(hole);
+      mesh(new THREE.ExtrudeGeometry(sq, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }), steel, inner, 0, 3.55, -0.06);
+      mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 20), lineM, inner, 0, 3.95, 0.12);
+      // mantle: blueprint sheets fanned behind the shoulders
+      for (let i = 0; i < 5; i++) { const a = -0.9 + i * 0.45; const sh = mesh(new THREE.PlaneGeometry(1.1, 1.6), paperB, inner, Math.sin(a) * 1.0, 2.9, -0.45 - Math.cos(a) * 0.2); sh.rotation.set(-0.2, a, a * 0.3); }
       const tsq = new THREE.Group(); tsq.position.y = 2.6; inner.add(tsq);
       mesh(new THREE.BoxGeometry(4.4, 0.25, 0.25), steel, tsq); mesh(new THREE.BoxGeometry(0.25, 2.6, 0.25), steel, tsq, 0, -1.3, 0);
-      const core = mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 2, flatShading: true }), inner, 0, 2.6, 0);
+      for (let i = -8; i <= 8; i++) mesh(new THREE.BoxGeometry(0.03, i % 4 ? 0.12 : 0.22, 0.27), lineM, tsq, i * 0.25, 0.05, 0);
+      const core = mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 2, flatShading: true }), inner, 0, 2.55, 0.2);
       const shield = mesh(new THREE.IcosahedronGeometry(3.1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7fd8ff).multiplyScalar(2), wireframe: true, transparent: true, opacity: 0.5, toneMapped: false }), g, 0, 2.6, 0);
       scene.add(g);
       return { g, inner, ring, tsq, core, shield, mat: steel, eyeMat: core.material, shardMat: steel };
@@ -276,10 +293,21 @@
     build(e) {
       const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
       const obsidian = new THREE.MeshStandardMaterial({ color: 0x07070c, metalness: 0.9, roughness: 0.15, emissive: 0xffffff, emissiveIntensity: 0 });
-      const mono = mesh(new THREE.BoxGeometry(2, 5, 2), obsidian, inner, 0, 3, 0);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mono.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false }));
+      // obsidian colossus: a faceted hexagonal spire (outline glows in the aura lens), a masked
+      // face with an eye slit, a crown of floating shards and two shard hands
+      const V2 = (x, y) => new THREE.Vector2(x, y);
+      const spireGeo = new THREE.LatheGeometry([V2(0, -2.6), V2(0.55, -2.4), V2(1.05, -1.2), V2(1.2, 0.2), V2(1.0, 1.4), V2(0.75, 2.0), V2(0.35, 2.55), V2(0, 2.75)], 6);
+      const mono = mesh(spireGeo, obsidian, inner, 0, 3.1, 0);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(spireGeo, 20), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false }));
       mono.add(edges);
-      const eye = mesh(new THREE.BoxGeometry(1.4, 0.12, 0.1), glow(0xffffff, 4), inner, 0, 4.4, 1.02);
+      const maskMat = new THREE.MeshStandardMaterial({ color: 0xe8e8f0, metalness: 0.3, roughness: 0.25 });
+      const mask = mesh(new THREE.SphereGeometry(0.62, 6, 4, -Math.PI * 0.42 + Math.PI / 2, Math.PI * 0.84, Math.PI * 0.18, Math.PI * 0.55), maskMat, inner, 0, 4.35, 0.62); mask.rotation.y = Math.PI; mask.scale.set(1.15, 1.3, 0.9);
+      const eye = mesh(new THREE.BoxGeometry(0.9, 0.09, 0.1), glow(0xffffff, 4), inner, 0, 4.45, 1.18);
+      const shardM = new THREE.MeshStandardMaterial({ color: 0x14141c, metalness: 0.9, roughness: 0.12, flatShading: true });
+      const crown = new THREE.Group(); crown.position.y = 6.3; inner.add(crown);
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; const sh = mesh(new THREE.OctahedronGeometry(0.22, 0), shardM, crown, Math.sin(a) * 0.9, (i % 2) * 0.25, Math.cos(a) * 0.9); sh.scale.set(0.7, 2.6, 0.7); sh.rotation.z = Math.sin(a) * 0.35; sh.rotation.x = -Math.cos(a) * 0.35; }
+      [-1, 1].forEach((sd) => { const hand = new THREE.Group(); hand.position.set(sd * 2.3, 3.0, 0.6); inner.add(hand); for (let f = 0; f < 4; f++) { const sh = mesh(new THREE.OctahedronGeometry(0.16, 0), shardM, hand, (f - 1.5) * 0.24 * sd, -0.2 - Math.abs(f - 1.5) * 0.1, 0); sh.scale.set(0.7, 3, 0.7); sh.rotation.z = (f - 1.5) * 0.18 * sd; } mesh(new THREE.OctahedronGeometry(0.35, 0), shardM, hand, 0, 0.3, 0).scale.set(1.2, 0.9, 0.8); });
+      [3.0, 3.4].forEach((r, k) => { const gy = mesh(new THREE.TorusGeometry(r, 0.035, 6, 72), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffffff).multiplyScalar(1.2), toneMapped: false }), inner, 0, 3.2, 0); gy.rotation.set(Math.PI / 2 + (k ? 0.5 : -0.4), k * 0.7, 0); });
       const orbs = Object.keys(PF.world.LENS_COL).map((id) => mesh(new THREE.OctahedronGeometry(0.28, 0), glow(PF.world.LENS_COL[id], 3), g));
       const aura = mesh(new THREE.TorusGeometry(3, 0.1, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), g, 0, 0.15, 0); aura.rotation.x = Math.PI / 2;
       const fw = mesh(new THREE.IcosahedronGeometry(3.6, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3d3d).multiplyScalar(2), wireframe: true, transparent: true, opacity: 0.6, toneMapped: false }), g, 0, 3, 0);

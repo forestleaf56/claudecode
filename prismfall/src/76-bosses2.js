@@ -163,11 +163,27 @@
       const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
       const paper = std(0xfff6e0, { emissive: 0xffb84d, emissiveIntensity: 0.15, side: THREE.DoubleSide, roughness: 0.9 });
       const ink = std(0x2a2033);
-      mesh(new THREE.ConeGeometry(1.3, 3, 6, 1), paper, inner, 0, 1.5, 0);
-      const head = mesh(new THREE.OctahedronGeometry(0.55, 0), paper, inner, 0, 3.4, 0);
-      mesh(new THREE.ConeGeometry(0.7, 1.4, 4), ink, inner, 0, 4.3, 0).rotation.y = Math.PI / 4;
-      const eye = mesh(new THREE.BoxGeometry(0.5, 0.08, 0.08), glow(0xff5f8f, 4), inner, 0, 3.45, 0.45);
-      const sheets = [0, 1, 2, 3].map((i) => mesh(new THREE.PlaneGeometry(0.9, 1.2), paper, g));
+      // paper sorceress: layered folded robe, crane-wing arms, beaked head and hat, pleated fan halo
+      const accent = std(0xff9a3c, { emissive: 0xff6a1a, emissiveIntensity: 0.12, side: THREE.DoubleSide, roughness: 0.85 });
+      [[1.45, 1.7, 0.85, 6, paper, 0], [1.15, 1.5, 1.6, 6, accent, Math.PI / 6], [0.85, 1.3, 2.3, 6, paper, 0]].forEach(([r, h, y, n, m, rot]) => { const c = mesh(new THREE.ConeGeometry(r, h, n, 1, true), m, inner, 0, y, 0); c.rotation.y = rot; });
+      const bodice = mesh(new THREE.OctahedronGeometry(0.62, 0), paper, inner, 0, 3.0, 0); bodice.scale.set(1, 1.2, 0.7);
+      // wings: two folded triangles each side, like a crane mid-beat
+      const wingShape = new THREE.Shape(); wingShape.moveTo(0, 0); wingShape.lineTo(2.4, 0.9); wingShape.lineTo(1.7, -0.35); wingShape.lineTo(0, 0);
+      const wingGeo = new THREE.ShapeGeometry(wingShape);
+      [-1, 1].forEach((sd) => {
+        const w1 = mesh(wingGeo, paper, inner, 0.35 * sd, 3.15, -0.05); w1.scale.set(sd, 1, 1); w1.rotation.set(0.25, sd * 0.35, sd * 0.15);
+        const w2 = mesh(wingGeo, accent, inner, 0.35 * sd, 3.05, -0.1); w2.scale.set(sd * 0.75, 0.8, 1); w2.rotation.set(-0.35, sd * 0.6, sd * -0.1);
+      });
+      const head = mesh(new THREE.OctahedronGeometry(0.42, 0), paper, inner, 0, 3.85, 0); head.scale.set(0.8, 1.1, 0.9);
+      const beak = mesh(new THREE.ConeGeometry(0.12, 0.7, 4), accent, inner, 0, 3.85, 0.55); beak.rotation.x = Math.PI / 2;
+      mesh(new THREE.ConeGeometry(0.62, 1.5, 4), ink, inner, 0, 4.75, -0.05).rotation.set(-0.15, Math.PI / 4, 0);
+      const eye = mesh(new THREE.BoxGeometry(0.46, 0.07, 0.07), glow(0xff5f8f, 4), inner, 0, 3.92, 0.33);
+      // pleated fan halo behind the head
+      const fan = new THREE.Group(); fan.position.set(0, 3.9, -0.45); inner.add(fan);
+      for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + ((i + 0.5) / 9) * Math.PI; const blade = mesh(new THREE.PlaneGeometry(0.32, 1.6), i % 2 ? paper : accent, fan, Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0); blade.rotation.z = -a; blade.rotation.y = i % 2 ? 0.25 : -0.25; }
+      // floating sheets get a centre crease
+      const sheetGeo = new THREE.PlaneGeometry(0.9, 1.2, 2, 1); { const pa = sheetGeo.attributes.position; for (let k = 0; k < pa.count; k++) if (Math.abs(pa.getX(k)) < 0.01) pa.setZ(k, 0.18); sheetGeo.computeVertexNormals(); }
+      const sheets = [0, 1, 2, 3].map((i) => mesh(sheetGeo, i % 2 ? accent : paper, g));
       scene.add(g);
       return { g, inner, head, sheets, mat: paper, eyeMat: eye.material, shardMat: ink };
     },

@@ -22,6 +22,13 @@ PF.backdrop = (() => {
     kiln: { ridge: [0x8a3a22, 0xb85a32], h: [14, 26], d: [70, 120], smooth: true, mark: 'kiln', markC: 0x6a2a18 },
     term: { ridge: [0x021006, 0x041a0a], h: [10, 20], d: [70, 120], wire: 0x3dff6a, mark: 'datatower', markC: 0x062a10 },
     arena: { ridge: [0x241a3a, 0x3a2a58], h: [14, 26], d: [60, 100], mark: 'spire', markC: 0x2a2046, ring: true },
+    // Style Gallery rooms
+    gal_popart: { ridge: [0xff4f7a, 0xffb04d], h: [14, 26], d: [55, 95], clouds: 0xffffff, mark: 'spire', markC: 0x3d7aff },
+    gal_vapor: { ridge: [0x3a1a6a, 0x6a2a8a], h: [12, 24], d: [55, 95], wire: 0xff7ad9, mark: 'pylon', markC: 0xf0e8ff },
+    gal_bauhaus: { ridge: [0x1e46a0, 0xdb2a1e], h: [12, 22], d: [55, 95], mark: 'monolith', markC: 0x1a1a1a },
+    gal_pointil: { ridge: [0x5f9f4a, 0x9fc8a0], h: [12, 22], d: [55, 95], clouds: 0xfff8e8, mark: 'pine', markC: 0x3f7f3a },
+    gal_papyrus: { ridge: [0xd9b46a, 0xe8d098], h: [8, 16], d: [55, 95], mark: 'pyramid', markC: 0xc89a50, low: true },
+    gal_comic: { ridge: [0x4f6fcf, 0x8ab8f0], h: [12, 22], d: [55, 95], clouds: 0xffffff, mark: 'tower', markC: 0xe8e0d0 },
   };
 
   // a ridge: a strip of low-poly mountains running along z at distance d on one side
@@ -98,6 +105,8 @@ PF.backdrop = (() => {
       case 'crane': { const g = new THREE.BoxGeometry(1.2, 36, 1.2); g.translate(0, 18, 0); return g; }
       case 'kiln': { const g = new THREE.CylinderGeometry(2.5, 6.5, 14, 10); g.translate(0, 7, 0); return g; }
       case 'datatower': { const g = new THREE.BoxGeometry(5, 40, 5); g.translate(0, 20, 0); return g; }
+      case 'pyramid': { const g = new THREE.ConeGeometry(9, 9, 4); g.translate(0, 4.5, 0); return g; }
+      case 'tower': { const g = new THREE.BoxGeometry(7, 30, 7); g.translate(0, 15, 0); return g; }
       default: { const g = new THREE.OctahedronGeometry(4, 0); g.scale(1, 4, 1); g.translate(0, 14, 0); return g; }
     }
   }

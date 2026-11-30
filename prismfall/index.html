@@ -2716,7 +2716,7 @@ PF.world = (() => {
     load, clear, fixedUpdate, update, box, slab, add, anim, mergeChildren, crystal, palm, water, light,
     groundAt, pushOut, ceilingAt, findLedge, hazardAt, raycast, clearLine, setBarrier, lensChanged, remove, toggleMold, get molds() { return molds; },
     get boxes() { return boxes; }, get level() { return level; }, get lastGround() { return lastGround; },
-    get mats() { return M; }, trimColors, LENS_COL,
+    get mats() { return M; }, trimColors, LENS_COL, bevelBox, detail,
     get killY() { return level ? (level.killY ?? -10) : -10; },
     get time() { return time; },
   };
@@ -2748,6 +2748,13 @@ PF.backdrop = (() => {
     kiln: { ridge: [0x8a3a22, 0xb85a32], h: [14, 26], d: [70, 120], smooth: true, mark: 'kiln', markC: 0x6a2a18 },
     term: { ridge: [0x021006, 0x041a0a], h: [10, 20], d: [70, 120], wire: 0x3dff6a, mark: 'datatower', markC: 0x062a10 },
     arena: { ridge: [0x241a3a, 0x3a2a58], h: [14, 26], d: [60, 100], mark: 'spire', markC: 0x2a2046, ring: true },
+    // Style Gallery rooms
+    gal_popart: { ridge: [0xff4f7a, 0xffb04d], h: [14, 26], d: [55, 95], clouds: 0xffffff, mark: 'spire', markC: 0x3d7aff },
+    gal_vapor: { ridge: [0x3a1a6a, 0x6a2a8a], h: [12, 24], d: [55, 95], wire: 0xff7ad9, mark: 'pylon', markC: 0xf0e8ff },
+    gal_bauhaus: { ridge: [0x1e46a0, 0xdb2a1e], h: [12, 22], d: [55, 95], mark: 'monolith', markC: 0x1a1a1a },
+    gal_pointil: { ridge: [0x5f9f4a, 0x9fc8a0], h: [12, 22], d: [55, 95], clouds: 0xfff8e8, mark: 'pine', markC: 0x3f7f3a },
+    gal_papyrus: { ridge: [0xd9b46a, 0xe8d098], h: [8, 16], d: [55, 95], mark: 'pyramid', markC: 0xc89a50, low: true },
+    gal_comic: { ridge: [0x4f6fcf, 0x8ab8f0], h: [12, 22], d: [55, 95], clouds: 0xffffff, mark: 'tower', markC: 0xe8e0d0 },
   };
 
   // a ridge: a strip of low-poly mountains running along z at distance d on one side
@@ -2824,6 +2831,8 @@ PF.backdrop = (() => {
       case 'crane': { const g = new THREE.BoxGeometry(1.2, 36, 1.2); g.translate(0, 18, 0); return g; }
       case 'kiln': { const g = new THREE.CylinderGeometry(2.5, 6.5, 14, 10); g.translate(0, 7, 0); return g; }
       case 'datatower': { const g = new THREE.BoxGeometry(5, 40, 5); g.translate(0, 20, 0); return g; }
+      case 'pyramid': { const g = new THREE.ConeGeometry(9, 9, 4); g.translate(0, 4.5, 0); return g; }
+      case 'tower': { const g = new THREE.BoxGeometry(7, 30, 7); g.translate(0, 15, 0); return g; }
       default: { const g = new THREE.OctahedronGeometry(4, 0); g.scale(1, 4, 1); g.translate(0, 14, 0); return g; }
     }
   }
@@ -6397,20 +6406,41 @@ PF.bosses = (() => {
       const dark = new THREE.MeshStandardMaterial({ color: 0x2a2740, roughness: 0.6 });
       const eye = PF.R.mats.glow(0xf2a07b, 4);
       const coreMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf2a07b, emissiveIntensity: 1.2, flatShading: true });
-      const B = (w, h, d, m, x, y, z, parent = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+      // BIOS golem: bevelled chassis, CRT head with a pixel face, vents, pistons, exposed core
+      const B = (w, h, d, m, x, y, z, parent = g) => { const o = new THREE.Mesh(PF.world.bevelBox(w, h, d, Math.min(0.14, Math.min(w, h, d) * 0.2)), m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+      const C = (rt, rb, h, m, x, y, z, parent = g, seg = 12) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
       const body = new THREE.Group(); g.add(body);
-      const legs = [-0.8, 0.8].map((x) => B(0.95, 1.9, 0.95, dark, x, 0.95, 0, body));
+      const legs = [-0.8, 0.8].map((x) => {
+        const thigh = B(0.9, 1.0, 0.9, dark, x, 1.45, 0, body);
+        B(1.05, 0.95, 1.1, stone, x, 0.6, 0.02, body);
+        B(1.25, 0.34, 1.7, dark, x, 0.17, 0.22, body);
+        C(0.32, 0.32, 0.5, dark, x, 1.05, 0.5, body).rotation.x = Math.PI / 2;
+        return thigh;
+      });
+      B(2.1, 0.6, 1.35, dark, 0, 2.05, 0, body);
       const torso = B(2.8, 2.3, 1.7, stone, 0, 3.15, 0, body);
-      B(2.9, 0.18, 1.8, eye, 0, 2.0, 0, body);
+      B(2.95, 0.16, 1.85, eye, 0, 2.0, 0, body);
+      [-0.75, 0.75].forEach((x) => B(1.15, 0.85, 0.28, stone, x, 3.75, 0.92, body));
+      for (let i = 0; i < 4; i++) B(0.7, 0.07, 0.12, dark, -0.85, 2.55 + i * 0.16, 0.88, body), B(0.7, 0.07, 0.12, dark, 0.85, 2.55 + i * 0.16, 0.88, body);
+      const grille = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.09, 8, 24), dark); grille.position.set(0, 3.25, 0.88); body.add(grille);
+      [-0.7, 0.7].forEach((x) => { C(0.22, 0.28, 1.3, dark, x, 4.5, -0.75, body); C(0.2, 0.2, 0.12, eye, x, 5.18, -0.75, body); });
       const head = new THREE.Group(); head.position.set(0, 4.75, 0); body.add(head);
-      B(1.3, 0.95, 1.15, stone, 0, 0, 0, head);
-      B(1.05, 0.16, 0.1, eye, 0, 0.05, 0.6, head);
+      B(1.55, 1.15, 1.3, stone, 0, 0.02, 0, head);
+      B(1.75, 0.22, 1.35, dark, 0, -0.55, 0, head);
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.75), eye); screen.position.set(0, 0.04, 0.66); head.add(screen);
+      // pixel face on the screen: two eyes and a flat mouth, drawn in dark blocks
+      [[-0.28, 0.14, 0.18, 0.16], [0.28, 0.14, 0.18, 0.16], [0, -0.18, 0.56, 0.08]].forEach(([x, y, w, h]) => { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), dark); f.position.set(x, 0.04 + y, 0.675); head.add(f); });
+      C(0.03, 0.03, 0.7, dark, 0.5, 0.9, -0.2, head, 6);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), eye); tip.position.set(0.5, 1.28, -0.2); head.add(tip);
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), coreMat); core.position.set(0, 3.25, 0.95); body.add(core);
       const arms = [-1, 1].map((sd) => {
         const pivot = new THREE.Group(); pivot.position.set(sd * 1.75, 4.0, 0); body.add(pivot);
-        B(0.85, 1.6, 0.85, stone, 0, -0.8, 0, pivot);
-        const fist = B(1.35, 1.35, 1.35, dark, 0, -2.1, 0.1, pivot);
-        B(1.4, 0.12, 1.4, eye, 0, -1.5, 0.1, pivot);
+        const sh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), dark); sh.castShadow = true; pivot.add(sh);
+        B(0.82, 1.25, 0.82, stone, 0, -0.85, 0, pivot);
+        C(0.2, 0.2, 0.6, dark, 0, -1.55, 0, pivot, 10);
+        const fist = B(1.35, 1.35, 1.35, dark, 0, -2.15, 0.1, pivot);
+        B(1.42, 0.12, 1.42, eye, 0, -1.6, 0.1, pivot);
+        [-0.36, 0, 0.36].forEach((x) => B(0.26, 0.3, 0.2, stone, x, -2.55, 0.72, pivot));
         return { pivot, fist };
       });
       const rings = [0, 1, 2].map((i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(2.6 + i * 0.5, 0.04, 6, 64), PF.R.mats.glow([0xf2a07b, 0xffd88a, 0xff5f8f][i], 2)); r.position.y = 3; g.add(r); return r; });
@@ -7014,11 +7044,27 @@ PF.bosses = (() => {
       const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
       const paper = std(0xfff6e0, { emissive: 0xffb84d, emissiveIntensity: 0.15, side: THREE.DoubleSide, roughness: 0.9 });
       const ink = std(0x2a2033);
-      mesh(new THREE.ConeGeometry(1.3, 3, 6, 1), paper, inner, 0, 1.5, 0);
-      const head = mesh(new THREE.OctahedronGeometry(0.55, 0), paper, inner, 0, 3.4, 0);
-      mesh(new THREE.ConeGeometry(0.7, 1.4, 4), ink, inner, 0, 4.3, 0).rotation.y = Math.PI / 4;
-      const eye = mesh(new THREE.BoxGeometry(0.5, 0.08, 0.08), glow(0xff5f8f, 4), inner, 0, 3.45, 0.45);
-      const sheets = [0, 1, 2, 3].map((i) => mesh(new THREE.PlaneGeometry(0.9, 1.2), paper, g));
+      // paper sorceress: layered folded robe, crane-wing arms, beaked head and hat, pleated fan halo
+      const accent = std(0xff9a3c, { emissive: 0xff6a1a, emissiveIntensity: 0.12, side: THREE.DoubleSide, roughness: 0.85 });
+      [[1.45, 1.7, 0.85, 6, paper, 0], [1.15, 1.5, 1.6, 6, accent, Math.PI / 6], [0.85, 1.3, 2.3, 6, paper, 0]].forEach(([r, h, y, n, m, rot]) => { const c = mesh(new THREE.ConeGeometry(r, h, n, 1, true), m, inner, 0, y, 0); c.rotation.y = rot; });
+      const bodice = mesh(new THREE.OctahedronGeometry(0.62, 0), paper, inner, 0, 3.0, 0); bodice.scale.set(1, 1.2, 0.7);
+      // wings: two folded triangles each side, like a crane mid-beat
+      const wingShape = new THREE.Shape(); wingShape.moveTo(0, 0); wingShape.lineTo(2.4, 0.9); wingShape.lineTo(1.7, -0.35); wingShape.lineTo(0, 0);
+      const wingGeo = new THREE.ShapeGeometry(wingShape);
+      [-1, 1].forEach((sd) => {
+        const w1 = mesh(wingGeo, paper, inner, 0.35 * sd, 3.15, -0.05); w1.scale.set(sd, 1, 1); w1.rotation.set(0.25, sd * 0.35, sd * 0.15);
+        const w2 = mesh(wingGeo, accent, inner, 0.35 * sd, 3.05, -0.1); w2.scale.set(sd * 0.75, 0.8, 1); w2.rotation.set(-0.35, sd * 0.6, sd * -0.1);
+      });
+      const head = mesh(new THREE.OctahedronGeometry(0.42, 0), paper, inner, 0, 3.85, 0); head.scale.set(0.8, 1.1, 0.9);
+      const beak = mesh(new THREE.ConeGeometry(0.12, 0.7, 4), accent, inner, 0, 3.85, 0.55); beak.rotation.x = Math.PI / 2;
+      mesh(new THREE.ConeGeometry(0.62, 1.5, 4), ink, inner, 0, 4.75, -0.05).rotation.set(-0.15, Math.PI / 4, 0);
+      const eye = mesh(new THREE.BoxGeometry(0.46, 0.07, 0.07), glow(0xff5f8f, 4), inner, 0, 3.92, 0.33);
+      // pleated fan halo behind the head
+      const fan = new THREE.Group(); fan.position.set(0, 3.9, -0.45); inner.add(fan);
+      for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + ((i + 0.5) / 9) * Math.PI; const blade = mesh(new THREE.PlaneGeometry(0.32, 1.6), i % 2 ? paper : accent, fan, Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0); blade.rotation.z = -a; blade.rotation.y = i % 2 ? 0.25 : -0.25; }
+      // floating sheets get a centre crease
+      const sheetGeo = new THREE.PlaneGeometry(0.9, 1.2, 2, 1); { const pa = sheetGeo.attributes.position; for (let k = 0; k < pa.count; k++) if (Math.abs(pa.getX(k)) < 0.01) pa.setZ(k, 0.18); sheetGeo.computeVertexNormals(); }
+      const sheets = [0, 1, 2, 3].map((i) => mesh(sheetGeo, i % 2 ? accent : paper, g));
       scene.add(g);
       return { g, inner, head, sheets, mat: paper, eyeMat: eye.material, shardMat: ink };
     },
@@ -7354,10 +7400,27 @@ PF.bosses = (() => {
     build(e) {
       const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
       const steel = new THREE.MeshStandardMaterial({ color: 0xd8ecff, metalness: 0.7, roughness: 0.3, emissive: 0x7fd8ff, emissiveIntensity: 0.15 });
-      const ring = mesh(new THREE.TorusGeometry(2.3, 0.12, 8, 64), steel, inner, 0, 2.6, 0);
+      // drafting titan: protractor torso, compass legs, set-square head, blueprint mantle, T-square arm
+      const paperB = new THREE.MeshStandardMaterial({ color: 0x2a5a90, roughness: 0.8, emissive: 0x1a4a80, emissiveIntensity: 0.3, side: THREE.DoubleSide });
+      const lineM = glow(0xd8ecff, 1.6);
+      const ring = mesh(new THREE.TorusGeometry(2.6, 0.08, 8, 72), steel, inner, 0, 2.6, 0);
+      // protractor torso: a half disc with tick marks
+      const prot = mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.22, 32, 1, false, -Math.PI / 2, Math.PI), steel, inner, 0, 2.2, 0); prot.rotation.x = Math.PI / 2; prot.rotation.z = Math.PI;
+      for (let i = 0; i <= 12; i++) { const a = Math.PI * (i / 12); const tk = mesh(new THREE.BoxGeometry(0.04, i % 3 ? 0.16 : 0.3, 0.05), lineM, inner, Math.cos(a) * 1.2, 2.2 + Math.sin(a) * 1.2, 0.13); tk.rotation.z = a - Math.PI / 2; }
+      // compass legs hanging below
+      [-1, 1].forEach((sd) => { const leg = mesh(new THREE.CylinderGeometry(0.07, 0.03, 2.4, 8), steel, inner, sd * 0.45, 1.0, 0); leg.rotation.z = sd * 0.2; mesh(new THREE.ConeGeometry(0.07, 0.3, 8), lineM, inner, sd * 0.69, -0.28, 0).rotation.x = Math.PI; });
+      mesh(new THREE.SphereGeometry(0.2, 12, 10), steel, inner, 0, 2.25, 0);
+      // set-square head with a lens eye
+      const sq = new THREE.Shape(); sq.moveTo(-0.7, 0); sq.lineTo(0.7, 0); sq.lineTo(0, 1.25); sq.lineTo(-0.7, 0);
+      const hole = new THREE.Path(); hole.moveTo(-0.32, 0.18); hole.lineTo(0.32, 0.18); hole.lineTo(0, 0.75); hole.lineTo(-0.32, 0.18); sq.holes.push(hole);
+      mesh(new THREE.ExtrudeGeometry(sq, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }), steel, inner, 0, 3.55, -0.06);
+      mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 20), lineM, inner, 0, 3.95, 0.12);
+      // mantle: blueprint sheets fanned behind the shoulders
+      for (let i = 0; i < 5; i++) { const a = -0.9 + i * 0.45; const sh = mesh(new THREE.PlaneGeometry(1.1, 1.6), paperB, inner, Math.sin(a) * 1.0, 2.9, -0.45 - Math.cos(a) * 0.2); sh.rotation.set(-0.2, a, a * 0.3); }
       const tsq = new THREE.Group(); tsq.position.y = 2.6; inner.add(tsq);
       mesh(new THREE.BoxGeometry(4.4, 0.25, 0.25), steel, tsq); mesh(new THREE.BoxGeometry(0.25, 2.6, 0.25), steel, tsq, 0, -1.3, 0);
-      const core = mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 2, flatShading: true }), inner, 0, 2.6, 0);
+      for (let i = -8; i <= 8; i++) mesh(new THREE.BoxGeometry(0.03, i % 4 ? 0.12 : 0.22, 0.27), lineM, tsq, i * 0.25, 0.05, 0);
+      const core = mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7fd8ff, emissiveIntensity: 2, flatShading: true }), inner, 0, 2.55, 0.2);
       const shield = mesh(new THREE.IcosahedronGeometry(3.1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7fd8ff).multiplyScalar(2), wireframe: true, transparent: true, opacity: 0.5, toneMapped: false }), g, 0, 2.6, 0);
       scene.add(g);
       return { g, inner, ring, tsq, core, shield, mat: steel, eyeMat: core.material, shardMat: steel };
@@ -7533,10 +7596,21 @@ PF.bosses = (() => {
     build(e) {
       const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
       const obsidian = new THREE.MeshStandardMaterial({ color: 0x07070c, metalness: 0.9, roughness: 0.15, emissive: 0xffffff, emissiveIntensity: 0 });
-      const mono = mesh(new THREE.BoxGeometry(2, 5, 2), obsidian, inner, 0, 3, 0);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mono.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false }));
+      // obsidian colossus: a faceted hexagonal spire (outline glows in the aura lens), a masked
+      // face with an eye slit, a crown of floating shards and two shard hands
+      const V2 = (x, y) => new THREE.Vector2(x, y);
+      const spireGeo = new THREE.LatheGeometry([V2(0, -2.6), V2(0.55, -2.4), V2(1.05, -1.2), V2(1.2, 0.2), V2(1.0, 1.4), V2(0.75, 2.0), V2(0.35, 2.55), V2(0, 2.75)], 6);
+      const mono = mesh(spireGeo, obsidian, inner, 0, 3.1, 0);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(spireGeo, 20), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false }));
       mono.add(edges);
-      const eye = mesh(new THREE.BoxGeometry(1.4, 0.12, 0.1), glow(0xffffff, 4), inner, 0, 4.4, 1.02);
+      const maskMat = new THREE.MeshStandardMaterial({ color: 0xe8e8f0, metalness: 0.3, roughness: 0.25 });
+      const mask = mesh(new THREE.SphereGeometry(0.62, 6, 4, -Math.PI * 0.42 + Math.PI / 2, Math.PI * 0.84, Math.PI * 0.18, Math.PI * 0.55), maskMat, inner, 0, 4.35, 0.62); mask.rotation.y = Math.PI; mask.scale.set(1.15, 1.3, 0.9);
+      const eye = mesh(new THREE.BoxGeometry(0.9, 0.09, 0.1), glow(0xffffff, 4), inner, 0, 4.45, 1.18);
+      const shardM = new THREE.MeshStandardMaterial({ color: 0x14141c, metalness: 0.9, roughness: 0.12, flatShading: true });
+      const crown = new THREE.Group(); crown.position.y = 6.3; inner.add(crown);
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; const sh = mesh(new THREE.OctahedronGeometry(0.22, 0), shardM, crown, Math.sin(a) * 0.9, (i % 2) * 0.25, Math.cos(a) * 0.9); sh.scale.set(0.7, 2.6, 0.7); sh.rotation.z = Math.sin(a) * 0.35; sh.rotation.x = -Math.cos(a) * 0.35; }
+      [-1, 1].forEach((sd) => { const hand = new THREE.Group(); hand.position.set(sd * 2.3, 3.0, 0.6); inner.add(hand); for (let f = 0; f < 4; f++) { const sh = mesh(new THREE.OctahedronGeometry(0.16, 0), shardM, hand, (f - 1.5) * 0.24 * sd, -0.2 - Math.abs(f - 1.5) * 0.1, 0); sh.scale.set(0.7, 3, 0.7); sh.rotation.z = (f - 1.5) * 0.18 * sd; } mesh(new THREE.OctahedronGeometry(0.35, 0), shardM, hand, 0, 0.3, 0).scale.set(1.2, 0.9, 0.8); });
+      [3.0, 3.4].forEach((r, k) => { const gy = mesh(new THREE.TorusGeometry(r, 0.035, 6, 72), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffffff).multiplyScalar(1.2), toneMapped: false }), inner, 0, 3.2, 0); gy.rotation.set(Math.PI / 2 + (k ? 0.5 : -0.4), k * 0.7, 0); });
       const orbs = Object.keys(PF.world.LENS_COL).map((id) => mesh(new THREE.OctahedronGeometry(0.28, 0), glow(PF.world.LENS_COL[id], 3), g));
       const aura = mesh(new THREE.TorusGeometry(3, 0.1, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), g, 0, 0.15, 0); aura.rotation.x = Math.PI / 2;
       const fw = mesh(new THREE.IcosahedronGeometry(3.6, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3d3d).multiplyScalar(2), wireframe: true, transparent: true, opacity: 0.6, toneMapped: false }), g, 0, 3, 0);

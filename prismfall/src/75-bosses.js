@@ -61,20 +61,41 @@ PF.bosses = (() => {
       const dark = new THREE.MeshStandardMaterial({ color: 0x2a2740, roughness: 0.6 });
       const eye = PF.R.mats.glow(0xf2a07b, 4);
       const coreMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf2a07b, emissiveIntensity: 1.2, flatShading: true });
-      const B = (w, h, d, m, x, y, z, parent = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+      // BIOS golem: bevelled chassis, CRT head with a pixel face, vents, pistons, exposed core
+      const B = (w, h, d, m, x, y, z, parent = g) => { const o = new THREE.Mesh(PF.world.bevelBox(w, h, d, Math.min(0.14, Math.min(w, h, d) * 0.2)), m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+      const C = (rt, rb, h, m, x, y, z, parent = g, seg = 12) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
       const body = new THREE.Group(); g.add(body);
-      const legs = [-0.8, 0.8].map((x) => B(0.95, 1.9, 0.95, dark, x, 0.95, 0, body));
+      const legs = [-0.8, 0.8].map((x) => {
+        const thigh = B(0.9, 1.0, 0.9, dark, x, 1.45, 0, body);
+        B(1.05, 0.95, 1.1, stone, x, 0.6, 0.02, body);
+        B(1.25, 0.34, 1.7, dark, x, 0.17, 0.22, body);
+        C(0.32, 0.32, 0.5, dark, x, 1.05, 0.5, body).rotation.x = Math.PI / 2;
+        return thigh;
+      });
+      B(2.1, 0.6, 1.35, dark, 0, 2.05, 0, body);
       const torso = B(2.8, 2.3, 1.7, stone, 0, 3.15, 0, body);
-      B(2.9, 0.18, 1.8, eye, 0, 2.0, 0, body);
+      B(2.95, 0.16, 1.85, eye, 0, 2.0, 0, body);
+      [-0.75, 0.75].forEach((x) => B(1.15, 0.85, 0.28, stone, x, 3.75, 0.92, body));
+      for (let i = 0; i < 4; i++) B(0.7, 0.07, 0.12, dark, -0.85, 2.55 + i * 0.16, 0.88, body), B(0.7, 0.07, 0.12, dark, 0.85, 2.55 + i * 0.16, 0.88, body);
+      const grille = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.09, 8, 24), dark); grille.position.set(0, 3.25, 0.88); body.add(grille);
+      [-0.7, 0.7].forEach((x) => { C(0.22, 0.28, 1.3, dark, x, 4.5, -0.75, body); C(0.2, 0.2, 0.12, eye, x, 5.18, -0.75, body); });
       const head = new THREE.Group(); head.position.set(0, 4.75, 0); body.add(head);
-      B(1.3, 0.95, 1.15, stone, 0, 0, 0, head);
-      B(1.05, 0.16, 0.1, eye, 0, 0.05, 0.6, head);
+      B(1.55, 1.15, 1.3, stone, 0, 0.02, 0, head);
+      B(1.75, 0.22, 1.35, dark, 0, -0.55, 0, head);
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.75), eye); screen.position.set(0, 0.04, 0.66); head.add(screen);
+      // pixel face on the screen: two eyes and a flat mouth, drawn in dark blocks
+      [[-0.28, 0.14, 0.18, 0.16], [0.28, 0.14, 0.18, 0.16], [0, -0.18, 0.56, 0.08]].forEach(([x, y, w, h]) => { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), dark); f.position.set(x, 0.04 + y, 0.675); head.add(f); });
+      C(0.03, 0.03, 0.7, dark, 0.5, 0.9, -0.2, head, 6);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), eye); tip.position.set(0.5, 1.28, -0.2); head.add(tip);
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), coreMat); core.position.set(0, 3.25, 0.95); body.add(core);
       const arms = [-1, 1].map((sd) => {
         const pivot = new THREE.Group(); pivot.position.set(sd * 1.75, 4.0, 0); body.add(pivot);
-        B(0.85, 1.6, 0.85, stone, 0, -0.8, 0, pivot);
-        const fist = B(1.35, 1.35, 1.35, dark, 0, -2.1, 0.1, pivot);
-        B(1.4, 0.12, 1.4, eye, 0, -1.5, 0.1, pivot);
+        const sh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), dark); sh.castShadow = true; pivot.add(sh);
+        B(0.82, 1.25, 0.82, stone, 0, -0.85, 0, pivot);
+        C(0.2, 0.2, 0.6, dark, 0, -1.55, 0, pivot, 10);
+        const fist = B(1.35, 1.35, 1.35, dark, 0, -2.15, 0.1, pivot);
+        B(1.42, 0.12, 1.42, eye, 0, -1.6, 0.1, pivot);
+        [-0.36, 0, 0.36].forEach((x) => B(0.26, 0.3, 0.2, stone, x, -2.55, 0.72, pivot));
         return { pivot, fist };
       });
       const rings = [0, 1, 2].map((i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(2.6 + i * 0.5, 0.04, 6, 64), PF.R.mats.glow([0xf2a07b, 0xffd88a, 0xff5f8f][i], 2)); r.position.y = 3; g.add(r); return r; });

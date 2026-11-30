@@ -2,7 +2,7 @@
 
 A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** v1.3.0. Every milestone in the plan is done (M0–M8). The full campaign is complete:
+**Status:** v1.3.1. Every milestone in the plan is done (M0–M8). The full campaign is complete:
 
 - 8 Shards, 9 lenses and 9 boss fights: 7 Renderers, ROOT, and POST in the tutorial.
 - An ending with credits.
@@ -187,6 +187,8 @@ Everything is still generated in code; this pass replaced prototype shapes with 
 - **Enemies** have real anatomy: crystal-cluster shardlings with blade claws, stone-and-crystal golem brutes, domed crabs with pincers and jointed legs, and lens-eyed sentry turrets.
 - **Worlds** get a far field from `41-backdrop`: layered low-poly ridges on both sides and past the end of each Shard (fog turns them into aerial perspective), cloud banks, and themed landmarks (Boot Sector monoliths, Coast palm islands, Gridline neon pylons over wire ranges, Foldwood paper pines, Inkwell smokestacks, Draftworks cranes, Kiln Hollow furnaces, Terminal Depths data towers). All instanced or merged: a few draw calls per Shard.
 - **Rendering:** ambient occlusion from depth (half resolution, medium and high quality), a prefiltered environment map built from each world's sky for ambient fill and reflections, bevelled level geometry with world-aligned UVs, and world-space surface variation on level materials.
+- **Bosses:** POST is a BIOS golem with a CRT head and pixel face, vented chassis, piston arms and exhaust stacks; the Origamist a paper sorceress with a folded robe, crane wings and a pleated fan; Architect Prime a drafting titan built from a protractor, set square, compass legs and blueprint mantle; ROOT an obsidian crystal colossus whose outline glows in its aura lens, with a mask, shard crown, shard hands and gyroscope rings. The Sprite King, Raster Hydra, Reel Baron and Gorgo keep their existing designs.
+- **Style Gallery rooms** have their own horizons too: pop-art hills, vaporwave neon ranges, Bauhaus forms, a pointillist forest, papyrus pyramids and comic-book towers.
 - Every level stays under the 300 draw-call budget.
 
 ## Rendering pipeline
