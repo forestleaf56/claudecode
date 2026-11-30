@@ -52,7 +52,7 @@ const SETUP = {
 };
 
 // runs inside the page; returns { done, wi, of, t, falls, pos, lenses, ability, fallLog, log }
-const BOT = async ({ level, route, setup, nopower }) => {
+const BOT = async ({ level, route, setup, nopower, killBoss }) => {
       const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
       if (setup) {
       PF.Save.startSlot(2, true);
@@ -83,6 +83,7 @@ const BOT = async ({ level, route, setup, nopower }) => {
         if (!lens && P.grounded && P.groundBox && P.groundBox.only && !P.groundBox.only.includes(PF.lens.st.to)) {}
         const sx = P.safe.x, sz = P.safe.z;
         if (PF.props.encounters.some((e) => e.state === 'active') || (PF.bosses.active)) { PF.enemies.killAll(); }
+        if (killBoss && PF.bosses.active && PF.bosses.active.alive && !['intro', 'dying'].includes(PF.bosses.active.state)) { const bb = PF.bosses.active; bb.hp = 0; if (bb.C && bb.C.onDie) bb.C.onDie(bb); }
         const dx = wx - P.pos.x, dz = wz - P.pos.z, d = Math.hypot(dx, dz);
         const ahead = { x: P.pos.x + (dx / (d || 1)) * 1.1, z: P.pos.z + (dz / (d || 1)) * 1.1 };
         const groundAhead = groundTopUnder(ahead.x, ahead.z, P.pos.y - 0.6, P.pos.y + 0.5) !== null;
@@ -152,9 +153,9 @@ const BOT = async ({ level, route, setup, nopower }) => {
       return { state: PF.game.state, frames: PF.game.levelState.frames, done: wi >= route.length, wi, of: route.length, t: t.toFixed(1), falls, pos: [P.pos.x, P.pos.y, P.pos.z].map((v) => v.toFixed(1)).join(','), lenses: PF.Save.slot.lenses.join('+'), fallLog, ability: PF.Save.slot.abilities.join('+'), log };
     };
 
-async function runRoute(page, level, { setup = SETUP[level], nopower = false, route = ROUTES[level] } = {}) {
-  const res = await page.evaluate(BOT, { level, route, setup, nopower });
-  await page.evaluate(() => { PF.game.state = 'play'; });
+async function runRoute(page, level, { setup = SETUP[level], nopower = false, route = ROUTES[level], killBoss = false } = {}) {
+  const res = await page.evaluate(BOT, { level, route, setup, nopower, killBoss });
+  await page.evaluate(() => { if (PF.game.state === 'pause') PF.game.state = 'play'; }); // never clobber a results screen the route reached
   return res;
 }
 module.exports = { ROUTES, SETUP, runRoute };

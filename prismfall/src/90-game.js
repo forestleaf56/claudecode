@@ -27,6 +27,7 @@ PF.game = (() => {
   function ownedLenses() {
     if (G.mode === 'arena') return ALL_LENSES;
     if (G.mode === 'gallery') return [PF.levels[G.levelId].lens];
+    if (G.mode === 'fracture') { const sl = slot(); const own = new Set(sl ? sl.lenses : ['prism']); own.add(PF.levels.fracture.lens); return [...ALL_LENSES.filter((l) => own.has(l)), ...[...own].filter((l) => !ALL_LENSES.includes(l))]; }
     const sl = slot();
     const set = new Set(sl ? sl.lenses : ['prism']);
     const L = PF.levels[G.levelId];
@@ -54,8 +55,9 @@ PF.game = (() => {
     const sl = slot();
     const mod = PF.meta.mods();
     PF.meta.applyOutfit();
-    if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1, mod }); return; }
-    PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20 + mod.hp, atk: (1 + sl.upgrades.atk * 0.1) * mod.atk, mod });
+    if ((G.mode !== 'story' && G.mode !== 'fracture') || !sl) { PF.player.setStats({ maxHp: 100, atk: 1, mod }); return; }
+    const hpMul = G.mode === 'fracture' ? PF.fracture.hpMul() : 1;
+    PF.player.setStats({ maxHp: Math.max(20, Math.round((100 + sl.fragments.length * 10 + sl.upgrades.hp * 20 + mod.hp) * hpMul)), atk: (1 + sl.upgrades.atk * 0.1) * mod.atk, mod });
   }
   let saveIconT = 0;
   function autosave(show) {
@@ -205,6 +207,10 @@ PF.game = (() => {
   function updateDeath(dt) {
     if (PF.player.alive) return;
     G.deathT += dt;
+    if (G.mode === 'fracture') {
+      if (G.deathT > 1.0 && !G.deathShown) { G.deathShown = true; if (PF.fracture.onDeath()) { G.deathT = 0; G.deathShown = false; } }
+      return;
+    }
     if (G.deathT > 1.2 && !G.deathShown) { G.deathShown = true; hud.banner('SIGNAL LOST', 'Rebooting process…', 2); }
     if (G.deathT > 3.2) {
       G.deathT = -99;
@@ -353,8 +359,8 @@ PF.game = (() => {
     PF.meta.placeCollectibles(id);
     PF.meta.recordSurvey(id);
     PF.player.P.bootUsed = false;
-    fx.ambient(MOTES[id] || (L.gallery ? { c: PF.world.LENS_COL[L.lens], n: 160, vy: 0.2, size: 0.07, drift: 0.4 } : null));
-    PF.audio.setSong(L.gallery ? 'hub' : id);
+    fx.ambient(MOTES[id] || MOTES[L.backdrop] || (L.gallery || L.fracture ? { c: PF.world.LENS_COL[L.lens], n: 160, vy: 0.2, size: 0.07, drift: 0.4 } : null));
+    PF.audio.setSong(L.fracture ? (/^(gal_|arena)/.test(L.backdrop) ? 'hub' : L.backdrop) : L.gallery ? 'hub' : id);
     try { R.renderer.compile(R.scene, R.camera); } catch (e) {} // warm shaders during the fade, not mid-play
     applyStats();
     const s = L.spawn;
@@ -376,8 +382,8 @@ PF.game = (() => {
     G.autoT = 0;
     G.state = 'play';
     hud.show(true, G.mode === 'arena' ? 'arena' : 'story');
-    const sl = slot(), J = sl && G.mode === 'story' ? PF.meta.JOBS[sl.job] : null;
-    $('jobName').textContent = G.mode === 'gallery' ? t('GALLERY') : J ? `${t(J.name).toUpperCase()} · ${t('LV')} ${PF.meta.levelInfo().lv}` : t('SIMULATION');
+    const sl = slot(), J = sl && (G.mode === 'story' || G.mode === 'fracture') ? PF.meta.JOBS[sl.job] : null;
+    $('jobName').textContent = G.mode === 'fracture' && PF.fracture.run ? `${t('FRACTURE')} · ${t('DEPTH {0}', PF.fracture.run.depth)}` : G.mode === 'gallery' ? t('GALLERY') : J ? `${t(J.name).toUpperCase()} · ${t('LV')} ${PF.meta.levelInfo().lv}` : t('SIMULATION');
     if (G.mode === 'arena') hud.wave(1, 0);
     input.showTouch(true);
     input.clear();
@@ -412,6 +418,7 @@ PF.game = (() => {
   }
   function completeLevel() {
     if (G.mode === 'gallery') return completeGallery();
+    if (G.mode === 'fracture') return PF.fracture.roomDone();
     const sl = slot();
     const id = G.levelId;
     const t = G.levelTime;
@@ -478,6 +485,36 @@ PF.game = (() => {
     if (act === 'gallery') startGallery(el.dataset.room);
     if (act === 'photo') enterPhoto();
   });
+
+  /* ---------- Fracture Runs ---------- */
+  function enterFracture(spec) {
+    PF.audio.init(); wantFs();
+    const carry = spec.n > 1 ? PF.player.P.hp : null;
+    const run = PF.fracture.run;
+    fadeFlash(() => {
+      if (!run || PF.fracture.run !== run || run.spec !== spec) return; // the run ended or moved on during the fade
+      hideScreens();
+      loadLevel('fracture', 'fracture');
+      if (carry != null) { PF.player.P.hp = Math.max(1, Math.min(carry, PF.player.P.maxHp)); PF.events.emit('playerHp'); }
+      enterPlay();
+      const kind = { combat: 'Fight', platform: 'Traverse', boss: 'Renderer' }[spec.type];
+      const sub = t('{0} · {1}', PF.lens.info(spec.lens).name, t(kind));
+      hud.banner(t('DEPTH {0}', spec.n), run.mutator ? t('{0} · {1}', sub, t(PF.fracture.MUTATORS.find((m) => m.id === run.mutator).name)) : sub, 2.2);
+    }, 0.45);
+  }
+  function fractureOver(r, prisms, fresh, died) {
+    G.state = 'results'; $('pause').classList.add('hidden');
+    input.unlockPointer(); input.showTouch(false); hud.show(false);
+    sfx(died ? 'death' : 'fanfare');
+    const f = PF.fracture.data();
+    $('resultsBody').innerHTML = `<div class="rk">${t(died ? 'PROCESS TERMINATED' : 'RUN BANKED')}${r.daily ? ' · ' + t('DAILY') : ''}</div><h2>${t('DEPTH {0}', died ? r.depth - 1 : r.depth)}</h2>
+      <div class="rgrid"><span>${t('Score')}</span><b>${r.score}${fresh.score ? ' ★' : ''}</b><span>${t('Defeated')}</span><b>${r.kills}</b><span>${t('Elites')}</span><b>${r.elites}</b><span>${t('Renderers')}</span><b>${r.bosses}</b><span>${t('Boons')}</span><b>${r.boons.length}</b><span>${t('Prisms earned')}</span><b class="prism">+${prisms}</b><span>${t('Best depth')}</span><b>${f.best.depth}</b></div>
+      <button class="btn" data-act="fracAgain">${t('New run')}</button>
+      <button class="btn" data-act="toOS">${t('Return to PRISM OS')}</button>`;
+    $('results').classList.remove('hidden');
+    PF.ui.setFocus(0);
+    autosave();
+  }
 
   /* ---------- New Game+ ---------- */
   function newGamePlus() {
@@ -580,6 +617,7 @@ PF.game = (() => {
     const sl = slot();
     unlockLens('ascii');
     if (G.levelId === 'term' && G.mode === 'story') { PF.meta.split('term', G.levelTime); PF.meta.addXP(PF.meta.XP.clear, true); }
+    if (sl && PF.Save.data.settings.difficulty === 'hard') { sl.stats2 = sl.stats2 || {}; sl.stats2.hardWin = true; }
     if (sl) { sl.finished = true; const rec = (sl.shards.term = sl.shards.term || { cleared: false, best: null, runs: 1 }); rec.cleared = true; if (!rec.best || G.levelTime < rec.best) rec.best = G.levelTime; }
     autosave();
     PF.hud.fanfare('PRISM RESTORED', 'ROOT has been rewritten', '#ffffff', 5);
@@ -611,10 +649,10 @@ PF.game = (() => {
     const story = G.mode !== 'arena';
     $('pauseMenu').innerHTML = [
       ['resume', 'Resume'],
-      G.mode === 'arena' ? ['restartArena', 'Restart simulation'] : ['restartCp', 'Restart from checkpoint'],
+      G.mode === 'arena' ? ['restartArena', 'Restart simulation'] : G.mode === 'fracture' ? ['fracQuit', 'End run and bank prisms'] : ['restartCp', 'Restart from checkpoint'],
       G.mode === 'gallery' ? ['galRetry', 'Restart time trial'] : null,
       darkroomOpen() ? ['photo', 'Photo mode'] : null,
-      slot() ? ['toOS', 'Return to PRISM OS'] : null,
+      slot() && G.mode !== 'fracture' ? ['toOS', 'Return to PRISM OS'] : null,
       ['controls', 'Controls'], ['settings', 'Settings'], ['quit', 'Quit to Title'],
     ].filter(Boolean).map(([a, l]) => `<button class="btn" data-act="${a}">${t(l)}</button>`).join('');
     $('pauseSub').textContent = story ? `${t(PF.levels[G.levelId].name)} · ${t('{0} pixels', slot() ? slot().pixels : 0)}` : `${t('Proving Ground')} · ${t('wave {0}', G.wave)}`;
@@ -824,7 +862,7 @@ PF.game = (() => {
       const sl = slot();
       return (DIFF[PF.Save.data.settings.difficulty] || DIFF.normal).parry + (G.mode === 'story' && sl ? sl.upgrades.parry * 0.025 : 0) + PF.player.P.mod.parry;
     },
-    startGallery, enterPhoto, exitPhoto, darkroomOpen, newGamePlus, fullscreen,
+    enterFracture, fractureOver, startGallery, enterPhoto, exitPhoto, darkroomOpen, newGamePlus, fullscreen,
   });
   return G;
 })();

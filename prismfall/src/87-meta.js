@@ -19,7 +19,7 @@ PF.meta = (() => {
   const XP = { kill: 6, brute: 12, boss: 120, glyph: 15, clear: 60, swatch: 10, note: 25, fragment: 20 };
   function addXP(n, quiet) {
     const sl = slot();
-    if (!sl || !n || PF.game.mode !== 'story') return;
+    if (!sl || !n || !(PF.game.mode === 'story' || PF.game.mode === 'fracture')) return;
     const before = levelInfo(sl.xp).lv;
     sl.xp += n;
     const after = levelInfo(sl.xp).lv;
@@ -68,7 +68,7 @@ PF.meta = (() => {
   function mods() {
     const m = { hp: 0, atk: 1, comboMul: 1, heavyMul: 1, critMul: 1.5, shiftMul: 1, spd: 1, dodge: 1, airDashes: 1, dmgTaken: 1, guardMul: 1, regen: 0, secondBoot: false, parry: 0, magnet: 1, pixelMul: 1, finisherHeal: 0, bolt: false };
     const sl = slot();
-    if (!sl || PF.game.mode !== 'story') return m;
+    if (!sl || !(PF.game.mode === 'story' || PF.game.mode === 'fracture')) return m;
     const s = (id) => !!sl.skills[id];
     if (s('k1')) m.hp += 15;
     if (s('k2')) m.guardMul = 0.5;
@@ -85,6 +85,7 @@ PF.meta = (() => {
     if (sl.job === 'debugger') { m.comboMul *= 1.15; m.finisherHeal = 4; }
     if (sl.job === 'compiler') { m.atk *= 0.9; m.bolt = true; }
     if (sl.job === 'overclocker') { m.spd *= 1.12; m.dodge = 1.25; m.airDashes++; m.dmgTaken = 1.1; }
+    if (PF.game.mode === 'fracture' && PF.fracture) PF.fracture.mods(m);
     return m;
   }
 
@@ -203,7 +204,7 @@ PF.meta = (() => {
     PF.Save.save();
   });
   function setOutfit(id) { const sl = slot(); if (!sl || (id !== 'default' && !sl.swatches.includes(id))) return; sl.outfit = id; PF.Save.save(); applyOutfit(); }
-  function applyOutfit() { const sl = slot(); const o = OUTFITS[(sl && PF.game.mode === 'story' && sl.outfit) || 'default'] || OUTFITS.default; PF.player.setOutfit(o); }
+  function applyOutfit() { const sl = slot(); const o = OUTFITS[(sl && (PF.game.mode === 'story' || PF.game.mode === 'fracture') && sl.outfit) || 'default'] || OUTFITS.default; PF.player.setOutfit(o); }
 
   /* ---------- map survey + fog of war ---------- */
   const CELL = 6;
@@ -273,7 +274,7 @@ PF.meta = (() => {
     PF.Save.save();
     return true;
   }
-  const ngScale = () => { const sl = slot(); const n = sl && PF.game.mode === 'story' ? Math.min(sl.ng || 0, 3) : 0; return { hp: 1 + n * 0.5, dmg: 1 + n * 0.35 }; };
+  const ngScale = () => { if (PF.game.mode === 'fracture' && PF.fracture) return PF.fracture.scale(); const sl = slot(); const n = sl && PF.game.mode === 'story' ? Math.min(sl.ng || 0, 3) : 0; return { hp: 1 + n * 0.5, dmg: 1 + n * 0.35 }; };
 
   /* ---------- speedrun timer: one run per cycle, split per Shard ---------- */
   const fmtT = (s) => { if (s == null) return '--:--.-'; const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`; };

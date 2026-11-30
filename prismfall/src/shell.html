@@ -330,6 +330,10 @@ body.photo #touch .tb[data-a=jump]::after{content:' ▲'}body.photo #touch .tb[d
 #saveIcon.on{opacity:1}#saveIcon i{width:12px;height:12px;border:2px solid var(--p3);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .touch #saveIcon{bottom:auto;top:calc(54px + env(safe-area-inset-top))}
+.boons{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+#resultsBody .boon{text-align:left;padding:12px 14px;border-left:3px solid var(--p5)}.boon b{display:block;font-size:15px}.boon span{display:block;font-size:12.5px;color:var(--dim);margin-top:4px;line-height:1.35}
+.prism::before{content:'◆ ';color:var(--p5)}
+.glyph.got b{color:var(--gold)}
 </style>
 </head>
 <body>

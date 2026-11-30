@@ -156,6 +156,11 @@ PF.enemies = (() => {
     e.takeHit = (h) => takeHit(e, h);
     e.home = { x, y, z }; e.born = world.time; e.lastHit = world.time;
     e.model.g.position.copy(e.pos);
+    // elites: a "glitched" variant with one trait. Fracture runs roll them by depth;
+    // New Game+ campaigns get a few too
+    let elite = opts.elite;
+    if (elite === undefined && !e.boss && !T.static && PF.game.mode === 'story' && PF.Save.slot && PF.Save.slot.ng > 0 && opts.enc && Math.random() < 0.12) elite = true;
+    if (elite && !e.boss) makeElite(e, typeof elite === 'string' ? elite : ELITE_TRAITS[Math.floor(Math.random() * ELITE_TRAITS.length)]);
     list.push(e);
     if (C && C.init) C.init(e);
     if (!opts.quiet) { fx.presets.spawnPillar(x, z, T.color); sfx('spawn'); }
@@ -165,6 +170,48 @@ PF.enemies = (() => {
   }
 
   function setState(e, s) { e.state = s; e.t = 0; }
+
+  /* ---------- elite variants ---------- */
+  const ELITE_TRAITS = ['swift', 'armored', 'splitting', 'volatile'];
+  const ELITE_COL = { swift: 0x5ff0ff, armored: 0xffd84d, splitting: 0xff5fd0, volatile: 0xff4a2a };
+  const ELITE_NAME = { swift: 'SWIFT', armored: 'ARMORED', splitting: 'SPLITTING', volatile: 'VOLATILE' };
+  function makeElite(e, trait) {
+    e.elite = trait;
+    const base = e.T;
+    e.T = Object.assign(Object.create(base), {
+      dmg: Math.round(base.dmg * 1.3), poise: base.poise * 1.6, drops: (base.drops || 3) * 2 + 2,
+      speed: (base.speed || 0) * (trait === 'swift' ? 1.45 : 1.08), windup: (base.windup || 0.6) * (trait === 'swift' ? 0.75 : 1),
+      cd: trait === 'swift' && Array.isArray(base.cd) ? base.cd.map((c) => c * 0.7) : base.cd,
+      name: ELITE_NAME[trait] + ' ' + base.name,
+    });
+    e.hp = e.maxHp = Math.round(e.maxHp * 2.1); e.poise = e.T.poise;
+    const col = ELITE_COL[trait];
+    const g = e.model.g;
+    g.scale.multiplyScalar(1.2);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.9 * (base.scale || 1), 0.05, 6, 40), PF.R.mats.glow(col, 3.5));
+    halo.rotation.x = Math.PI / 2; halo.position.y = 0.08; g.add(halo);
+    const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), PF.R.mats.glow(col, 4));
+    crown.scale.set(0.7, 1.8, 0.7); crown.position.y = (base.H || 1.6) / 1.2 + 0.5; g.add(crown);
+    e.eliteFx = { halo, crown, col: new THREE.Color(col) };
+  }
+  // what an elite leaves behind
+  function eliteDeath(e) {
+    if (e.elite === 'splitting') {
+      for (let i = 0; i < 2; i++) { const a = Math.random() * Math.PI * 2; spawn('shardling', e.pos.x + Math.cos(a) * 1.2, e.pos.z + Math.sin(a) * 1.2, e.pos.y, { enc: e.enc, quiet: true, elite: false }); }
+      fx.ring(e.pos.x, e.pos.y + 0.2, e.pos.z, { color: 0xff5fd0, from: 0.4, to: 3, life: 0.4 });
+    }
+    if (e.elite === 'volatile') {
+      const x = e.pos.x, y = e.pos.y, z = e.pos.z, R = 3.2;
+      const tl = fx.telegraph(R, 0xff4a2a); tl.show(x, y, z, 0.7);
+      setTimeout(() => {
+        tl.hide(); if (tl.dispose) tl.dispose();
+        if (PF.game.state !== 'play' && PF.game.state !== 'pause') return;
+        fx.presets.slam(x, z, R); sfx('slam'); cam.shake(0.45);
+        const P = PF.player.P, d = Math.hypot(P.pos.x - x, P.pos.z - z);
+        if (d < R && Math.abs(P.pos.y - y) < 2.5) PF.player.hurt({ dmg: Math.round(18 * PF.game.difficulty().dmg), nx: (P.pos.x - x) / (d || 1), nz: (P.pos.z - z) / (d || 1), knock: 9, launch: 6 });
+      }, 700);
+    }
+  }
 
   function takeHit(e, h) {
     if (e.invuln) return 'none';
@@ -179,6 +226,10 @@ PF.enemies = (() => {
       e.shownBar = 2;
       PF.events.emit('guardBlocked', e);
       return 'blocked';
+    }
+    if (e.elite === 'armored' && !h.heavy && !h.reflect) {
+      h.dmg = Math.max(1, Math.round(h.dmg * 0.45));
+      if (!e.armMsgT || e.armMsgT < performance.now()) { fx.number(e.pos.x, e.pos.y + e.H + 0.6, e.pos.z, 'HEAVY!', 'txt'); e.armMsgT = performance.now() + 1800; }
     }
     e.hp -= h.dmg;
     e.flash = 0.1;
@@ -223,6 +274,7 @@ PF.enemies = (() => {
     }
     scene.remove(e.model.g);
     e.model.g.traverse((o) => { if (o.material && o.material.dispose && !o.material.userData.shared) o.material.dispose(); });
+    if (e.elite && !silent) eliteDeath(e);
     PF.events.emit('enemyKilled', Object.assign(e, { silent }));
   }
 
@@ -510,6 +562,7 @@ PF.enemies = (() => {
         m.fists.forEach((f, i) => (f.rotation.x = Math.sin(time * 10 + i * 3) * 0.15 * Math.min(1, len2(e.vel.x, e.vel.z))));
       }
       if (e.state !== 'windup') { m.inner.position.x = damp(m.inner.position.x, 0, 20, dt); m.inner.position.z = damp(m.inner.position.z, 0, 20, dt); }
+      if (e.eliteFx) { const ef = e.eliteFx; ef.halo.rotation.z += dt * 3; ef.crown.rotation.y += dt * 4; tmpC.lerp(ef.col, 0.55 + 0.45 * Math.sin(time * 9)); emis = Math.max(emis, 0.5); if (Math.random() < 0.04) { m.inner.position.x += (Math.random() - 0.5) * 0.25; } }
       if (e.flash > 0) { m.mat.emissive.copy(white); m.mat.emissiveIntensity = 2.5; }
       else { m.mat.emissive.copy(tmpC); m.mat.emissiveIntensity = damp(m.mat.emissiveIntensity, emis, 14, dt); }
       m.eyeMat.color.copy(tmpC).multiplyScalar(3);
@@ -530,7 +583,7 @@ PF.enemies = (() => {
   function killWhere(fn) { list.slice().forEach((e) => { if (e.alive && fn(e)) { e.alive = false; scene.remove(e.model.g); if (e.tele) e.tele.dispose(); if (e.C && e.C.dispose) e.C.dispose(e); } }); }
 
   return {
-    list, shots, TYPES, spawn, update, animate, clear, stagger, shoot, setState, finalize, resolveHitOnPlayer, killWhere,
+    list, shots, TYPES, spawn, ELITE_TRAITS, update, animate, clear, stagger, shoot, setState, finalize, resolveHitOnPlayer, killWhere,
     tokens: () => tokensInUse(),
     register(type, C) { CUSTOM[type] = C; },
     custom: (type) => CUSTOM[type],

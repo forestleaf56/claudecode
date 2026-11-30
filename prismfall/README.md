@@ -2,7 +2,7 @@
 
 A 3D action-adventure in a single HTML file. See [PLAN.md](PLAN.md) for the full design and milestones.
 
-**Status:** v1.3.1. Every milestone in the plan is done (M0–M8). The full campaign is complete:
+**Status:** v1.4.0. Every milestone in the plan is done (M0–M8). The full campaign is complete:
 
 - 8 Shards, 9 lenses and 9 boss fights: 7 Renderers, ROOT, and POST in the tutorial.
 - An ending with credits.
@@ -136,6 +136,7 @@ node tests/gamepad.cjs   # 33 checks: every screen driven by a mocked standard g
 node tests/mobile.cjs    # 78 checks: phone portrait + landscape with touch; overflow, overlap and tap-size audits
 node tests/smoke.cjs     # 26 checks: controller, combat, lenses (arena)
 node tests/story.cjs     # 15 checks: new game, collectibles, checkpoints, death/fall, encounter watchdog, upgrades, save persistence
+node tests/fracture.cjs  # 12 checks: a 16-room run with real physics and bosses, every puzzle segment, elites, boons, perks, Phoenix, daily seed, trophies, early-access gating
 node tests/meta.cjs      # 34 checks: XP, skills, jobs, collectibles, map, photo mode, arcade, all 6 gallery rooms cleared with real physics, NG+, speedrun, Swedish
 node tests/polish.cjs    # 16 checks: draw-call budget per level, quality tiers, accessibility settings, remapping, pad layout, save merge, Swedish coverage
 node tests/bosses.cjs    # 43 checks: every boss mechanic, the ending, credits and the Terminal app
@@ -148,7 +149,7 @@ The source lives in `src/` and is numbered by load order:
 | File | Contents |
 |---|---|
 | `00-core` | Core helpers, saves, settings |
-| `05-i18n`, `06-i18n-sv`, `07-i18n-sv-meta` | Localisation and the Swedish dictionaries |
+| `05-i18n`, `06-i18n-sv`, `07-i18n-sv-meta`, `08-i18n-sv-fracture` | Localisation and the Swedish dictionaries |
 | `10-input` | Input handling |
 | `20-audio` | Audio |
 | `30-render` | Rendering and camera |
@@ -172,12 +173,28 @@ The source lives in `src/` and is numbered by load order:
 | `85-lens` | Lens manager, wheel and transitions |
 | `87-meta` | XP and levels, skill tree, jobs, swatches and developer notes, map survey, completion, New Game+, speedrun timer |
 | `88-os` | PRISM OS hub |
+| `91-fracture` | Fracture Runs (room generator, boons, perks, daily, scoring) and Trophies |
 | `89-apps` | Map, Darkroom (photo roll, PNG export, wallpaper), Arcade.exe mini-games, Gallery launcher |
 | `90-game` | Game loop |
 
 `index.html` is the built output and is committed so the game can be played straight from the repository.
 
 Three.js r158 (MIT) is vendored in `vendor/`.
+
+## Fracture Runs, elites and trophies (v1.4)
+
+The long-tail mode. Unlocks once Cartridge Coast is restored, in the **Fracture.exe** app.
+
+- **Endless, seeded runs.** Each room is generated from the run's seed and drawn in a random style you own (campaign lenses plus any Style Gallery lens you have a medal in). Rooms are:
+  - **Fights:** an arena with cover, locked until cleared; waves and enemy count grow with depth.
+  - **Traversals:** four puzzle segments built from Echo's powers: rising stones, moving platforms, pillars, **phase stones** (alternate between two lenses mid-jump), wire walls (Vector Dash), paper slits (Fold), high ledges (Squash & Stretch), unbuilt bridges (X-Ray Plan) and wide gaps (Pixel Snap double jump). Only powers you own are used.
+  - **A Renderer every fifth room:** the campaign bosses you have beaten, each with its arena set pieces.
+- **Boons** after every room (pick one of three): 18 run upgrades such as Leech Shader, Volatile Pixels, Compiler Core, Glass Cannon, Spare Boot Sector and Style Surge. Bosses offer rare picks; a heal is always offered when you are hurt.
+- **Scaling:** enemies gain about 11% health and 6% damage per depth, elites get more common, and damage carries between rooms. Death ends the run.
+- **Elites** ("glitched" variants, also in New Game+ campaigns): double health, a halo and one trait: *swift*, *armored* (only heavy attacks get through), *splitting* (bursts into shardlings) or *volatile* (explodes after death).
+- **Prisms** are earned from score, elites, bosses and hidden prism pickups, and buy permanent **perks**: Vitality I–III, Head Start, Reroll, Fourth Option, Prism Lens and Phoenix Process.
+- **Daily run:** one seed per date for everyone, with a mutator (Glass World, Elite Surge, Bounty, Fragile or Boss Rush), a daily best and a day streak.
+- **Trophies app:** 33 long-term goals across every mode (campaign, collectibles, arcade, gallery, New Game+, Fracture depth 5 to 50, elites, dailies), each paying prisms once.
 
 ## Art pass (v1.3)
 

@@ -113,7 +113,7 @@ PF.backdrop = (() => {
 
   function build(def, B) {
     const id = def.id;
-    const K = KINDS[id] || (id === 'hub' ? null : null);
+    const K = KINDS[def.backdrop || id];
     if (!K) return;
     // level extent from its collision boxes
     let z0 = 1e9, z1 = -1e9;

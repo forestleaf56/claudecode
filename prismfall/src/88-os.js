@@ -22,6 +22,8 @@ PF.os = (() => {
     { id: 'darkroom', name: 'Darkroom', glyph: '◐', color: '#f2a07b', desc: 'Photo mode and roll', need: () => restored('coast') },
     { id: 'arcade', name: 'Arcade.exe', glyph: '▶', color: '#5fa8ff', desc: 'Mini-games for pixels', need: () => restored('grid') },
     { id: 'gallery', name: 'Gallery', glyph: '▦', color: '#ff4f7a', desc: 'Style Gallery time trials', need: () => !!(slot() && slot().finished) },
+    { id: 'fracture', name: 'Fracture.exe', glyph: '◇', color: '#b07cff', desc: 'Endless runs', need: () => PF.fracture.unlocked() },
+    { id: 'trophies', name: 'Trophies', glyph: '★', color: '#ffd88a', desc: 'Goals and rewards' },
     { id: 'arena', name: 'Arena.exe', glyph: '⬡', color: '#ff5f8f', desc: 'Combat simulation' },
     { id: 'saves', name: 'Saves', glyph: '▣', color: '#5fa8ff', desc: 'Slot and export' },
     { id: 'settings', name: 'Settings', glyph: '⚙', color: '#9aa0c0', desc: 'Options' },
@@ -183,7 +185,7 @@ PF.os = (() => {
   }
   PF.events.on('osAct', ({ act, el }) => { if (act === 'termRun') runCmd(el.dataset.cmd); });
   const RENDER = { launcher, echo, codex, arena, saves, terminal };
-  const render = (id) => (RENDER[id] ? RENDER[id]() : PF.apps[id].render());
+  const render = (id) => (RENDER[id] ? RENDER[id]() : id === 'fracture' ? PF.fracture.app() : id === 'trophies' ? PF.trophies.app() : PF.apps[id].render());
   const after = (id) => { if (PF.apps && PF.apps[id] && PF.apps[id].after) PF.apps[id].after(); };
 
   function openApp(id) {

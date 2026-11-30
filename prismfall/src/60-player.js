@@ -427,6 +427,8 @@ PF.player = (() => {
         cam.shake(0.3); cam.kick(-5);
         sfx('parry'); PF.haptic(40);
         P.parried = 0.3;
+        PF.events.emit('parry');
+        if (P.mod.parryHeal) heal(P.mod.parryHeal);
         return 'parry';
       }
       // guard

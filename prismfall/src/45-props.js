@@ -201,13 +201,13 @@ PF.props = (() => {
   function nextWave(e) {
     e.wave++;
     const w = e.waves[e.wave];
-    e.queue = w.map((s, i) => ({ type: s[0], x: s[1], z: s[2], y: s[3] ?? e.y, t: 0.3 + i * 0.35 }));
+    e.queue = w.map((s, i) => ({ type: s[0], x: s[1], z: s[2], y: s[3] ?? e.y, elite: s[4], t: 0.3 + i * 0.35 }));
   }
   function updateEncounter(e, dt) {
     if (e.state !== 'active') return;
     for (let i = e.queue.length - 1; i >= 0; i--) {
       const q = e.queue[i]; q.t -= dt;
-      if (q.t <= 0) { PF.enemies.spawn(q.type, q.x, q.z, q.y, { enc: e.id }); e.queue.splice(i, 1); }
+      if (q.t <= 0) { PF.enemies.spawn(q.type, q.x, q.z, q.y, { enc: e.id, elite: q.elite }); e.queue.splice(i, 1); }
     }
     if (e.queue.length) return;
     // watchdog: an encounter must never lock its barriers forever. Enemies that
