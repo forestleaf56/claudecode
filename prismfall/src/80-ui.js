@@ -259,6 +259,7 @@ PF.ui = (() => {
     { k: 'hints', label: 'Show control hints', type: 'toggle' },
     { k: 'lang', label: 'Language', type: 'select', opts: [['en', 'English'], ['sv', 'Svenska']] },
     { k: 'speedrun', label: 'Speedrun timer', type: 'toggle' },
+    { k: 'fullscreen', label: 'Fullscreen', type: 'toggle' },
     { h: 'Accessibility' },
     { k: 'gameSpeed', label: 'Game speed', type: 'range', min: 0.6, max: 1, step: 0.05, pct: true },
     { k: 'assist', label: 'Assist: take no damage', type: 'toggle' },
@@ -284,6 +285,7 @@ PF.ui = (() => {
     if (k === 'lang') { openSettings(); if (PF.game.state === 'title') PF.game.showTitle(); }
     if (k === 'master' || k === 'music' || k === 'sfx') PF.audio.applyVolumes();
     if (k === 'quality') PF.R.applyQuality();
+    if (k === 'fullscreen') PF.game.fullscreen(S().fullscreen);
     PF.Save.save();
   }
   function adjustRow(row, dir, toggleOnly) {

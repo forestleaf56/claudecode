@@ -276,6 +276,25 @@ const ALL = ['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'bluepri
   });
   check('gamepad: skills and jobs can be chosen with the d-pad', r.d1 && r.job === 'compiler', JSON.stringify(r));
 
+  /* ---------- autosave every 30 s; fullscreen on by default ---------- */
+  r = await page.evaluate(async () => {
+    PF.game.startShard('boot'); await new Promise((r) => setTimeout(r, 1000));
+    PF.game.state = 'pause';
+    const sl = PF.Save.slot; sl.updated = 0;
+    __run(20); const early = sl.updated;
+    __run(11); const late = sl.updated;
+    const icon = document.getElementById('saveIcon').classList.contains('on');
+    PF.game.state = 'play';
+    return { early, late, icon, fsDefault: PF.Save.data.settings.fullscreen };
+  });
+  check('autosave fires every 30 s of play, with a save indicator', r.early === 0 && r.late > 0 && r.icon, JSON.stringify(r));
+  await page.evaluate(() => { PF.game.pause(true); });
+  await page.mouse.click(480, 270);
+  await page.waitForTimeout(300);
+  const fs = await page.evaluate(() => ({ on: !!document.fullscreenElement, def: PF.Save.data.settings.fullscreen }));
+  check('fullscreen is the default and engages on the first gesture', fs.def === true && fs.on, JSON.stringify(fs));
+  await page.evaluate(() => { PF.Save.data.settings.fullscreen = false; PF.game.fullscreen(false); PF.game.resume(); });
+
   /* ---------- Swedish coverage of the new screens ---------- */
   r = await page.evaluate(async () => {
     const miss = new Set(), orig = PF.i18n.t;

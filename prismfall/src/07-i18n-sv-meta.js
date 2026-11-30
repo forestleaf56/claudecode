@@ -87,5 +87,5 @@ PF.i18n.add('sv', {
   'Begin New Game+ {0}': 'Börja Nytt spel+ {0}', 'Reset all Shards? Press again.': 'Återställa alla skärvor? Tryck igen.',
   'Keeps your level, skills, job, upgrades, lenses, powers and collectibles. The Shards reset and Renderers grow stronger.': 'Du behåller nivå, färdigheter, yrke, uppgraderingar, linser, krafter och samlarföremål. Skärvorna återställs och renderarna blir starkare.',
   'New Game+ {0}: the Shards have reset and every Renderer is stronger.': 'Nytt spel+ {0}: skärvorna har återställts och varje renderare är starkare.',
-  'Speedrun timer': 'Speedrun-timer', 'best split': 'bästa mellantid', 'NEW BEST RUN': 'NYTT BÄSTA LOPP', 'Best full run': 'Bästa hela lopp', 'Saved': 'Sparat',
+  'Speedrun timer': 'Speedrun-timer', 'Fullscreen': 'Helskärm', 'best split': 'bästa mellantid', 'NEW BEST RUN': 'NYTT BÄSTA LOPP', 'Best full run': 'Bästa hela lopp', 'Saved': 'Sparat',
 });

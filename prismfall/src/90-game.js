@@ -57,7 +57,9 @@ PF.game = (() => {
     if (G.mode !== 'story' || !sl) { PF.player.setStats({ maxHp: 100, atk: 1, mod }); return; }
     PF.player.setStats({ maxHp: 100 + sl.fragments.length * 10 + sl.upgrades.hp * 20 + mod.hp, atk: (1 + sl.upgrades.atk * 0.1) * mod.atk, mod });
   }
-  function autosave() {
+  let saveIconT = 0;
+  function autosave(show) {
+    if (show) { const el = $('saveIcon'); el.querySelector('span').textContent = t('Saved'); el.classList.add('on'); clearTimeout(saveIconT); saveIconT = setTimeout(() => el.classList.remove('on'), 1600); }
     const sl = slot();
     if (sl) { sl.playtime += G.runTime; }
     PF.Save.data.stats.playtime += G.runTime;
@@ -248,6 +250,8 @@ PF.game = (() => {
     }
     updateDeath(dt);
     G.runTime += dt;
+    // autosave every 30 s of play
+    if (G.mode !== 'arena' && slot() && (G.autoT = (G.autoT || 0) + dt) >= 30) { G.autoT = 0; autosave(true); }
   }
 
   /* ---------- frame ---------- */
@@ -355,7 +359,17 @@ PF.game = (() => {
     cam.snapBehind(s.facing);
     cam.st.pitch = 0.32;
   }
+  /* ---------- fullscreen (default on; browsers require a user gesture) ---------- */
+  function fullscreen(on) {
+    const d = document, el = d.documentElement;
+    try {
+      if (on && !d.fullscreenElement && el.requestFullscreen) { const p = el.requestFullscreen({ navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); }
+      else if (!on && d.fullscreenElement && d.exitFullscreen) { const p = d.exitFullscreen(); if (p && p.catch) p.catch(() => {}); }
+    } catch (e) {}
+  }
+  const wantFs = () => { if (PF.Save.data.settings.fullscreen) fullscreen(true); };
   function enterPlay() {
+    G.autoT = 0;
     G.state = 'play';
     hud.show(true, G.mode === 'arena' ? 'arena' : 'story');
     const sl = slot(), J = sl && G.mode === 'story' ? PF.meta.JOBS[sl.job] : null;
@@ -368,7 +382,7 @@ PF.game = (() => {
     last = performance.now();
   }
   function startArena() {
-    PF.audio.init();
+    PF.audio.init(); wantFs();
     fadeFlash(() => {
       hideScreens();
       loadLevel('arena', 'arena');
@@ -378,7 +392,7 @@ PF.game = (() => {
     });
   }
   function startShard(id) {
-    PF.audio.init();
+    PF.audio.init(); wantFs();
     fadeFlash(() => {
       hideScreens();
       loadLevel(id, 'story');
@@ -419,7 +433,7 @@ PF.game = (() => {
   }
   /* ---------- Style Gallery (M8) ---------- */
   function startGallery(room) {
-    PF.audio.init();
+    PF.audio.init(); wantFs();
     const lv = PF.levels.GALLERY.find((g) => g.id === room || g.level === room);
     if (!lv) return;
     fadeFlash(() => {
@@ -777,6 +791,10 @@ PF.game = (() => {
     world.load(PF.levels.arena);
     fx.ambient(MOTES.arena);
     $('ver').textContent = PF.VERSION;
+    // first gesture goes fullscreen when the setting is on (the default)
+    const firstFs = () => { wantFs(); removeEventListener('pointerup', firstFs); removeEventListener('keyup', firstFs); };
+    addEventListener('pointerup', firstFs); addEventListener('keyup', firstFs);
+    addEventListener('pagehide', () => { if (slot() && G.state !== 'title') autosave(); });
     const unlockAudio = () => { PF.audio.init(); PF.audio.music(true); PF.audio.setIntensity(0.1); removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); };
     addEventListener('pointerdown', unlockAudio);
     addEventListener('keydown', unlockAudio);
@@ -802,7 +820,7 @@ PF.game = (() => {
       const sl = slot();
       return (DIFF[PF.Save.data.settings.difficulty] || DIFF.normal).parry + (G.mode === 'story' && sl ? sl.upgrades.parry * 0.025 : 0) + PF.player.P.mod.parry;
     },
-    startGallery, enterPhoto, exitPhoto, darkroomOpen, newGamePlus,
+    startGallery, enterPhoto, exitPhoto, darkroomOpen, newGamePlus, fullscreen,
   });
   return G;
 })();

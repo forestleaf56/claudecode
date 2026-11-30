@@ -104,6 +104,9 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
 
 ## Settings, accessibility and performance
 
+- **Saving:** the game autosaves every 30 seconds of play (a small spinner in the corner shows it), and also on pause, Shard clears, closing the tab and switching away.
+- **Fullscreen** is on by default. Browsers only allow it after a user gesture, so it starts on your first click, tap or key press and again whenever you start playing. Turn it off in Settings. iPhone Safari does not support web fullscreen; add the page to the Home Screen there instead.
+
 - **Quality presets:** Low, Medium, High and Auto.
   - Low drops shadows, MSAA and bloom, and halves particle counts.
   - Auto watches frame time and steps down, all the way to Low on weak devices.

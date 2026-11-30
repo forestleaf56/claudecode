@@ -324,6 +324,10 @@ body.reduce-motion *{transition-duration:.01s!important}
 #srTimer{position:fixed;top:calc(64px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));z-index:25;text-align:right;font-family:'JetBrains Mono',monospace;pointer-events:none;text-shadow:0 1px 3px #000}
 #srTimer b{display:block;font-size:22px;color:#fff}#srTimer span{display:block;font-size:12px;color:var(--dim)}#srTimer small{display:block;font-size:11px;color:var(--gold)}
 @media (max-width:560px){.jobs,.tree{grid-template-columns:1fr}.comp>div{grid-template-columns:110px 1fr 48px}#srTimer{top:auto;bottom:calc(230px + env(safe-area-inset-bottom));right:auto;left:12px;text-align:left}}
+#saveIcon{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;display:flex;gap:8px;align-items:center;font:600 12px 'Outfit',sans-serif;letter-spacing:.15em;text-transform:uppercase;color:var(--dim);opacity:0;transition:opacity .4s;pointer-events:none}
+#saveIcon.on{opacity:1}#saveIcon i{width:12px;height:12px;border:2px solid var(--p3);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.touch #saveIcon{bottom:auto;top:calc(54px + env(safe-area-inset-top))}
 </style>
 </head>
 <body>
@@ -349,6 +353,7 @@ body.reduce-motion *{transition-duration:.01s!important}
 <div id="wheel" class="hidden"></div>
 <div id="photoHud" class="hidden"></div>
 <div id="srTimer" class="hidden"></div>
+<div id="saveIcon"><i></i><span>Saved</span></div>
 <div id="flash"></div>
 <div id="hurt"></div>
 
