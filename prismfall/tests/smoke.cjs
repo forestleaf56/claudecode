@@ -55,7 +55,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // jump
   await page.evaluate(() => { window.__maxY = 0; const o = PF.player.update; window.__restore = o; PF.player.update = (dt) => { o(dt); __maxY = Math.max(__maxY, PF.player.P.pos.y); }; });
-  await page.keyboard.down('Space'); await wait(400); await page.keyboard.up('Space');
+  await page.keyboard.down('Space'); await wait(700); await page.keyboard.up('Space'); // held past the apex even at low frame rates
   await wait(500);
   const jy = await page.evaluate(() => { PF.player.update = __restore; return __maxY; });
   check('jumps (held)', jy > 1.8, 'apex=' + jy.toFixed(2));
