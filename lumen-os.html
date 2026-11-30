@@ -1086,6 +1086,8 @@ const ICONS = {
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
   send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+  diamond: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8.5 9 12 3l3.5 6L12 21"/>',
+  flame: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6 0 2 1 3 2 3-1-3 0-6 1-9z"/>',
   sync: '<path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>'
 };
 const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.sparkles}</svg>`;
@@ -1825,7 +1827,7 @@ const GAMES = [
   { id: 'ttt', name: 'Tri-Tac', icon: 'tictac', art: ['#06b6d4', '#6366f1'], genre: 'Strategy', desc: 'Classic three-in-a-row against a cunning AI with three difficulty levels.' }
 ];
 const APPS = [
-  { id: 'store', name: 'Lumen Store', icon: 'bag', art: ['#0ea5e9', '#a855f7'], desc: 'Find and install more games — including Aetherfall and the 20 Styles arcades.' },
+  { id: 'store', name: 'Lumen Store', icon: 'bag', art: ['#0ea5e9', '#a855f7'], desc: 'Find and install more games: Aetherfall, Prismfall, Emberwake, Wildspin Isles and the 20 Styles arcades.' },
   { id: 'breeze', name: 'Breeze Chat', icon: 'chat', art: ['#29b6f6', '#7c4dff'], desc: 'Chat with people on your network or in rooms anywhere online, with hand-drawn emojis and doodles. Works with Breeze on Cirrus Linux.' },
   { id: 'browser', name: 'Browser', icon: 'globe', art: ['#3b82f6', '#06b6d4'], desc: 'Surf the web with tabs-free simplicity, bookmarks and a speedy start page.' },
   { id: 'pets', name: 'Pets', icon: 'paw', art: ['#f472b6', '#fb7185'], desc: 'Feed, play with and customize your virtual buddy who lives on your home screen.' },
@@ -4081,7 +4083,10 @@ function appBreeze(el) {
 const STORE = [
   { id: 'store:aetherfall', name: 'Aetherfall', url: 'https://aetherfall-kohl.vercel.app/', icon: 'crown', art: ['#7c3aed', '#0ea5e9'], featured: true, genre: 'MMORPG', desc: 'Rise of the Hollow Tide — an original 3D fantasy MMORPG. Quests, combat and an autosaved adventure; keyboard, touch and controllers supported.' },
   { id: 'store:20styles', name: '20 Styles Arcade', url: 'https://20stylesarcade.vercel.app/', icon: 'gamepad', art: ['#f43f5e', '#f59e0b'], desc: 'A whole arcade in one: a collection of arcade games, each in its own visual style. Controllers supported; Start pauses, B opens the game list.' },
-  { id: 'store:20more', name: '20 More Styles Arcade', url: 'https://20morestylesarcade.vercel.app/', icon: 'bolt', art: ['#10b981', '#6366f1'], desc: 'The sequel collection: another set of arcade games in brand-new styles. Controllers supported; Start pauses, B opens the game list.' }
+  { id: 'store:20more', name: '20 More Styles Arcade', url: 'https://20morestylesarcade.vercel.app/', icon: 'bolt', art: ['#10b981', '#6366f1'], desc: 'The sequel collection: another set of arcade games in brand-new styles. Controllers supported; Start pauses, B opens the game list.' },
+  { id: 'store:prismfall', name: 'Prismfall', url: 'https://prismfall-lovat.vercel.app/', icon: 'diamond', art: ['#ec4899', '#06b6d4'], genre: 'Action', desc: 'Fight wave after wave and switch between four visual lenses — Prism, Vector, Pixel and Silhouette. Keyboard & mouse, gamepad and touch.' },
+  { id: 'store:emberwake', name: 'Emberwake', url: 'https://emberwake-mu.vercel.app/', icon: 'flame', art: ['#ef4444', '#f59e0b'], genre: 'Shooter', desc: 'Crimson Frontier — fight through sectors and bosses, then upgrade your ships in the hangar. Autosaves; gamepad supported.' },
+  { id: 'store:wildspin', name: 'Wildspin Isles', url: 'https://wildspin-phi.vercel.app/', icon: 'paw', art: ['#f97316', '#22c55e'], genre: 'Platformer', desc: 'A red panda’s rumble across four wild worlds: jump and spin through 3D island levels. Controllers supported.' }
 ].map(g => ({ genre: 'Arcade', ...g, webgame: true }));
 const LUMEN_LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="none" stroke="url(#lg)" stroke-width="12"/><path d="M60 26 L67 53 L94 60 L67 67 L60 94 L53 67 L26 60 L53 53Z" fill="url(#lg)"/></svg>';
 const hostOf = u => { try { return new URL(u).hostname; } catch (e) { return u; } };
