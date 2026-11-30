@@ -229,7 +229,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
     <p>The Ember Fleet has crossed the frontier. Fly through <b>8 sectors</b>, break their <b>dreadnoughts</b>, then survive the <b>Endless Wake</b>.</p>
     <p><b>Touch:</b> drag anywhere to fly (relative). Fire is automatic. Tap <b>BOMB</b> / <b>SPECIAL</b>.<br>
     <b>Keyboard:</b> <span class="k">WASD</span>/<span class="k">Arrows</span> move · <span class="k">Space</span> fire · <span class="k">B</span> bomb · <span class="k">Shift</span> special · <span class="k">Esc</span> pause.<br>
-    <b>Gamepad:</b> stick/D-pad move · <span class="k">A</span>/<span class="k">RT</span> fire · <span class="k">B</span>/<span class="k">LB</span> bomb · <span class="k">X</span>/<span class="k">RB</span> special · <span class="k">Start</span> pause.</p>
+    <b>Gamepad:</b> stick/D-pad move · <span class="k">A</span>/<span class="k">RT</span> fire · <span class="k">B</span>/<span class="k">LB</span> bomb · <span class="k">X</span>/<span class="k">RB</span> special · <span class="k">Start</span> pause.<br><b>Menus:</b> stick/D-pad to move the cursor · <span class="k">A</span> select · <span class="k">B</span> back · <span class="k">LB</span>/<span class="k">RB</span> switch hangar tabs.</p>
     <p>Pickups: <span class="pu" style="color:#ffb547"><i>P</i></span>power <span class="pu" style="color:#ffd8d0"><i>S</i></span>shield <span class="pu" style="color:#7dffb0"><i>H</i></span>hull <span class="pu" style="color:#ff5a3a"><i>B</i></span>bomb <span class="pu" style="color:#ff80c0"><i>R</i></span>rapid <span class="pu" style="color:#c8a0ff"><i>M</i></span>magnet <span class="pu" style="color:#80e0ff"><i>D</i></span>drone <span class="pu" style="color:#ffffff"><i>✦</i></span>charge</p>
     <p>Bullets that brush past you <b>graze</b> for score and special charge. Kills chain your <b>multiplier</b>; getting hit resets it. Salvage shards buy <b>ships and upgrades</b> in the Hangar. Progress autosaves every 30 seconds.</p>
     <div class="row"><span></span><button class="btn sm" data-back id="howBack">Got it</button></div>
@@ -464,7 +464,9 @@ function playStep(st,t,spb){
     if(I>=2&&(s===14||s===15))noise({at:t,f:2500,ft:'bandpass',q:0.8,d:0.1,v:0.12,dest:M});
   }
 }
-function vibrate(p){if(S.settings.vibrate&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}}
+function vibrate(p){if(!S.settings.vibrate)return;if(navigator.vibrate)try{navigator.vibrate(p);}catch(e){}
+  const ms=Array.isArray(p)?p.reduce((a,b)=>a+b,0):p;const a=lastGP&&lastGP.vibrationActuator;
+  if(a&&a.playEffect)try{a.playEffect('dual-rumble',{duration:Math.min(ms,600),strongMagnitude:Math.min(1,ms/250),weakMagnitude:0.6}).catch(()=>{});}catch(e){}}
 
 // =====================================================================
 //  RENDERER / SCENE
@@ -1449,7 +1451,9 @@ const hold=(id,fn)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();
 hold('bombBtn',()=>{pend.bomb=true;});hold('specialBtn',()=>{pend.special=true;});hold('pauseBtn',()=>{pend.pause=true;});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 // gamepad
-let gpPrev=[],GP=null,navCool=0;
+let gpPrev=[],GP=null,navCool=0,navHeld=false,lastGP=null;
+window.addEventListener('gamepadconnected',e=>{toast('Gamepad connected',1800);});
+window.addEventListener('gamepaddisconnected',()=>{toast('Gamepad disconnected',1800);if(mode==='play')pend.pause=true;});
 function pollGamepad(dt){
   const pads=navigator.getGamepads?navigator.getGamepads():[];let gp=null;for(const p of pads)if(p&&p.connected){gp=p;break;}
   if(!gp){GP=null;return;}
@@ -1457,16 +1461,21 @@ function pollGamepad(dt){
   const ax=gp.axes[0]||0,ay=gp.axes[1]||0;
   GP={ax:Math.abs(ax)>0.18?ax:0,ay:Math.abs(ay)>0.18?ay:0,l:b(14),r:b(15),u:b(12),d:b(13),fire:b(0)||b(7)||b(6)};
   let any=false;for(let i=0;i<gp.buttons.length;i++)if(pr(i))any=true;
-  if(mode==='boot'){if(any)beginGame();}
-  else if(mode==='play'){if(pr(1)||pr(4))pend.bomb=true;if(pr(2)||pr(5)||pr(3))pend.special=true;if(pr(9)||pr(8))pend.pause=true;}
+  const active=any||Math.abs(ax)>0.5||Math.abs(ay)>0.5;
+  if(active)lastGP=gp;
+  if(mode==='boot'){if(any){navMode=true;beginGame();}}
+  else if(mode==='play'){if(active)navMode=true;if(pr(1)||pr(4))pend.bomb=true;if(pr(2)||pr(5)||pr(3))pend.special=true;if(pr(9)||pr(8))pend.pause=true;}
   else{
-    if(any||Math.abs(ax)>0.5||Math.abs(ay)>0.5){if(!navMode){navMode=true;if(!focusEl)setFocus(focusables()[0]);}}
-    navCool-=dt;let dx=(GP.r?1:0)-(GP.l?1:0),dy=(GP.d?1:0)-(GP.u?1:0);if(!dx&&!dy){if(Math.abs(ax)>0.55)dx=Math.sign(ax);else if(Math.abs(ay)>0.55)dy=Math.sign(ay);}
-    if(dx||dy){if(navCool<=0){navMove(dx,dy);navCool=navCool<-0.05?0.28:0.13;}}else navCool=0;
-    if(pr(0))navActivate();
-    if(pr(1))navBack();
-    if(pr(9)&&mode==='paused'&&cur==='pause')resumeGame();
-    if(cur==='hangar'){if(pr(4))$('tabShips').click();if(pr(5))$('tabUp').click();}
+    let dx=(GP.r?1:0)-(GP.l?1:0),dy=(GP.d?1:0)-(GP.u?1:0);if(!dx&&!dy){if(Math.abs(ax)>0.55)dx=Math.sign(ax);else if(Math.abs(ay)>0.55)dy=Math.sign(ay);}
+    // first input only reveals the cursor, so nothing is activated unseen
+    if(active&&(!navMode||!focusVisible())){navMode=true;setFocus(focusables()[0]);navHeld=!!(dx||dy);navCool=0.35;}
+    else{
+      if(dx||dy){navCool-=dt;if(!navHeld){navMove(dx,dy);navHeld=true;navCool=0.35;}else if(navCool<=0){navMove(dx,dy);navCool=0.11;}}else navHeld=false;
+      if(pr(0))navActivate();
+      if(pr(1))navBack();
+      if(pr(9)&&mode==='paused'&&cur==='pause')resumeGame();
+      if(cur==='hangar'){if(pr(4)){$('tabShips').click();setFocus($('shipNext'));}if(pr(5)){$('tabUp').click();setFocus(document.querySelector('#upList button:not([disabled])')||$('tabUp'));}}
+    }
   }
   gpPrev=gp.buttons.map(x=>x.pressed||x.value>0.5);
 }
@@ -1484,9 +1493,15 @@ function readInput(){
 let focusEl=null,cur=null;
 function focusables(){const scr=document.querySelector('.screen:not(.hidden)');if(!scr)return[];return[...scr.querySelectorAll('button')].filter(el=>!el.disabled&&!el.hasAttribute('disabled')&&el.offsetParent!==null);}
 function setFocus(el){if(focusEl)focusEl.classList.remove('gp-focus');focusEl=el;if(el){el.classList.add('gp-focus');el.scrollIntoView({block:'nearest',behavior:'smooth'});}}
-function navMove(dx,dy){const L=focusables();if(!L.length)return;if(!focusEl||!L.includes(focusEl)){setFocus(L[0]);return;}
+function focusVisible(){return!!(focusEl&&document.body.contains(focusEl)&&focusEl.offsetParent!==null);}
+function navMove(dx,dy){const L=focusables();if(!L.length)return;if(!focusVisible()){setFocus(L[0]);return;}
   const r=focusEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let best=null,bs=1e9;
-  for(const el of L){if(el===focusEl)continue;const q=el.getBoundingClientRect(),vx=q.left+q.width/2-cx,vy=q.top+q.height/2-cy;const al=vx*dx+vy*dy;if(al<=4)continue;const pp=Math.abs(vx*dy-vy*dx);const s=al+pp*2.2;if(s<bs){bs=s;best=el;}}
+  for(const el of L){if(el===focusEl)continue;const q=el.getBoundingClientRect();
+    const vx=q.left+q.width/2-cx,vy=q.top+q.height/2-cy;if(vx*dx+vy*dy<=4)continue; // must lie in that direction
+    // gap along the move axis (edge to edge) and sideways misalignment (0 when the boxes overlap)
+    const along=dy?Math.max(0,dy>0?q.top-r.bottom:r.top-q.bottom):Math.max(0,dx>0?q.left-r.right:r.left-q.right);
+    const side=dy?Math.max(0,q.left-r.right,r.left-q.right):Math.max(0,q.top-r.bottom,r.top-q.bottom);
+    const sc=along+side*3+Math.abs(dy?vx:vy)*0.05;if(sc<bs){bs=sc;best=el;}}
   if(best){setFocus(best);SFX.click();}}
 function navActivate(){if(focusEl&&document.body.contains(focusEl)&&!focusEl.closest('.hidden')){const k=focusEl.dataset.key;focusEl.click();if(k&&!document.body.contains(focusEl)){const n=document.querySelector(`[data-key="${k}"]`);if(n)setFocus(n);}}}
 function navBack(){const scr=document.querySelector('.screen:not(.hidden)');const b=scr&&scr.querySelector('[data-back]');if(b&&!b.classList.contains('hidden'))b.click();}
@@ -1533,7 +1548,7 @@ function renderSectors(){
 let hIdx=0,hRet='title';
 function openHangar(ret){hRet=ret;hIdx=Math.max(0,SHIPS.findIndex(s=>s.id===S.ship));renderHangar();tab('ships');showScreen('hangar');}
 function tab(t){$('tabShips').classList.toggle('on',t==='ships');$('tabUp').classList.toggle('on',t==='up');$('pShips').classList.toggle('hidden',t!=='ships');$('pUp').classList.toggle('hidden',t!=='up');}
-click('tabShips',()=>tab('ships'));click('tabUp',()=>{tab('up');renderUpgrades();});
+click('tabShips',()=>{tab('ships');if(navMode)setFocus($('shipNext'));});click('tabUp',()=>{tab('up');renderUpgrades();if(navMode)setFocus(document.querySelector('#upList button:not([disabled])')||$('tabUp'));});
 click('shipPrev',()=>{hIdx=(hIdx+SHIPS.length-1)%SHIPS.length;renderHangar();});
 click('shipNext',()=>{hIdx=(hIdx+1)%SHIPS.length;renderHangar();});
 click('shipAct',()=>{const s=SHIPS[hIdx];if(S.owned.includes(s.id)){S.ship=s.id;}else if(S.credits>=s.cost){S.credits-=s.cost;S.owned.push(s.id);S.ship=s.id;SFX.buy();toast(s.name+' acquired');}else{SFX.deny();return;}writeSave(false);checkAch();renderHangar();});
@@ -1627,7 +1642,7 @@ function frame(now){
 // boot
 onResize();
 if(/[?&]god/.test(location.search))window.__god=true;
-window.EW={get G(){return G;},get S(){return S;},startRun,useBomb,useSpecial,spawnBoss,get boss(){return boss;},PF,enemies,ebul,writeSave};
+window.EW={get G(){return G;},get player(){return P;},pbul,get S(){return S;},startRun,useBomb,useSpecial,spawnBoss,get boss(){return boss;},PF,enemies,ebul,writeSave};
 for(const k of['dart','hornet','ram','warden','spinner','sniper','minelayer','carrier','shade','mine','emissile','rock','rockM','rockS']){const m=buildEnemy(k);m.g.position.set(0,-999,0);scene.add(m.g);renderer.compile(scene,camera);scene.remove(m.g);}
 mode='boot';ready=true;$('loadTxt').textContent='Engine ready';
 requestAnimationFrame(frame);
