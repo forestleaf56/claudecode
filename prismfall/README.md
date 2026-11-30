@@ -133,10 +133,10 @@ Open `index.html` in a modern browser. It works offline because Three.js is inli
 node build.mjs          # concatenates src/*.js + vendor/three into index.html
 node tests/campaign.cjs  # 35 checks: whole game through the real UI: New Game -> 8 Shards -> ROOT -> credits -> Continue
 node tests/gamepad.cjs   # 33 checks: every screen driven by a mocked standard gamepad only
-node tests/mobile.cjs    # 58 checks: phone portrait + landscape with touch; overflow, overlap and tap-size audits
+node tests/mobile.cjs    # 78 checks: phone portrait + landscape with touch; overflow, overlap and tap-size audits
 node tests/smoke.cjs     # 26 checks: controller, combat, lenses (arena)
 node tests/story.cjs     # 15 checks: new game, collectibles, checkpoints, death/fall, encounter watchdog, upgrades, save persistence
-node tests/meta.cjs      # 32 checks: XP, skills, jobs, collectibles, map, photo mode, arcade, all 6 gallery rooms cleared with real physics, NG+, speedrun, Swedish
+node tests/meta.cjs      # 34 checks: XP, skills, jobs, collectibles, map, photo mode, arcade, all 6 gallery rooms cleared with real physics, NG+, speedrun, Swedish
 node tests/polish.cjs    # 16 checks: draw-call budget per level, quality tiers, accessibility settings, remapping, pad layout, save merge, Swedish coverage
 node tests/bosses.cjs    # 43 checks: every boss mechanic, the ending, credits and the Terminal app
 node tests/traverse.cjs  # autopilot runs all eight levels spawn -> boss gate with real physics

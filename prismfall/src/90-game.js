@@ -293,7 +293,6 @@ PF.game = (() => {
       PF.enemies.animate(ad, alpha, G.time);
       renderOrbs(G.time);
       if (G.state === 'play') cam.update(rdt, PF.player.root.position, PF.player.P.lock && PF.player.P.lock.alive ? PF.player.P.lock.pos : null);
-      if (G.photo) { R.camera.position.copy(G.photo.p); R.camera.lookAt(G.photo.l); }
       fx.update(G.state !== 'play' ? 0 : G.hitstopF > 0 ? rdt * 0.08 : rdt * G.timeScale);
       if (G.mode !== 'arena') PF.props.update(rdt, G.time);
       hud.update(rdt);
@@ -327,7 +326,12 @@ PF.game = (() => {
     setTimeout(() => { mid && mid(); fade.style.opacity = 0; }, hold * 1000);
   }
   function hideScreens() { ['title', 'pause', 'sheet', 'results', 'bootseq', 'credits'].forEach((id) => $(id).classList.add('hidden')); PF.os.hide(); }
+  function clearPhoto() {
+    if (!G.photo) return;
+    G.photo = null; $('photoHud').classList.add('hidden'); document.body.classList.remove('photo'); R.renderer.domElement.style.filter = ''; PF.player.root.visible = true;
+  }
   function resetRuntime() {
+    clearPhoto();
     PF.enemies.clear(); PF.bosses.reset(); fx.clear(); hud.clear(); PF.dialog.clear(); clearOrbs();
     G.wave = 0; G.kills = 0; G.between = 0; G.queue = []; G.deathT = 0; G.hitstopF = 0; G.slowT = 0; G.levelTime = 0; G.levelDeaths = 0; G.fallT = 0;
   }
@@ -502,7 +506,7 @@ PF.game = (() => {
     G.photo.li = Math.max(0, G.photo.lenses.indexOf(PF.lens.st.to));
     PF.lens.setOwned(G.photo.lenses.concat(ALL_LENSES.filter((l) => ownedLenses().includes(l))));
     hud.show(false);
-    $('photoHud').classList.remove('hidden');
+    $('photoHud').classList.remove('hidden'); document.body.classList.add('photo');
     input.clear();
     input.showTouch(true);
     input.lockPointer();
@@ -510,7 +514,7 @@ PF.game = (() => {
   }
   function exitPhoto() {
     if (G.state !== 'photo') return;
-    $('photoHud').classList.add('hidden');
+    $('photoHud').classList.add('hidden'); document.body.classList.remove('photo');
     R.renderer.domElement.style.filter = '';
     PF.player.root.visible = true;
     PF.lens.setOwned(ownedLenses());

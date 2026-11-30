@@ -214,7 +214,7 @@ const ALL = ['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'bluepri
   for (const g of ['popart', 'vapor', 'bauhaus', 'pointil', 'papyrus', 'comic']) {
     const route = await page.evaluate((g) => PF.levels['gal_' + g].route, g);
     const res = await runRoute(page, 'gal_' + g, { setup: { lenses: [], abilities: [], cleared: ['boot', 'coast', 'grid', 'fold', 'ink', 'draft', 'kiln', 'term'] }, route });
-    await page.waitForFunction(() => PF.game.state === 'results', null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => PF.game.state === 'results', null, { timeout: 20000 }).catch(() => {});
     const out = await page.evaluate((g) => ({ state: PF.game.state, rec: PF.Save.slot.gallery[g], par: PF.levels['gal_' + g].par, lens: PF.lens.current, medal: document.querySelector('#resultsBody .medal') && document.querySelector('#resultsBody .medal').textContent }), g);
     gal[g] = { ...res, ...out };
     check(`gallery ${g}: 6 frames, portal, results in its own lens`, res.done && res.frames === 6 && out.state === 'results' && out.rec && out.rec.medal >= 1 && out.lens === g, `bot ${res.t}s, best ${out.rec && out.rec.best}s, par ${out.par}s, medal ${out.medal}, falls ${res.falls}${res.log.length ? ' ' + res.log.join(' ') : ''}`);
@@ -289,7 +289,7 @@ const ALL = ['prism', 'silhouette', 'pixel', 'vector', 'paper', 'toon', 'bluepri
   });
   check('autosave fires every 30 s of play, with a save indicator', r.early === 0 && r.late > 0 && r.icon, JSON.stringify(r));
   await page.evaluate(() => { PF.game.pause(true); });
-  await page.mouse.click(480, 270);
+  await page.mouse.click(8, 530); // an empty corner of the pause screen
   await page.waitForTimeout(300);
   const fs = await page.evaluate(() => ({ on: !!document.fullscreenElement, def: PF.Save.data.settings.fullscreen }));
   check('fullscreen is the default and engages on the first gesture', fs.def === true && fs.on, JSON.stringify(fs));

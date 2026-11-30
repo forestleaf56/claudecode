@@ -184,7 +184,7 @@ button{font-family:inherit}
 #osBar{display:flex;align-items:center;gap:18px;padding:10px max(18px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:rgba(8,8,20,.75);border-bottom:1px solid var(--line);font-size:13px;color:var(--dim);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #osBar b{font-family:'Cinzel',serif;letter-spacing:.25em;color:var(--text)}
 #osBar i{flex:1}
-#osIcons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:22px max(22px,env(safe-area-inset-left));max-width:520px;align-content:start}
+#osIcons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:22px max(22px,env(safe-area-inset-left));max-width:520px;align-content:start;overflow-y:auto;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
 .osicon{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;background:rgba(10,10,24,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .osicon i{font-style:normal;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-family:'JetBrains Mono',monospace;font-weight:700;background:color-mix(in srgb,var(--ic) 22%,transparent);color:var(--ic);border:1px solid color-mix(in srgb,var(--ic) 50%,transparent);margin-bottom:6px}
 .osicon span{font-weight:700;letter-spacing:.04em}
@@ -242,7 +242,7 @@ button{font-family:inherit}
   #pause h2,.sheet h2{font-size:20px;margin-bottom:10px}
   .tag{margin:8px 0 14px}
   .logo{font-size:clamp(30px,min(10vw,14vh),90px)}
-  #osIcons{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));padding:12px;gap:8px;max-width:none;width:42vw}
+  #osIcons{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));padding:12px;gap:8px;max-width:none;width:56vw}
   .osicon{padding:8px}.osicon i{width:30px;height:30px;font-size:14px;margin-bottom:2px}.osicon small{display:none}
 }
 
@@ -312,7 +312,7 @@ body.reduce-motion *{transition-duration:.01s!important}
 #osWinBody .dr-th{margin:0;padding:3px}.dr-th img{width:100%;display:block;border-radius:4px}.dr-th.on{box-shadow:inset 0 0 0 2px var(--gold)}
 .arc-wrap{display:flex;justify-content:center}#arcCanvas{width:100%;max-width:720px;aspect-ratio:16/9;border-radius:8px;border:1px solid var(--line);image-rendering:pixelated;touch-action:none;background:#000}
 .medal{font-family:'Cinzel',serif;font-size:26px;letter-spacing:.3em;color:var(--mc);text-shadow:0 0 18px var(--mc);margin:4px 0 12px}
-#photoHud{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:'Outfit',sans-serif}
+#photoHud{position:fixed;inset:0;z-index:36;pointer-events:none;font-family:'Outfit',sans-serif}
 #photoHud .ph-top{position:absolute;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:16px;align-items:center;background:rgba(0,0,0,.5);padding:8px 16px;border-radius:20px;font-size:13px;letter-spacing:.08em}
 #photoHud .ph-top b{font-family:'Cinzel',serif;letter-spacing:.25em}
 #photoHud .ph-keys{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);padding:8px 14px;border-radius:12px;font-size:12px;white-space:nowrap}
@@ -321,6 +321,8 @@ body.reduce-motion *{transition-duration:.01s!important}
 #photoHud .ph-btns .btn{width:auto;min-width:84px;padding:10px 12px;text-align:center}
 .touch #photoHud .ph-btns{display:flex}.touch #photoHud .ph-keys{display:none}
 #photoHud::after{content:'';position:absolute;inset:7%;border:1px solid rgba(255,255,255,.22);pointer-events:none}
+body.photo #touch .tb:not([data-a=jump]):not([data-a=dodge]):not(#tPause){display:none}
+body.photo #touch .tb[data-a=jump]::after{content:' ▲'}body.photo #touch .tb[data-a=dodge]::after{content:' ▼'}
 #srTimer{position:fixed;top:calc(64px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));z-index:25;text-align:right;font-family:'JetBrains Mono',monospace;pointer-events:none;text-shadow:0 1px 3px #000}
 #srTimer b{display:block;font-size:22px;color:#fff}#srTimer span{display:block;font-size:12px;color:var(--dim)}#srTimer small{display:block;font-size:11px;color:var(--gold)}
 @media (max-width:560px){.jobs,.tree{grid-template-columns:1fr}.comp>div{grid-template-columns:110px 1fr 48px}#srTimer{top:auto;bottom:calc(230px + env(safe-area-inset-bottom));right:auto;left:12px;text-align:left}}

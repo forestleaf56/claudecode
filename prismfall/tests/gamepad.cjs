@@ -71,7 +71,9 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, BACK: 8, START: 9, L3: 10, U
   check('OS icons take focus', (await focused()).includes('Launcher'), await focused());
   await tap(BTN.RIGHT); await tap(BTN.A);
   check('Echo.cfg opens with A', await page.evaluate(() => PF.os.winOpen));
-  check('upgrade button reachable', await focusTo('40', 4) || (await focused()).length > 0, await focused());
+  let onBuy = false;
+  for (let i = 0; i < 30 && !onBuy; i++) { onBuy = await page.evaluate(() => { const f = document.querySelector('#osWinBody .focus'); return !!f && f.dataset.act === 'buy' && f.dataset.k === 'hp'; }); if (!onBuy) await tap(BTN.DOWN); }
+  check('upgrade button reachable past the job and skill buttons', onBuy, await focused());
   const hp0 = await page.evaluate(() => PF.Save.slot.upgrades.hp);
   await tap(BTN.A);
   check('A buys an upgrade', (await page.evaluate(() => PF.Save.slot.upgrades.hp)) === hp0 + 1);
