@@ -63,7 +63,7 @@ const DEPTH = +(process.env.DEPTH || 16);
     const boons = await page.evaluate(() => document.querySelectorAll('#resultsBody [data-act=boon]').length);
     rooms.push(`${d}:${spec.type}/${spec.lens}/${spec.segs}${spec.boss ? '/' + spec.boss : ''} ${res.done ? 'ok' : 'STUCK ' + res.log.join(' ')} falls ${res.falls} hp x${spec.hpMul.toFixed(2)}`);
     ok = res.done && st === 'results' && boons >= 3;
-    if (!ok) { console.log('room failed', JSON.stringify({ d, spec: { ...spec, route: undefined }, st, boons, res: { done: res.done, wi: res.wi, of: res.of, log: res.log, falls: res.falls } })); break; }
+    if (!ok) { console.log('room failed', JSON.stringify({ seed: await page.evaluate(() => PF.fracture.run && PF.fracture.run.seed), d, spec: { ...spec, route: undefined }, st, boons, res: { done: res.done, wi: res.wi, of: res.of, log: res.log, falls: res.falls } })); break; }
     await page.click('#resultsBody [data-act=boon][data-i="0"]');
   }
   console.log(rooms.join('\n'));

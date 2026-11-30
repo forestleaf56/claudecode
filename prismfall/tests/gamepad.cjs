@@ -127,14 +127,14 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, BACK: 8, START: 9, L3: 10, U
   await wait(300); await tap(BTN.A);
   await page.waitForFunction(() => PF.game.state === 'os', null, { timeout: 8000 }).catch(() => {});
   check('A leaves the credits', (await state()) === 'os');
-  await focusTo('>_', 10); await tap(BTN.A);
+  await focusTo('>_', 18); await tap(BTN.A); // 13 desktop icons now
   check('Terminal app opens', await page.evaluate(() => /Terminal/.test(document.getElementById('osWinTitle').textContent)));
   await focusTo('status', 10); await tap(BTN.A);
   check('Terminal command buttons run with A', await page.evaluate(() => /shards restored/.test(document.getElementById('termOut').textContent)));
   await tap(BTN.B);
   // Saves -> quit to title, all by pad
-  await focusTo('Saves', 10); await tap(BTN.A);
-  await focusTo('Quit to title', 8); await tap(BTN.A);
+  await focusTo('Saves', 18); await tap(BTN.A);
+  await focusTo('Quit to title', 20); await tap(BTN.A);
   await page.waitForFunction(() => PF.game.state === 'title', null, { timeout: 8000 }).catch(() => {});
   check('Saves app quits to the title', (await state()) === 'title');
   check('title now offers Continue', (await focused()).startsWith('Continue'), await focused());
