@@ -376,7 +376,7 @@ PF.fracture = (() => {
     return `<p>${T('An endless descent through generated rooms in every style you own. Each fifth room holds a Renderer. Take a boon after every room; death ends the run. Prisms buy permanent perks.')}</p>
       <div class="stats"><div><span>${T('Prisms')}</span><b class="prism">${f.prisms}</b></div><div><span>${T('Best depth')}</span><b>${f.best.depth}</b></div><div><span>${T('Best score')}</span><b>${f.best.score}</b></div><div><span>${T('Runs')}</span><b>${f.runs}</b></div></div>
       <button class="btn" data-act="fracStart">${T('Start a run')}</button>
-      <div class="upg"><div><b>${T('Daily run')} · ${dKey.slice(0, 4)}-${dKey.slice(4, 6)}-${dKey.slice(6)}</b><span>${T(mut.name)}: ${T(mut.desc)}</span><span>${dBest ? T('Today: {0} points, depth {1}', dBest.score, dBest.depth) : T('Not played today')} · ${T('Streak {0}', f.streak.n)}</span></div>
+      <div class="upg"><div><b>${T('Daily run')} · ${dKey.slice(0, 4)}-${dKey.slice(4, 6)}-${dKey.slice(6)}</b><span>${T(mut.name)}: ${T(mut.desc)}</span><br><span>${dBest ? T('Today: {0} points, depth {1}', dBest.score, dBest.depth) : T('Not played today')} · ${T('Streak {0}', f.streak.n)}</span></div>
         <button class="btn" data-act="fracDaily">${T('Play')}</button></div>
       <h3>${T('Perks')}</h3>${PERKS.map((p) => {
         const own = !!f.perks[p.id], ok = !p.needs || f.perks[p.needs];
