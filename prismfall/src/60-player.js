@@ -49,8 +49,8 @@ PF.player = (() => {
   const neck = mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.16, 12), M.joint); neck.position.y = -0.2; head.add(neck);
   const skull = sph(0.25, M.suit, 0.94, 1.04, 1.02); head.add(skull);
   const jaw = sph(0.2, M.suit, 0.95, 0.7, 1.0); jaw.position.set(0, -0.1, 0.04); head.add(jaw);
-  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.248, 28, 6, Math.PI * 0.5 - 0.95, 1.9, Math.PI * 0.47, Math.PI * 0.14), M.visor); visor.scale.set(0.96, 1.04, 1.06); visor.rotation.y = Math.PI; head.add(visor);
-  const brow = new THREE.Mesh(new THREE.SphereGeometry(0.256, 28, 4, Math.PI * 0.5 - 1.0, 2.0, Math.PI * 0.4, Math.PI * 0.06), M.dark); brow.scale.copy(visor.scale); brow.rotation.y = Math.PI; head.add(brow);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.248, 28, 6, Math.PI * 0.5 - 0.95, 1.9, Math.PI * 0.47, Math.PI * 0.14), M.visor); visor.scale.set(0.96, 1.04, 1.06); head.add(visor);
+  const brow = new THREE.Mesh(new THREE.SphereGeometry(0.256, 28, 4, Math.PI * 0.5 - 1.0, 2.0, Math.PI * 0.4, Math.PI * 0.06), M.dark); brow.scale.copy(visor.scale); head.add(brow);
   [-1, 1].forEach((sd) => {
     const ear = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 18), M.dark); ear.rotation.z = Math.PI / 2; ear.position.set(0.235 * sd, -0.01, -0.01); head.add(ear);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 20), M.visor); ring.rotation.y = Math.PI / 2; ring.position.set(0.262 * sd, -0.01, -0.01); head.add(ring);
@@ -790,7 +790,7 @@ PF.player = (() => {
     body.scale.set(1 + P.squash * 0.5, 1 - P.squash, 1 + P.squash * 0.5);
     // scarf trails behind motion
     const sw = Math.sin(time * 9) * 0.15;
-    tails.forEach((g, i) => { g.rotation.x = -clamp(0.25 + speed * 0.12 + (P.vel.y < 0 ? -P.vel.y * 0.03 : 0), 0, 1.4) + sw * (i ? 1 : -1); g.rotation.z = sw * 0.5; });
+    tails.forEach((g, i) => { g.rotation.x = clamp(0.25 + speed * 0.12 + (P.vel.y < 0 ? -P.vel.y * 0.03 : 0), 0, 1.4) + sw * (i ? 1 : -1); g.rotation.z = sw * 0.5; });
     // cloth follow-through: the lower segment lags and over-swings
     tails.forEach((g, i) => { const k = g.userData.knee; k.rotation.x = damp(k.rotation.x, g.rotation.x * 0.55 + Math.sin(time * 7 + i * 1.7) * (0.06 + speed * 0.02), 7, dt || 0.016); k.rotation.z = damp(k.rotation.z, g.rotation.z * 0.8, 6, dt || 0.016); });
     head.rotation.y = P.lock && P.lock.alive ? clamp(wrapAngle(angleTo(P.lock) - P.faceVis), -0.8, 0.8) : 0;

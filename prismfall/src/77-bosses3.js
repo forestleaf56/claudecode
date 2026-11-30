@@ -301,7 +301,7 @@
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(spireGeo, 20), new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false }));
       mono.add(edges);
       const maskMat = new THREE.MeshStandardMaterial({ color: 0xe8e8f0, metalness: 0.3, roughness: 0.25 });
-      const mask = mesh(new THREE.SphereGeometry(0.62, 6, 4, -Math.PI * 0.42 + Math.PI / 2, Math.PI * 0.84, Math.PI * 0.18, Math.PI * 0.55), maskMat, inner, 0, 4.35, 0.62); mask.rotation.y = Math.PI; mask.scale.set(1.15, 1.3, 0.9);
+      const mask = mesh(new THREE.SphereGeometry(0.62, 6, 4, -Math.PI * 0.42 + Math.PI / 2, Math.PI * 0.84, Math.PI * 0.18, Math.PI * 0.55), maskMat, inner, 0, 4.35, 0.62); mask.scale.set(1.15, 1.3, 0.9);
       const eye = mesh(new THREE.BoxGeometry(0.9, 0.09, 0.1), glow(0xffffff, 4), inner, 0, 4.45, 1.18);
       const shardM = new THREE.MeshStandardMaterial({ color: 0x14141c, metalness: 0.9, roughness: 0.12, flatShading: true });
       const crown = new THREE.Group(); crown.position.y = 6.3; inner.add(crown);
