@@ -308,7 +308,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { } }
 };
-const settings = Object.assign({ sens: 1, invertY: false, fov: 80, quality: 'auto', volume: .8, music: .5, fullscreen: true, showFps: false, touchSize: 1 }, store.get(CKEY) || {});
+const settings = Object.assign({ sens: 1, invertY: false, fov: 80, quality: 'auto', volume: .8, music: .5, voice: 1, voiceName: 'auto', fullscreen: true, showFps: false, touchSize: 1 }, store.get(CKEY) || {});
 const saveSettings = () => store.set(CKEY, settings);
 let progress = Object.assign({ unlocked: 0, best: {}, stats: { gates: 0, deaths: 0, time: 0 }, snap: null }, store.get(SKEY) || {});
 
@@ -334,7 +334,13 @@ const SFX = {
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.applyVol();
   },
-  applyVol() { if (!this.ctx) return; this.master.gain.value = settings.volume; this.mus.gain.value = settings.music * .55; },
+  applyVol() { if (!this.ctx) return; this.master.gain.value = settings.volume; this.mus.gain.value = settings.music * .55 * (this.ducked ? .35 : 1); },
+  // lower music & ambience while the announcer speaks
+  duck(on) {
+    this.ducked = on; if (!this.ctx) return; const t = this.ctx.currentTime;
+    this.mus.gain.setTargetAtTime(settings.music * .55 * (on ? .35 : 1), t, .15);
+    if (this.amb) this.amb.g.gain.setTargetAtTime(on ? .02 : .05, t, .2);
+  },
   t() { return this.ctx.currentTime; },
   env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); },
   out(node, verb = true) { node.connect(this.sfx); if (verb) node.connect(this.verbIn); },
@@ -2318,15 +2324,63 @@ const keyLabel = k => isGen(k) ? `${k.daily ? 'Daily' : 'Endless'} · Depth ${St
 const medalOf = (k, t, g) => { const p = CHAMBERS[k].par; if (!p) return 1; return 1 + (t <= p.t ? 1 : 0) + (g <= p.g ? 1 : 0); };
 const MEDAL = ['', 'Bronze', 'Silver', 'Gold'];
 const todaySeed = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+/* ---------- announcer voice (Web Speech API, no external files) ---------- */
+const VOICE = {
+  ok: typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined', voices: [], voice: null, gen: 0, cur: null, timer: 0,
+  init() {
+    if (!this.ok) return;
+    const load = () => { try { this.voices = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang)); } catch (e) { this.voices = []; } this.pick(); refreshSettings(); };
+    load(); try { speechSynthesis.addEventListener('voiceschanged', load); } catch (e) { speechSynthesis.onvoiceschanged = load; }
+  },
+  rank(v) {
+    const n = v.name; let s = 0;
+    if (/natural|neural|online|enhanced|premium/i.test(n)) s += 50;
+    if (/Google UK English Female|Serena|Kate|Stephanie|Sonia|Libby|Aria|Jenny|Samantha|Moira|Karen|Tessa|Female/i.test(n)) s += 20;
+    if (/en[-_]GB/i.test(v.lang)) s += 12; else if (/en[-_](US|AU|IE)/i.test(v.lang)) s += 6;
+    if (/Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Whisper|Zarvox|Trinoids|Organ|Junior|Ralph|Superstar|Jester|Hysterical|Good News|Fred|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley/i.test(n)) s -= 60;
+    return s;
+  },
+  pick() { const n = settings.voiceName; this.voice = (n !== 'auto' && this.voices.find(v => v.name === n)) || this.voices.slice().sort((a, b) => this.rank(b) - this.rank(a))[0] || null; },
+  unlock() { if (!this.ok) return; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } },
+  enabled() { return this.ok && settings.voice > .01 && settings.volume > .01 && (this.voice || this.voices.length || /iPhone|iPad|Android/i.test(navigator.userAgent)); },
+  // speak a line; onend fires once speech finishes (never after stop())
+  speak(text, onend, delay = 0) {
+    if (!this.enabled()) return false;
+    this.stop(true); const g = ++this.gen;
+    const go = () => {
+      if (g !== this.gen) return;
+      try {
+        const u = new SpeechSynthesisUtterance(text.replace(/["“”]/g, ''));
+        if (this.voice) { u.voice = this.voice; u.lang = this.voice.lang; } else u.lang = 'en-GB';
+        u.rate = .93; u.pitch = .9; u.volume = clamp(settings.voice * settings.volume, 0, 1);
+        const fin = () => { if (g !== this.gen) return; this.cur = null; SFX.duck(false); onend && onend(); };
+        u.onend = fin; u.onerror = fin;
+        this.cur = u; SFX.duck(true); speechSynthesis.speak(u);
+      } catch (e) { onend && onend(); }
+    };
+    if (delay) this.timer = setTimeout(go, delay); else go();
+    return true;
+  },
+  stop(keep) { clearTimeout(this.timer); this.gen++; this.cur = null; if (this.ok) try { speechSynthesis.cancel(); } catch (e) { } if (!keep) SFX.duck(false); },
+  preview() { this.speak('Announcer voice selected. Please proceed with calibration.'); }
+};
 const SUBS = (() => {
   const el = $('#subs'); let q = [], t = 0, cur = null;
+  function next() {
+    const s = cur.lines.shift(), first = !cur.started; cur.started = true;
+    el.innerHTML = '<b>FACILITY ANNOUNCEMENT</b>' + s; el.classList.add('on');
+    const base = Math.max(2.6, s.length * .058) + .4, me = cur;
+    // voiced lines advance when the voice finishes; the timer is only a safety net
+    const voiced = VOICE.speak(s, () => { if (cur === me) t = Math.min(t, .45); }, first ? 420 : 120);
+    t = voiced ? Math.max(base * 2.6, 7) : base;
+  }
   return {
     push(lines, delay) { if (!lines.length) return; q.push({ delay, lines: lines.slice() }); },
-    clear() { q = []; cur = null; el.classList.remove('on'); },
+    clear() { q = []; cur = null; el.classList.remove('on'); VOICE.stop(); },
+    hold() { VOICE.stop(); if (cur) t = Math.min(t, 2); },
     update(dt) {
       if (cur) { t -= dt; if (t <= 0) { if (cur.lines.length) next(); else { cur = null; el.classList.remove('on'); } } return; }
       if (q.length) { q[0].delay -= dt; if (q[0].delay <= 0) { cur = q.shift(); SFX.play('chime'); next(); } }
-      function next() { const s = cur.lines.shift(); el.innerHTML = '<b>FACILITY ANNOUNCEMENT</b>' + s; el.classList.add('on'); t = Math.max(2.6, s.length * .058) + .4; }
     }
   };
 })();
@@ -2455,7 +2509,7 @@ function endGame() {
 const fmtTime = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; };
 function pauseGame() {
   if (GAME.state !== 'play') return;
-  GAME.state = 'pause'; unlockPointer(); showTouch(false);
+  GAME.state = 'pause'; unlockPointer(); showTouch(false); SUBS.hold();
   $('#psub').textContent = `${keyLabel(W.key)} · ${W.desc.title}`;
   UI.open('s-pause'); persist(false);
 }
@@ -2582,6 +2636,8 @@ const SETTINGS_SCHEMA = [
   { k: 'quality', l: 'Graphics quality', t: 'enum', o: ['auto', 'low', 'medium', 'high'] },
   { k: 'volume', l: 'Master volume', t: 'range', min: 0, max: 1, step: .05, f: v => Math.round(v * 100) + '%' },
   { k: 'music', l: 'Menu music', t: 'range', min: 0, max: 1, step: .05, f: v => Math.round(v * 100) + '%' },
+  { k: 'voice', l: 'Announcer voice', t: 'range', min: 0, max: 1, step: .1, f: v => v < .01 ? 'Off' : Math.round(v * 100) + '%' },
+  { k: 'voiceName', l: 'Announcer', t: 'enum', get o() { return ['auto', ...VOICE.voices.map(v => v.name)]; } },
   { k: 'fullscreen', l: 'Fullscreen', t: 'bool' },
   { k: 'touchSize', l: 'Touch control size', t: 'range', min: .7, max: 1.4, step: .05, f: v => Math.round(v * 100) + '%' },
   { k: 'showFps', l: 'Show FPS', t: 'bool' }
@@ -2600,6 +2656,7 @@ function buildSettings() {
 function refreshSettings() {
   for (const s of SETTINGS_SCHEMA) {
     const row = document.querySelector(`.row[data-k="${s.k}"]`); if (!row) continue; const v = settings[s.k];
+    if (s.k === 'voiceName') { const nm = v === 'auto' ? 'Auto' + (VOICE.voice ? ' · ' + VOICE.voice.name : '') : v; row.querySelector('span').textContent = !VOICE.ok || !VOICE.voices.length ? (VOICE.ok ? 'System default' : 'Unavailable') : nm.replace(/Microsoft |Google | - English.*| \(.*\)|English /g, '').slice(0, 26); continue; }
     row.querySelector('span').textContent = s.t === 'bool' ? (v ? 'On' : 'Off') : s.t === 'enum' ? v[0].toUpperCase() + v.slice(1) + (s.k === 'quality' && v === 'auto' ? ` (${qName})` : '') : s.f(v);
     const m = row.querySelector('.meter b'); if (m) m.style.width = ((v - s.min) / (s.max - s.min) * 100) + '%';
   }
@@ -2611,6 +2668,8 @@ function adjust(s, d) {
   else v = clamp(Math.round((v + d * s.step) / s.step) * s.step, s.min, s.max);
   settings[s.k] = v; saveSettings(); SFX.play('ui');
   if (s.k === 'volume' || s.k === 'music') SFX.applyVol();
+  if (s.k === 'voiceName') { VOICE.pick(); clearTimeout(adjust.vp); adjust.vp = setTimeout(() => VOICE.preview(), 350); }
+  if (s.k === 'voice') { clearTimeout(adjust.vp); adjust.vp = setTimeout(() => settings.voice > .01 ? VOICE.preview() : VOICE.stop(), 350); }
   if (s.k === 'fov') { camera.fov = v; camera.updateProjectionMatrix(); }
   if (s.k === 'quality') setQuality(v === 'auto' ? (IS_TOUCH ? 'medium' : 'high') : v);
   if (s.k === 'fullscreen') { if (v) wantFullscreen(); else exitFullscreen(); }
@@ -2720,7 +2779,7 @@ function continueTarget() {
 }
 function bootGo() {
   if (GAME.state !== 'boot' || !bootReady) return;
-  SFX.init(); wantFullscreen(); SFX.play('uiok');
+  SFX.init(); VOICE.unlock(); wantFullscreen(); SFX.play('uiok');
   GAME.state = 'title'; SFX.music(true); UI.open('s-title'); refreshTitle();
   if (!continueTarget()) $('#tfoot').innerHTML = 'Progress autosaves every 30 seconds. <b>Desktop:</b> mouse + keyboard · <b>Mobile:</b> touch · <b>Gamepad</b> supported.';
 }
@@ -2841,7 +2900,7 @@ function frame(now) {
     GAME.hintT = Math.max(0, (GAME.hintT || 0) - dt);
     { const k = GAME.hintT > 0 ? (.5 + .5 * Math.sin(GAME.time * 7)) * Math.min(1, GAME.hintT) * .55 : 0; for (const m of [MAT.Ww, MAT.Wf]) m.emissive.setRGB(k * .2, k * .9, k * .75); }
     PART.update(dt);
-    SUBS.update(dt);
+    if (GAME.state !== 'pause') SUBS.update(dt);
     if (GAME.state === 'play' || GAME.state === 'trans') { updateHUD(); updatePrompt(); }
   }
   renderFrame();
@@ -2864,6 +2923,7 @@ addEventListener('resize', onResize);
 addEventListener('orientationchange', () => setTimeout(onResize, 200));
 onResize();
 buildSettings();
+VOICE.init();
 loadPost();
 (async () => {
   try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
@@ -2874,7 +2934,7 @@ loadPost();
   requestAnimationFrame(frame);
   setTimeout(() => { bootReady = true; $('#tapgo').classList.remove('hidden'); $('.loadbar').style.opacity = 0; fadeTo(0, null, 800); clearTimeout(window.__lfT); }, 250);
 })();
-window.__LF = { castRay, aimRay, genChamber, GAME, get W() { return W; }, player, gates, startChamber, fireGate, CHAMBERS, persist, progress: () => progress, settings, linked: () => linked, camera, step: (dt, inp) => step(dt, inp), renderer };
+window.__LF = { VOICE, SUBS, castRay, aimRay, genChamber, GAME, get W() { return W; }, player, gates, startChamber, fireGate, CHAMBERS, persist, progress: () => progress, settings, linked: () => linked, camera, step: (dt, inp) => step(dt, inp), renderer };
 
 </script>
 </body>
