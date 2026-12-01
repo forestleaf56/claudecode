@@ -2567,6 +2567,7 @@ const SUBS = (() => {
   return {
     push(lines, delay) { if (!lines.length) return; q.push({ delay, lines: lines.slice() }); },
     clear() { q = []; cur = null; el.classList.remove('on'); VOICE.stop(); },
+    busy() { return !!cur || q.length > 0; },
     hold() { VOICE.stop(); if (cur) t = Math.min(t, 2); },
     update(dt) {
       if (cur) { t -= dt; if (t <= 0) { if (cur.lines.length) next(); else { cur = null; el.classList.remove('on'); } } return; }
@@ -2685,10 +2686,14 @@ function completeChamber() {
     toast(`${MEDAL[m]} medal · ${fmtTime(t)} · ${g} gateway${g === 1 ? '' : 's'}`);
   }
   store.set(SKEY, progress);
-  setTimeout(() => {
+  // leave the lift only once the announcer has finished the closing line
+  const t0 = performance.now(), go = () => {
+    const el = performance.now() - t0;
+    if (el < 2600 || (SUBS.busy() && el < 30000)) { setTimeout(go, 150); return; }
     if (next !== null) fadeTo(1, () => { SUBS.clear(); startChamber(next); }, 900);
     else fadeTo(1, () => endGame(), 900);
-  }, 2600);
+  };
+  setTimeout(go, 150);
 }
 function endGame() {
   GAME.state = 'end'; showTouch(false); $('#hud').classList.add('hidden'); unlockPointer(); SFX.ambient(false); SFX.music(true);
