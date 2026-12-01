@@ -59,6 +59,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #toast{position:absolute;right:calc(18px + var(--safe-r));top:calc(16px + var(--safe-t));font:700 12px/1 var(--cond);letter-spacing:.22em;text-transform:uppercase;
   background:rgba(12,16,19,.7);border-left:3px solid var(--lime);padding:9px 13px;color:#eaf0f1;opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s}
 #toast.on{opacity:1;transform:none}
+body.touch #toast{right:calc(76px + var(--safe-r))}
 #fps{position:absolute;left:calc(10px + var(--safe-l));top:calc(8px + var(--safe-t));font:600 12px var(--cond);letter-spacing:.1em;color:#cfe;opacity:.75}
 #timer{position:absolute;right:calc(18px + var(--safe-r));bottom:calc(14px + var(--safe-b));font:600 13px var(--cond);letter-spacing:.18em;color:rgba(255,255,255,.55)}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,.0) 30%,rgba(255,60,60,.55))}
@@ -156,7 +157,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #rotate button{all:unset;cursor:pointer;margin-top:18px;font:600 13px var(--cond);letter-spacing:.2em;border:1px solid #556;padding:8px 14px}
 #err{position:fixed;inset:0;z-index:40;background:#0b0d10;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font:500 15px/1.5 var(--font);color:#cfd8db}
 @media (max-width:640px){ .col{padding-left:calc(7vw + var(--safe-l))} .btn{padding:9px 10px} }
-@media (max-height:460px){ .logo{margin-bottom:10px} .btn{padding:6px 12px;font-size:21px} .logo h1{font-size:46px} .panel{padding:16px} .row{padding:6px 10px} }
+@media (max-height:460px){ .logo{margin-bottom:8px} .logo svg{width:46px} .btn{padding:4px 12px;font-size:19px} .logo h1{font-size:40px} .logo p{font-size:10px} .panel{padding:14px 18px} .row{padding:5px 10px}
+  .h2{font-size:28px} .sub{margin-bottom:10px} .col{padding-top:calc(10px + var(--safe-t));padding-bottom:calc(10px + var(--safe-b))} .foot{display:none} }
 </style>
 </head>
 <body>
@@ -224,10 +226,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
         <button class="btn" data-act="resume"><i>01</i>Resume</button>
         <button class="btn" data-act="hint"><i>02</i>Hint: Reveal Panels</button>
         <button class="btn" data-act="restart"><i>03</i>Restart Chamber</button>
-        <button class="btn" data-act="chambers"><i>03</i>Chambers</button>
-        <button class="btn" data-act="settings"><i>04</i>Settings</button>
-        <button class="btn" data-act="controls"><i>05</i>Controls</button>
-        <button class="btn" data-act="quit"><i>06</i>Save &amp; Quit to Title</button>
+        <button class="btn" data-act="chambers"><i>04</i>Chambers</button>
+        <button class="btn" data-act="settings"><i>05</i>Settings</button>
+        <button class="btn" data-act="controls"><i>06</i>Controls</button>
+        <button class="btn" data-act="quit"><i>07</i>Save &amp; Quit to Title</button>
       </div>
     </div>
   </div>
@@ -1564,11 +1566,11 @@ function updateCrates(dt) {
       if (c.side && !linked) { dropHeld(); continue; }
       const tgtOf = () => c.side ? base.clone().applyMatrix4(XF[c.side]) : base.clone();
       const tgt = tgtOf();
-      c.vel.copy(tgt).sub(c.pos).multiplyScalar(16); if (c.vel.length() > 20) c.vel.setLength(20);
+      c.vel.copy(tgt).sub(c.pos).multiplyScalar(16); if (c.vel.length() > 26) c.vel.setLength(26);
       moveBody(c, dt, false);
       if (!c.held) continue;
       if (c.side && !linked) { dropHeld(); continue; }
-      if (c.pos.distanceTo(tgtOf()) > 2.3) dropHeld();
+      if (c.pos.distanceTo(tgtOf()) > 2.3) { c.strain = (c.strain || 0) + dt; if (c.strain > .5) dropHeld(); } else c.strain = 0;
       c.yawVis = damp(c.yawVis, player.yaw, 12, dt);
     } else {
       c.vel.y -= GRAV * dt; c.vel.y = Math.max(c.vel.y, -42);
@@ -1812,7 +1814,7 @@ const CHAMBERS = [
       L.field(10.2, 0, 6.1, 10.3, 7, 12);
       L.crate(5, 4, 2.5, true); L.button(12.25, 0, 8, 'b1');
       pw(L, 'n', .5, 9.5, 0, 5); pw(L, 's', 5, 9.8, 0, 5); pw(L, 'w', 6.5, 11.5, 0, 5); pw(L, 'w', .5, 5.5, 0, 5); pw(L, 'e', 1, 11, 0, 5);
-      L.solve = [{ tp: [5, 0, 9] }, { aim: [7, 1, 12], fire: 'A' }, { aim: [5, 1, 0], fire: 'B' }, { through: [7, 13] }, { wait: 1200 }, { grab: [5, .36, 2.5] }, { through: [5, -1] }, { aim: [14, 1, 6], fire: 'B' }, { through: [7, 13] }, { deliver: [12.25, 8] }, { finish: [12.25, -2] }];
+      L.solve = [{ tp: [5, 0, 9] }, { aim: [7, 1, 12], fire: 'A' }, { aim: [5, 1, 0], fire: 'B' }, { through: [7, 13] }, { wait: 1200 }, { grab: [5, .36, 2.5] }, { through: [5, -1] }, { aim: [14, 1, 6], fire: 'B' }, { through: [7, 13] }, { deliver: [12.25, 8] }, { walk: [11.1, 8] }, { finish: [12.25, -2] }];
       return finalize(L, -1);
     }
   },
@@ -1850,11 +1852,11 @@ const CHAMBERS = [
     build(L) {
       L.room(0, 0, 0, 16, 11, 12, { holes: [H('s', 7, 0), H('e', 6, 5)] });
       L.booth('s', 7, 0, 'entry'); L.booth('e', 6, 5, 'exit');
-      L.box(11, 0, 0, 16, 5, 12); L.box(0, 0, 0, 3, 5, 3);
-      L.crate(1.5, 5 + CRATE_H + .01, 1.5);
+      L.box(11, 0, 0, 16, 5, 12); L.box(0, 0, 0, 3, 5, 4);
+      L.crate(.6, 5 + CRATE_H + .01, 3.2);
       L.pad([5, 0, 6], [13.6, 5, 6], 8.4, ['b1']); L.button(2.5, 0, 9, 'b1');
       pw(L, 'n', 0, 3, 5, 11); pw(L, 's', 1, 10, 0, 4);
-      L.solve = [{ tp: [5, 0, 9] }, { aim: [3, 1, 12], fire: 'A' }, { aim: [1.5, 8, 0], fire: 'B' }, { through: [3, 13] }, { grab: [1.5, 5.36, 1.5] }, { walk: [1.5, 4] }, { deliver: [2.5, 9] }, { walk: [5, 6] }, { wait: 2500 }, { finish: [18, 6] }];
+      L.solve = [{ tp: [5, 0, 11] }, { aim: [3, 1, 12], fire: 'A' }, { aim: [1.5, 7.6, 0], fire: 'B' }, { through: [3, 13] }, { wait: 800 }, { grab: [.6, 5.36, 3.2] }, { walk: [1.5, 5] }, { deliver: [2.5, 9] }, { walk: [5, 6] }, { wait: 2500 }, { finish: [18, 6] }];
       return finalize(L);
     }
   },
@@ -1982,7 +1984,7 @@ function mirrorDef(L) {
   mp(L.start.p); L.start.yaw = -L.start.yaw;
   for (const b of L.booths) { mp(b.c); md(b.inV); md(b.tV); }
   for (const s of L.signs) { mp(s.p); md(s.n); }
-  for (const s of L.solve || []) for (const k of ['tp', 'aim', 'walk', 'through', 'at', 'deliver', 'finish']) if (s[k]) s[k][0] = f(s[k][0]);
+  for (const s of L.solve || []) for (const k of ['tp', 'aim', 'walk', 'through', 'at', 'deliver', 'finish', 'grab', 'airTo']) if (s[k]) s[k][0] = f(s[k][0]);
   return L;
 }
 const TPL = {};
@@ -2024,7 +2026,7 @@ TPL.grate = { min: 3, name: 'Containment', icons: ['crate', 'button', 'field'], 
   L.crate(cw / 2, 4, 2.5, true); L.button(cw + 2.5, 0, bz, 'b1');
   pw(L, 'n', .5, cw - .5, 0, 5); pw(L, 's', 5, cw - .2, 0, 5); pw(L, 'e', 1, D - 1, 0, 5); if (d < 7) pw(L, 'w', 6.5, D - .5, 0, 5);
   L.solve = [{ tp: [5, 0, 9] }, { aim: [cw - 2, 1, D], fire: 'A' }, { aim: [cw / 2, 1.7, 0], fire: 'B' }, { through: [cw - 2, D + 1] }, { wait: 1200 }, { grab: [cw / 2, .36, 2.5] }, { through: [cw / 2, -1] },
-    { aim: [W, 1, 6], fire: 'B' }, { through: [cw - 2, D + 1] }, { deliver: [cw + 2.5, bz] }, { finish: [cw + 2.5, -2] }];
+    { aim: [W, 1, 6], fire: 'B' }, { through: [cw - 2, D + 1] }, { deliver: [cw + 2.5, bz] }, { walk: [cw + 1.1, bz] }, { finish: [cw + 2.5, -2] }];
   if (field) L.icons = ['crate', 'button', 'field']; else L.icons = ['crate', 'button'];
   return finalize(L, -1);
 } };
@@ -2063,10 +2065,10 @@ TPL.bridge = { min: 3, name: 'Hard Light', icons: ['bridge', 'goo'], build(L, R,
 TPL.pad = { min: 5, name: 'Ballistics', icons: ['crate', 'button', 'pad'], build(L, R, d) {
   const lh = pick(R, [4, 4.5, 5]), Hc = lh + 6, W = 16, D = 12, pz = rf(R, 5, 7), bx = rf(R, 2, 4), bz = rf(R, 8, 9.5);
   L.room(0, 0, 0, W, Hc, D, { holes: [H('s', 7, 0), H('e', pz, lh)] }); L.booth('s', 7, 0, 'entry'); L.booth('e', pz, lh, 'exit');
-  L.box(11, 0, 0, W, lh, D); L.box(0, 0, 0, 3, 5, 3); L.crate(1.5, 5 + CRATE_H + .01, 1.5);
+  L.box(11, 0, 0, W, lh, D); L.box(0, 0, 0, 3, 5, 4); L.crate(.6, 5 + CRATE_H + .01, 3.2);
   L.pad([5, 0, pz], [13.6, lh, pz], lh + 3.4, ['b1']); L.button(bx, 0, bz, 'b1');
   pw(L, 'n', 0, 3, 5, Hc); pw(L, 's', 1, 5.6, 0, 4);
-  L.solve = [{ tp: [5, 0, 9] }, { aim: [3, 1, D], fire: 'A' }, { aim: [1.5, 8, 0], fire: 'B' }, { through: [3, D + 1] }, { grab: [1.5, 5.36, 1.5] }, { walk: [1.5, 4] }, { deliver: [bx, bz] }, { walk: [5, pz] }, { wait: 2500 }, { finish: [W + 2, pz] }];
+  L.solve = [{ tp: [5, 0, 11] }, { aim: [3, 1, D], fire: 'A' }, { aim: [1.5, 7.6, 0], fire: 'B' }, { through: [3, D + 1] }, { wait: 800 }, { grab: [.6, 5.36, 3.2] }, { walk: [1.5, 5] }, { deliver: [bx, bz] }, { walk: [5, pz] }, { wait: 2500 }, { finish: [W + 2, pz] }];
   return finalize(L);
 } };
 // ---- ride the light upwards
@@ -2129,7 +2131,7 @@ const VM = (() => {
   add(new THREE.BoxGeometry(.012, .012, .2), glow, .046, .02, -.01);
   const core = add(new THREE.SphereGeometry(.03, 16, 12), glow, 0, .045, .02);
   add(new THREE.BoxGeometry(.07, .03, .1), dk, 0, .045, .08);
-  const base = new V3(.2, -.19, -.42);
+  const base = IS_TOUCH ? new V3(.17, -.2, -.5) : new V3(.2, -.19, -.42);
   return {
     g, glow, kick: 0, color: COL.A, sway: new THREE.Vector2(), visible: true, base,
     muzzleWorld() { return new V3(base.x, base.y, base.z - .27).applyMatrix4(camera.matrixWorld); },
@@ -2242,7 +2244,7 @@ function setupComposer() {
   composer = new POST.EffectComposer(renderer);
   composer.addPass(new POST.MainPass());
   const sz = renderer.getSize(new THREE.Vector2());
-  composer.addPass(new POST.UnrealBloomPass(new THREE.Vector2(sz.x / 2, sz.y / 2), .55, .4, .92));
+  composer.addPass(new POST.UnrealBloomPass(new THREE.Vector2(sz.x / 2, sz.y / 2), .42, .38, .95));
   composer.addPass(new POST.OutputPass());
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(sz.x, sz.y);
 }
@@ -2508,7 +2510,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => { if (document.pointerLockElement === canvasEl && GAME.state === 'play') { IN.look.x += e.movementX; IN.look.y += e.movementY; } });
 // --- touch
 const TOUCH = { stick: null, look: null, sx: 0, sy: 0, R: 60 };
-function showTouch(on) { const t = $('#touch'); const vis = on && (IS_TOUCH || lastInput === 'touch'); t.classList.toggle('on', vis); t.style.display = vis ? 'block' : 'none'; updateTouchButtons(); checkRotate(); }
+function showTouch(on) { const t = $('#touch'); document.body.classList.toggle('touch', IS_TOUCH || lastInput === 'touch'); const vis = on && (IS_TOUCH || lastInput === 'touch'); t.classList.toggle('on', vis); t.style.display = vis ? 'block' : 'none'; updateTouchButtons(); checkRotate(); }
 function updateTouchButtons() { if (!W) return; const g = W.def.gun; $('#tA').style.display = g >= 1 ? 'flex' : 'none'; $('#tB').style.display = g >= 2 ? 'flex' : 'none'; document.documentElement.style.setProperty('--ts', settings.touchSize); }
 {
   const lz = $('#lookzone'), st = $('#stick'), knob = st.querySelector('i');
