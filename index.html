@@ -54,7 +54,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #card .n small{font-size:.32em;color:#c9d0d3;letter-spacing:.05em;margin-left:.2em}
 #card .t{font:600 clamp(18px,2.6vw,28px)/1.1 var(--cond);letter-spacing:.16em;text-transform:uppercase;margin-top:6px}
 #card .bar{display:flex;gap:4px;margin-top:14px}
-#card .bar i{width:18px;height:4px;background:rgba(255,255,255,.25)}
+#card .bar i{width:clamp(5px,1.6vw,18px);height:4px;background:rgba(255,255,255,.25)}
 #card .bar i.d{background:#fff}#card .bar i.c{background:var(--lime)}
 #toast{position:absolute;right:calc(18px + var(--safe-r));top:calc(16px + var(--safe-t));font:700 12px/1 var(--cond);letter-spacing:.22em;text-transform:uppercase;
   background:rgba(12,16,19,.7);border-left:3px solid var(--lime);padding:9px 13px;color:#eaf0f1;opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s}
@@ -125,6 +125,7 @@ body.touch #toast{right:calc(76px + var(--safe-r))}
 .cell .nm{font:600 11px/1.2 var(--cond);letter-spacing:.14em;text-transform:uppercase;color:#9fb0b6;margin-top:4px}
 .cell .tm{position:absolute;right:8px;top:9px;font:600 11px var(--cond);letter-spacing:.08em;color:var(--lime)}
 .cell.lock{opacity:.32;pointer-events:none}
+.acth{grid-column:1/-1;font:700 12px/1 var(--cond);letter-spacing:.3em;text-transform:uppercase;color:var(--lime);margin:8px 0 2px}
 .cell.f,.cell:hover{background:rgba(255,255,255,.14);border-color:var(--lime)}
 .boot{flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,#1a2126 0%,#0b0d10 70%)}
 .boot .logo{flex-direction:column;text-align:center;gap:22px}
@@ -1219,7 +1220,7 @@ function holeIgnore(b, c) {
   for (const G of GATES) {
     G.local(b.pos, _gl);
     if (_gl.z < -1.7 || _gl.z > 1.3) continue;
-    const hr = Math.max(0, GW - halfAlong(b.half, G.r)) + .13, hu = Math.max(0, GH - halfAlong(b.half, G.u)) + .13;
+    const hr = GW - Math.min(halfAlong(b.half, G.r), .12), hu = GH - Math.min(halfAlong(b.half, G.u), .3);
     if (Math.abs(_gl.x) > hr || Math.abs(_gl.y) > hu) continue;
     const nr = boxRange(c, G.n), pn = G.p.dot(G.n); if (nr[1] > pn + .02) continue;
     const rr2 = boxRange(c, G.r), pr = G.p.dot(G.r); if (rr2[1] < pr - GW + .01 || rr2[0] > pr + GW - .01) continue;
@@ -1274,6 +1275,23 @@ function moveBody(b, dt, isPlayer) {
   }
   b.grounded = !!g; b.ground = g;
 }
+// Gently steer a body that is moving into an aperture toward its centre line,
+// so slightly off-centre or angled approaches still pass through.
+function funnel(b, dt, isPlayer) {
+  if (!linked) return;
+  for (const G of GATES) {
+    G.local(b.pos, _gl);
+    const floorG = G.n.y > .5, vin = -b.vel.dot(G.n), vlat = Math.abs(b.vel.dot(G.r));
+    if (_gl.z <= 0 || _gl.z > (floorG ? 3.5 : 1.2) || vin < (floorG ? 1.5 : .8)) continue;
+    if (!floorG && vlat > vin * 1.2) continue; // walking past, not into it
+    if (Math.abs(_gl.x) > GW + (floorG ? .5 : .25) || Math.abs(_gl.y) > GH + (floorG ? .5 : .25)) continue;
+    const k = Math.min(1, dt * (floorG ? 7 : 9)), old = b.pos.clone();
+    b.pos.addScaledVector(G.r, -_gl.x * k);
+    if (floorG || G.n.y < -.5) b.pos.addScaledVector(G.u, -_gl.y * k);
+    if (overlapAny(b, isPlayer)) b.pos.copy(old);
+    return;
+  }
+}
 function crossCheck(b) {
   if (!linked) return false;
   for (const G of GATES) {
@@ -1297,6 +1315,7 @@ function teleportBody(b, G) {
   b.pos.copy(np); b.prev.copy(np);
   const vn = b.vel.dot(O.n), minV = O.n.y > .5 ? 6.5 : 3.2; if (vn < minV) b.vel.addScaledVector(O.n, minV - vn);
   b.grounded = false; b.ground = null;
+  if (overlapAny(b, b === player)) unstick(b, b === player);
   if (b === player) onPlayerTeleport(G, O, R, old, shift);
   else if (b.kind === 'crate') {
     const f = new V3(-Math.sin(b.yawVis), 0, -Math.cos(b.yawVis)).applyMatrix3(R); if (Math.abs(f.y) < .9) b.yawVis = Math.atan2(-f.x, -f.z);
@@ -1407,7 +1426,7 @@ function fireGate(id) {
       c.copy(P).addScaledVector(r, a).addScaledVector(up, b);
       if (validGate(c, n, up, r, oth)) {
         // placement helper: wall apertures shot close to the floor settle onto it
-        if (Math.abs(n.y) < .5) { const c2 = new V3(); let k = 0, edge = false; for (let st = 1; st <= 19; st++) { c2.copy(c).addScaledVector(up, -st * .05); if (validGate(c2, n, up, r, oth)) k = st * .05; else { edge = true; break; } } if (edge) c.addScaledVector(up, -k); }
+        if (Math.abs(n.y) < .5) { const c2 = new V3(); let k = 0, edge = false; for (let st = 1; st <= 25; st++) { c2.copy(c).addScaledVector(up, -st * .05); if (validGate(c2, n, up, r, oth)) k = st * .05; else { edge = true; break; } } if (edge) c.addScaledVector(up, -k); }
         const wasLinked = linked;
         G.set(c, n, up); updateLinks();
         SFX.play('open', { b: id === 'B' });
@@ -1573,6 +1592,7 @@ function updateCrates(dt) {
       const tgtOf = () => c.side ? base.clone().applyMatrix4(XF[c.side]) : base.clone();
       const tgt = tgtOf();
       c.vel.copy(tgt).sub(c.pos).multiplyScalar(16); if (c.vel.length() > 26) c.vel.setLength(26);
+      funnel(c, dt, false);
       moveBody(c, dt, false);
       if (!c.held) continue;
       if (c.side && !linked) { dropHeld(); continue; }
@@ -1582,6 +1602,7 @@ function updateCrates(dt) {
       c.vel.y -= GRAV * dt; c.vel.y = Math.max(c.vel.y, -42);
       if (c.grounded) { const k = Math.exp(-9 * dt); c.vel.x *= k; c.vel.z *= k; }
       const vy = c.vel.y;
+      funnel(c, dt, false);
       moveBody(c, dt, false);
       if (c.grounded && !c.wasGrounded && -vy > 3) { SFX.play('thud', { v: -vy }); }
       const snap = Math.round(c.yawVis / (Math.PI / 2)) * Math.PI / 2; c.yawVis = damp(c.yawVis, snap, 6, dt);
@@ -1697,6 +1718,7 @@ function updatePlayer(dt, inp) {
   if (P.jumpBuf > 0 && P.coyote > 0) { P.vel.y = JUMPV; P.coyote = 0; P.jumpBuf = 0; P.grounded = false; SFX.play('jump'); }
   P.vel.y = Math.max(P.vel.y - GRAV * dt, -42);
   const vy = P.vel.y;
+  funnel(P, dt, true);
   moveBody(P, dt, true);
   if (P.grounded && !P.wasGrounded && -vy > 3.5) { SFX.play('land', { v: -vy }); P.landDip = Math.min(.22, -vy * .012); }
   if (P.grounded) {
@@ -1974,6 +1996,174 @@ const CHAMBERS = [
   }
 ];
 const DEATH_LINES = ['Subject reconstituted. Please try to stay assembled.', 'That was not the exit. Noted.', 'Your previous attempt has been recycled.', 'Reassembly complete. Minor dignity loss detected.', 'The facility thanks you for testing its hazards.'];
+
+/* =====================================================================
+   ACT II — EXTENDED CALIBRATION (chambers 17-26)
+   ===================================================================== */
+CHAMBERS[CHAMBERS.length - 1].outro = 'Calibration complete. Your results have been filed under "Remarkable". One moment. The board has approved an extended calibration. Please remain in the lift.';
+CHAMBERS.push(
+  {
+    title: 'Overhead', icons: [], par: { t: 30, g: 2 }, act: 2,
+    intro: ['Welcome to Extended Calibration. The board was very impressed. That is rarely good news.', 'Apertures work on floors and ceilings too. Gravity has been informed and is unhappy about it.'],
+    outro: 'You fell up. Technically down. Our physicists are arguing about it.',
+    build(L) {
+      L.room(0, 0, 0, 14, 9, 10, { holes: [H('w', 5, 0), H('e', 5, 5)], lights: false });
+      L.booth('w', 5, 0, 'entry'); L.booth('e', 5, 5, 'exit');
+      for (const [a, b, z] of [[1, 4, 2], [1, 4, 8], [5.5, 9, 2], [5.5, 9, 8], [10.5, 13.5, 1.2], [10.5, 13.5, 8.8]]) L.box(a, 8.92, z - .22, b, 9, z + .22, 'L');
+      L.box(10, 0, 0, 14, 5, 10);
+      L.paint(2.5, -.05, 3, 7.5, .05, 7); L.paint(10.4, 8.95, 2.8, 13.6, 9.05, 7.2);
+      L.solve = [{ tp: [4.5, 0, 8.5] }, { aim: [4.5, 0, 5], fire: 'A' }, { aim: [12, 9, 5], fire: 'B' }, { walk: [4.5, 5] }, { wait: 1500 }, { finish: [16, 5] }];
+      return finalize(L);
+    }
+  },
+  {
+    title: 'Stepping Stone', icons: ['crate'], par: { t: 75, g: 2 }, act: 2,
+    intro: ['The Mass Cube is also a load-bearing structure. Please do not tell it. It has enough responsibilities.'],
+    outro: 'Climbing on colleagues to get ahead. You will go far in management.',
+    build(L) {
+      L.room(0, 0, 0, 12, 6, 10, { holes: [H('s', 4.5, 0), H('e', 5, 1.6)] });
+      L.booth('s', 4.5, 0, 'entry'); L.booth('e', 5, 1.6, 'exit');
+      L.box(8, 0, 0, 12, 1.6, 10);
+      L.box(0, 0, 2.9, 3, 3, 3.1, 'R'); L.box(2.9, 0, 0, 3.1, 3, 3.1, 'R'); L.crate(1.5, 3, 1.5, true);
+      pw(L, 'n', .2, 2.8, 0, 2.9); pw(L, 'w', 3.5, 9.5, 0, 3.5);
+      L.solve = [{ tp: [5, 0, 6] }, { aim: [0, 1, 6.5], fire: 'A' }, { aim: [1.5, 1.5, 0], fire: 'B' }, { through: [-1, 6.5] }, { wait: 800 }, { grab: [1.5, .36, 1.5] }, { through: [1.5, -1] },
+        { walk: [5, 7] }, { deliver: [7.35, 5] }, { jump: [7.35, 5.1, .7] }, { jump: [9.5, 5.1, 1.55] }, { finish: [14, 5] }];
+      return finalize(L);
+    }
+  },
+  {
+    title: 'Uplink', icons: ['pellet'], par: { t: 45, g: 2 }, act: 2,
+    intro: ['The receptor in this chamber has been installed on the ceiling.', 'We asked why. The installer said "for enrichment". Then he left.'],
+    outro: 'Signal received. The installer has been forgiven.',
+    build(L) {
+      L.room(0, 0, 0, 14, 8, 10, { holes: [H('w', 7.5, 0), H('e', 7.5, 0)] });
+      L.booth('w', 7.5, 0, 'entry'); L.booth('e', 7.5, 0, 'exit', ['r1']);
+      L.launcher([0, 4, 2], [1, 0, 0]); L.receiver([7, 8, 5], [0, -1, 0], 'r1');
+      L.paint(13.95, 2.9, 1.3, 14.05, 5.1, 2.7); L.paint(5.9, -.05, 3.9, 8.1, .05, 6.1);
+      pw(L, 's', 1, 5, 3.5, 7.5);
+      L.solve = [{ tp: [7, 0, 8.5] }, { aim: [14, 4, 2], fire: 'A' }, { aim: [7, 0, 5], fire: 'B' }, { tp: [3, 0, 8] }, { sig: 'r1' }, { finish: [16, 7.5] }];
+      return finalize(L);
+    }
+  },
+  {
+    title: 'Charged Light', icons: ['pellet', 'bridge', 'goo'], par: { t: 60, g: 2 }, act: 2,
+    intro: ['This light bridge runs on plasma. Specifically, on the pellet you are about to redirect.', 'If you are hit by the pellet, the bridge will not care. Neither will the pellet.'],
+    outro: 'Energy routed, bridge crossed. You are now qualified to work in our power plant. Please do not.',
+    build(L) {
+      L.room(0, -4, 0, 18, 8, 12, { holes: [H('w', 10, 0), H('e', 7.5, 0)] });
+      L.booth('w', 10, 0, 'entry'); L.booth('e', 7.5, 0, 'exit');
+      L.box(0, -4, 0, 6, 0, 12); L.box(13, -4, 0, 18, 0, 12); L.gooBox(6, -4, 0, 13, -2.5, 12);
+      L.launcher([0, 4, 2], [1, 0, 0]); L.receiver([3.5, 1.1, 12], [0, 0, -1], 'r1');
+      L.paint(17.95, 2.9, 1.3, 18.05, 5.1, 2.7); pw(L, 'n', 2.8, 4.2, 0, 2.2);
+      L.bridge([0, .1, 7.5], [1, 0, 0], [0, 1, 0], ['r1']);
+      L.solve = [{ tp: [2, 0, 5] }, { aim: [18, 4, 2], fire: 'A' }, { aim: [3.5, 1, 0], fire: 'B' }, { tp: [1.5, 0, 9.5] }, { sig: 'r1' }, { walk: [1, 7.5] }, { finish: [20, 7.5] }];
+      return finalize(L);
+    }
+  },
+  {
+    title: 'Special Delivery', icons: ['crate', 'button'], par: { t: 70, g: 2 }, act: 2,
+    intro: ['The pressure plate is on the balcony. The cube is down here. So are you.', 'Our couriers recommend dropping parcels from a great height. Our customers do not.'],
+    outro: 'Parcel delivered by gravity. Five stars.',
+    build(L) {
+      L.room(0, 0, 0, 14, 9, 10, { holes: [H('w', 5, 0), H('e', 2.5, 0)], lights: false });
+      L.booth('w', 5, 0, 'entry'); L.booth('e', 2.5, 0, 'exit', ['b1']);
+      L.box(1, 8.92, 2.28, 5, 9, 2.72, 'L'); L.box(1, 8.92, 7.28, 5, 9, 7.72, 'L'); L.box(6, 8.92, 4.78, 9.5, 9, 5.22, 'L'); L.box(10.5, 8.92, 2.28, 13.5, 9, 2.72, 'L');
+      L.box(10, 0, 5, 14, 5, 10); L.button(12, 5, 7.5, 'b1');
+      L.crate(3, 4, 2, true);
+      L.paint(2.5, -.05, 4, 7.5, .05, 8); L.paint(10.6, 8.95, 6, 13.4, 9.05, 9.4);
+      L.solve = [{ tp: [5, 0, 9] }, { aim: [5, 0, 6], fire: 'A' }, { aim: [12, 9, 7.6], fire: 'B' }, { walk: [3, 3.8] }, { grab: [3, .36, 2] }, { walk: [2.2, 7.7] }, { deliver: [5, 6] }, { sig: 'b1' }, { finish: [16, 2.5] }];
+      return finalize(L);
+    }
+  },
+  {
+    title: 'Lift Request', icons: ['pellet'], par: { t: 70, g: 2 }, act: 2,
+    intro: ['The lift to the exit is pellet-operated. We could have used a button. We did not want to.'],
+    outro: 'Going up. Mind the gap. There is always a gap.',
+    build(L) {
+      L.room(0, 0, 0, 14, 10, 10, { holes: [H('w', 3, 0), H('e', 5, 6)] });
+      L.booth('w', 3, 0, 'entry'); L.booth('e', 5, 6, 'exit');
+      L.box(10, 0, 0, 14, 6, 10);
+      L.platform([2, .3, 2], [9, .15, 5], [9, 5.85, 5], ['r1'], { speed: 2 });
+      L.launcher([3, 3.5, 0], [0, 0, 1]); L.paint(2.3, 2.4, 9.95, 3.7, 4.6, 10.05);
+      L.receiver([0, 1.1, 7], [1, 0, 0], 'r1'); L.paint(9.95, 0, 6.3, 10.05, 2.2, 7.7);
+      L.solve = [{ tp: [5, 0, 5] }, { aim: [3, 3.5, 10], fire: 'A' }, { aim: [10, 1, 7], fire: 'B' }, { tp: [5, 0, 2.5] }, { sig: 'r1' }, { platY: .4 }, { walk: [9, 5] }, { riseY: 6.2 }, { finish: [16, 5] }];
+      return finalize(L);
+    }
+  },
+  {
+    title: 'Double Scrub', icons: ['crate', 'button', 'field'], par: { t: 90, g: 4 }, act: 2,
+    intro: ['Two Scrub Fields. One cube. The cube has asked to be excused. Request denied.'],
+    outro: 'Cube delivered with zero scrubbing. A personal best for the cube.',
+    build(L) {
+      L.room(0, 0, 0, 18, 7, 10, { holes: [H('w', 5, 0), H('e', 5, 0)] });
+      L.booth('w', 5, 0, 'entry'); L.booth('e', 5, 0, 'exit', ['b1']);
+      L.field(5.95, 0, 0, 6.05, 7, 10); L.field(11.95, 0, 0, 12.05, 7, 10);
+      L.crate(3, 4, 2, true); L.button(15, 0, 5, 'b1');
+      pw(L, 's', .5, 5.5, 0, 4); pw(L, 'n', 6.5, 11.5, 0, 4); pw(L, 'e', .5, 3.5, 0, 4);
+      L.solve = [{ tp: [3, 0, 4] }, { wait: 800 }, { grab: [3, .36, 2] }, { aim: [3, 1, 10], fire: 'A' }, { aim: [9.5, 1, 0], fire: 'B' }, { through: [3, 11] },
+        { aim: [18, 1, 2], fire: 'B' }, { aim: [7.4, 1, 0], fire: 'A' }, { through: [7.4, -1] }, { deliver: [15, 5] }, { walk: [16.5, 3.5] }, { finish: [20, 5] }];
+      return finalize(L, -1);
+    }
+  },
+  {
+    title: 'Freight Elevator', icons: ['crate', 'button', 'pellet'], par: { t: 120, g: 2 }, act: 2,
+    intro: ['The exit plate is upstairs. The cube is downstairs. The lift is unpowered.', 'Welcome to logistics.'],
+    outro: 'Freight delivered. Please sign here. And here. And here.',
+    build(L) {
+      L.room(0, 0, 0, 14, 10, 10, { holes: [H('w', 3, 0), H('e', 5, 6)] });
+      L.booth('w', 3, 0, 'entry'); L.booth('e', 5, 6, 'exit', ['b1']);
+      L.box(10, 0, 0, 14, 6, 10); L.button(12, 6, 7.8, 'b1');
+      L.platform([2, .3, 2], [9, .15, 5], [9, 5.85, 5], ['r1'], { speed: 2 });
+      L.launcher([3, 3.5, 0], [0, 0, 1]); L.paint(2.3, 2.4, 9.95, 3.7, 4.6, 10.05);
+      L.receiver([0, 1.1, 7], [1, 0, 0], 'r1'); L.paint(9.95, 0, 6.3, 10.05, 2.2, 7.7);
+      L.crate(4.5, 4, 8.6, true);
+      L.solve = [{ tp: [5, 0, 5] }, { aim: [3, 3.5, 10], fire: 'A' }, { aim: [10, 1, 7], fire: 'B' }, { tp: [5, 0, 2.5] }, { sig: 'r1' }, { walk: [4.5, 6.8] }, { grab: [4.5, .36, 8.6] },
+        { walk: [7, 4.2] }, { platY: .4 }, { walk: [9, 5] }, { yaw: 0 }, { riseY: 6.2 }, { walk: [12, 4.5] }, { deliver: [12, 7.8] }, { sig: 'b1' }, { finish: [16, 5] }];
+      return finalize(L);
+    }
+  },
+  {
+    title: 'Grand Committee', icons: ['crate', 'button', 'pellet'], par: { t: 160, g: 6 }, act: 2,
+    intro: ['Three motions on the agenda: two receptors and one pressure plate.', 'Quorum is you.'],
+    outro: 'All motions carried. The committee will now adjourn for a very long lunch.',
+    build(L) {
+      L.room(0, 0, 0, 14, 8, 10, { holes: [H('s', 7.25, 0), H('n', 12.5, 0)] });
+      L.booth('s', 7.25, 0, 'entry'); L.booth('n', 12.5, 0, 'exit', ['r1', 'r2', 'b1']);
+      L.launcher([0, 4, 2], [1, 0, 0]); L.receiver([4.5, 1.1, 10], [0, 0, -1], 'r1'); L.receiver([10, 1.1, 10], [0, 0, -1], 'r2');
+      L.paint(13.95, 2.9, 1.3, 14.05, 5.1, 2.7); pw(L, 'n', 3.8, 5.2, 0, 2.2); pw(L, 'n', 9.3, 10.7, 0, 2.2);
+      L.box(0, 0, 6.9, 3, 3, 7.1, 'R'); L.box(2.9, 0, 7.1, 3.1, 3, 10, 'R'); L.crate(1.5, 3, 8.5, true);
+      pw(L, 'w', 7.3, 9.7, 0, 2.9); pw(L, 'e', 4, 9, 0, 3);
+      L.button(7, 0, 5, 'b1');
+      L.solve = [{ tp: [7, 0, 6] }, { aim: [14, 4, 2], fire: 'A' }, { aim: [4.5, 1, 0], fire: 'B' }, { tp: [8, 0, 8] }, { sig: 'r1' }, { tp: [7, 0, 6] }, { aim: [10, 1, 0], fire: 'B' }, { tp: [8, 0, 8] }, { sig: 'r2' },
+        { tp: [8, 0, 7] }, { aim: [14, 1, 6.5], fire: 'B' }, { aim: [0, 1, 8.5], fire: 'A' }, { through: [15, 6.5] }, { wait: 800 }, { grab: [1.5, .36, 8.5] }, { through: [-1, 8.5] },
+        { deliver: [7, 5] }, { walk: [9, 6] }, { finish: [12.5, -2] }];
+      return finalize(L, -1);
+    }
+  },
+  {
+    title: 'Terminus', icons: ['crate', 'button', 'pellet', 'bridge', 'goo'], par: { t: 220, g: 8 }, act: 2,
+    intro: ['Final extended calibration. Pellet, cube and light, in that order or any other.', 'When you are done, there will be no survey. We have run out of surveys.'],
+    outro: 'Extended calibration complete. You have broken every record we keep and several we do not. The facility salutes you. Please return your Linker at the front desk.',
+    build(L) {
+      L.room(0, -4, 0, 20, 14, 14, { holes: [H('w', 12, 0), H('n', 10, 6)], lights: false });
+      L.booth('w', 12, 0, 'entry'); L.booth('n', 10, 6, 'exit', ['b1']);
+      for (const [a, b, z] of [[2, 8, 6], [12, 18, 6], [8, 12, 11], [14, 19, 11]]) L.box(a, 13.92, z - .22, b, 14, z + .22, 'L');
+      L.box(0, -4, 7, 20, 0, 14); L.box(0, -4, 0, 20, 6, 3); L.gooBox(0, -4, 3, 20, -2.5, 7);
+      // phase 1: pellet -> ceiling receptor powers the bridge
+      L.launcher([16, 4, 14], [0, 0, -1]); L.paint(15.3, 2.9, 2.95, 16.7, 5.1, 3.05);
+      L.receiver([4, 14, 11], [0, -1, 0], 'r1'); L.paint(2.9, -.05, 9.9, 5.1, .05, 12.1);
+      // phase 2: cube through the floor, out of the ceiling, onto the ledge plate
+      L.crate(8, 4, 12, true); L.button(15, 6, 1.5, 'b1'); L.paint(13.4, 13.95, .2, 16.6, 14.05, 2.8);
+      // phase 3: ride the light up
+      L.bridge([0, .1, 8], [1, 0, 0], [0, 1, 0], ['r1']);
+      L.paint(19.95, 0, 7.4, 20.05, 2.05, 8.6); pw(L, 's', 2, 12, 6.3, 8.35);
+      L.solve = [{ tp: [10, 0, 10] }, { aim: [16, 4, 3], fire: 'A' }, { aim: [4, 0, 11], fire: 'B' }, { tp: [9, 0, 13] }, { sig: 'r1' },
+        { tp: [8, 0, 10] }, { grab: [8, .36, 12] }, { aim: [15, 14, 1.5], fire: 'B' }, { aim: [4, 0, 11], fire: 'A' }, { walk: [6.5, 12.9] }, { deliver: [4, 11] }, { sig: 'b1' },
+        { aim: [20, 1, 8], fire: 'A' }, { aim: [7, 7.3, 14], fire: 'B' }, { tp: [14, .1, 8] }, { through: [21, 8] }, { walk: [7, 4] }, { finish: [10, -2] }];
+      return finalize(L);
+    }
+  }
+);
 
 /* =====================================================================
    PROCEDURAL CHAMBERS (Endless & Daily Calibration)
@@ -2715,6 +2905,7 @@ const UI = {
 function buildChambers() {
   const g = $('#chgrid'); g.innerHTML = '';
   CHAMBERS.forEach((ch, i) => {
+    if (i === 0 || ch.act !== CHAMBERS[i - 1].act) { const h = document.createElement('div'); h.className = 'acth'; h.textContent = ch.act === 2 ? 'Act II · Extended Calibration' : 'Act I · Calibration'; g.appendChild(h); }
     const lock = i > progress.unlocked, b = document.createElement('button'); b.className = 'cell' + (lock ? ' lock' : '');
     const best = progress.best[i], m = (progress.medals || {})[i] || 0;
     b.innerHTML = `<div class="num">${String(i + 1).padStart(2, '0')}</div><div class="nm">${lock ? 'Locked' : ch.title}</div>${best ? `<div class="tm">${fmtTime(best)}</div>` : ''}${m ? `<div class="md g${m}">${[1, 2, 3].map(k => `<i class="${k <= m ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
@@ -2934,7 +3125,7 @@ loadPost();
   requestAnimationFrame(frame);
   setTimeout(() => { bootReady = true; $('#tapgo').classList.remove('hidden'); $('.loadbar').style.opacity = 0; fadeTo(0, null, 800); clearTimeout(window.__lfT); }, 250);
 })();
-window.__LF = { VOICE, SUBS, castRay, aimRay, genChamber, GAME, get W() { return W; }, player, gates, startChamber, fireGate, CHAMBERS, persist, progress: () => progress, settings, linked: () => linked, camera, step: (dt, inp) => step(dt, inp), renderer };
+window.__LF = { updateLinks, VOICE, SUBS, castRay, aimRay, genChamber, GAME, get W() { return W; }, player, gates, startChamber, fireGate, CHAMBERS, persist, progress: () => progress, settings, linked: () => linked, camera, step: (dt, inp) => step(dt, inp), renderer };
 
 </script>
 </body>
