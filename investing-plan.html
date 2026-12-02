@@ -1,0 +1,216 @@
+<title>$100 Investing Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool, newspaper-graphics calm
+   IDEA a metro line: your money rides one route, each milestone a station
+   PICTURE large growth chart; the total is a thick line with milestone stations, contributions vs growth as fields under it
+   COLOUR white / night #0e1116, black ink, blue line, amber = your money, green = growth, red accent
+   TYPE Figtree 800 + Figtree
+   LAYOUT laptop: title row, chart 2/3 left + figures and controls right; phone: title, chart, sticky result, controls */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#4a5260,#a6afbd);--line:light-dark(#e3e6ea,#262c35);--panel:light-dark(#f4f6f9,#151a21);--blue:light-dark(#0a5cff,#5b8fff);--red:#e6261f;--amber:#ffb400;--green:light-dark(#00a05a,#2fcf86)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;margin:0;overflow-x:clip}
+.stripe{height:10px;background:linear-gradient(90deg,var(--red) 0 25%,var(--blue) 25% 50%,var(--amber) 50% 75%,var(--green) 75%)}
+.band{padding-block:clamp(24px,3.5vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;max-width:22ch}
+h2{font-weight:800;font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 18px}
+.lede{color:var(--mute);margin:0;max-width:62ch}
+.main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);margin-top:24px}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-bottom:8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.fig{position:relative;min-height:380px;flex:1}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:14px Figtree,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.result{background:var(--panel);border-radius:10px;padding:18px 18px 14px;border:1px solid var(--line)}
+.big{font-weight:800;font-size:clamp(40px,5vw,60px);line-height:1;letter-spacing:-.02em;color:var(--blue);white-space:nowrap}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;margin-top:14px}
+.figs b{display:block;font-size:20px;font-weight:800;white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute)}
+.ctl{margin-top:18px;display:grid;gap:12px}
+.ctl label{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px}
+.ctl output{font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;height:32px;accent-color:var(--blue);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 14px Figtree,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--panel)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.insight{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));margin-top:26px}
+.insight div{border-top:4px solid var(--c);padding-top:10px}
+.insight b{font-size:24px;font-weight:800;display:block;line-height:1.15}
+.insight p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.alt{background:var(--panel)}
+.route{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.route li{position:relative;padding:0 0 26px 52px}
+.route li::before{content:"";position:absolute;left:13px;top:6px;bottom:-6px;width:8px;background:var(--blue)}
+.route li:last-child::before{display:none}
+.route li::after{content:"";position:absolute;left:4px;top:0;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--ink)}
+.route h3{margin:0 0 4px;font-size:19px;line-height:1.25}
+.route p{margin:0;color:var(--mute);max-width:64ch}
+.two{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.alloc{display:flex;height:44px;border-radius:8px;overflow:hidden;margin:6px 0 10px;font-weight:800;font-size:14px}
+.alloc div{display:flex;align-items:center;padding:0 12px;color:#111}
+.note{font-size:13px;color:var(--mute);margin-top:22px}
+@media(max-width:899px){.result{position:sticky;top:env(safe-area-inset-top,0px);z-index:2}.fig{min-height:320px}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600}.figs{display:none}.big{font-size:40px}}
+@media(prefers-reduced-motion:no-preference){.fig path.tot{transition:d .3s}}
+</style>
+
+<div class="stripe"></div>
+<section class="band"><div class="wrap">
+  <h1 id="headline">$100 a month, invested steadily</h1>
+  <p class="lede">A simple, low-cost plan you can start this month. Move the sliders to see where the money gets to. All figures are in today's dollars, after inflation.</p>
+
+  <div class="main">
+    <div style="display:flex;flex-direction:column">
+      <div class="legend"><span><i style="background:var(--amber)"></i>Money you put in</span><span><i style="background:var(--green);opacity:.55"></i>Investment growth</span><span><i style="background:var(--blue);height:5px;vertical-align:3px"></i>Total value · stations mark milestones</span></div>
+      <div class="fig" id="fig" role="img" aria-label="Growth chart of the plan"></div>
+    </div>
+
+    <div>
+      <div class="result">
+        <div style="font-size:14px;color:var(--mute);font-weight:600" id="atyr">Value after 30 years</div>
+        <div class="big" id="final">$0</div>
+        <div class="figs">
+          <div><b id="put">$0</b><span>you put in</span></div>
+          <div><b id="grow">$0</b><span>growth earned</span></div>
+          <div><b id="inc">$0</b><span>a month to spend after that (4% rule)</span></div>
+        </div>
+      </div>
+      <div class="ctl">
+        <div><label for="amt">Monthly investment <output id="o-amt"></output></label><input type="range" id="amt" min="25" max="1000" step="25"></div>
+        <div><label for="yrs">Years invested <output id="o-yrs"></output></label><input type="range" id="yrs" min="5" max="45" step="1"></div>
+        <div><label for="ret">Yearly return after inflation <output id="o-ret"></output></label><input type="range" id="ret" min="2" max="10" step="0.5"></div>
+        <div><label for="raise">Increase your amount each year <output id="o-raise"></output></label><input type="range" id="raise" min="0" max="10" step="1"></div>
+        <div><label for="start">Starting amount <output id="o-start"></output></label><input type="range" id="start" min="0" max="10000" step="250"></div>
+        <div class="btns" id="presets">
+          <button data-r="4">Cautious 4%</button><button data-r="6">Typical 6%</button><button data-r="8">Strong 8%</button><button id="reset">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <div style="--c:var(--amber)"><b id="i-more">+$0</b><p id="i-more-t">What an extra $25 a month adds.</p></div>
+    <div style="--c:var(--red)"><b id="i-late">−$0</b><p id="i-late-t">What starting 5 years later costs.</p></div>
+    <div style="--c:var(--blue)"><b id="i-fee">−$0</b><p id="i-fee-t">What a 1% yearly fee would take, compared with a 0.1% index fund.</p></div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap two">
+  <div>
+    <h2>The route: set it up once, in about an hour</h2>
+    <ol class="route">
+      <li><h3>Pay off high-interest debt first</h3><p>Credit card debt at 20%+ costs more than the market reliably earns. Paying it down is a guaranteed 20% return. Put the $100 there until it's gone.</p></li>
+      <li><h3>Keep a small cash cushion</h3><p>Build up $500–$1,000 in a high-yield savings account so a surprise bill never forces you to sell investments when prices are down.</p></li>
+      <li><h3>Open a tax-advantaged account</h3><p>Choose a low-cost broker with no account fee and fractional shares, so $100 buys exactly $100 of a fund. See the table for each country.</p></li>
+      <li><h3>Buy one broad index fund</h3><p>One global or total-market fund owns thousands of companies. No stock picking and no timing the market. Fees should be under 0.25% a year.</p></li>
+      <li><h3>Automate $100 the day you get paid</h3><p>Set up a recurring transfer and a recurring buy. If you never see the money, you won't miss it. That's the whole system.</p></li>
+      <li><h3>Raise it, and hold through crashes</h3><p>Add 1% of your income every time you get a raise, and put side-business profits in too. Expect drops of 30% or more every few years. Keep buying, because those months buy the cheapest shares.</p></li>
+    </ol>
+  </div>
+  <div>
+    <h2>What to buy and where</h2>
+    <div style="font-weight:600;font-size:15px">A suggested long-term mix</div>
+    <div class="alloc"><div style="width:90%;background:var(--green)">90% global stocks</div><div style="width:10%;background:var(--amber);justify-content:center">10%</div></div>
+    <p style="margin:0 0 18px;color:var(--mute);font-size:15px">90% in a global stock index fund and 10% in a bond fund. Even simpler: a single target-date fund for your retirement year, which does the mixing for you.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Country</th><th>Account</th><th>Example funds</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Country">United States</td><td data-l="Account">Roth IRA (needs earned income)</td><td data-l="Funds">VT, or VTI + VXUS, with BND · Fidelity/Schwab/Vanguard</td></tr>
+        <tr><td data-l="Country">United Kingdom</td><td data-l="Account">Stocks &amp; Shares ISA</td><td data-l="Funds">FTSE Global All Cap, or VWRP</td></tr>
+        <tr><td data-l="Country">Canada</td><td data-l="Account">TFSA</td><td data-l="Funds">XEQT or VEQT (all-in-one)</td></tr>
+        <tr><td data-l="Country">EU / elsewhere</td><td data-l="Account">Local tax-free scheme, else a standard account</td><td data-l="Funds">VWCE or IWDA (accumulating UCITS)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">These are well-known low-cost examples, not recommendations. Returns are never guaranteed, and long-run global stocks have averaged about 5–7% a year after inflation. This is general education, not financial advice. Your PayPal account isn't a brokerage account: move money from your bank into the broker.</p>
+  </div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const D={amt:100,yrs:30,ret:6,raise:0,start:0};
+const K=Object.keys(D);
+let p={...D};
+try{const s=JSON.parse(localStorage.getItem('plan100')||'null');if(s)K.forEach(k=>{if(typeof s[k]==='number')p[k]=s[k]})}catch(e){}
+
+const money=v=>{const a=Math.abs(v);if(a>=1e6)return '$'+(v/1e6).toFixed(a>=1e7?1:2)+'M';if(a>=1e4)return '$'+Math.round(v/1e3)+'k';return '$'+Math.round(v).toLocaleString('en-US')};
+const full=v=>'$'+Math.round(v).toLocaleString('en-US');
+
+function sim(q,fee){
+  const m=(1+(q.ret-fee)/100)**(1/12)-1;
+  let b=q.start,put=q.start,c=q.amt;const pts=[{y:0,b,put}];
+  for(let y=1;y<=q.yrs;y++){for(let k=0;k<12;k++){b=b*(1+m)+c;put+=c}pts.push({y,b,put});c*=1+q.raise/100}
+  return pts;
+}
+function nice(x){const e=10**Math.floor(Math.log10(x)),f=x/e;return (f<=1?1:f<=2?2:f<=5?5:10)*e}
+
+let cur=[];
+const s=$('fig');
+function draw(){
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const narrow=W<520,L=narrow?46:62,R=narrow?16:28,T=30,B=30,Y=p.yrs;
+  const mx=cur[cur.length-1].b,step=nice(mx/4),top=Math.ceil(mx/step)*step;
+  const x=y=>L+(W-L-R)*y/Y,y=v=>T+(H-T-B)*(1-v/top),base=y(0);
+  let g='';
+  for(let v=0;v<=top+1e-6;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+5}" text-anchor="end" style="fill:var(--mute)">${money(v)}</text>`;
+  const ts=nice(Y/(narrow?4:7));
+  for(let t=0;t<=Y;t+=ts)g+=`<text x="${x(t)}" y="${H-8}" text-anchor="middle" style="fill:var(--mute)">${t===0?'Now':'Yr '+t}</text>`;
+  const line=k=>cur.map((d,i)=>(i?'L':'M')+x(d.y).toFixed(1)+','+y(d[k]).toFixed(1)).join('');
+  const area=k=>line(k)+`L${x(Y)},${base}L${x(0)},${base}Z`;
+  g+=`<path d="${area('b')}" fill="var(--green)" opacity=".28"/><path d="${area('put')}" fill="var(--amber)" opacity=".85"/>`;
+  g+=`<path class="tot" d="${line('b')}" fill="none" stroke="var(--blue)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // milestone stations
+  const ms=[1e3,5e3,1e4,25e3,5e4,1e5,25e4,5e5,1e6,2e6,5e6].filter(v=>v<mx*0.97&&v>top*0.04);
+  let lastX=-1e9,up=true;
+  ms.forEach(v=>{
+    const i=cur.findIndex(d=>d.b>=v);if(i<1)return;
+    const a=cur[i-1],c=cur[i],t=a.y+(v-a.b)/(c.b-a.b);
+    const px=x(t),py=y(v);if(px-lastX<(narrow?58:76))return;lastX=px;
+    const anc=px>W-R-60?'end':px<L+40?'start':'middle';
+    const ly=py-16;
+    g+=`<circle cx="${px}" cy="${py}" r="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="3.5"/><text x="${px}" y="${ly}" text-anchor="${anc}" style="font-weight:800">${money(v)}</text><text x="${px}" y="${ly+50}" text-anchor="${anc}" style="fill:var(--mute)">yr ${t.toFixed(t<10?1:0)}</text>`;
+    up=!up;
+  });
+  const e=cur[cur.length-1];
+  g+=`<circle cx="${x(Y)}" cy="${y(e.b)}" r="11" fill="var(--blue)" stroke="var(--bg)" stroke-width="3"/>`;
+  s.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
+}
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+function update(){
+  K.forEach(k=>$(k).value=p[k]);
+  $('o-amt').textContent=full(p.amt)+'/mo';$('o-yrs').textContent=p.yrs+' yrs';$('o-ret').textContent=p.ret+'%';
+  $('o-raise').textContent=p.raise?'+'+p.raise+'%/yr':'none';$('o-start').textContent=full(p.start);
+  cur=sim(p,0);const e=cur[cur.length-1];
+  $('final').textContent=full(e.b);$('put').textContent=money(e.put);$('grow').textContent=money(e.b-e.put);
+  $('inc').textContent=full(e.b*0.04/12);$('atyr').textContent=`Value after ${p.yrs} years`;
+  $('headline').textContent=`${full(p.amt)} a month could grow to about ${money(e.b)}`;
+  const more=sim({...p,amt:p.amt+25},0).at(-1).b-e.b;
+  $('i-more').textContent='+'+full(more);$('i-more-t').textContent=`What an extra $25 a month adds by year ${p.yrs}. Small raises matter more than picking the right fund.`;
+  const late=p.yrs>5?e.b-sim({...p,yrs:p.yrs-5},0).at(-1).b:0;
+  $('i-late').textContent='−'+full(late);$('i-late-t').textContent='What waiting 5 years to start costs. The final years of compounding are worth the most.';
+  const fee=sim(p,0.1).at(-1).b-sim(p,1).at(-1).b;
+  $('i-fee').textContent='−'+full(fee);$('i-fee-t').textContent='What a 1% yearly fee takes compared with a 0.1% index fund. That money goes to the fund manager instead of you.';
+  document.querySelectorAll('#presets [data-r]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.r===p.ret)));
+  try{localStorage.setItem('plan100',JSON.stringify(p))}catch(e){}
+  draw();
+}
+K.forEach(k=>$(k).addEventListener('input',ev=>{p[k]=+ev.target.value;update()}));
+document.querySelectorAll('#presets [data-r]').forEach(b=>b.addEventListener('click',()=>{p.ret=+b.dataset.r;update()}));
+$('reset').addEventListener('click',()=>{p={...D};update()});
+update();
+}
+</script>
