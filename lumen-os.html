@@ -1827,7 +1827,7 @@ const GAMES = [
   { id: 'ttt', name: 'Tri-Tac', icon: 'tictac', art: ['#06b6d4', '#6366f1'], genre: 'Strategy', desc: 'Classic three-in-a-row against a cunning AI with three difficulty levels.' }
 ];
 const APPS = [
-  { id: 'store', name: 'Lumen Store', icon: 'bag', art: ['#0ea5e9', '#a855f7'], desc: 'Find and install more games: Aetherfall, Prismfall, Emberwake, Wildspin Isles and the 20 Styles arcades.' },
+  { id: 'store', name: 'Lumen Store', icon: 'bag', art: ['#0ea5e9', '#a855f7'], desc: 'Find and install more games: Aetherfall, Prismfall, Emberwake, Linkfield, Wildspin Isles and the 20 Styles arcades.' },
   { id: 'breeze', name: 'Breeze Chat', icon: 'chat', art: ['#29b6f6', '#7c4dff'], desc: 'Chat with people on your network or in rooms anywhere online, with hand-drawn emojis and doodles. Works with Breeze on Cirrus Linux.' },
   { id: 'browser', name: 'Browser', icon: 'globe', art: ['#3b82f6', '#06b6d4'], desc: 'Surf the web with tabs-free simplicity, bookmarks and a speedy start page.' },
   { id: 'pets', name: 'Pets', icon: 'paw', art: ['#f472b6', '#fb7185'], desc: 'Feed, play with and customize your virtual buddy who lives on your home screen.' },
@@ -4086,7 +4086,8 @@ const STORE = [
   { id: 'store:20more', name: '20 More Styles Arcade', url: 'https://20morestylesarcade.vercel.app/', icon: 'bolt', art: ['#10b981', '#6366f1'], desc: 'The sequel collection: another set of arcade games in brand-new styles. Controllers supported; Start pauses, B opens the game list.' },
   { id: 'store:prismfall', name: 'Prismfall', url: 'https://prismfall-lovat.vercel.app/', icon: 'diamond', art: ['#ec4899', '#06b6d4'], genre: 'Action', desc: 'Fight wave after wave and switch between four visual lenses — Prism, Vector, Pixel and Silhouette. Keyboard & mouse, gamepad and touch.' },
   { id: 'store:emberwake', name: 'Emberwake', url: 'https://emberwake-mu.vercel.app/', icon: 'flame', art: ['#ef4444', '#f59e0b'], genre: 'Shooter', desc: 'Crimson Frontier — fight through sectors and bosses, then upgrade your ships in the hangar. Autosaves; gamepad supported.' },
-  { id: 'store:wildspin', name: 'Wildspin Isles', url: 'https://wildspin-phi.vercel.app/', icon: 'paw', art: ['#f97316', '#22c55e'], genre: 'Platformer', desc: 'A red panda’s rumble across four wild worlds: jump and spin through 3D island levels. Controllers supported.' }
+  { id: 'store:wildspin', name: 'Wildspin Isles', url: 'https://wildspin-phi.vercel.app/', icon: 'paw', art: ['#f97316', '#22c55e'], genre: 'Platformer', desc: 'A red panda’s rumble across four wild worlds: jump and spin through 3D island levels. Controllers supported.' },
+  { id: 'store:linkfield', name: 'Linkfield', url: 'https://linkfield.vercel.app/', icon: 'link', art: ['#14b8a6', '#d946ef'], genre: 'Puzzle', desc: 'A first-person spatial puzzle game: open linked gateways, conserve momentum and escape the calibration chambers. Keyboard, gamepad and touch.' }
 ].map(g => ({ genre: 'Arcade', ...g, webgame: true }));
 const LUMEN_LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="none" stroke="url(#lg)" stroke-width="12"/><path d="M60 26 L67 53 L94 60 L67 67 L60 94 L53 67 L26 60 L53 53Z" fill="url(#lg)"/></svg>';
 const hostOf = u => { try { return new URL(u).hostname; } catch (e) { return u; } };
