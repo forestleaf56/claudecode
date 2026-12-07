@@ -11,7 +11,7 @@ def rep(old, new, count=1):
 
 # ---------------------------------------------------------------- fonts / meta
 rep('family=Lilita+One&family=Nunito', 'family=Caveat:wght@600;700&family=Lilita+One&family=Nunito')
-rep('<title>Wildspin Isles</title>', '<title>Wildspin Isles · Paper Cut</title>')
+rep('<title>Wildspin Isles</title>', '<title>Wildspin Isles · Paper Cut</title>\n<meta name="claude:search" content="A 3D side-scrolling platformer where a red panda runs, jumps and spins through four island worlds, smashing crates and collecting apples and gems. Rendered in a papercraft diorama style: folded-paper facets, cardstock grain, layered cut-paper skies, cream scissor-cut edges and handwritten labels. Includes a world map, boss levels, a shop, trophies, night remixes and an endless run.">')
 rep('<meta name="theme-color" content="#0b3a6a">', '<meta name="theme-color" content="#bfe3ec">')
 
 # ---------------------------------------------------------------- CSS rewrite
