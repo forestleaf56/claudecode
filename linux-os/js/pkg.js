@@ -32,7 +32,7 @@
     slides: { v: '24.8.2', size: 7600, sec: 'Office', desc: 'Cumulus Slides presentations: themes, shapes, images, slideshow', type: 'app' },
     'cumulus-office': { v: '24.8.2', size: 300, sec: 'Office', desc: 'Cumulus Office suite (Writer, Sheets, Slides)', type: 'lib', deps: ['office', 'writer', 'sheets', 'slides'] },
     starlight: { v: '2.1.0', size: 4200, sec: 'Education', desc: 'Planetarium: real stars, planets, Moon and constellations for any place and time', type: 'app' },
-    beatforge: { v: '1.4.0', size: 6400, sec: 'Multimedia', desc: 'Music studio: step sequencer, piano roll, song mode, mixer and 5 sample packs', type: 'app' },
+    beatforge: { v: '1.5.0', size: 7900, sec: 'Multimedia', desc: 'Music studio: 15 genre loop packs, full-track builder, step sequencer, piano roll, song mode and mixer', type: 'app' },
     sprout: { v: '1.2.0', size: 3900, sec: 'Development', desc: 'Visual block programming: make games and animations by snapping blocks', type: 'app' },
     code: { v: '1.9.4', size: 9100, sec: 'Development', desc: 'Nimbus Code editor: syntax highlighting for 20+ languages, explorer, terminal, run & preview', type: 'app' },
     help: { v: '24.11', size: 300, sec: 'System', desc: 'Help & Guides: user guides, how-tos and FAQ', type: 'app', core: 1 },

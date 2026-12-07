@@ -461,8 +461,18 @@ About 175 bright stars with real positions, 34 constellations, 12 deep-sky objec
 3. In the **Channel rack**, tap squares to turn hits on and off. Right-click/long-press a square for a softer hit.
 4. Change the **BPM**, add **swing**, try the **Tap** tempo button.
 
+## Loop packs — make a complete track
+Open the 📁 browser and choose **Loops**. There are 15 genre packs with 160 loops: House, Techno, Trap, Boom Bap, Lo-Fi Chill, Drum & Bass, Synthwave, Pop, Reggaeton, Afrobeats, Chiptune, Ambient, Funk & Disco, Rock and Dubstep.
+- Every loop in a pack shares the same key and tempo, so any of them fit together: drums, bass lines, chords, pads, melodies, arps and FX (risers, crashes, impacts).
+- Tap a loop's name to **preview** it (tap again to stop).
+- **+** adds it to the current pattern, or as a new pattern. The right instruments are added to the rack for you, and the loop stays fully editable in the rack and piano roll.
+- **Use 124 BPM** (etc.) switches your project to the pack's tempo.
+- **Build full track** makes a whole song from the pack: intro, verses or grooves, builds, drops or choruses, breaks and an outro, arranged in the **Song** view. Press play, then change anything you like.
+
+Patterns can be 16, 32 or 64 steps long (1, 2 or 4 bars).
+
 ## Sounds
-Open the 📁 **sample browser**: five packs (Classic Kit, 808, Lo-Fi, Synth, World) and 8 synths. Tap a name to preview, **+** to add it as a channel. Right-click a channel name to rename, change sample/synth, pitch or delete it.
+Switch the browser to **Samples**: 11 drum and FX packs (Classic Kit, 808, Lo-Fi, Synth, World, Techno, Trap, Live Kit, Latin, Chip, FX) and 32 synths, from Piano, E-Piano and Strings to Sub 808, Reese, Wobble and Drive Guitar. Tap a name to preview, **+** to add it as a channel. Right-click a channel name to rename, change sample/synth, pitch or delete it.
 
 ## Melodies — Piano roll
 Synth channels use the **Piano roll**: tap to add a note, drag right to make it longer (mouse), tap a note to delete it. Tap the keys on the left to hear notes.
@@ -675,7 +685,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 13; if (upd) OS.store.set('help-ver', 13);
+    const upd = OS.store.get('help-ver', 1) < 14; if (upd) OS.store.set('help-ver', 14);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;

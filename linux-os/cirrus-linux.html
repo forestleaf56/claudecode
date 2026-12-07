@@ -711,15 +711,22 @@ body.mobile .sky-speed .ibtn{width:34px;height:34px}
 .bf .tab{color:#999}.bf .tab.on{background:#2c2d36;color:#fff}
 .bf-main{flex:1;display:flex;min-height:0;position:relative}
 .bf-browser{width:0;overflow:hidden auto;background:#1c1d23;border-right:1px solid #2c2d36;transition:width .2s var(--ease);flex:none}
-.bf-browser.open{width:230px}
+.bf-browser.open{width:270px}
 body.mobile .bf-browser{position:absolute;left:0;top:0;bottom:0;z-index:5;box-shadow:8px 0 20px rgba(0,0,0,.4)}
-body.mobile .bf-browser.open{width:260px}
+body.mobile .bf-browser.open{width:min(300px,88vw)}
 .bf-bhead{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#888;padding:10px 12px 4px}
 .bf-browser details{border-bottom:1px solid #26272f}
 .bf-browser summary{padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
 .bf-browser summary small{margin-left:auto;color:#777}
 .bf-sample{display:flex;align-items:center;padding:0 4px 0 12px}
 .bf-sname{flex:1;text-align:left;border:0;background:transparent;color:#ccc;padding:6px 4px;font-size:12.5px;display:flex;gap:6px;align-items:center;border-radius:6px}
+.bf-btabs{margin:10px 10px 2px;display:flex}.bf-btabs button{flex:1}
+.bf-bhead small{font-weight:500;text-transform:none;letter-spacing:0;color:#666;margin-left:4px}
+.bf-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.bf-pkinfo{padding:2px 12px 8px;color:#bbb;line-height:1.35}
+.bf-loop .bf-sname{min-width:0}.bf-loop .bf-sname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bf-loop .bf-sname.on{color:var(--bfp)}
+.bf-ltype{display:flex;align-items:center;gap:3px;font-size:10px;color:#777;text-transform:uppercase;letter-spacing:.03em;flex:none}.bf-ltype svg{width:11px;height:11px}
 .bf-sname:hover{background:#2a2b33;color:#fff}.bf-sname svg{width:12px;height:12px;color:var(--bfp)}
 .bf-view{background:#17181d;position:relative}
 .bf-rack{padding:8px;display:flex;flex-direction:column;gap:4px;min-width:max-content}
@@ -2068,7 +2075,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     slides: { v: '24.8.2', size: 7600, sec: 'Office', desc: 'Cumulus Slides presentations: themes, shapes, images, slideshow', type: 'app' },
     'cumulus-office': { v: '24.8.2', size: 300, sec: 'Office', desc: 'Cumulus Office suite (Writer, Sheets, Slides)', type: 'lib', deps: ['office', 'writer', 'sheets', 'slides'] },
     starlight: { v: '2.1.0', size: 4200, sec: 'Education', desc: 'Planetarium: real stars, planets, Moon and constellations for any place and time', type: 'app' },
-    beatforge: { v: '1.4.0', size: 6400, sec: 'Multimedia', desc: 'Music studio: step sequencer, piano roll, song mode, mixer and 5 sample packs', type: 'app' },
+    beatforge: { v: '1.5.0', size: 7900, sec: 'Multimedia', desc: 'Music studio: 15 genre loop packs, full-track builder, step sequencer, piano roll, song mode and mixer', type: 'app' },
     sprout: { v: '1.2.0', size: 3900, sec: 'Development', desc: 'Visual block programming: make games and animations by snapping blocks', type: 'app' },
     code: { v: '1.9.4', size: 9100, sec: 'Development', desc: 'Nimbus Code editor: syntax highlighting for 20+ languages, explorer, terminal, run & preview', type: 'app' },
     help: { v: '24.11', size: 300, sec: 'System', desc: 'Help & Guides: user guides, how-tos and FAQ', type: 'app', core: 1 },
@@ -8521,6 +8528,354 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
+/* Cirrus Linux — BeatForge loop packs.
+   Each pack is one genre in one key and tempo: drum loops, bass lines, chord loops, melodies, arps and FX,
+   all made to fit together, plus an arrangement recipe that builds a complete track from them.
+   Loops are notes and steps (not audio), so everything stays editable in the rack and piano roll. */
+(function () {
+  'use strict';
+  /* ---------- music helpers ---------- */
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const midi = (s) => { const m = /^([A-G])([#b]?)(-?\d)$/.exec(s); if (!m) throw new Error('bad note ' + s); return PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (+m[3] + 1) * 12; };
+  const QUAL = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], m9: [0, 3, 7, 10, 14], maj9: [0, 4, 7, 11, 14], 9: [0, 4, 7, 10, 14], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], sus2: [0, 2, 7], sus4: [0, 5, 7], dim: [0, 3, 6], add9: [0, 4, 7, 14], madd9: [0, 3, 7, 14], 5: [0, 7, 12], m11: [0, 3, 7, 10, 14, 17], '7sus4': [0, 5, 7, 10] };
+  function parseChord(sym) { const m = /^([A-G])([#b]?)(.*)$/.exec(sym); const root = (PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12; const iv = QUAL[m[3]]; if (!iv) throw new Error('bad chord ' + sym); return { root, iv }; }
+  // close voicing folded into [center-6, center+8): neighbouring chords voice-lead smoothly
+  function voice(sym, center = 60) { const { root, iv } = parseChord(sym); const out = new Set(); iv.forEach((i) => { let n = root + i; while (n < center - 6) n += 12; while (n >= center + 8) n -= 12; out.add(n); }); return [...out].sort((a, b) => a - b); }
+  function rootNote(sym, center = 36) { const { root } = parseChord(sym); let n = root; while (n < center - 5) n += 12; while (n >= center + 7) n -= 12; return n; }
+  const tile = (str, len) => { let s = str.replace(/\s/g, ''); while (s.length < len) s += s; return s.slice(0, len); };
+  // rhythm string: a hit char followed by '=' holds the note longer. Returns [{s, l, c}]
+  function hits(rh, len, off = 0) { const s = tile(rh, len); const out = []; for (let i = 0; i < s.length; i++) { if (s[i] === '-' || s[i] === '=') continue; let l = 1; while (s[i + l] === '=') l++; out.push({ s: off + i, l, c: s[i] }); } return out; }
+  /* ---------- loop builders (each returns a loop: {name, type, len, parts:[{role, steps|notes}]}) ---------- */
+  const drums = (name, len, map, type = 'drums') => ({ name, type, len, parts: Object.entries(map).map(([role, st]) => ({ role, steps: tile(st, len).split('').map((x) => (x === 'x' ? 1 : x === 'o' ? 0.6 : 0)) })) });
+  function chords(name, role, prog, each, rh, o = {}) {
+    const notes = []; prog.forEach((sym, ci) => { const v = voice(sym, o.center || 60); hits(rh || '='.repeat(each).replace(/^=/, 'x'), each, ci * each).forEach((h) => v.forEach((n) => notes.push({ s: h.s, n, l: h.l, v: h.c === 'o' ? 0.6 : undefined }))); });
+    return { name, type: o.type || 'chords', len: prog.length * each, parts: [{ role, notes: clean(notes) }] };
+  }
+  function bass(name, prog, each, rh, o = {}) {
+    const notes = []; prog.forEach((sym, ci) => { const r = rootNote(sym, o.center || 36); const { iv } = parseChord(sym); hits(rh, each, ci * each).forEach((h) => { const n = h.c === 'o' ? r + 12 : h.c === '5' ? r + 7 : h.c === '3' ? r + iv[1] : h.c === 'b' ? r - 12 : h.c === '7' ? r + (iv[3] || 10) : r; notes.push({ s: h.s, n, l: h.l, v: h.c === 'g' ? 0.6 : undefined }); }); });
+    return { name, type: 'bass', len: prog.length * each, parts: [{ role: o.role || 'Bass', notes: clean(notes) }] };
+  }
+  function arp(name, role, prog, each, o = {}) {
+    const rate = o.rate || 2, notes = [];
+    prog.forEach((sym, ci) => { const v = voice(sym, o.center || 72); const seq = o.dir === 'down' ? [...v, v[0] + 12].reverse() : o.dir === 'updown' ? [...v, v[0] + 12, ...v.slice(1).reverse()] : [...v, v[0] + 12]; for (let k = 0; k < each / rate; k++) notes.push({ s: ci * each + k * rate, n: seq[k % seq.length], l: o.len || rate }); });
+    return { name, type: 'arp', len: prog.length * each, parts: [{ role, notes }] };
+  }
+  // melody: tokens "E5:2 D5 C5 -:2" — note or rest ('-'), optional :duration (defaults to d)
+  function mel(name, role, len, str, d = 2, type = 'lead') {
+    const notes = []; let s = 0; str.trim().split(/\s+/).forEach((tok) => { const [n, l] = tok.split(':'); const L = l ? +l : d; if (n !== '-' && n !== '.') notes.push({ s, n: midi(n), l: L }); s += L; });
+    if (s > len) throw new Error(`${name}: melody is ${s} steps, loop is ${len}`);
+    return { name, type, len, parts: [{ role, notes }] };
+  }
+  const oneShot = (name, role, len = 64, at = 0, type = 'fx') => ({ name, type, len, parts: [{ role, steps: Array.from({ length: len }, (_, i) => (i === at ? 1 : 0)) }] });
+  const clean = (notes) => notes.map((n) => (n.v === undefined ? { s: n.s, n: n.n, l: n.l } : n));
+
+  /* ---------- default mix per role ---------- */
+  const ROLE_MIX = {
+    Kick: { vol: 0.95, rev: 0 }, Ghost: { vol: 0.4, rev: 0.15 }, Tom2: { vol: 0.55, rev: 0.2, pan: 0.2 }, Down: { vol: 0.45, rev: 0.4 }, Pad2: { vol: 0.3, rev: 0.5 }, Lead2: { vol: 0.4, rev: 0.25 }, Snare: { vol: 0.8, rev: 0.2 }, Clap: { vol: 0.7, rev: 0.25 }, Rim: { vol: 0.5, rev: 0.2, pan: -0.15 }, Hat: { vol: 0.45, rev: 0.05, pan: 0.2 }, 'Open Hat': { vol: 0.38, rev: 0.1, pan: -0.2 }, Ride: { vol: 0.35, rev: 0.15, pan: 0.25 },
+    Shaker: { vol: 0.4, rev: 0.1, pan: 0.35 }, Perc: { vol: 0.5, rev: 0.2, pan: -0.3 }, Perc2: { vol: 0.45, rev: 0.2, pan: 0.3 }, Tom: { vol: 0.6, rev: 0.2 }, Crash: { vol: 0.45, rev: 0.2 }, Riser: { vol: 0.4, rev: 0.4 }, Impact: { vol: 0.7, rev: 0.4 }, Vinyl: { vol: 0.35, rev: 0 },
+    Bass: { vol: 0.85, rev: 0 }, Sub: { vol: 0.85, rev: 0 }, Chords: { vol: 0.5, rev: 0.3 }, Keys: { vol: 0.5, rev: 0.3 }, Pad: { vol: 0.42, rev: 0.45 }, Strings: { vol: 0.4, rev: 0.4 }, Lead: { vol: 0.5, rev: 0.3, pan: 0.05 }, Arp: { vol: 0.38, rev: 0.35, pan: -0.25 }, Pluck: { vol: 0.45, rev: 0.3, pan: 0.2 }, Bell: { vol: 0.4, rev: 0.45, pan: 0.25 }, Brass: { vol: 0.45, rev: 0.25 }, Guitar: { vol: 0.45, rev: 0.2, pan: -0.25 }, Guitar2: { vol: 0.42, rev: 0.2, pan: 0.25 },
+  };
+
+  const PACKS = [];
+  const pack = (name, meta, loops, song) => PACKS.push(Object.assign({ name, loops, song }, meta));
+
+  /* ===================== 1. House ===================== */
+  {
+    const P = ['Am7', 'Dm7', 'Fmaj7', 'Em7'];
+    pack('House', { bpm: 124, swing: 0.05, key: 'A minor', color: '#ff9f43', desc: 'Four-on-the-floor grooves, organ stabs and an offbeat bass',
+      kit: { Kick: 'Classic Kit/Kick', Clap: 'Classic Kit/Clap', Hat: 'Classic Kit/Closed Hat', 'Open Hat': 'Classic Kit/Open Hat', Shaker: 'Lo-Fi Pack/Shaker', Crash: 'Classic Kit/Crash', Riser: 'Synth Pack/Riser', Perc: 'Classic Kit/Rim' },
+      synths: { Bass: 'Soft Bass', Chords: 'Organ', Pad: 'Warm Pad', Lead: 'Pluck', Arp: 'Glass' } }, [
+      drums('Four on the Floor', 16, { Kick: 'x---x---x---x---', Clap: '----x-------x---', Hat: 'x-x-x-x-x-x-x-x-', 'Open Hat': '--x---x---x---x-' }),
+      drums('Groove Beat', 32, { Kick: 'x---x---x---x---', Clap: '----x-------x---', Hat: 'oxo-oxo-oxo-oxoo', 'Open Hat': '--x---x---x---x-', Shaker: 'oooooooooooooooo', Perc: '---x-----x----x--------x---x--x-' }),
+      drums('Intro Kick & Hats', 16, { Kick: 'x---x---x---x---', Hat: '--x---x---x---x-' }),
+      drums('Snare Build', 32, { Kick: 'x---x---x---x---x---x---x---x---', Clap: '----x-------x-------x-x-x-x-xxxx', Hat: 'x-x-x-x-x-x-x-x-xxxxxxxxxxxxxxxx' }),
+      bass('Offbeat Bass', P, 16, '--x---x---x---x-'),
+      bass('Rolling Bass', P, 16, 'x-ox-ox-x-ox-oxo'),
+      chords('Organ Stabs', 'Chords', P, 16, '---x==---x=---x-'),
+      chords('Pad Chords', 'Pad', P, 16, null, { center: 62 }),
+      mel('Pluck Hook', 'Lead', 64, 'E5:3 E5:1 G5:2 A5:2 -:2 G5:2 E5:4 | D5:3 D5:1 F5:2 A5:2 -:2 F5:2 D5:4 | C5:3 C5:1 E5:2 G5:2 -:2 A5:2 C6:4 | B4:3 B4:1 D5:2 E5:2 -:2 G5:2 B5:4'.replace(/\|/g, '')),
+      arp('Glass Arp', 'Arp', P, 16, { rate: 1, len: 1, center: 76 }),
+      oneShot('Crash', 'Crash', 16), oneShot('Riser', 'Riser', 64, 48),
+    ], [['Intro', 8, ['Intro Kick & Hats', 'Pad Chords']], ['Groove', 8, ['Four on the Floor', 'Offbeat Bass', 'Organ Stabs']], ['Build', 4, ['Snare Build', 'Pad Chords', 'Riser']], ['Drop', 16, ['Groove Beat', 'Rolling Bass', 'Organ Stabs', 'Pluck Hook'], 'Crash'], ['Break', 8, ['Pad Chords', 'Glass Arp']], ['Drop 2', 16, ['Groove Beat', 'Rolling Bass', 'Organ Stabs', 'Pluck Hook', 'Glass Arp'], 'Crash'], ['Outro', 8, ['Intro Kick & Hats', 'Pad Chords']]]);
+  }
+
+  /* ===================== 2. Techno ===================== */
+  {
+    const P = ['Fm', 'Fm', 'Dbmaj7', 'Eb'];
+    pack('Techno', { bpm: 130, swing: 0, key: 'F minor', color: '#8a93a6', desc: 'Driving rumble kicks, metallic hats and a squelchy acid line',
+      kit: { Kick: 'Techno Pack/Rumble Kick', Clap: 'Techno Pack/Techno Clap', Hat: 'Techno Pack/Metal Hat', 'Open Hat': 'Classic Kit/Open Hat', Ride: 'Techno Pack/Ride', Perc: 'Techno Pack/Perc Click', Crash: 'Classic Kit/Crash', Riser: 'FX Pack/White Noise Up', Impact: 'FX Pack/Impact' },
+      synths: { Bass: 'Acid Bass', Sub: 'Sub 808', Chords: 'Brass', Pad: 'Dark Pad', Arp: 'Pluck' } }, [
+      drums('Warehouse Beat', 16, { Kick: 'x---x---x---x---', Clap: '----x-------x---', Hat: '--x---x---x---x-', Ride: 'o-o-o-o-o-o-o-o-' }),
+      drums('Peak Time', 32, { Kick: 'x---x---x---x---', Clap: '----x-------x---', Hat: 'oxxooxxooxxooxxo', 'Open Hat': '--x---x---x---x-', Ride: 'x-x-x-x-x-x-x-x-', Perc: '-x--x--x---x-x-----x--x--x--x-x-' }),
+      drums('Kick Only', 16, { Kick: 'x---x---x---x---' }),
+      drums('Hypnotic Perc', 16, { Perc: 'x--x--x--x--x-x-', Hat: '--x---x---x---x-' }, 'perc'),
+      drums('Tension Roll', 32, { Kick: 'x---x---x---x---x---x---x-x-xxxx', Clap: '--------x---x---x-x-x-x-xxxxxxxx' }),
+      bass('Acid Line', ['Fm', 'Fm', 'Fm', 'Fm'], 16, 'x-ox-x5-xox-x-o5'),
+      bass('Acid Line Moving', P, 16, 'x-ox-x5-xox-x-o5'),
+      bass('Sub Pulse', P, 16, 'x==-x==-x==-x==-', { center: 30, role: 'Sub' }),
+      chords('Stab Hits', 'Chords', P, 16, 'x-----x-----x---'),
+      chords('Dark Pad', 'Pad', P, 16, null, { center: 58 }),
+      arp('Hypno Arp', 'Arp', P, 16, { rate: 1, len: 1, center: 70, dir: 'updown' }),
+      oneShot('Impact', 'Impact', 16), oneShot('Noise Riser', 'Riser', 64, 32),
+    ], [['Intro', 8, ['Kick Only', 'Hypnotic Perc']], ['Groove', 8, ['Warehouse Beat', 'Sub Pulse', 'Hypnotic Perc']], ['Acid', 16, ['Peak Time', 'Acid Line', 'Sub Pulse'], 'Impact'], ['Breakdown', 8, ['Dark Pad', 'Hypno Arp']], ['Build', 4, ['Tension Roll', 'Dark Pad', 'Noise Riser']], ['Peak', 16, ['Peak Time', 'Acid Line Moving', 'Stab Hits', 'Hypno Arp'], 'Impact'], ['Outro', 8, ['Warehouse Beat', 'Hypnotic Perc']]]);
+  }
+
+  /* ===================== 3. Trap ===================== */
+  {
+    const P = ['Cm', 'Ab', 'Fm', 'G'];
+    pack('Trap', { bpm: 140, swing: 0, key: 'C minor', color: '#c2185b', desc: 'Booming 808s, rolling hi-hats and a dark bell melody',
+      kit: { Kick: 'Trap Pack/Trap Kick', Snare: 'Trap Pack/Trap Snare', Clap: '808 Pack/808 Clap', Hat: 'Trap Pack/Trap Hat', 'Open Hat': 'Trap Pack/Trap Open Hat', Perc: 'Trap Pack/Rim Click', Crash: 'Classic Kit/Crash', Impact: 'FX Pack/Impact', Riser: 'FX Pack/Reverse Crash' },
+      synths: { Sub: 'Sub 808', Bell: 'Bell', Pad: 'Dark Pad', Lead: 'Glass', Strings: 'Strings' } }, [
+      drums('Trap Beat', 32, { Kick: 'x------x--x-----x-----x---x-----', Snare: '--------x---------------x-------', Clap: '--------x---------------x-------', Hat: 'x-x-x-x-x-x-xxx-x-x-x-x-x-xxxxxx', 'Open Hat': '--------------x-----------------' }),
+      drums('Hat Rolls', 32, { Kick: 'x-------x-x-----x------x--x-----', Snare: '--------x---------------x-------', Hat: 'x-x-xxxxx-x-x-x-xxx-x-x-xxxxx-x-', Perc: '-----x-------x-------x-------x--' }),
+      drums('Half-Time Intro', 32, { Hat: 'x---x---x---x---x---x---x-x-x-x-', Perc: '------x-------x-------x-------x-' }),
+      drums('Snare Roll', 16, { Snare: 'x---x---x-x-xxxx', Hat: 'xxxxxxxxxxxxxxxx' }),
+      bass('808 Bass', P, 16, 'x=====-x==-x====', { center: 34, role: 'Sub' }),
+      bass('808 Bounce', P, 16, 'x==-x=-o=-x=--x=', { center: 34, role: 'Sub' }),
+      mel('Dark Bells', 'Bell', 64, 'G5:2 Eb5:2 C5:2 G5:2 F5:2 Eb5:2 D5:4 Eb5:2 C5:2 Ab4:2 C5:2 Eb5:4 -:4 C5:2 Ab4:2 F4:2 Ab4:2 C5:2 Ab4:2 F4:4 D5:2 B4:2 G4:2 B4:2 D5:4 -:4', 2, 'lead'),
+      chords('Dark Pad', 'Pad', P, 16, null, { center: 60 }),
+      chords('Strings', 'Strings', P, 16, 'x=======x=======', { center: 67 }),
+      mel('Glass Counter', 'Lead', 64, '-:8 C6:2 D6:2 Eb6:4 -:8 Eb6:2 D6:2 C6:4 -:8 Ab5:2 C6:2 F6:4 -:8 G6:2 F6:2 D6:4'),
+      oneShot('Impact', 'Impact', 16), oneShot('Reverse Crash', 'Riser', 64, 48),
+    ], [['Intro', 8, ['Half-Time Intro', 'Dark Bells']], ['Hook', 16, ['Trap Beat', '808 Bass', 'Dark Bells', 'Dark Pad'], 'Impact'], ['Verse', 16, ['Hat Rolls', '808 Bounce', 'Strings']], ['Pre-hook', 4, ['Half-Time Intro', 'Strings', 'Reverse Crash']], ['Hook 2', 16, ['Trap Beat', '808 Bass', 'Dark Bells', 'Glass Counter'], 'Impact'], ['Outro', 8, ['Half-Time Intro', 'Dark Pad']]]);
+  }
+
+  /* ===================== 4. Boom Bap ===================== */
+  {
+    const P = ['Dm9', 'Gm7', 'Cm7', 'F7'];
+    pack('Boom Bap', { bpm: 90, swing: 0.3, key: 'D minor', color: '#a1887f', desc: 'Dusty swung drums, jazzy Rhodes and a walking bass',
+      kit: { Kick: 'Lo-Fi Pack/Dusty Kick', Snare: 'Lo-Fi Pack/Vinyl Snare', Hat: 'Classic Kit/Closed Hat', 'Open Hat': 'Classic Kit/Open Hat', Rim: 'Lo-Fi Pack/Rimshot', Shaker: 'Lo-Fi Pack/Shaker', Vinyl: 'Lo-Fi Pack/Vinyl Crackle', Crash: 'Classic Kit/Crash' },
+      synths: { Bass: 'Upright Bass', Keys: 'E-Piano', Lead: 'Flute', Brass: 'Brass', Strings: 'Strings' } }, [
+      drums('Boom Bap Beat', 32, { Kick: 'x-------x-x-------x-------x--x--', Snare: '----x-------x-------x-------x---', Hat: 'x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-xo', Vinyl: 'x-------------------------------' }),
+      drums('Head Nod', 32, { Kick: 'x--x----x-x--x--x--x------x-----', Snare: '----x-------x-------x-------x-o-', Hat: 'x-xox-x-x-xox-x-x-xox-x-x-xox-xx', 'Open Hat': '--------------x---------------x-', Rim: '------x---------------x---------' }),
+      drums('Rimshot Intro', 32, { Rim: '----x-------x-------x-------x---', Hat: 'x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-', Vinyl: 'x-------------------------------' }),
+      bass('Walking Bass', P, 16, 'x===3===5===o==='),
+      bass('Bounce Bass', P, 16, 'x==-----x=-5==--'),
+      chords('Rhodes Chords', 'Keys', P, 16, 'x=====---x==-o==', { center: 62 }),
+      chords('Rhodes Sustain', 'Keys', P, 16, null, { center: 62 }),
+      mel('Flute Line', 'Lead', 64, 'A5:4 F5:2 E5:2 D5:4 -:4 Bb5:4 A5:2 G5:2 F5:4 -:4 G5:2 A5:2 Bb5:4 Eb5:4 -:4 A5:2 G5:2 F5:2 Eb5:2 C5:4 -:4'),
+      chords('Horn Stabs', 'Brass', P, 16, '----------x=-x==', { center: 64 }),
+      chords('String Swell', 'Strings', P, 16, null, { center: 69 }),
+    ], [['Intro', 4, ['Rimshot Intro', 'Rhodes Sustain']], ['Verse', 16, ['Boom Bap Beat', 'Walking Bass', 'Rhodes Chords']], ['Hook', 8, ['Head Nod', 'Bounce Bass', 'Rhodes Chords', 'Flute Line', 'Horn Stabs']], ['Verse 2', 16, ['Boom Bap Beat', 'Walking Bass', 'Rhodes Chords', 'String Swell']], ['Hook 2', 8, ['Head Nod', 'Bounce Bass', 'Rhodes Chords', 'Flute Line', 'Horn Stabs']], ['Outro', 4, ['Rimshot Intro', 'Rhodes Sustain']]]);
+  }
+
+  /* ===================== 5. Lo-Fi Chill ===================== */
+  {
+    const P = ['Fmaj7', 'Em7', 'Dm7', 'Cmaj7'];
+    pack('Lo-Fi Chill', { bpm: 78, swing: 0.25, key: 'C major', color: '#7e57c2', desc: 'Lazy beats, warm keys, vinyl crackle and a soft bell melody',
+      kit: { Kick: 'Lo-Fi Pack/Dusty Kick', Snare: 'Lo-Fi Pack/Vinyl Snare', Hat: 'Lo-Fi Pack/Shaker', Rim: 'Lo-Fi Pack/Rimshot', Vinyl: 'Lo-Fi Pack/Vinyl Crackle', Perc: 'World Pack/Woodblock' },
+      synths: { Bass: 'Soft Bass', Keys: 'Lo-Fi Keys', Bell: 'Bell', Pad: 'Warm Pad', Lead: 'Glass' } }, [
+      drums('Lazy Beat', 32, { Kick: 'x-------x-x-------x-------x-----', Snare: '----x-------x-------x-------x---', Hat: 'x-o-x-o-x-o-x-o-x-o-x-o-x-o-x-oo', Vinyl: 'x-------------------------------' }),
+      drums('Rim Groove', 32, { Kick: 'x-----x---x-------x-----x-x-----', Rim: '----x-------x-------x-------x---', Hat: 'x-o-x-o-x-o-x-o-x-o-x-o-x-o-x-o-', Perc: '-------x---------------x--x-----', Vinyl: 'x-------------------------------' }),
+      drums('Crackle Only', 32, { Vinyl: 'x-------------------------------' }, 'fx'),
+      bass('Soft Bass', P, 16, 'x=====--x===5===', { center: 38 }),
+      chords('Warm Keys', 'Keys', P, 16, 'x=======--x=====', { center: 62 }),
+      chords('Lazy Keys', 'Keys', P, 16, 'x==-x=====-o====', { center: 62 }),
+      chords('Soft Pad', 'Pad', P, 16, null, { center: 64 }),
+      mel('Bell Melody', 'Bell', 64, 'E5:4 C5:2 A4:2 G4:4 -:4 D5:4 B4:2 G4:2 E4:4 -:4 C5:4 A4:2 F4:2 E5:4 D5:4 B4:4 C5:2 D5:2 E5:4 G5:4'),
+      arp('Dreamy Arp', 'Lead', P, 16, { rate: 2, len: 2, center: 74, dir: 'updown' }),
+    ], [['Intro', 4, ['Crackle Only', 'Warm Keys']], ['Main', 16, ['Lazy Beat', 'Soft Bass', 'Warm Keys', 'Bell Melody']], ['Chill', 8, ['Rim Groove', 'Soft Bass', 'Lazy Keys', 'Dreamy Arp']], ['Main 2', 16, ['Lazy Beat', 'Soft Bass', 'Lazy Keys', 'Bell Melody', 'Soft Pad']], ['Outro', 8, ['Crackle Only', 'Soft Pad', 'Dreamy Arp']]]);
+  }
+
+  /* ===================== 6. Drum & Bass ===================== */
+  {
+    const P = ['Em', 'C', 'Am', 'B7'];
+    pack('Drum & Bass', { bpm: 174, swing: 0, key: 'E minor', color: '#26c6da', desc: 'Fast two-step breaks, a growling Reese bass and wide pads',
+      kit: { Kick: 'Live Kit/Punch Kick', Snare: 'Live Kit/Crack Snare', Ghost: 'Live Kit/Ghost Snare', Hat: 'Live Kit/Live Hat', Ride: 'Live Kit/Ride', Shaker: 'Lo-Fi Pack/Shaker', Crash: 'Live Kit/Crash', Riser: 'Synth Pack/Riser', Impact: 'FX Pack/Impact' },
+      synths: { Bass: 'Reese Bass', Sub: 'Sub 808', Pad: 'Warm Pad', Lead: 'Saw Lead', Pluck: 'Pluck' } }, [
+      drums('Two-Step', 16, { Kick: 'x---------x-----', Snare: '----x-------x---', Hat: 'x-x-x-x-x-x-x-x-', Shaker: 'oooooooooooooooo' }),
+      drums('Rolling Break', 32, { Kick: 'x---------x-----x-x-------x-----', Snare: '----x-------x-------x-------x---', Ghost: '-o-----o-o---o---o----o--o-o--o-', Hat: 'x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-', Ride: '--x---x---x---x---x---x---x---x-' }),
+      drums('Intro Hats', 16, { Hat: 'x-x-x-x-x-x-x-x-', Ride: '--x---x---x---x-' }),
+      drums('Snare Fill', 16, { Snare: 'x-x-x-x-xxxxxxxx', Kick: 'x-------x-------' }),
+      bass('Reese Bass', P, 16, 'x=====--x===-x==', { center: 34 }),
+      bass('Sub Bass', P, 16, 'x===============', { center: 30, role: 'Sub' }),
+      chords('Atmos Pad', 'Pad', P, 16, null, { center: 64 }),
+      mel('Lead Hook', 'Lead', 64, 'B5:6 G5:2 E5:4 F#5:4 G5:6 E5:2 C5:8 C5:6 E5:2 A5:4 G5:4 F#5:6 D#5:2 B4:8'),
+      arp('Pluck Arp', 'Pluck', P, 16, { rate: 2, len: 1, center: 74 }),
+      oneShot('Crash', 'Crash', 16), oneShot('Riser', 'Riser', 64, 48),
+    ], [['Intro', 8, ['Intro Hats', 'Atmos Pad']], ['Build', 4, ['Snare Fill', 'Atmos Pad', 'Riser']], ['Drop', 16, ['Rolling Break', 'Reese Bass', 'Sub Bass', 'Pluck Arp'], 'Crash'], ['Break', 8, ['Atmos Pad', 'Lead Hook']], ['Drop 2', 16, ['Rolling Break', 'Reese Bass', 'Sub Bass', 'Lead Hook'], 'Crash'], ['Outro', 8, ['Two-Step', 'Atmos Pad']]]);
+  }
+
+  /* ===================== 7. Synthwave ===================== */
+  {
+    const P = ['Am', 'F', 'C', 'G'];
+    pack('Synthwave', { bpm: 108, swing: 0, key: 'A minor', color: '#ff5ca8', desc: '80s gated snares, pulsing octave bass, huge pads and a saw lead',
+      kit: { Kick: 'Classic Kit/Kick', Snare: 'Live Kit/Crack Snare', Clap: 'Classic Kit/Clap', Hat: 'Classic Kit/Closed Hat', Tom: 'Classic Kit/Low Tom', Tom2: 'Classic Kit/High Tom', Crash: 'Classic Kit/Crash', Riser: 'Synth Pack/Riser' },
+      synths: { Bass: 'Pulse Bass', Pad: 'Supersaw Pad', Lead: 'Saw Lead', Arp: 'Square Lead', Strings: 'Strings' } }, [
+      drums('Retro Beat', 16, { Kick: 'x-------x-------', Snare: '----x-------x---', Clap: '----x-------x---', Hat: 'x-x-x-x-x-x-x-x-' }),
+      drums('Drive Beat', 32, { Kick: 'x---x---x---x---x---x---x---x---', Snare: '----x-------x-------x-------x---', Hat: 'xoxoxoxoxoxoxoxoxoxoxoxoxoxoxoxo', Tom: '---------------------------x-x--', Tom2: '-------------------------x-x----' }),
+      drums('Tom Fill', 16, { Tom2: 'x-x-x-x---------', Tom: '--------x-x-x-x-', Kick: 'x-------x-------' }),
+      bass('Octave Bass', P, 16, 'xoxoxoxoxoxoxoxo', { center: 36 }),
+      bass('Pulse Eighths', P, 16, 'x-x-x-x-x-x-x-x-', { center: 36 }),
+      chords('Big Pad', 'Pad', P, 16, null, { center: 62 }),
+      mel('Night Drive Lead', 'Lead', 64, 'E5:4 A5:4 G5:2 E5:2 C5:4 F5:4 A5:4 G5:2 F5:2 E5:4 G5:4 C6:4 B5:2 G5:2 E5:4 D5:4 G5:4 B5:2 A5:2 G5:4'),
+      arp('Neon Arp', 'Arp', P, 16, { rate: 1, len: 1, center: 72 }),
+      chords('Strings Swell', 'Strings', P, 16, null, { center: 69 }),
+      oneShot('Crash', 'Crash', 16), oneShot('Riser', 'Riser', 64, 48),
+    ], [['Intro', 8, ['Big Pad', 'Neon Arp']], ['Verse', 16, ['Retro Beat', 'Pulse Eighths', 'Big Pad']], ['Fill', 4, ['Tom Fill', 'Big Pad', 'Riser']], ['Chorus', 16, ['Drive Beat', 'Octave Bass', 'Big Pad', 'Night Drive Lead'], 'Crash'], ['Bridge', 8, ['Neon Arp', 'Strings Swell']], ['Chorus 2', 16, ['Drive Beat', 'Octave Bass', 'Big Pad', 'Night Drive Lead', 'Neon Arp'], 'Crash'], ['Outro', 8, ['Big Pad', 'Neon Arp']]]);
+  }
+
+  /* ===================== 8. Pop ===================== */
+  {
+    const P = ['C', 'G', 'Am', 'F'];
+    pack('Pop', { bpm: 112, swing: 0, key: 'C major', color: '#2bb3ff', desc: 'Bright chords, a bouncy beat and a singable hook',
+      kit: { Kick: 'Classic Kit/Kick', Snare: 'Classic Kit/Snare', Clap: 'Classic Kit/Clap', Hat: 'Classic Kit/Closed Hat', 'Open Hat': 'Classic Kit/Open Hat', Shaker: 'Lo-Fi Pack/Shaker', Crash: 'Classic Kit/Crash', Riser: 'Synth Pack/Riser' },
+      synths: { Bass: 'Soft Bass', Keys: 'Piano', Pad: 'Warm Pad', Lead: 'Square Lead', Pluck: 'Pluck' } }, [
+      drums('Pop Beat', 16, { Kick: 'x-----x-x-------', Snare: '----x-------x---', Clap: '----x-------x---', Hat: 'x-x-x-x-x-x-x-x-' }),
+      drums('Chorus Beat', 32, { Kick: 'x---x---x---x---x---x---x---x-x-', Clap: '----x-------x-------x-------x---', Hat: 'xxx-xxx-xxx-xxx-xxx-xxx-xxx-xxx-', 'Open Hat': '------x-------x-------x-------x-', Shaker: 'oooooooooooooooooooooooooooooooo' }),
+      drums('Verse Snaps', 16, { Kick: 'x-------x-------', Clap: '----x-------x---', Shaker: 'o-o-o-o-o-o-o-o-' }),
+      bass('Pop Bass', P, 16, 'x==-x==-x=-x==-o'),
+      bass('Simple Roots', P, 16, 'x=======x=======', { center: 36 }),
+      chords('Piano Chords', 'Keys', P, 16, 'x==x==x=x==x==x=', { center: 64 }),
+      chords('Piano Whole', 'Keys', P, 16, null, { center: 64 }),
+      chords('Pad Bed', 'Pad', P, 16, null, { center: 60 }),
+      mel('Chorus Hook', 'Lead', 64, 'E5:2 E5:2 G5:2 E5:2 D5:4 C5:4 D5:2 D5:2 G5:2 D5:2 B4:8 C5:2 C5:2 E5:2 A5:2 G5:4 E5:4 F5:2 E5:2 D5:2 C5:2 C5:8'),
+      mel('Verse Melody', 'Pluck', 64, 'G4:2 C5:2 C5:2 D5:2 E5:4 -:4 G4:2 B4:2 B4:2 C5:2 D5:4 -:4 A4:2 C5:2 C5:2 D5:2 E5:4 -:4 F4:2 A4:2 C5:2 D5:2 C5:4 -:4'),
+      oneShot('Crash', 'Crash', 16), oneShot('Riser', 'Riser', 64, 48),
+    ], [['Intro', 4, ['Piano Whole']], ['Verse', 16, ['Verse Snaps', 'Simple Roots', 'Piano Chords', 'Verse Melody']], ['Pre-chorus', 4, ['Pop Beat', 'Pad Bed', 'Riser']], ['Chorus', 16, ['Chorus Beat', 'Pop Bass', 'Piano Chords', 'Chorus Hook'], 'Crash'], ['Verse 2', 8, ['Pop Beat', 'Simple Roots', 'Piano Chords', 'Verse Melody']], ['Chorus 2', 16, ['Chorus Beat', 'Pop Bass', 'Piano Chords', 'Pad Bed', 'Chorus Hook'], 'Crash'], ['Outro', 4, ['Piano Whole']]]);
+  }
+
+  /* ===================== 9. Reggaeton ===================== */
+  {
+    const P = ['Am', 'F', 'C', 'G'];
+    pack('Reggaeton', { bpm: 95, swing: 0, key: 'A minor', color: '#ff7043', desc: 'The dembow groove, plucked guitars and a deep bass',
+      kit: { Kick: 'Classic Kit/Kick', Snare: '808 Pack/808 Snare', Clap: 'Classic Kit/Clap', Hat: 'Trap Pack/Trap Hat', Perc: 'Latin Pack/Timbale', Perc2: 'Latin Pack/Guiro', Rim: 'Classic Kit/Rim', Crash: 'Classic Kit/Crash' },
+      synths: { Bass: 'Sub 808', Guitar: 'Nylon Guitar', Pluck: 'Pluck', Pad: 'Warm Pad', Lead: 'Flute' } }, [
+      drums('Dembow', 16, { Kick: 'x---x---x---x---', Snare: '---x--x----x--x-', Hat: 'x-x-x-x-x-x-x-x-' }),
+      drums('Dembow Full', 32, { Kick: 'x---x---x---x---', Snare: '---x--x----x--x-', Clap: '---x--x----x--x-', Hat: 'x-xxx-x-x-xxx-x-', Perc: '------------------------x-x-x-x-', Perc2: 'x---x---x---x---' }),
+      drums('Perc Intro', 16, { Perc2: 'x---x---x---x---', Rim: '---x--x----x--x-' }),
+      bass('Dembow Bass', P, 16, 'x==-x==-x==-x==-', { center: 36 }),
+      bass('Syncopated Bass', P, 16, 'x==-----x=-x==--', { center: 36 }),
+      chords('Guitar Plucks', 'Guitar', P, 16, 'x--x--x-x--x--x-', { center: 62 }),
+      chords('Warm Pad', 'Pad', P, 16, null, { center: 60 }),
+      mel('Flute Hook', 'Lead', 64, 'E5:3 E5:1 E5:2 D5:2 C5:4 A4:4 C5:3 C5:1 C5:2 D5:2 E5:4 -:4 G5:3 G5:1 G5:2 F5:2 E5:4 C5:4 D5:3 D5:1 D5:2 E5:2 B4:8'),
+      arp('Pluck Arp', 'Pluck', P, 16, { rate: 2, len: 1, center: 72, dir: 'updown' }),
+    ], [['Intro', 4, ['Perc Intro', 'Guitar Plucks']], ['Verse', 16, ['Dembow', 'Dembow Bass', 'Guitar Plucks']], ['Chorus', 16, ['Dembow Full', 'Syncopated Bass', 'Guitar Plucks', 'Flute Hook', 'Warm Pad']], ['Break', 4, ['Perc Intro', 'Pluck Arp']], ['Chorus 2', 16, ['Dembow Full', 'Syncopated Bass', 'Guitar Plucks', 'Flute Hook', 'Pluck Arp']], ['Outro', 4, ['Guitar Plucks', 'Warm Pad']]]);
+  }
+
+  /* ===================== 10. Afrobeats ===================== */
+  {
+    const P = ['Gmaj7', 'Em7', 'Cmaj7', 'D'];
+    pack('Afrobeats', { bpm: 104, swing: 0.1, key: 'G major', color: '#3fdc77', desc: 'Bouncy percussion, log drums, marimba and warm chords',
+      kit: { Kick: 'Classic Kit/Kick', Clap: 'Classic Kit/Clap', Rim: 'Classic Kit/Rim', Shaker: 'Latin Pack/Shekere', Perc: 'World Pack/Conga High', Perc2: 'World Pack/Conga Low', Hat: 'Classic Kit/Closed Hat', Crash: 'Classic Kit/Crash' },
+      synths: { Bass: 'Log Drum', Keys: 'E-Piano', Lead: 'Marimba', Pad: 'Warm Pad', Guitar: 'Nylon Guitar' } }, [
+      drums('Afro Groove', 16, { Kick: 'x-----x---x-----', Clap: '----x-------x---', Rim: '---x--x----x--x-', Shaker: 'xoxoxoxoxoxoxoxo' }),
+      drums('Percussion Party', 32, { Kick: 'x-----x---x-----x-----x---x--x--', Clap: '----x-------x-------x-------x---', Rim: '---x--x----x--x----x--x----x--x-', Shaker: 'xoxoxoxoxoxoxoxoxoxoxoxoxoxoxoxo', Perc: '--x---x-x---x-----x---x-x---x-x-', Perc2: 'x-----x---x-----x-----x---x-----' }),
+      drums('Shaker Intro', 16, { Shaker: 'xoxoxoxoxoxoxoxo', Rim: '---x--x----x--x-' }),
+      bass('Log Drum Bass', P, 16, 'x-----x--o--x-5-', { center: 43 }),
+      bass('Log Drum Bounce', P, 16, 'x--o--x-x--5--o-', { center: 43 }),
+      chords('Afro Keys', 'Keys', P, 16, '--x--x----x--x--', { center: 64 }),
+      chords('Guitar Skank', 'Guitar', P, 16, '-x-x-x-x-x-x-x-x', { center: 66 }),
+      mel('Marimba Riff', 'Lead', 64, 'B5:2 D6:2 B5:2 A5:2 G5:2 E5:2 D5:4 E5:2 G5:2 E5:2 D5:2 B4:2 D5:2 E5:4 G5:2 E5:2 C6:2 B5:2 G5:2 E5:2 C5:4 A5:2 F#5:2 D5:2 F#5:2 A5:4 D6:4'),
+      chords('Soft Pad', 'Pad', P, 16, null, { center: 62 }),
+    ], [['Intro', 4, ['Shaker Intro', 'Soft Pad']], ['Verse', 16, ['Afro Groove', 'Log Drum Bass', 'Afro Keys']], ['Chorus', 16, ['Percussion Party', 'Log Drum Bounce', 'Afro Keys', 'Marimba Riff']], ['Bridge', 8, ['Shaker Intro', 'Guitar Skank', 'Soft Pad']], ['Chorus 2', 16, ['Percussion Party', 'Log Drum Bounce', 'Guitar Skank', 'Marimba Riff']], ['Outro', 4, ['Shaker Intro', 'Marimba Riff']]]);
+  }
+
+  /* ===================== 11. Chiptune ===================== */
+  {
+    const P = ['C', 'Am', 'F', 'G'];
+    pack('Chiptune', { bpm: 150, swing: 0, key: 'C major', color: '#f7c948', desc: '8-bit game music: square-wave leads, triangle bass and noise drums',
+      kit: { Kick: 'Chip Pack/Chip Kick', Snare: 'Chip Pack/Chip Snare', Hat: 'Chip Pack/Chip Hat', Crash: 'Chip Pack/Chip Crash', Perc: 'Synth Pack/Chip Blip' },
+      synths: { Bass: 'Chip Triangle', Lead: 'Chip Pulse', Arp: 'Square Lead', Lead2: 'Chip Pulse' } }, [
+      drums('Chip Beat', 16, { Kick: 'x-------x-x-----', Snare: '----x-------x---', Hat: 'x-x-x-x-x-x-x-x-' }),
+      drums('Level Beat', 32, { Kick: 'x---x---x---x---x---x---x-x-x-x-', Snare: '----x-------x-------x-------x-xx', Hat: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' }),
+      drums('Coin Fill', 16, { Snare: 'x-x-x-x-xxxxxxxx', Perc: '--------x---x---' }),
+      bass('Triangle Bass', P, 16, 'x-o-x-o-x-o-x-o-'),
+      bass('Bouncy Bass', P, 16, 'x-x-o-x-5-x-o-5-'),
+      arp('Fast Arp', 'Arp', P, 16, { rate: 1, len: 1, center: 72 }),
+      mel('Hero Theme', 'Lead', 64, 'C5:2 E5:2 G5:2 C6:4 B5:2 A5:2 G5:2 A5:2 E5:2 C5:2 E5:4 -:4 F5:2 A5:2 C6:2 F6:4 E6:2 D6:2 C6:2 B5:2 G5:2 D5:2 G5:4 -:4'),
+      mel('Bonus Stage', 'Lead', 32, 'G5:1 G5:1 -:1 G5:1 -:1 E5:1 G5:2 C6:2 -:2 G5:2 -:2 E5:2 A5:2 B5:2 A#5:1 A5:2 G5:3 E5:2'),
+      oneShot('Chip Crash', 'Crash', 16),
+    ], [['Title', 4, ['Fast Arp', 'Triangle Bass']], ['Level 1', 16, ['Chip Beat', 'Triangle Bass', 'Hero Theme']], ['Bonus', 8, ['Level Beat', 'Bouncy Bass', 'Bonus Stage']], ['Level 2', 16, ['Level Beat', 'Bouncy Bass', 'Hero Theme', 'Fast Arp'], 'Chip Crash'], ['Ending', 4, ['Coin Fill', 'Fast Arp']]]);
+  }
+
+  /* ===================== 12. Ambient ===================== */
+  {
+    const P = ['Dmaj7', 'Bm7', 'Gmaj7', 'Asus4'];
+    pack('Ambient', { bpm: 72, swing: 0, key: 'D major', color: '#4dd0e1', desc: 'Slow evolving pads, glassy arps and gentle pulses',
+      kit: { Kick: 'Lo-Fi Pack/Dusty Kick', Rim: 'Lo-Fi Pack/Rimshot', Shaker: 'Lo-Fi Pack/Shaker', Vinyl: 'Lo-Fi Pack/Vinyl Crackle', Riser: 'FX Pack/Reverse Crash', Bell: 'Lo-Fi Pack/Bell' },
+      synths: { Pad: 'Warm Pad', Pad2: 'Supersaw Pad', Arp: 'Glass', Bass: 'Soft Bass', Lead: 'Flute', Strings: 'Strings' } }, [
+      drums('Heartbeat', 32, { Kick: 'x-----x-------------------------', Shaker: '--o---o---o---o---o---o---o---o-' }),
+      drums('Soft Pulse', 32, { Kick: 'x-------x---------------x-------', Rim: '--------------x---------------x-', Shaker: 'o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-o-', Vinyl: 'x-------------------------------' }),
+      chords('Long Pad', 'Pad', P, 16, null, { center: 62 }),
+      chords('Shimmer Pad', 'Pad2', P, 16, null, { center: 74 }),
+      chords('String Bed', 'Strings', P, 16, null, { center: 57 }),
+      arp('Glass Arp', 'Arp', P, 16, { rate: 2, len: 4, center: 78, dir: 'updown' }),
+      bass('Drone Bass', P, 16, 'x===============', { center: 38 }),
+      mel('Distant Flute', 'Lead', 64, 'F#5:8 E5:4 D5:4 D5:8 C#5:4 B4:4 B4:8 A4:4 B4:4 C#5:8 E5:8'),
+      oneShot('Reverse Swell', 'Riser', 64, 48),
+    ], [['Dawn', 8, ['Long Pad', 'Drone Bass']], ['Drift', 16, ['Long Pad', 'Glass Arp', 'Heartbeat', 'Drone Bass']], ['Bloom', 16, ['Shimmer Pad', 'String Bed', 'Glass Arp', 'Soft Pulse', 'Distant Flute', 'Drone Bass']], ['Fade', 8, ['Long Pad', 'Glass Arp', 'Reverse Swell']]]);
+  }
+
+  /* ===================== 13. Funk & Disco ===================== */
+  {
+    const P = ['Em9', 'A9', 'Em9', 'A9'];
+    pack('Funk & Disco', { bpm: 116, swing: 0.1, key: 'E minor (Dorian)', color: '#ffb300', desc: 'Octave bass, clavinet chops, string runs and horn hits',
+      kit: { Kick: 'Live Kit/Punch Kick', Snare: 'Live Kit/Crack Snare', Ghost: 'Live Kit/Ghost Snare', Hat: 'Live Kit/Live Hat', 'Open Hat': 'Classic Kit/Open Hat', Perc: 'Classic Kit/Cowbell', Shaker: 'Lo-Fi Pack/Shaker', Crash: 'Live Kit/Crash' },
+      synths: { Bass: 'Funk Bass', Keys: 'Clav', Strings: 'Strings', Brass: 'Brass', Lead: 'Saw Lead' } }, [
+      drums('Disco Beat', 16, { Kick: 'x---x---x---x---', Snare: '----x-------x---', Hat: 'x-x-x-x-x-x-x-x-', 'Open Hat': '--x---x---x---x-' }),
+      drums('Funk Groove', 32, { Kick: 'x-x-------x--x--x-x-------x-----', Snare: '----x-------x-------x-------x---', Ghost: '-o----o-oo---o---o----o-o--o-oo-', Hat: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', Perc: '--------------------------x-x---' }),
+      drums('Hat & Cowbell', 16, { Hat: 'x-x-x-x-x-x-x-x-', Perc: 'x-----x-----x---' }),
+      bass('Octave Disco Bass', P, 16, 'xoxoxoxoxoxoxoxo', { center: 40 }),
+      bass('Slap Funk Bass', P, 16, 'x--ox-o-x-7o-x5o', { center: 40 }),
+      chords('Clav Chops', 'Keys', P, 16, '-x-x-xx--x-x-xx-', { center: 64 }),
+      chords('Disco Strings', 'Strings', P, 16, 'x=======--x=====', { center: 69 }),
+      chords('Horn Hits', 'Brass', P, 16, 'x=----x-------x=', { center: 66 }),
+      mel('String Run', 'Strings', 32, 'B4:1 D5:1 E5:1 F#5:1 G5:1 A5:1 B5:1 D6:1 E6:8 -:16', 1, 'lead'),
+      mel('Funky Lead', 'Lead', 64, 'E5:2 -:1 G5:1 A5:2 B5:2 -:2 A5:2 G5:2 E5:2 D5:2 E5:2 G5:4 -:8 B5:2 -:1 D6:1 E6:2 D6:2 B5:2 A5:2 G5:2 A5:2 B5:4 E5:4 -:8'),
+      oneShot('Crash', 'Crash', 16),
+    ], [['Intro', 4, ['Hat & Cowbell', 'Clav Chops']], ['Groove', 16, ['Funk Groove', 'Slap Funk Bass', 'Clav Chops']], ['Disco Chorus', 16, ['Disco Beat', 'Octave Disco Bass', 'Disco Strings', 'Horn Hits', 'Funky Lead'], 'Crash'], ['Breakdown', 8, ['Hat & Cowbell', 'Slap Funk Bass', 'String Run']], ['Disco Chorus 2', 16, ['Disco Beat', 'Octave Disco Bass', 'Disco Strings', 'Clav Chops', 'Funky Lead'], 'Crash'], ['Outro', 4, ['Funk Groove', 'Clav Chops']]]);
+  }
+
+  /* ===================== 14. Rock ===================== */
+  {
+    const P = ['E5', 'C5', 'G5', 'D5'];
+    pack('Rock', { bpm: 128, swing: 0, key: 'E minor', color: '#e53935', desc: 'Live drums, overdriven power chords and a riff',
+      kit: { Kick: 'Live Kit/Punch Kick', Snare: 'Live Kit/Crack Snare', Hat: 'Live Kit/Live Hat', Ride: 'Live Kit/Ride', Tom: 'Classic Kit/Low Tom', Tom2: 'Classic Kit/High Tom', Crash: 'Live Kit/Crash' },
+      synths: { Guitar: 'Drive Guitar', Guitar2: 'Drive Guitar', Bass: 'Pick Bass', Lead: 'Lead Guitar', Keys: 'Organ' } }, [
+      drums('Rock Beat', 16, { Kick: 'x-----x-x-------', Snare: '----x-------x---', Hat: 'x-x-x-x-x-x-x-x-' }),
+      drums('Chorus Drums', 32, { Kick: 'x-----x-x-x-----x-----x-x-x---x-', Snare: '----x-------x-------x-------x---', Ride: 'x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-' }),
+      drums('Tom Fill', 16, { Tom2: 'x-x-x-x---------', Tom: '--------x-x-x-x-', Kick: 'x-------x-------' }),
+      chords('Power Chords', 'Guitar', P, 16, 'x=x=x=x=x=x=x=x=', { center: 46 }),
+      chords('Palm Muted 8ths', 'Guitar2', P, 16, 'x-x-x-x-x-x-x-x-', { center: 46 }),
+      chords('Big Strums', 'Guitar', P, 16, 'x=======x=======', { center: 46 }),
+      bass('Pick Bass', P, 16, 'x-x-x-x-x-x-x-x-', { center: 33 }),
+      mel('Main Riff', 'Lead', 32, 'E5:2 G5:2 A5:2 B5:4 A5:2 G5:2 E5:2 D5:4 E5:12', 2),
+      mel('Guitar Solo', 'Lead', 64, 'B5:2 D6:2 E6:4 D6:2 B5:2 A5:2 G5:2 E6:2 G6:2 E6:2 D6:2 B5:4 -:4 G5:2 B5:2 C6:4 B5:2 G5:2 E5:4 D5:2 F#5:2 A5:2 D6:2 B5:8'),
+      chords('Organ Bed', 'Keys', ['Em', 'C', 'G', 'D'], 16, null, { center: 62 }),
+      oneShot('Crash', 'Crash', 16),
+    ], [['Intro', 4, ['Main Riff', 'Big Strums']], ['Verse', 16, ['Rock Beat', 'Pick Bass', 'Palm Muted 8ths']], ['Fill', 4, ['Tom Fill', 'Big Strums']], ['Chorus', 16, ['Chorus Drums', 'Pick Bass', 'Power Chords', 'Organ Bed'], 'Crash'], ['Solo', 16, ['Rock Beat', 'Pick Bass', 'Big Strums', 'Guitar Solo']], ['Chorus 2', 16, ['Chorus Drums', 'Pick Bass', 'Power Chords', 'Main Riff'], 'Crash'], ['Outro', 4, ['Big Strums']]]);
+  }
+
+  /* ===================== 15. Dubstep ===================== */
+  {
+    const P = ['Fm', 'Fm', 'Db', 'C'];
+    pack('Dubstep', { bpm: 140, swing: 0, key: 'F minor', color: '#9c27b0', desc: 'Half-time drops, wobble bass, sub and big impacts',
+      kit: { Kick: 'Live Kit/Punch Kick', Snare: 'Live Kit/Crack Snare', Clap: 'Classic Kit/Clap', Hat: 'Trap Pack/Trap Hat', Crash: 'Classic Kit/Crash', Riser: 'Synth Pack/Riser', Impact: 'FX Pack/Impact', Down: 'FX Pack/Downlifter' },
+      synths: { Bass: 'Wobble Bass', Sub: 'Sub 808', Pad: 'Dark Pad', Lead: 'Saw Lead', Arp: 'Pluck' } }, [
+      drums('Half-Time Drop', 32, { Kick: 'x-------------x-x---------x-----', Snare: '--------x---------------x-------', Clap: '--------x---------------x-------', Hat: 'x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-' }),
+      drums('Build Snares', 32, { Kick: 'x---x---x---x---x-x-x-x-xxxxxxxx', Snare: 'x-------x-------x---x---x-x-xxxx' }),
+      drums('Intro Hats', 16, { Hat: 'x-x-x-x-x-x-x-x-' }),
+      bass('Wobble', P, 16, 'x=======x===x===', { center: 41 }),
+      bass('Wobble Chop', P, 16, 'x==-x-x==--x=-x-', { center: 41 }),
+      bass('Sub', P, 16, 'x===============', { center: 29, role: 'Sub' }),
+      chords('Dark Pad', 'Pad', P, 16, null, { center: 60 }),
+      mel('Intro Lead', 'Lead', 64, 'C6:4 Ab5:4 F5:4 G5:4 Ab5:8 G5:4 F5:4 Ab5:4 F5:4 Db5:4 F5:4 E5:8 G5:8'),
+      arp('Pluck Arp', 'Arp', P, 16, { rate: 2, len: 1, center: 72 }),
+      oneShot('Impact', 'Impact', 16), oneShot('Riser', 'Riser', 64, 48), oneShot('Downlifter', 'Down', 16),
+    ], [['Intro', 8, ['Intro Hats', 'Dark Pad', 'Intro Lead']], ['Build', 4, ['Build Snares', 'Pluck Arp', 'Riser']], ['Drop', 16, ['Half-Time Drop', 'Wobble', 'Sub'], 'Impact'], ['Break', 8, ['Dark Pad', 'Intro Lead', 'Downlifter']], ['Drop 2', 16, ['Half-Time Drop', 'Wobble Chop', 'Sub', 'Pluck Arp'], 'Impact'], ['Outro', 4, ['Intro Hats', 'Dark Pad']]]);
+  }
+
+  // resolve each loop part to a channel spec (kind + sound) from its pack
+  PACKS.forEach((pk) => pk.loops.forEach((lp) => lp.parts.forEach((pt) => {
+    if (pt.steps) { pt.kind = 'sample'; pt.sound = pk.kit[pt.role]; } else { pt.kind = 'synth'; pt.sound = pk.synths[pt.role]; }
+    if (!pt.sound) throw new Error(`${pk.name} / ${lp.name}: no sound for role ${pt.role}`);
+  })));
+  OS.bfLoopPacks = { PACKS, ROLE_MIX };
+})();
+
+</script>
+<script>
 /* Cirrus Linux — BeatForge music studio (pattern sequencer, piano roll, song mode, mixer, sample packs) */
 (function () {
   'use strict';
@@ -8584,6 +8939,45 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
       Marimba: [0.7, (c, o) => partials(c, o, 523, [[1, 0.7, 1], [4, 0.2, 0.3], [10, 0.05, 0.1]], 0.6, 1)],
       Kalimba: [1.1, (c, o) => partials(c, o, 659, [[1, 0.7, 1], [5.4, 0.25, 0.25]], 1.0, 1)],
     },
+    'Techno Pack': {
+      'Rumble Kick': [0.9, (c, o) => { tone(c, o, 'sine', 150, 42, 0.5, 1); tone(c, o, 'triangle', 1200, 250, 0.015, 0.4); noise(c, o, 0.6, 0.45, 'lowpass', 110, 1, 0.05, 0.02); }],
+      'Techno Clap': [0.6, (c, o) => { [0, 0.01, 0.022].forEach((t) => noise(c, o, 0.025, 0.6, 'bandpass', 1500, 1.4, t)); noise(c, o, 0.45, 0.45, 'bandpass', 1300, 0.9, 0.032); }],
+      'Metal Hat': [0.14, (c, o) => { const h = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 8500; h.connect(o); [263, 400, 421, 474, 587, 845].forEach((f) => tone(c, h, 'square', f * 3, f * 3, 0.07, 0.11)); }],
+      Ride: [1.3, (c, o) => { const h = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 5000; h.connect(o); [300, 447, 523, 645, 811].forEach((f) => tone(c, h, 'square', f * 4, f * 4, 1.1, 0.05)); noise(c, o, 0.9, 0.12, 'bandpass', 8000, 1); }],
+      'Perc Click': [0.12, (c, o) => { tone(c, o, 'sine', 2200, 1700, 0.05, 0.6); noise(c, o, 0.01, 0.3, 'highpass', 4000); }],
+    },
+    'Trap Pack': {
+      'Trap Kick': [0.5, (c, o) => { tone(c, o, 'sine', 190, 50, 0.32, 1); tone(c, o, 'triangle', 1600, 300, 0.015, 0.5); }],
+      'Trap Snare': [0.4, (c, o) => { noise(c, o, 0.22, 0.6, 'highpass', 1300); noise(c, o, 0.08, 0.3, 'bandpass', 4200, 1); tone(c, o, 'triangle', 240, 180, 0.12, 0.5); }],
+      'Trap Hat': [0.08, (c, o) => noise(c, o, 0.035, 0.42, 'highpass', 9000)],
+      'Trap Open Hat': [0.45, (c, o) => noise(c, o, 0.32, 0.35, 'highpass', 8000)],
+      'Rim Click': [0.08, (c, o) => { tone(c, o, 'triangle', 1800, 1800, 0.02, 0.5); noise(c, o, 0.015, 0.3, 'bandpass', 5000, 2); }],
+    },
+    'Live Kit': {
+      'Punch Kick': [0.5, (c, o) => { tone(c, o, 'sine', 125, 48, 0.36, 1); noise(c, o, 0.02, 0.45, 'lowpass', 3000); }],
+      'Crack Snare': [0.45, (c, o) => { noise(c, o, 0.3, 0.7, 'bandpass', 2500, 0.7); tone(c, o, 'triangle', 200, 170, 0.15, 0.5); tone(c, o, 'sine', 330, 330, 0.08, 0.3); }],
+      'Ghost Snare': [0.15, (c, o) => noise(c, o, 0.08, 0.28, 'bandpass', 2500, 0.8)],
+      'Live Hat': [0.12, (c, o) => { noise(c, o, 0.06, 0.4, 'bandpass', 9000, 1); noise(c, o, 0.03, 0.2, 'highpass', 6000); }],
+      Ride: [1.5, (c, o) => { const h = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 4000; h.connect(o); [300, 447, 523, 645, 811].forEach((f) => tone(c, h, 'triangle', f * 4, f * 4, 1.3, 0.06)); noise(c, o, 1.2, 0.1, 'bandpass', 7000, 1); }],
+      Crash: [2.3, (c, o) => { noise(c, o, 2.1, 0.38, 'highpass', 5000); noise(c, o, 0.6, 0.2, 'bandpass', 3000, 0.7); }],
+    },
+    'Latin Pack': {
+      Timbale: [0.45, (c, o) => { tone(c, o, 'sine', 720, 650, 0.32, 0.6); tone(c, o, 'triangle', 1450, 1400, 0.1, 0.2); noise(c, o, 0.04, 0.3, 'bandpass', 3000, 1.5); }],
+      Guiro: [0.3, (c, o) => { for (let i = 0; i < 9; i++) noise(c, o, 0.012, 0.4, 'bandpass', 3500, 3, i * 0.025); }],
+      Shekere: [0.16, (c, o) => noise(c, o, 0.1, 0.4, 'bandpass', 7000, 1.5, 0, 0.02)],
+    },
+    'Chip Pack': {
+      'Chip Kick': [0.2, (c, o) => tone(c, o, 'square', 200, 50, 0.15, 0.45)],
+      'Chip Snare': [0.22, (c, o) => { noise(c, o, 0.15, 0.5, 'highpass', 1000); tone(c, o, 'square', 300, 200, 0.05, 0.2); }],
+      'Chip Hat': [0.05, (c, o) => noise(c, o, 0.03, 0.35, 'highpass', 8000)],
+      'Chip Crash': [0.8, (c, o) => noise(c, o, 0.7, 0.35, 'highpass', 3000)],
+    },
+    'FX Pack': {
+      'White Noise Up': [4.0, (c, o) => { const s = c.createBufferSource(); s.buffer = noiseBuf(c, 4); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(250, 0); f.frequency.exponentialRampToValueAtTime(9000, 3.9); const g = c.createGain(); g.gain.setValueAtTime(0.01, 0); g.gain.exponentialRampToValueAtTime(0.55, 3.85); g.gain.linearRampToValueAtTime(0, 4); s.connect(f).connect(g).connect(o); s.start(0); }],
+      Impact: [2.6, (c, o) => { tone(c, o, 'sine', 95, 30, 1.9, 1, 0, 0.003); noise(c, o, 1.3, 0.45, 'lowpass', 700); noise(c, o, 0.5, 0.2, 'highpass', 3000); }],
+      'Reverse Crash': [1.8, (c, o) => { const s = c.createBufferSource(); s.buffer = noiseBuf(c, 1.8); const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 4500; const g = c.createGain(); g.gain.setValueAtTime(0.005, 0); g.gain.exponentialRampToValueAtTime(0.5, 1.72); g.gain.linearRampToValueAtTime(0, 1.8); s.connect(f).connect(g).connect(o); s.start(0); }],
+      Downlifter: [2.0, (c, o) => { const s = c.createBufferSource(); s.buffer = noiseBuf(c, 2); const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(8000, 0); f.frequency.exponentialRampToValueAtTime(200, 1.9); const g = c.createGain(); g.gain.setValueAtTime(0.5, 0); g.gain.exponentialRampToValueAtTime(0.01, 1.95); s.connect(f).connect(g).connect(o); s.start(0); tone(c, o, 'sine', 400, 60, 1.6, 0.35); }],
+    },
   };
   let bank = null, bankP = null;
   const loadBank = (onProgress) => bankP || (bankP = (async () => {
@@ -8602,7 +8996,33 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
     Pluck: { osc: [['sawtooth', 0], ['square', 5]], cut: 300, q: 4, fenv: 4500, a: 0.002, d: 0.25, s: 0, r: 0.2, vol: 0.3 },
     Bell: { osc: [['sine', 0], ['sine', 2170]], cut: 8000, q: 0.5, a: 0.002, d: 1.2, s: 0, r: 0.6, vol: 0.35 },
     Organ: { osc: [['sine', 0], ['sine', 1200], ['sine', 1902]], cut: 5000, q: 0.5, a: 0.01, d: 0.05, s: 0.9, r: 0.08, vol: 0.22 },
+    Piano: { osc: [['triangle', 0], ['sine', 0, 0.6], ['sine', 1200, 0.2]], cut: 3500, q: 0.5, fenv: 2500, a: 0.002, d: 1.0, s: 0.15, r: 0.3, vol: 0.3 },
+    'E-Piano': { osc: [['sine', 0], ['triangle', 0, 0.3], ['sine', 2400, 0.12]], cut: 4000, q: 0.5, a: 0.003, d: 0.9, s: 0.3, r: 0.35, vol: 0.3, vib: [4.5, 5] },
+    'Lo-Fi Keys': { osc: [['triangle', 0], ['sine', 1200, 0.2]], cut: 1600, q: 0.6, a: 0.005, d: 0.8, s: 0.35, r: 0.4, vol: 0.32, vib: [3.5, 9] },
+    Clav: { osc: [['square', 0], ['sawtooth', 1200, 0.3]], cut: 800, q: 4, fenv: 4000, a: 0.001, d: 0.12, s: 0.15, r: 0.05, vol: 0.2 },
+    'Warm Pad': { osc: [['triangle', -8], ['triangle', 8], ['sine', 1200, 0.3]], cut: 2000, q: 0.6, a: 0.6, d: 0.5, s: 0.9, r: 1.2, vol: 0.2 },
+    'Dark Pad': { osc: [['sawtooth', -12], ['sawtooth', 12], ['triangle', -1200, 0.6]], cut: 900, q: 1, a: 0.5, d: 0.5, s: 0.85, r: 1.0, vol: 0.12 },
+    Strings: { osc: [['sawtooth', -12], ['sawtooth', 0], ['sawtooth', 12]], cut: 2600, q: 0.7, a: 0.35, d: 0.3, s: 0.85, r: 0.6, vol: 0.1, vib: [5, 6] },
+    Brass: { osc: [['sawtooth', -5], ['sawtooth', 5]], cut: 900, q: 2, fenv: 2200, a: 0.04, d: 0.25, s: 0.7, r: 0.15, vol: 0.22 },
+    Flute: { osc: [['sine', 0], ['triangle', 0, 0.3]], cut: 3000, q: 0.5, a: 0.06, d: 0.2, s: 0.8, r: 0.15, vol: 0.32, vib: [5.5, 12] },
+    Glass: { osc: [['sine', 0], ['sine', 1900, 0.35], ['sine', 2400, 0.15]], cut: 9000, q: 0.5, a: 0.002, d: 0.6, s: 0.15, r: 0.5, vol: 0.28 },
+    Marimba: { osc: [['sine', 0], ['sine', 2400, 0.25]], cut: 8000, q: 0.5, a: 0.002, d: 0.35, s: 0, r: 0.15, vol: 0.42 },
+    'Nylon Guitar': { osc: [['triangle', 0], ['sawtooth', 0, 0.25]], cut: 600, q: 1, fenv: 3000, a: 0.002, d: 0.5, s: 0.1, r: 0.25, vol: 0.3 },
+    'Drive Guitar': { osc: [['sawtooth', -6], ['sawtooth', 6], ['square', -1200, 0.4]], cut: 2800, q: 1, a: 0.004, d: 0.3, s: 0.7, r: 0.1, vol: 0.13, drive: 8 },
+    'Lead Guitar': { osc: [['sawtooth', 0], ['square', 7, 0.5]], cut: 3000, q: 2, a: 0.01, d: 0.3, s: 0.8, r: 0.2, vol: 0.12, drive: 10, vib: [5.5, 18] },
+    'Chip Pulse': { osc: [['square', 0]], cut: 12000, q: 0.5, a: 0.001, d: 0.1, s: 0.7, r: 0.04, vol: 0.17 },
+    'Chip Triangle': { osc: [['triangle', 0]], cut: 12000, q: 0.5, a: 0.001, d: 0.05, s: 0.9, r: 0.03, vol: 0.5 },
+    'Sub 808': { osc: [['sine', 0], ['triangle', 0, 0.25]], cut: 900, q: 0.5, a: 0.002, d: 1.2, s: 0.6, r: 0.25, vol: 0.75, drive: 2, bend: [700, 0.05] },
+    'Reese Bass': { osc: [['sawtooth', -18], ['sawtooth', 18], ['sine', -1200, 0.7]], cut: 700, q: 3, a: 0.01, d: 0.2, s: 0.9, r: 0.15, vol: 0.3, lfo: [0.5, 300] },
+    'Pulse Bass': { osc: [['square', 0], ['sawtooth', -1200, 0.5]], cut: 900, q: 3, fenv: 1500, a: 0.003, d: 0.15, s: 0.5, r: 0.08, vol: 0.3 },
+    'Upright Bass': { osc: [['triangle', 0], ['sine', -1200, 0.6]], cut: 900, q: 0.7, fenv: 600, a: 0.005, d: 0.35, s: 0.35, r: 0.1, vol: 0.7 },
+    'Funk Bass': { osc: [['sawtooth', 0], ['square', -1200, 0.4]], cut: 500, q: 6, fenv: 2500, a: 0.002, d: 0.18, s: 0.4, r: 0.06, vol: 0.42 },
+    'Pick Bass': { osc: [['sawtooth', 0], ['sine', 0, 0.8]], cut: 900, q: 2, fenv: 1200, a: 0.002, d: 0.2, s: 0.5, r: 0.06, vol: 0.45 },
+    'Log Drum': { osc: [['sine', 0], ['triangle', 1200, 0.2]], cut: 1500, q: 0.5, a: 0.002, d: 0.35, s: 0.05, r: 0.1, vol: 0.7, bend: [500, 0.05] },
+    'Wobble Bass': { osc: [['sawtooth', -10], ['sawtooth', 10], ['square', -1200, 0.6]], cut: 500, q: 9, a: 0.005, d: 0.1, s: 1, r: 0.08, vol: 0.28, drive: 3, lfo: [4.67, 1800] },
   };
+  const curves = {};
+  const driveCurve = (k) => curves[k] || (curves[k] = Float32Array.from({ length: 1024 }, (_, i) => { const x = i / 511.5 - 1; return ((1 + k) * x) / (1 + k * Math.abs(x)); }));
   function playSynth(ctx, out, name, midi, t, dur, vel = 1) {
     const P = PRESETS[name] || PRESETS['Saw Lead']; const f = 440 * 2 ** ((midi - 69) / 12);
     const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = P.q;
@@ -8610,7 +9030,17 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
     const g = ctx.createGain(); const pk = P.vol * vel; const end = t + Math.max(dur, P.a + 0.01);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + P.a); g.gain.setTargetAtTime(pk * P.s + 0.0001, t + P.a, P.d / 3); g.gain.setValueAtTime(pk * P.s + 0.0001, end); g.gain.setTargetAtTime(0.0001, end, P.r / 3);
     flt.connect(g).connect(out);
-    P.osc.forEach(([type, det]) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(flt); o.start(t); o.stop(end + P.r * 2 + 0.05); });
+    const stopAt = end + P.r * 2 + 0.05; let dest = flt;
+    if (P.drive) { const ws = ctx.createWaveShaper(); ws.curve = driveCurve(P.drive); ws.connect(flt); dest = ws; }
+    if (P.lfo) { const l = ctx.createOscillator(); l.frequency.value = P.lfo[0]; const lg = ctx.createGain(); lg.gain.value = P.lfo[1]; l.connect(lg).connect(flt.frequency); l.start(t); l.stop(stopAt); }
+    let vib = null; if (P.vib) { const l = ctx.createOscillator(); l.frequency.value = P.vib[0]; vib = ctx.createGain(); vib.gain.setValueAtTime(0, t); vib.gain.linearRampToValueAtTime(P.vib[1], t + 0.25); l.connect(vib); l.start(t); l.stop(stopAt); }
+    P.osc.forEach(([type, det, lvl = 1]) => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
+      if (P.bend) { o.detune.setValueAtTime(det + P.bend[0], t); o.detune.linearRampToValueAtTime(det, t + P.bend[1]); } else o.detune.value = det;
+      if (vib) vib.connect(o.detune);
+      if (lvl !== 1) { const lg = ctx.createGain(); lg.gain.value = lvl; o.connect(lg).connect(dest); } else o.connect(dest);
+      o.start(t); o.stop(stopAt);
+    });
   }
   const NOTE = (m) => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][m % 12] + (Math.floor(m / 12) - 1);
   const COLORS = ['#ff6b6b', '#ff9f43', '#f7c948', '#3fdc77', '#1fc8b0', '#2bb3ff', '#6c8cff', '#b06cff', '#ff5ca8', '#8a93a6'];
@@ -8634,7 +9064,8 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
   /* ======================= audio graph ======================= */
   function impulse(ctx, dur = 2.2) { const len = ctx.sampleRate * dur, b = ctx.createBuffer(2, len, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; } return b; }
   function buildGraph(ctx, proj) {
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.connect(ctx.destination);
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1; lim.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.connect(lim);
     const master = ctx.createGain(); master.gain.value = proj.master; const an = ctx.createAnalyser ? ctx.createAnalyser() : null; master.connect(comp); if (an) { an.fftSize = 256; master.connect(an); }
     const rev = ctx.createConvolver(); rev.buffer = impulse(ctx); const revG = ctx.createGain(); revG.gain.value = 0.9; rev.connect(revG).connect(master);
     const buses = {};
@@ -8666,11 +9097,20 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
     return new Blob([data], { type: 'audio/wav' });
   }
 
+  // render a project's song (or its current pattern ×reps) offline — used by tests and tools
+  async function renderOffline(proj, { sr = 22050, maxBars = 0 } = {}) {
+    await loadBank(); const sd = 60 / proj.bpm / 4; const song = proj.mode === 'song' && songLen(proj) > 0; let bars = song ? songLen(proj) : proj.patterns[proj.cur].len / 16; if (maxBars) bars = Math.min(bars, maxBars);
+    const steps = bars * 16; const oc = new OfflineAudioContext(2, Math.ceil(sr * (steps * sd + 2)), sr); const g = buildGraph(oc, proj);
+    for (let i = 0; i < steps; i++) { const b = Math.floor(i / 16); const t = i * sd + (i % 2 ? proj.swing * sd * 0.5 : 0) + 0.02; playStepAt(oc, g, proj, song ? patsForBar(proj, b) : [{ p: proj.cur, off: 0 }], song ? i % 16 : i % proj.patterns[proj.cur].len, t, sd); }
+    return oc.startRendering();
+  }
+  OS.beatforge.renderOffline = renderOffline; OS.beatforge.PRESETS = PRESETS;
+
   /* ======================= app ======================= */
   OS.registerApp({
     id: 'beatforge', name: 'BeatForge', icon: 'music', color: ['#ff6b3d', '#c2185b'], cat: 'Multimedia', w: 1100, h: 700, desc: 'Music studio', keywords: 'daw music beats drum machine sequencer piano roll fl studio fruity loops producer synth 808',
     launch(win, args) {
-      const A = OS.audio(); let proj = demo(), path = null, dirty = false, view = 'rack', playing = false, graph = null, timer = null, nextT = 0, step = 0, bar = 0, uiQ = [], playStep = -1, playBar = -1, pianoCh = null, selCh = null, raf = 0, browserOpen = !OS.isMobile();
+      const A = OS.audio(); let proj = demo(), path = null, dirty = false, view = 'rack', playing = false, graph = null, timer = null, nextT = 0, step = 0, bar = 0, uiQ = [], playStep = -1, playBar = -1, pianoCh = null, selCh = null, raf = 0, browserOpen = !OS.isMobile(), brTab = OS.store.get('bf-brtab', 'loops'), preview = null;
       win.body.innerHTML = `<div class="bf">
         <div class="bf-transport">
           <button class="ibtn" data-a="menu" title="Menu">${gl('menu')}</button>
@@ -8683,7 +9123,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
           <span class="spacer"></span><canvas class="bf-viz hide-m" width="160" height="34"></canvas>
           <label class="bf-field hide-m"><small>Master</small><input type="range" min="0" max="1" step="0.01" data-f="master" style="width:70px"></label>
         </div>
-        <div class="bf-tabs"><button class="ibtn" data-a="browser" title="Sample browser">${gl('folder')}</button><div class="tabs" style="border:0;padding:0">${[['rack', 'Channel rack'], ['piano', 'Piano roll'], ['song', 'Song'], ['mixer', 'Mixer']].map(([v, l]) => `<button class="tab" data-v="${v}">${l}</button>`).join('')}</div><span class="spacer"></span><span class="small muted bf-pos"></span></div>
+        <div class="bf-tabs"><button class="ibtn" data-a="browser" title="Loops & samples">${gl('folder')}</button><div class="tabs" style="border:0;padding:0">${[['rack', 'Channel rack'], ['piano', 'Piano roll'], ['song', 'Song'], ['mixer', 'Mixer']].map(([v, l]) => `<button class="tab" data-v="${v}">${l}</button>`).join('')}</div><span class="spacer"></span><span class="small muted bf-pos"></span></div>
         <div class="bf-main"><div class="bf-browser"></div><div class="bf-view scroll"></div></div>
         <div class="bf-loading"><div class="spinner" style="border-color:rgba(255,255,255,.2);border-top-color:#ff6b3d"></div><div>Generating sample packs… <span data-l>0%</span></div></div>
       </div>`;
@@ -8695,7 +9135,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
       const chColor = (i) => COLORS[i % COLORS.length];
       /* ---- playback ---- */
       function start() {
-        A.resume(); if (playing) return; graph = buildGraph(A, proj); playing = true; step = 0; bar = 0; nextT = A.currentTime + 0.06; uiQ = [];
+        A.resume(); if (playing) return; stopPreview(); graph = buildGraph(A, proj); playing = true; step = 0; bar = 0; nextT = A.currentTime + 0.06; uiQ = [];
         timer = setInterval(sched, 25); sched(); $('[data-a=play]').innerHTML = gl('pause'); $('[data-a=play]').classList.add('on');
       }
       function stop() { playing = false; clearInterval(timer); timer = null; if (graph) { try { graph.master.gain.setTargetAtTime(0, A.currentTime, 0.02); } catch (e) {} const g0 = graph; setTimeout(() => g0.master.disconnect(), 300); } graph = null; playStep = playBar = -1; uiQ = []; $('[data-a=play]').innerHTML = gl('play'); $('[data-a=play]').classList.remove('on'); paintPlayhead(); }
@@ -8718,13 +9158,96 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
         $('.bf-browser').classList.toggle('open', browserOpen);
       }
       function render() { renderTop(); ({ rack: renderRack, piano: renderPiano, song: renderSong, mixer: renderMixer }[view])(); paintPlayhead(); }
+      const LP = OS.bfLoopPacks;
+      const TYPE_ICON = { drums: 'grid4', perc: 'grid4', bass: 'music', chords: 'piano', pad: 'piano', lead: 'mic', arp: 'activity', fx: 'zap' };
+      const ROLE_ORDER = ['Kick', 'Snare', 'Clap', 'Ghost', 'Rim', 'Hat', 'Open Hat', 'Ride', 'Shaker', 'Perc', 'Perc2', 'Tom', 'Tom2', 'Vinyl', 'Crash', 'Impact', 'Riser', 'Down', 'Bell', 'Bass', 'Sub', 'Guitar', 'Guitar2', 'Keys', 'Chords', 'Pad', 'Pad2', 'Strings', 'Brass', 'Pluck', 'Arp', 'Lead', 'Lead2'];
+      const roleRank = (r) => { const i = ROLE_ORDER.indexOf(r); return i < 0 ? 99 : i; };
+      function newChannel(part, takenNames) {
+        const mix = LP.ROLE_MIX[part.role] || {}; let name = part.role; let k = 2; while (takenNames.includes(name)) name = `${part.role} ${k++}`;
+        return Object.assign({ id: uid(), name, vol: 0.7, pan: 0, mute: false, solo: false, pitch: 0, rev: 0.15, cut: 1 }, mix, part.kind === 'sample' ? { kind: 'sample', sample: part.sound } : { kind: 'synth', preset: part.sound });
+      }
+      function channelFor(p, part) {
+        let ch = p.channels.find((c) => c.kind === part.kind && (part.kind === 'sample' ? c.sample === part.sound : c.preset === part.sound) && (c.role ? c.role === part.role : true));
+        if (!ch) { ch = newChannel(part, p.channels.map((c) => c.name)); ch.role = part.role; const at = p.channels.findIndex((c) => roleRank(c.role || c.name) > roleRank(part.role)); if (at < 0) p.channels.push(ch); else p.channels.splice(at, 0, ch); }
+        return ch;
+      }
+      const tileSteps = (arr, len) => Array.from({ length: len }, (_, i) => arr[i % arr.length] || 0);
+      const tileNotes = (notes, from, len) => { const out = []; for (let o = 0; o < len; o += from) notes.forEach((x) => { if (x.s + o < len) out.push(Object.assign({}, x, { s: x.s + o, l: Math.min(x.l, len - x.s - o) })); }); return out; };
+      function growPattern(p2, L) {
+        if (L <= p2.len) return;
+        Object.keys(p2.steps).forEach((k) => (p2.steps[k] = tileSteps(p2.steps[k].slice(0, p2.len), L)));
+        Object.keys(p2.notes).forEach((k) => (p2.notes[k] = tileNotes(p2.notes[k], p2.len, L)));
+        p2.len = L;
+      }
+      // write a loop into pattern p2 of project pj (replace = clear that channel first)
+      function writeLoop(pj, p2, lp, replace) {
+        growPattern(p2, lp.len);
+        lp.parts.forEach((part) => {
+          const ch = channelFor(pj, part);
+          if (part.steps) { const a = tileSteps(part.steps, p2.len); const prev = !replace && p2.steps[ch.id]; p2.steps[ch.id] = prev ? a.map((v, i) => Math.max(v, prev[i] || 0)) : a; }
+          else { const a = tileNotes(part.notes, lp.len, p2.len); p2.notes[ch.id] = !replace && p2.notes[ch.id] ? [...p2.notes[ch.id], ...a] : a; }
+        });
+      }
+      function stopPreview() { if (!preview) return; try { preview.g.master.gain.setTargetAtTime(0, A.currentTime, 0.02); } catch (e) {} const g0 = preview.g; setTimeout(() => g0.master.disconnect(), 200); clearTimeout(preview.tm); const b = preview.btn; preview = null; if (b && b.isConnected) { b.classList.remove('on'); b.querySelector('svg').outerHTML = gl('play'); } }
+      async function previewLoop(pk, lp, btn) {
+        const same = preview && preview.lp === lp; stopPreview(); if (same) return;
+        A.resume(); await loadBank();
+        const mini = { master: 0.85, channels: [], patterns: [{ name: lp.name, len: lp.len, steps: {}, notes: {} }] }; writeLoop(mini, mini.patterns[0], lp, true);
+        const g = buildGraph(A, mini); const sd = 60 / pk.bpm / 4; const reps = lp.len <= 16 ? 4 : lp.len <= 32 ? 2 : 1; const total = lp.len * reps; const t0 = A.currentTime + 0.05;
+        for (let i = 0; i < total; i++) playStepAt(A, g, mini, [{ p: 0, off: 0 }], i % lp.len, t0 + i * sd + (i % 2 ? pk.swing * sd * 0.5 : 0), sd);
+        preview = { lp, g, btn, tm: setTimeout(stopPreview, (total * sd + 1.5) * 1000) };
+        if (btn) { btn.classList.add('on'); btn.querySelector('svg').outerHTML = gl('square'); }
+      }
+      function addLoop(pk, lp, asNew) {
+        if (asNew) { proj.patterns.push({ name: lp.name, len: 16, steps: {}, notes: {} }); proj.cur = proj.patterns.length - 1; }
+        writeLoop(proj, pat(), lp, true); touch(); if (playing) { stop(); start(); }
+        if (OS.isMobile()) browserOpen = false; if (view !== 'rack' && view !== 'piano') view = 'rack'; render();
+        OS.notify(`Added “${lp.name}”`, proj.bpm !== pk.bpm ? `${pk.name} loops are made for ${pk.bpm} BPM — click to switch tempo.` : `to pattern “${pat().name}”`, { app: 'beatforge', onclick: () => { proj.bpm = pk.bpm; proj.swing = pk.swing; touch(); renderTop(); } });
+      }
+      async function buildTrack(pk) {
+        if (!(await confirmLose())) return; stop(); stopPreview();
+        const pj = { v: 1, name: `${pk.name} Track`, bpm: pk.bpm, swing: pk.swing, master: 0.75, cur: 0, mode: 'song', channels: [], patterns: [], song: { lanes: 3, bars: 8, cells: [[], [], []] } };
+        const byName = Object.fromEntries(pk.loops.map((l) => [l.name, l]));
+        let bar = 0; const marks = {};
+        pk.song.forEach(([sec, bars, names, mark]) => {
+          const loops = names.map((n) => byName[n]); const p2 = { name: sec, len: 16, steps: {}, notes: {} };
+          loops.forEach((l) => writeLoop(pj, p2, l, false)); pj.patterns.push(p2); const pi = pj.patterns.length - 1;
+          for (let b = 0; b < bars; b++) pj.song.cells[0][bar + b] = pi;
+          if (mark && byName[mark]) { if (!(mark in marks)) { const mp = { name: mark, len: 16, steps: {}, notes: {} }; writeLoop(pj, mp, Object.assign({}, byName[mark], { len: 16, parts: byName[mark].parts.map((x) => Object.assign({}, x, { steps: x.steps.slice(0, 16) })) }), true); pj.patterns.push(mp); marks[mark] = pj.patterns.length - 1; } pj.song.cells[1][bar] = marks[mark]; }
+          bar += bars;
+        });
+        const total = Math.ceil(bar / 8) * 8; pj.song.bars = total; pj.song.cells = pj.song.cells.map((l) => Array.from({ length: total }, (_, i) => (l[i] >= 0 ? l[i] : -1)));
+        pj.cur = Math.min(pj.patterns.length - 1, pk.song.findIndex((x) => /drop|chorus|hook|main|groove|peak|level|bloom|drift/i.test(x[0])) >>> 0);
+        proj = pj; path = null; dirty = true; view = 'song'; if (OS.isMobile()) browserOpen = false; title(); render();
+        const secs = Math.round(bar * 16 * 60 / pk.bpm / 4);
+        OS.notify('Track built', `${pk.name}: ${pk.song.length} sections, ${bar} bars (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}). Press Play to listen.`, { app: 'beatforge' });
+      }
       function renderBrowser() {
-        BR.innerHTML = `<div class="bf-bhead">Sample packs</div>` + Object.entries(PACKS).map(([p, s]) => `<details ${p === 'Classic Kit' ? 'open' : ''}><summary>${gl('package')} ${esc(p)} <small>${Object.keys(s).length}</small></summary>${Object.keys(s).map((n) => `<div class="bf-sample" data-s="${esc(p + '/' + n)}"><button class="bf-sname" data-prev>${gl('play')} ${esc(n)}</button><button class="ibtn" data-add title="Add to rack">${gl('plus')}</button></div>`).join('')}</details>`).join('') +
+        stopPreview();
+        const tabs = `<div class="seg bf-btabs"><button data-bt="loops" class="${brTab === 'loops' ? 'on' : ''}">Loops</button><button data-bt="samples" class="${brTab === 'samples' ? 'on' : ''}">Samples</button></div>`;
+        if (brTab === 'loops') {
+          BR.innerHTML = tabs + `<div class="bf-bhead">Loop packs <small>${LP.PACKS.length} genres · ${LP.PACKS.reduce((a, p) => a + p.loops.length, 0)} loops</small></div>` + LP.PACKS.map((pk, pi) => `<details data-pk="${pi}"><summary><i class="bf-dot" style="background:${pk.color}"></i>${esc(pk.name)} <small>${pk.bpm}</small></summary>
+            <div class="bf-pkinfo"><div class="small">${pk.bpm} BPM · ${esc(pk.key)}</div><div class="small muted">${esc(pk.desc)}</div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm primary" data-build>${gl('sparkle')}Build full track</button><button class="btn sm" data-tempo>Use ${pk.bpm} BPM</button></div></div>
+            ${pk.loops.map((lp, li) => `<div class="bf-sample bf-loop" data-li="${li}"><button class="bf-sname" data-prev title="Preview">${gl('play')} <span>${esc(lp.name)}</span></button><span class="bf-ltype" title="${lp.len / 16} bar${lp.len > 16 ? 's' : ''}">${gl(TYPE_ICON[lp.type] || 'music')}${lp.type}</span><button class="ibtn" data-add title="Add to pattern">${gl('plus')}</button></div>`).join('')}</details>`).join('');
+          BR.querySelectorAll('details[data-pk]').forEach((d) => {
+            const pk = LP.PACKS[+d.dataset.pk];
+            d.querySelector('[data-build]').onclick = () => buildTrack(pk);
+            d.querySelector('[data-tempo]').onclick = () => { proj.bpm = pk.bpm; proj.swing = pk.swing; touch(); renderTop(); if (playing) { stop(); start(); } };
+            d.querySelectorAll('.bf-loop').forEach((r) => {
+              const lp = pk.loops[+r.dataset.li];
+              r.querySelector('[data-prev]').onclick = (e) => previewLoop(pk, lp, e.currentTarget);
+              r.querySelector('[data-add]').onclick = (e) => { const rr = e.currentTarget.getBoundingClientRect(); OS.menu(rr.left - 160, rr.bottom, [{ label: `Add to “${pat().name}”`, icon: 'plus', action: () => addLoop(pk, lp, false) }, { label: 'Add as new pattern', icon: 'copy', action: () => addLoop(pk, lp, true) }]); };
+            });
+          });
+        } else {
+        BR.innerHTML = tabs + `<div class="bf-bhead">Sample packs</div>` + Object.entries(PACKS).map(([p, s]) => `<details ${p === 'Classic Kit' ? 'open' : ''}><summary>${gl('package')} ${esc(p)} <small>${Object.keys(s).length}</small></summary>${Object.keys(s).map((n) => `<div class="bf-sample" data-s="${esc(p + '/' + n)}"><button class="bf-sname" data-prev>${gl('play')} ${esc(n)}</button><button class="ibtn" data-add title="Add to rack">${gl('plus')}</button></div>`).join('')}</details>`).join('') +
           `<div class="bf-bhead">Synths</div>` + Object.keys(PRESETS).map((n) => `<div class="bf-sample" data-syn="${esc(n)}"><button class="bf-sname" data-prev>${gl('play')} ${esc(n)}</button><button class="ibtn" data-add title="Add to rack">${gl('plus')}</button></div>`).join('');
         BR.querySelectorAll('.bf-sample').forEach((r) => {
           r.querySelector('[data-prev]').onclick = () => { A.resume(); if (r.dataset.s) { const b = bank && bank[r.dataset.s]; if (!b) return; const s = A.createBufferSource(); s.buffer = b; s.connect(A.destination); s.start(); } else { const g = A.createGain(); g.gain.value = 0.8; g.connect(A.destination); [60, 64, 67].forEach((m, i) => playSynth(A, g, r.dataset.syn, m, A.currentTime + i * 0.12, 0.3)); } };
           r.querySelector('[data-add]').onclick = () => { const id = uid(); if (r.dataset.s) proj.channels.push({ id, name: r.dataset.s.split('/')[1], kind: 'sample', sample: r.dataset.s, vol: 0.8, pan: 0, mute: false, solo: false, pitch: 0, rev: 0.1, cut: 1 }); else proj.channels.push({ id, name: r.dataset.syn, kind: 'synth', preset: r.dataset.syn, vol: 0.6, pan: 0, mute: false, solo: false, pitch: 0, rev: 0.2, cut: 1 }); touch(); if (playing) { stop(); start(); } if (OS.isMobile()) browserOpen = false; render(); OS.notify('Channel added', r.dataset.s ? r.dataset.s.split('/')[1] : r.dataset.syn, { app: 'beatforge' }); };
         });
+        }
+        BR.querySelectorAll('[data-bt]').forEach((b) => (b.onclick = () => { brTab = b.dataset.bt; OS.store.set('bf-brtab', brTab); renderBrowser(); }));
       }
       function chMenu(ch, x, y) {
         const i = proj.channels.indexOf(ch);
@@ -8745,7 +9268,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
           const st = ch.kind === 'sample' ? (p.steps[ch.id] || []) : null; const notes = ch.kind === 'synth' ? (p.notes[ch.id] || []) : null;
           return `<div class="bf-row ${ch.mute ? 'muted' : ''}" data-ch="${ch.id}"><div class="bf-chead"><i style="background:${chColor(ci)}"></i><button class="bf-ms ${ch.mute ? 'on' : ''}" data-mute title="Mute">M</button><button class="bf-ms ${ch.solo ? 'on solo' : ''}" data-solo title="Solo">S</button><button class="bf-cname" data-name>${esc(ch.name)}<small>${ch.kind === 'synth' ? esc(ch.preset) : esc(ch.sample.split('/')[0])}</small></button></div>
             <div class="bf-steps" style="--n:${n}">${ch.kind === 'sample' ? Array.from({ length: n }, (_, i) => `<button class="bf-step ${st[i] ? (st[i] < 1 ? 'soft' : 'on') : ''} ${Math.floor(i / 4) % 2 ? 'alt' : ''}" data-i="${i}" style="--c:${chColor(ci)}"></button>`).join('') : `<button class="bf-roll" data-roll style="--c:${chColor(ci)}">${(() => { const lo = Math.min(...notes.map((x) => x.n), 60), hi = Math.max(...notes.map((x) => x.n), 72); return notes.map((x) => `<i style="left:${x.s / n * 100}%;width:${x.l / n * 100}%;top:${100 - (x.n - lo + 1) / (hi - lo + 2) * 100}%"></i>`).join(''); })()}<span>${notes.length ? '' : 'Tap to open piano roll'}</span></button>`}</div></div>`;
-        }).join('')}</div><div class="bf-addrow"><button class="btn sm" data-a="addch">${gl('plus')}Add channel</button><div class="seg"><button data-len="16" class="${n === 16 ? 'on' : ''}">16 steps</button><button data-len="32" class="${n === 32 ? 'on' : ''}">32 steps</button></div><button class="btn sm" data-a="clearpat">${gl('eraser')}Clear pattern</button><span class="small muted hide-m">Tip: right-click or long-press a step for a soft hit.</span></div>`;
+        }).join('')}</div><div class="bf-addrow"><button class="btn sm" data-a="addch">${gl('plus')}Add channel</button><div class="seg"><button data-len="16" class="${n === 16 ? 'on' : ''}">16 steps</button><button data-len="32" class="${n === 32 ? 'on' : ''}">32 steps</button><button data-len="64" class="${n === 64 ? 'on' : ''}">64</button></div><button class="btn sm" data-a="clearpat">${gl('eraser')}Clear pattern</button><span class="small muted hide-m">Tip: right-click or long-press a step for a soft hit.</span></div>`;
         V.querySelectorAll('.bf-row').forEach((row) => {
           const ch = proj.channels.find((c) => c.id === row.dataset.ch);
           row.querySelector('[data-mute]').onclick = () => { ch.mute = !ch.mute; graph && graph.update(proj); touch(); render(); };
@@ -8760,7 +9283,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
           const roll = row.querySelector('[data-roll]'); if (roll) roll.onclick = () => { pianoCh = ch.id; view = 'piano'; render(); };
         });
         V.querySelector('[data-a=addch]').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); OS.menu(r.left, r.top - 10, [{ label: 'Open sample browser', icon: 'folder', action: () => { browserOpen = true; render(); } }, '-', ...Object.keys(PRESETS).map((pr) => ({ label: 'Synth: ' + pr, icon: 'piano', action: () => { proj.channels.push({ id: uid(), name: pr, kind: 'synth', preset: pr, vol: 0.6, pan: 0, mute: false, solo: false, pitch: 0, rev: 0.2, cut: 1 }); touch(); if (playing) { stop(); start(); } render(); } }))]); };
-        V.querySelectorAll('[data-len]').forEach((b) => (b.onclick = () => { const p2 = pat(); const L = +b.dataset.len; if (L > p2.len) { Object.values(p2.steps).forEach((a) => { a.length = p2.len; a.push(...a.slice(0, p2.len)); }); Object.keys(p2.notes).forEach((k) => (p2.notes[k] = [...p2.notes[k], ...p2.notes[k].map((x) => ({ ...x, s: x.s + p2.len }))])); } else { Object.values(p2.steps).forEach((a) => (a.length = L)); Object.keys(p2.notes).forEach((k) => (p2.notes[k] = p2.notes[k].filter((x) => x.s < L))); } p2.len = L; touch(); render(); }));
+        V.querySelectorAll('[data-len]').forEach((b) => (b.onclick = () => { const p2 = pat(); const L = +b.dataset.len; if (L > p2.len) { growPattern(p2, L); } else { Object.values(p2.steps).forEach((a) => (a.length = L)); Object.keys(p2.notes).forEach((k) => (p2.notes[k] = p2.notes[k].filter((x) => x.s < L))); } p2.len = L; touch(); render(); }));
         V.querySelector('[data-a=clearpat]').onclick = async () => { if (await OS.confirm('Clear pattern?', `Remove all steps and notes from “${pat().name}”.`, 'Clear', true)) { pat().steps = {}; pat().notes = {}; touch(); render(); } };
       }
       function renderPiano() {
@@ -8862,12 +9385,14 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
         { label: 'Open…', icon: 'folder', action: async () => { if (!(await confirmLose())) return; OS.fs.mkdir(dir(), { p: true }); const p = await OS.pickFile({ mode: 'open', path: dir(), filter: (n) => n.endsWith('.beat') }); if (p) loadFile(p); } },
         { label: 'Save', icon: 'save', key: 'Ctrl+S', action: () => saveAs() }, { label: 'Save As…', icon: 'save', action: () => saveAs(true) }, '-',
         { label: 'Download WAV', icon: 'download', action: () => exportWav(false) }, { label: 'Export WAV to ~/Music', icon: 'music', action: () => exportWav(true) }, '-',
+        { label: 'Build a track from a loop pack…', icon: 'sparkle', action: () => { brTab = 'loops'; OS.store.set('bf-brtab', 'loops'); browserOpen = true; renderTop(); renderBrowser(); } },
         { label: 'Load demo song', icon: 'star', action: async () => { if (await confirmLose()) { stop(); proj = demo(); path = null; dirty = false; title(); render(); } } },
         { label: 'Keyboard shortcuts', icon: 'keyboard', action: () => OS.alert('Shortcuts', 'Space — play / stop\n1–4 — Rack / Piano roll / Song / Mixer\nCtrl+S — save\nRight-click a step — soft hit\nRight-click a channel name — channel options') },
       ]); };
       OS.wm.keys(win, (e) => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return; if (e.key === ' ') { e.preventDefault(); playing ? stop() : start(); } else if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveAs(); } else if (/^[1-4]$/.test(e.key)) { view = ['rack', 'piano', 'song', 'mixer'][+e.key - 1]; render(); } });
-      win.onClose(() => { stop(); cancelAnimationFrame(raf); });
+      win.onClose(() => { stop(); stopPreview(); cancelAnimationFrame(raf); });
       win.onArgs = async (a) => { if (a.path && (await confirmLose())) loadFile(a.path); };
+      win.bfState = () => proj; win.bfBuild = (i) => buildTrack(OS.bfLoopPacks.PACKS[i]);
       title(); render(); raf = requestAnimationFrame(frame);
       loadBank((p) => { const l = win.body.querySelector('[data-l]'); if (l) l.textContent = Math.round(p * 100) + '%'; }).then(() => { win.body.querySelector('.bf-loading')?.remove(); renderBrowser(); });
       if (bank && Object.keys(bank).length) { win.body.querySelector('.bf-loading')?.remove(); renderBrowser(); }
@@ -10905,8 +11430,18 @@ About 175 bright stars with real positions, 34 constellations, 12 deep-sky objec
 3. In the **Channel rack**, tap squares to turn hits on and off. Right-click/long-press a square for a softer hit.
 4. Change the **BPM**, add **swing**, try the **Tap** tempo button.
 
+## Loop packs — make a complete track
+Open the 📁 browser and choose **Loops**. There are 15 genre packs with 160 loops: House, Techno, Trap, Boom Bap, Lo-Fi Chill, Drum & Bass, Synthwave, Pop, Reggaeton, Afrobeats, Chiptune, Ambient, Funk & Disco, Rock and Dubstep.
+- Every loop in a pack shares the same key and tempo, so any of them fit together: drums, bass lines, chords, pads, melodies, arps and FX (risers, crashes, impacts).
+- Tap a loop's name to **preview** it (tap again to stop).
+- **+** adds it to the current pattern, or as a new pattern. The right instruments are added to the rack for you, and the loop stays fully editable in the rack and piano roll.
+- **Use 124 BPM** (etc.) switches your project to the pack's tempo.
+- **Build full track** makes a whole song from the pack: intro, verses or grooves, builds, drops or choruses, breaks and an outro, arranged in the **Song** view. Press play, then change anything you like.
+
+Patterns can be 16, 32 or 64 steps long (1, 2 or 4 bars).
+
 ## Sounds
-Open the 📁 **sample browser**: five packs (Classic Kit, 808, Lo-Fi, Synth, World) and 8 synths. Tap a name to preview, **+** to add it as a channel. Right-click a channel name to rename, change sample/synth, pitch or delete it.
+Switch the browser to **Samples**: 11 drum and FX packs (Classic Kit, 808, Lo-Fi, Synth, World, Techno, Trap, Live Kit, Latin, Chip, FX) and 32 synths, from Piano, E-Piano and Strings to Sub 808, Reese, Wobble and Drive Guitar. Tap a name to preview, **+** to add it as a channel. Right-click a channel name to rename, change sample/synth, pitch or delete it.
 
 ## Melodies — Piano roll
 Synth channels use the **Piano roll**: tap to add a note, drag right to make it longer (mouse), tap a note to delete it. Tap the keys on the left to hear notes.
@@ -11119,7 +11654,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 13; if (upd) OS.store.set('help-ver', 13);
+    const upd = OS.store.get('help-ver', 1) < 14; if (upd) OS.store.set('help-ver', 14);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;

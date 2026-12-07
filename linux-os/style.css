@@ -695,15 +695,22 @@ body.mobile .sky-speed .ibtn{width:34px;height:34px}
 .bf .tab{color:#999}.bf .tab.on{background:#2c2d36;color:#fff}
 .bf-main{flex:1;display:flex;min-height:0;position:relative}
 .bf-browser{width:0;overflow:hidden auto;background:#1c1d23;border-right:1px solid #2c2d36;transition:width .2s var(--ease);flex:none}
-.bf-browser.open{width:230px}
+.bf-browser.open{width:270px}
 body.mobile .bf-browser{position:absolute;left:0;top:0;bottom:0;z-index:5;box-shadow:8px 0 20px rgba(0,0,0,.4)}
-body.mobile .bf-browser.open{width:260px}
+body.mobile .bf-browser.open{width:min(300px,88vw)}
 .bf-bhead{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#888;padding:10px 12px 4px}
 .bf-browser details{border-bottom:1px solid #26272f}
 .bf-browser summary{padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
 .bf-browser summary small{margin-left:auto;color:#777}
 .bf-sample{display:flex;align-items:center;padding:0 4px 0 12px}
 .bf-sname{flex:1;text-align:left;border:0;background:transparent;color:#ccc;padding:6px 4px;font-size:12.5px;display:flex;gap:6px;align-items:center;border-radius:6px}
+.bf-btabs{margin:10px 10px 2px;display:flex}.bf-btabs button{flex:1}
+.bf-bhead small{font-weight:500;text-transform:none;letter-spacing:0;color:#666;margin-left:4px}
+.bf-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.bf-pkinfo{padding:2px 12px 8px;color:#bbb;line-height:1.35}
+.bf-loop .bf-sname{min-width:0}.bf-loop .bf-sname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bf-loop .bf-sname.on{color:var(--bfp)}
+.bf-ltype{display:flex;align-items:center;gap:3px;font-size:10px;color:#777;text-transform:uppercase;letter-spacing:.03em;flex:none}.bf-ltype svg{width:11px;height:11px}
 .bf-sname:hover{background:#2a2b33;color:#fff}.bf-sname svg{width:12px;height:12px;color:var(--bfp)}
 .bf-view{background:#17181d;position:relative}
 .bf-rack{padding:8px;display:flex;flex-direction:column;gap:4px;min-width:max-content}
