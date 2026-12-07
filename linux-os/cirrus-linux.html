@@ -1325,6 +1325,23 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 .pet-say::after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-top-color:#fff;border-bottom:0}
 @keyframes petSay{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}12%{opacity:1;transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0}}
 
+/* web apps */
+.win-body.webapp{background:#0b0f18}
+.wa-frame{position:relative;flex:1;min-height:0;background:#0b0f18}
+.wa-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff0}
+.wa-load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--surface);color:var(--fg);text-align:center;padding:20px}
+.wa-load[hidden]{display:none}
+.wa-load .app-ico{border-radius:18px}
+.wa-name{font-size:18px;font-weight:600}
+.wa-bar{width:160px;height:4px;border-radius:4px;background:var(--hover);overflow:hidden}
+.wa-bar i{display:block;width:40%;height:100%;background:var(--accent);border-radius:4px;animation:wabar 1.1s ease-in-out infinite}
+.wa-load.err .wa-bar{display:none}
+@keyframes wabar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.wa-btns{gap:8px;flex-wrap:wrap;justify-content:center}
+.wa-tools{position:absolute;right:6px;bottom:6px;width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(20,24,34,.5);color:#fff;backdrop-filter:blur(8px);opacity:.45;transition:opacity .2s;z-index:2;cursor:pointer;padding:0}
+.wa-tools:hover,.wa-tools:focus-visible{opacity:1}
+.wa-tools svg{width:16px;height:16px}
+
 </style>
 </head>
 <body>
@@ -2104,6 +2121,12 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     lolcat: { v: '100.0', size: 42, sec: 'Utilities', desc: 'Rainbow coloring for text', type: 'cli', cmds: ['lolcat'] },
     htop: { v: '3.3.0', size: 380, sec: 'Utilities', desc: 'Interactive process viewer', type: 'cli', cmds: ['htop'] },
     tree: { v: '2.1.1', size: 110, sec: 'Utilities', desc: 'Displays an indented directory tree', type: 'cli', cmds: ['tree'] },
+    hublight: { v: '1.0.0', size: 200, sec: 'Office', desc: 'Hublight: team intranet with news, chat and notifications (web app)', type: 'app' },
+    tidepool: { v: '1.0.0', size: 250, sec: 'Games', desc: 'Tidepool: twenty classic puzzles, fifty levels each (web app)', type: 'app' },
+    abyss: { v: '1.0.0', size: 310, sec: 'Education', desc: 'Abyss & Cosmos: the Museum of Extremes, from the deep sea to the cosmos (web app)', type: 'app' },
+    nx93: { v: '4.2.0', size: 380, sec: 'Games', desc: 'NX-93 Field Terminal: retro personal terminal running FIELD-OS 4.2 (web app)', type: 'app' },
+    fondkalkyl: { v: '1.0.0', size: 20, sec: 'Office', desc: 'Fondkalkyl: forecast for a fund portfolio (Swedish, web app)', type: 'app' },
+    jordkalkyl: { v: '1.0.0', size: 40, sec: 'Education', desc: 'Jordkalkyl: climate, nature and wildlife 2025–2175 (Swedish, web app)', type: 'app' },
     breeze: { v: '1.0.0', size: 900, sec: 'Internet', desc: 'Breeze Chat: encrypted chat with people on your network, drawn emojis and doodles', type: 'app' },
     'build-essential': { v: '12.10', size: 52000, sec: 'Development', desc: 'C/C++ compilers: gcc, g++, clang (cloud build)', type: 'cli', cmds: ['gcc', 'cc', 'clang', 'g++', 'c++', 'clang++'] },
     'default-jdk': { v: '21.0.3', size: 180000, sec: 'Development', desc: 'Java Development Kit: javac and java', type: 'cli', cmds: ['javac', 'java'] },
@@ -2141,9 +2164,9 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     wttr: { v: '1.0', size: 10, sec: 'Network', desc: 'Weather report in the terminal (wttr.in)', type: 'cli', cmds: ['wttr'] },
     jq: { v: '1.7.1', size: 160, sec: 'Utilities', desc: 'Lightweight command-line JSON processor', type: 'cli', cmds: ['jq'] },
   };
-  const DEFAULT = ['coreutils', 'bash', 'apt', 'cirrus-desktop', 'files', 'terminal', 'browser', 'editor', 'settings', 'software', 'calculator', 'viewer', 'monitor', 'calendar', 'clock', 'music', 'paint', 'weather', 'notes', 'trash', 'snake', 'mines', 'merge', 'blocks', 'memory', 'tictactoe', 'nano', 'curl', 'wget', 'neofetch', 'iputils-ping', 'bc', 'procps', 'less', 'man-db', 'vim-tiny', 'alsa-utils', 'office', 'writer', 'sheets', 'slides', 'cumulus-office', 'starlight', 'beatforge', 'sprout', 'code', 'help', 'assistant', 'nodejs', 'python3', 'build-essential', 'default-jdk', 'golang', 'rustc', 'mono-complete', 'kotlin', 'swift', 'php', 'ruby', 'lua5.4', 'perl', 'sqlite3', 'typescript', 'code-runner', 'breeze'];
-  const MIGRATIONS = { 2: ['procps', 'less', 'man-db', 'vim-tiny', 'alsa-utils', 'office', 'writer', 'sheets', 'slides', 'cumulus-office'], 3: ['starlight', 'beatforge', 'sprout', 'code'], 4: ['help', 'assistant'], 5: ['nodejs', 'python3', 'build-essential', 'default-jdk', 'golang', 'rustc', 'mono-complete', 'kotlin', 'swift', 'php', 'ruby', 'lua5.4', 'perl', 'sqlite3', 'typescript', 'code-runner'], 6: ['breeze'] };
-  const PKGV = 6;
+  const DEFAULT = ['coreutils', 'bash', 'apt', 'cirrus-desktop', 'files', 'terminal', 'browser', 'editor', 'settings', 'software', 'calculator', 'viewer', 'monitor', 'calendar', 'clock', 'music', 'paint', 'weather', 'notes', 'trash', 'snake', 'mines', 'merge', 'blocks', 'memory', 'tictactoe', 'nano', 'curl', 'wget', 'neofetch', 'iputils-ping', 'bc', 'procps', 'less', 'man-db', 'vim-tiny', 'alsa-utils', 'office', 'writer', 'sheets', 'slides', 'cumulus-office', 'starlight', 'beatforge', 'sprout', 'code', 'help', 'assistant', 'nodejs', 'python3', 'build-essential', 'default-jdk', 'golang', 'rustc', 'mono-complete', 'kotlin', 'swift', 'php', 'ruby', 'lua5.4', 'perl', 'sqlite3', 'typescript', 'code-runner', 'breeze', 'hublight', 'tidepool', 'abyss', 'nx93', 'fondkalkyl', 'jordkalkyl'];
+  const MIGRATIONS = { 2: ['procps', 'less', 'man-db', 'vim-tiny', 'alsa-utils', 'office', 'writer', 'sheets', 'slides', 'cumulus-office'], 3: ['starlight', 'beatforge', 'sprout', 'code'], 4: ['help', 'assistant'], 5: ['nodejs', 'python3', 'build-essential', 'default-jdk', 'golang', 'rustc', 'mono-complete', 'kotlin', 'swift', 'php', 'ruby', 'lua5.4', 'perl', 'sqlite3', 'typescript', 'code-runner'], 6: ['breeze'], 7: ['hublight', 'tidepool', 'abyss', 'nx93', 'fondkalkyl', 'jordkalkyl'] };
+  const PKGV = 7;
 
   const pkg = (OS.pkg = { repo: R });
   const list = () => {
@@ -10364,6 +10387,63 @@ OS.codeExamples = {
 
 </script>
 <script>
+/* Cirrus Linux — preinstalled web apps (full web applications that run inside a window) */
+(function () {
+  'use strict';
+  const gl = (n) => OS.glyph(n);
+  const WEBAPPS = [
+    { id: 'hublight', name: 'Hublight', url: 'https://hublight-psi.vercel.app/', icon: 'users', color: ['#3b5bdb', '#0b1020'], cat: 'Office', w: 1100, h: 720, desc: 'Team intranet: news, chat and notifications', keywords: 'intranet team company portal' },
+    { id: 'tidepool', name: 'Tidepool', url: 'https://tidepool-mu.vercel.app/', icon: 'droplet', color: ['#2bb3a3', '#0e151b'], cat: 'Games', w: 560, h: 820, desc: 'Twenty classic puzzles, fifty levels each', keywords: 'puzzle logic levels brain' },
+    { id: 'abyss', name: 'Abyss & Cosmos', url: 'https://abyss-cosmos.vercel.app/', icon: 'rocket', color: ['#3a2f8f', '#02040b'], cat: 'Education', w: 1100, h: 740, desc: 'Museum of Extremes: from the ocean floor to the edge of the universe', keywords: 'museum space ocean deep sea universe science' },
+    { id: 'nx93', name: 'NX-93 Field Terminal', url: 'https://nx93.vercel.app/', icon: 'cpu', color: ['#7787bd', '#2c3456'], cat: 'Games', w: 900, h: 700, desc: 'Retro personal field terminal (FIELD-OS 4.2)', keywords: 'retro terminal handheld device field os' },
+    { id: 'fondkalkyl', name: 'Fondkalkyl', url: 'https://fondkalkyl.vercel.app/', icon: 'chart', color: ['#2e9d5b', '#145a32'], cat: 'Office', w: 900, h: 760, desc: 'Fondportfölj – prognos: see how your funds may grow', keywords: 'fund portfolio savings finance invest forecast fond spara' },
+    { id: 'jordkalkyl', name: 'Jordkalkyl', url: 'https://jordkalkyl.vercel.app/', icon: 'leaf', color: ['#5f9a3f', '#24391f'], cat: 'Education', w: 900, h: 760, desc: 'Klimat & natur 2025–2175: climate, nature and wildlife scenarios', keywords: 'climate nature wildlife future temperature klimat natur' },
+  ];
+  OS.webApps = WEBAPPS;
+
+  function launch(win, wa) {
+    win.body.classList.add('webapp');
+    win.body.innerHTML = `<div class="wa-frame"><iframe allow="fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; geolocation; microphone; camera; web-share; screen-wake-lock" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <div class="wa-load"><span class="app-ico-wrap">${OS.appIcon(wa.id, 64)}</span><div class="wa-name"></div><div class="wa-bar"><i></i></div><div class="wa-msg small"></div><div class="row wa-btns" hidden><button class="btn" data-a="retry">${gl('refresh')} Try again</button><button class="btn" data-a="tab">${gl('external')} Open in new tab</button></div></div></div>
+      <button class="wa-tools" data-a="menu" title="Web app menu">${gl('dots')}</button>`;
+    const fr = win.body.querySelector('iframe'), load = win.body.querySelector('.wa-load'), msg = load.querySelector('.wa-msg'), btns = load.querySelector('.wa-btns');
+    load.querySelector('.wa-name').textContent = wa.name;
+    let timer = null;
+    function go() {
+      load.hidden = false; btns.hidden = true; load.classList.remove('err');
+      if (!navigator.onLine) { msg.textContent = 'You are offline — ' + wa.name + ' needs an internet connection.'; btns.hidden = false; load.classList.add('err'); return; }
+      msg.textContent = 'Loading…';
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (!load.hidden) { msg.textContent = 'This is taking a while…'; btns.hidden = false; } }, 15000);
+      fr.src = 'about:blank';
+      setTimeout(() => { fr.src = wa.url; }, 30);
+    }
+    fr.addEventListener('load', () => { if (fr.src === 'about:blank' || !fr.src) return; clearTimeout(timer); load.hidden = true; });
+    const A = (n, f) => win.body.querySelectorAll(`[data-a=${n}]`).forEach((b) => (b.onclick = f));
+    A('home', go); A('retry', go);
+    A('tab', () => window.open(wa.url, '_blank', 'noopener'));
+    const full = () => { const el = win.body.querySelector('.wa-frame'); (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); };
+    A('menu', (e) => { const r = e.currentTarget.getBoundingClientRect(); OS.menu(r.left - 150, r.top - 150, [
+      { label: 'Start page', icon: 'home', action: go },
+      { label: 'Reload', icon: 'refresh', action: go },
+      { label: 'Full screen', icon: 'zoomin', action: full },
+      { label: 'Open in new tab', icon: 'external', action: () => window.open(wa.url, '_blank', 'noopener') },
+    ]); });
+    window.addEventListener('online', function on() { if (!win.body.isConnected) return window.removeEventListener('online', on); if (load.classList.contains('err')) go(); });
+    go();
+  }
+
+  // Clicks inside a cross-origin frame never reach the desktop, so bring its window to the front when the frame takes focus.
+  window.addEventListener('blur', () => setTimeout(() => {
+    const f = document.activeElement; if (!f || f.tagName !== 'IFRAME') return;
+    const w = OS.wm.wins.find((x) => x.el.contains(f)); if (w && OS.wm.active !== w) OS.wm.focus(w);
+  }, 0));
+
+  WEBAPPS.forEach((wa) => OS.registerApp({ id: wa.id, name: wa.name, icon: wa.icon, color: wa.color, cat: wa.cat, w: wa.w, h: wa.h, desc: wa.desc, keywords: wa.keywords + ' web app', url: wa.url, web: true, launch: (win) => launch(win, wa) }));
+})();
+
+</script>
+<script>
 /* Cirrus Linux — Help & Guides: markdown documents in ~/Documents/Help and a Help Center viewer */
 (function () {
   'use strict';
@@ -10394,6 +10474,7 @@ Cirrus Linux is a complete desktop operating system that runs inside your web br
 ## Make it yours
 - [Personalization](15 Personalization.md) — themes, wallpapers, widgets and fun effects
 - [Settings tour](16 Settings Tour.md)
+- [Web apps](20 Web Apps.md)
 
 ## When something goes wrong
 - [Storage and backups](17 Storage and Backups.md)
@@ -10957,6 +11038,26 @@ Export a backup, open Cirrus on the other device and import it.
 ## Things that clear your data
 Clearing browsing data, private/incognito windows and some phone browsers (for files opened from Downloads) may delete local storage. Use regular windows and back up now and then.
 `,
+    '20 Web Apps.md': `# Web apps
+
+Six full web applications come preinstalled and open in their own windows, just like any other app. Find them in the start menu or search for them.
+
+| App | What it is |
+|---|---|
+| **Hublight** | A team intranet: sign in or register, then share news and get notifications |
+| **Tidepool** | Twenty classic puzzles with fifty levels each; every level is the same for everyone |
+| **Abyss & Cosmos** | The Museum of Extremes: from 10,935 m below the sea to the edge of the observable universe |
+| **NX-93 Field Terminal** | A retro handheld terminal running FIELD-OS 4.2; tap or press a key to power it on |
+| **Fondkalkyl** | A forecast of how a fund portfolio could grow (in Swedish) |
+| **Jordkalkyl** | Climate, nature and wildlife scenarios for 2025–2175 (in Swedish) |
+
+## Tips
+- Web apps need an internet connection. If you are offline, the window says so and reloads when you're back online.
+- The small **⋯** button in the bottom-right corner goes back to the start page, reloads, switches to full screen or opens the app in a new browser tab.
+- Each web app keeps its own data (logins, progress) in your browser, separately from Cirrus.
+- A game controller works inside the apps that support controllers (like NX-93). The on-screen pointer can't click inside a web app, so use touch or a mouse there.
+- Don't need one? Remove it in **Software** like any other app, and reinstall it from there later.
+`,
     '19 Breeze Chat.md': `# Breeze Chat
 
 Breeze lets you chat with other people on **the same network** — family on the home Wi-Fi, classmates, coworkers — with hand-drawn emojis and doodles.
@@ -11021,7 +11122,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 11; if (upd) OS.store.set('help-ver', 11);
+    const upd = OS.store.get('help-ver', 1) < 12; if (upd) OS.store.set('help-ver', 12);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;
