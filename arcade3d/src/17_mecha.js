@@ -1,0 +1,51 @@
+// ---------- 17. MECHA STRIKE 3D ----------
+const animeSky=()=>ctex('animeSky',8,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#2a1a5a');gr.addColorStop(.35,'#c83a6a');gr.addColorStop(.6,'#ff8a3a');gr.addColorStop(.82,'#ffd26a');gr.addColorStop(.83,'#6a3a8a');gr.addColorStop(1,'#3a1a5a');g.fillStyle=gr;g.fillRect(0,0,w,h)});
+G[16]=(Object.assign(ORIG[16],{
+init(){const s=newScene(this,null,42,.5,300);s.background=animeSky();this.cam.position.set(-7,1.5,28);this.cam.lookAt(1.5,0,0);lights(s,'#ffe0f0','#4a2a6a',.6,'#ffd8a0',.7,[-10,8,12]);
+ mesh(new T3.CircleGeometry(9,40),MT.bas('#ffe8a0',{fog:false}),s,22,-4,-80);this.clouds=[];
+ for(let i=0;i<16;i++){const z=-rnd(8,60),c=grp(s,rnd(-60,60),rnd(-14,10),z);const cm=MT.toon(z<-30?'#ffb0a0':'#fff0e8');for(let k=0;k<5;k++)mesh(SPH(rnd(1.2,2.4),12,10),cm,c,k*1.6-3,R()*.8,0).scale.y=.55;c.userData.sp=12/(1-z*.08);this.clouds.push(c)}
+ 
+ const pl=this.pl=grp(s);const W1=MT.toon('#f4f4f8'),B1=MT.toon('#2a5ad8'),R1=MT.toon('#e8302a'),Y1=MT.toon('#ffd23a'),G1=MT.toon('#606070');
+ mesh(BOX(1,1.1,.9),B1,pl,0,.3,0);mesh(BOX(.6,.5,.7),R1,pl,0,-.45,0);mesh(BOX(.5,.45,.5),W1,pl,.05,1.1,0);mesh(BOX(.05,.5,.5),MT.bas('#40ff80'),pl,.31,1.1,0);const fin=mesh(CONE(.12,.7,3),Y1,pl,.05,1.45,0);fin.rotation.z=-1.2;const fin2=mesh(CONE(.12,.7,3),Y1,pl,.05,1.45,0);fin2.rotation.z=1.2;
+ for(const sz of[-.65,.65]){mesh(BOX(.5,.45,.5),W1,pl,-.05,.75,sz);mesh(BOX(.35,.9,.35),W1,pl,0,.1,sz*1.05);mesh(BOX(.45,1.2,.42),W1,pl,-.15,-1.2,sz*.55);mesh(BOX(.6,.3,.5),R1,pl,0,-1.9,sz*.55)}
+ const gun=mesh(BOX(1.6,.22,.22),G1,pl,.8,-.2,.85);mesh(BOX(.5,.8,.25),W1,pl,-.7,.6,0);mesh(CYL(.15,.25,.4,8),G1,pl,-.9,.2,.3).rotation.z=Math.PI/2;mesh(CYL(.15,.25,.4,8),G1,pl,-.9,.2,-.3).rotation.z=Math.PI/2;
+ this.thr=mesh(CONE(.25,1.4,10),MT.bas('#80e0ff',{transparent:true,opacity:.8,blending:T3.AdditiveBlending}),pl,-1.6,.2,0);this.thr.rotation.z=Math.PI/2;ol(pl,'#1a0a2a',.035);pl.scale.setScalar(1.1);pl.rotation.y=-.35;
+ this.p={x:-9,y:0,inv:2};this.hp=3;this.gauge=0;this.beams=[];this.foes=[];this.shots=[];this.miss=[];this.fireT=0;this.spT=1;this.kills=0;this.level=1;this.boss=null;this.trail=[];this.BG=CYL(.08,.08,2.2,6);this.BM=MT.bas('#ff60c0');this.MG=CYL(.08,.08,.6,6);this.MM=MT.toon('#f4f4f8');this.SG=SPH(.22,10,8);this.SG2=SPH(.38,10,8);this.SM=MT.bas('#ffe040')},
+mkFoe(type){const g=grp(this.scene),m=type=='drone'?MT.toon('#e8402a'):MT.toon('#8a5ad8');if(type=='drone'){mesh(SPH(.6,14,10),m,g);for(let i=0;i<4;i++){const sp=mesh(CONE(.18,.6,6),MT.toon('#ffd23a'),g);const a=i*Math.PI/2;sp.position.set(0,Math.cos(a)*.6,Math.sin(a)*.6);sp.rotation.x=a}mesh(SPH(.22,10,8),MT.bas('#ffff80'),g,-.5,0,0)}
+ else{const sh=new T3.Shape();sh.moveTo(-1.2,0);sh.lineTo(1,.6);sh.lineTo(.7,0);sh.lineTo(1,-.6);sh.lineTo(-1.2,0);mesh(extr(sh,.5,.08),m,g);mesh(BOX(.6,.25,.6),MT.toon('#ffd23a'),g,.3,0,0)}ol(g,'#1a0a2a',.04);return g},
+spawnWave(){const type=R()<.55?'drone':'fighter',n=ri(3,5+Math.min(3,this.level)),y0=rnd(-5,5),pat=ri(0,2);for(let i=0;i<n;i++){const g=this.mkFoe(type);this.foes.push({g,type,x:18+i*2.2,y:y0,y0,t:-i*.25,pat,hp:type=='drone'?1:2,fire:rnd(1.5,3.5),pts:type=='drone'?100:150})}},
+spawnBoss(){const g=grp(this.scene),hm=MT.toon('#5a5a7a'),rm=MT.toon('#e8302a');mesh(BOX(8,2,3),hm,g);mesh(BOX(4,1.4,2.4),hm,g,-1,1.6,0);mesh(BOX(1.4,2,1.2),MT.toon('#ffd23a'),g,-1.6,2.8,0);mesh(CONE(1.1,2,4),hm,g,-5,0,0).rotation.z=Math.PI/2;
+ const tur=[];for(let i=0;i<3;i++){const t=grp(g,-2.5+i*2.4,1.3,1.6);mesh(CYL(.4,.5,.5,10),rm,t);mesh(BOX(1.2,.2,.2),MT.toon('#303040'),t,-.6,.15,0);tur.push(t)}for(let i=0;i<4;i++)mesh(CYL(.4,.6,1,10),MT.bas('#80e0ff'),g,4.4,-.4+i*.3,0).rotation.z=Math.PI/2;ol(g,'#1a0a2a',.05);
+ this.boss={g,x:24,y:1,hp:70+this.level*10,max:70+this.level*10,tur,fire:2,t:0};banner(this,'WARNING','battleship approaching',2)},
+boom(p,n=24,s=1){this.fx.burst(p,['#ffd23a','#ff8a3a','#ffffff','#e8302a'],n,7*s,.22*s,{kind:'toon',g:2,life:.9});nz({f:300,ft:'lowpass',d:.5*s,v:.3,bus:sfx})},
+update(dt){const p=this.p;p.x=clamp(p.x+ax()*10*dt,-15,10);p.y=clamp(p.y-ay()*10*dt,-7.5,7.5);p.inv=Math.max(0,p.inv-dt);
+ this.fireT-=dt;if(this.fireT<=0){this.fireT=.13;const b=mesh(this.BG,this.BM,this.scene,p.x+1.8,p.y-.17,.7);b.rotation.z=Math.PI/2;this.beams.push({m:b,x:p.x+1.8,y:p.y-.17});if(!this._bt||NOW()>this._bt){this._bt=NOW()+.13;tone({f:1800,slide:600,d:.05,type:'square',lp:3000,v:.02,bus:sfx})}}
+ if(P('space')&&this.gauge>=1){this.gauge=0;for(let i=0;i<16;i++){const m=grp(this.scene,p.x-.6,p.y+.6,0);mesh(this.MG,this.MM,m).rotation.z=Math.PI/2;const a=rnd(-2.6,2.6);this.miss.push({m,x:p.x-.6,y:p.y+.6,vx:Math.cos(a)*6-4,vy:Math.sin(a)*8,t:0})}
+  arp([60,64,67,72,76,79],NOW(),.04,{d:.2,type:'sawtooth',lp:2500,v:.05,bus:sfx})}
+ if(!this.boss){this.spT-=dt;if(this.spT<=0&&this.foes.length<14){this.spawnWave();this.spT=Math.max(1.2,3.2-this.level*.2)}}
+ else{const B=this.boss;B.t+=dt;B.x=damp(B.x,9,.8,dt);B.y=Math.sin(B.t*.6)*3;B.fire-=dt;if(B.fire<=0){B.fire=Math.max(.6,1.4-this.level*.08);for(const t of B.tur){const w=V3();t.getWorldPosition(w);const a=Math.atan2(p.y-w.y,p.x-w.x);for(const da of[-.25,0,.25])this.foeShot(w.x,w.y,Math.cos(a+da)*7,Math.sin(a+da)*7)}}}
+ for(const f of this.foes){f.t+=dt;f.x-=(f.type=='drone'?4:6.5)*dt*(1+this.level*.05);f.y=f.pat==0?f.y0+Math.sin(f.t*2)*2.5:f.pat==1?f.y0+Math.sin(f.t*1.2)*4:f.y0+(p.y-f.y0)*Math.min(1,f.t*.2);f.fire-=dt;
+  if(f.fire<=0&&f.x<15){f.fire=rnd(2,4)-Math.min(1,this.level*.1);const a=Math.atan2(p.y-f.y,p.x-f.x);this.foeShot(f.x,f.y,Math.cos(a)*7.5,Math.sin(a)*7.5)}}
+ const kill=(f,pts)=>{f.dead=1;this.kills++;this.score+=pts;this.gauge=Math.min(1,this.gauge+.07);this.boom(V3(f.x,f.y,0));this.fx.text(V3(f.x,f.y+.8,0),'+'+pts,'#ffffff',22,.8);
+  if(this.kills%20==0&&!this.boss){this.level++;if(this.level%3==0)this.spawnBoss();else banner(this,'Sector '+this.level,['','','enemy reinforcements','they fire faster','approaching the fleet'][this.level]||'onward!')}};
+ for(const b of this.beams){b.x+=42*dt;b.m.position.x=b.x;for(const f of this.foes){if(!f.dead&&Math.abs(f.x-b.x)<1&&Math.abs(f.y-b.y)<.75){b.dead=1;f.hp--;this.fx.burst(V3(b.x,b.y,0),'#ffd23a',3,3,.08,{kind:'bas',g:0});if(f.hp<=0)kill(f,f.pts);break}}
+  const B=this.boss;if(B&&!b.dead&&Math.abs(B.x-b.x)<4&&Math.abs(B.y-b.y)<1.6){b.dead=1;B.hp--;this.fx.burst(V3(b.x,b.y,1.6),'#ffd23a',2,3,.08,{kind:'bas',g:0});this.bossHit(B)}if(b.x>22)b.dead=1}
+ for(const m of this.miss){m.t+=dt;let tg=null,bd=1e9;for(const f of this.foes)if(!f.dead){const d=Math.hypot(f.x-m.x,f.y-m.y);if(d<bd){bd=d;tg=f}}if(this.boss&&!tg)tg=this.boss;
+  if(tg&&m.t>.25){const a=Math.atan2(tg.y-m.y,tg.x-m.x),sp=Math.min(26,8+m.t*20);m.vx=damp(m.vx,Math.cos(a)*sp,5,dt);m.vy=damp(m.vy,Math.sin(a)*sp,5,dt)}else m.vy-=2*dt;m.x+=m.vx*dt;m.y+=m.vy*dt;m.m.position.set(m.x,m.y,0);m.m.rotation.z=Math.atan2(m.vy,m.vx);
+  if(R()<.8)this.fx.burst(V3(m.x,m.y,0),'#ffffff',1,.5,.18,{kind:'toon',g:-.5,life:.7,shape:'sph'});
+  if(tg&&Math.hypot(tg.x-m.x,tg.y-m.y)<(tg===this.boss?3:.9)){m.dead=1;if(tg===this.boss){tg.hp-=4;this.boom(V3(m.x,m.y,1),10,.6);this.bossHit(tg)}else kill(tg,tg.pts*2)}if(m.t>5)m.dead=1}
+ for(const s of this.shots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.m.position.set(s.x,s.y,0);if(!p.inv&&Math.hypot(s.x-p.x,s.y-p.y)<.6){s.dead=1;this.hit()}if(Math.abs(s.x)>24||Math.abs(s.y)>12)s.dead=1}
+ for(const f of this.foes){if(!f.dead&&!p.inv&&Math.hypot(f.x-p.x,f.y-p.y)<1){kill(f,0);this.hit()}if(f.x<-22)f.dead=2}
+ const clean=(a)=>a.filter(o=>{if(!o.dead)return true;const m=o.m||o.g;this.scene.remove(m);if(o.g)disposeObj(o.g);return false});this.beams=clean(this.beams);this.foes=clean(this.foes);this.shots=clean(this.shots);this.miss=clean(this.miss)},
+bossHit(B){if(B.hp<=0&&!B.dead){B.dead=1;for(let i=0;i<6;i++)this.boom(V3(B.x+rnd(-4,4),B.y+rnd(-1,2),0),30,1.4);const pts=3000*Math.ceil(this.level/3);this.score+=pts;this.fx.text(V3(B.x,B.y+3,0),'BATTLESHIP DOWN +'+pts,'#ffd23a',32,2);this.scene.remove(B.g);disposeObj(B.g);this.boss=null;this.level++;banner(this,'Sector '+this.level,'the fleet is broken!')}},
+foeShot(x,y,vx,vy){const m=mesh(this.SG,this.SM,this.scene,x,y,0);mesh(this.SG2,fxMat('#ff6020','glow'),m);this.shots.push({m,x,y,vx,vy})},
+hit(){this.hp--;this.p.inv=2;this.boom(V3(this.p.x,this.p.y,0),20,.8);tone({f:mf(45),slide:mf(30),d:.5,type:'sawtooth',lp:900,v:.12,bus:sfx});if(this.hp<=0){this.pl.visible=false;for(let i=0;i<4;i++)this.boom(V3(this.p.x+rnd(-1,1),this.p.y+rnd(-1,1),0),30,1.2);over(this,'MECHA DOWN')}},
+draw(dt){const p=this.p,pl=this.pl;pl.position.set(p.x,p.y,0);pl.rotation.x=-ay()*.25;pl.rotation.z=ax()*-.12;pl.rotation.y=-.35;pl.visible=this.hp>0&&!(p.inv&&Math.floor(T*16)%2);this.thr.scale.y=.8+R()*.5+(ax()>0?.6:0);
+ for(const f of this.foes){f.g.position.set(f.x,f.y,0);f.g.rotation.x+=dt*3;if(f.type=='fighter'){f.g.rotation.x=0;f.g.rotation.z=Math.sin(f.t*3)*.2}}if(this.boss){this.boss.g.position.set(this.boss.x,this.boss.y,-1)}
+ for(const c of this.clouds){c.position.x-=c.userData.sp*dt;if(c.position.x<-70)c.position.x=70}this.cam.position.set(-7+p.x*.15,1.5+p.y*.12,28);this.cam.lookAt(1.5+p.x*.1,p.y*.1,0);
+ this.fx.update(dt);const F="'Russo One',sans-serif";this.fx.hud(this.cam,F,'rgba(40,10,60,.8)');
+ ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=2;for(let i=0;i<10;i++){const y=(i*97+T*900)%H,x=(i*233+T*1400)%W;ctx.beginPath();ctx.moveTo(W-x,y);ctx.lineTo(W-x-120,y);ctx.stroke()}
+ txt('SCORE '+this.score,24,40,`26px ${F}`,'#ffffff');txt('SECTOR '+this.level,24,66,`18px ${F}`,'#ffd26a');for(let i=0;i<3;i++){ctx.fillStyle=i<this.hp?'#40ff80':'rgba(255,255,255,.2)';ctx.beginPath();ctx.moveTo(W-150+i*40,30);ctx.lineTo(W-122+i*40,30);ctx.lineTo(W-130+i*40,50);ctx.lineTo(W-158+i*40,50);ctx.fill()}
+ const gw=220,gx=W/2-gw/2;ctx.fillStyle='rgba(40,10,60,.7)';ctx.fillRect(gx-4,H-38,gw+8,22);ctx.fillStyle=this.gauge>=1?(Math.floor(T*8)%2?'#ffd23a':'#ff8a3a'):'#ff60c0';ctx.fillRect(gx,H-34,gw*this.gauge,14);txt(this.gauge>=1?(PAD.on?'[[A]] MISSILE BARRAGE!':TOUCH?'B — MISSILE BARRAGE!':'SPACE — MISSILE BARRAGE!'):'MISSILES',W/2,H-44,`16px ${F}`,'#ffffff','center');
+ if(this.boss){const B=this.boss;ctx.fillStyle='rgba(40,10,60,.7)';ctx.fillRect(W/2-200,16,400,16);ctx.fillStyle='#e8302a';ctx.fillRect(W/2-198,18,396*Math.max(0,B.hp/B.max),12);txt('BATTLESHIP',W/2,50,`16px ${F}`,'#ffffff','center')}}
+}));
