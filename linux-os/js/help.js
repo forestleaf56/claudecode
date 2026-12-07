@@ -594,7 +594,7 @@ Clearing browsing data, private/incognito windows and some phone browsers (for f
 `,
     '20 Web Apps.md': `# Web apps
 
-Six full web applications come preinstalled and open in their own windows, just like any other app. Find them in the start menu or search for them.
+Four full web applications come preinstalled and open in their own windows, just like any other app. Find them in the start menu or search for them.
 
 | App | What it is |
 |---|---|
@@ -602,13 +602,12 @@ Six full web applications come preinstalled and open in their own windows, just 
 | **Tidepool** | Twenty classic puzzles with fifty levels each; every level is the same for everyone |
 | **Abyss & Cosmos** | The Museum of Extremes: from 10,935 m below the sea to the edge of the observable universe |
 | **NX-93 Field Terminal** | A retro handheld terminal running FIELD-OS 4.2; tap or press a key to power it on |
-| **Fondkalkyl** | A forecast of how a fund portfolio could grow (in Swedish) |
-| **Jordkalkyl** | Climate, nature and wildlife scenarios for 2025–2175 (in Swedish) |
 
 ## Tips
 - Web apps need an internet connection. If you are offline, the window says so and reloads when you're back online.
 - The small **⋯** button in the bottom-right corner goes back to the start page, reloads, switches to full screen or opens the app in a new browser tab.
 - Each web app keeps its own data (logins, progress) in your browser, separately from Cirrus.
+- Abyss & Cosmos stays in its window; use the ⋯ menu if you want it full screen.
 - A game controller works inside the apps that support controllers (like NX-93). The on-screen pointer can't click inside a web app, so use touch or a mouse there.
 - Don't need one? Remove it in **Software** like any other app, and reinstall it from there later.
 `,
@@ -676,7 +675,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 12; if (upd) OS.store.set('help-ver', 12);
+    const upd = OS.store.get('help-ver', 1) < 13; if (upd) OS.store.set('help-ver', 13);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;

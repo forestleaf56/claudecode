@@ -89,8 +89,6 @@
     tidepool: { v: '1.0.0', size: 250, sec: 'Games', desc: 'Tidepool: twenty classic puzzles, fifty levels each (web app)', type: 'app' },
     abyss: { v: '1.0.0', size: 310, sec: 'Education', desc: 'Abyss & Cosmos: the Museum of Extremes, from the deep sea to the cosmos (web app)', type: 'app' },
     nx93: { v: '4.2.0', size: 380, sec: 'Games', desc: 'NX-93 Field Terminal: retro personal terminal running FIELD-OS 4.2 (web app)', type: 'app' },
-    fondkalkyl: { v: '1.0.0', size: 20, sec: 'Office', desc: 'Fondkalkyl: forecast for a fund portfolio (Swedish, web app)', type: 'app' },
-    jordkalkyl: { v: '1.0.0', size: 40, sec: 'Education', desc: 'Jordkalkyl: climate, nature and wildlife 2025–2175 (Swedish, web app)', type: 'app' },
     breeze: { v: '1.0.0', size: 900, sec: 'Internet', desc: 'Breeze Chat: encrypted chat with people on your network, drawn emojis and doodles', type: 'app' },
     'build-essential': { v: '12.10', size: 52000, sec: 'Development', desc: 'C/C++ compilers: gcc, g++, clang (cloud build)', type: 'cli', cmds: ['gcc', 'cc', 'clang', 'g++', 'c++', 'clang++'] },
     'default-jdk': { v: '21.0.3', size: 180000, sec: 'Development', desc: 'Java Development Kit: javac and java', type: 'cli', cmds: ['javac', 'java'] },
@@ -128,13 +126,15 @@
     wttr: { v: '1.0', size: 10, sec: 'Network', desc: 'Weather report in the terminal (wttr.in)', type: 'cli', cmds: ['wttr'] },
     jq: { v: '1.7.1', size: 160, sec: 'Utilities', desc: 'Lightweight command-line JSON processor', type: 'cli', cmds: ['jq'] },
   };
-  const DEFAULT = ['coreutils', 'bash', 'apt', 'cirrus-desktop', 'files', 'terminal', 'browser', 'editor', 'settings', 'software', 'calculator', 'viewer', 'monitor', 'calendar', 'clock', 'music', 'paint', 'weather', 'notes', 'trash', 'snake', 'mines', 'merge', 'blocks', 'memory', 'tictactoe', 'nano', 'curl', 'wget', 'neofetch', 'iputils-ping', 'bc', 'procps', 'less', 'man-db', 'vim-tiny', 'alsa-utils', 'office', 'writer', 'sheets', 'slides', 'cumulus-office', 'starlight', 'beatforge', 'sprout', 'code', 'help', 'assistant', 'nodejs', 'python3', 'build-essential', 'default-jdk', 'golang', 'rustc', 'mono-complete', 'kotlin', 'swift', 'php', 'ruby', 'lua5.4', 'perl', 'sqlite3', 'typescript', 'code-runner', 'breeze', 'hublight', 'tidepool', 'abyss', 'nx93', 'fondkalkyl', 'jordkalkyl'];
-  const MIGRATIONS = { 2: ['procps', 'less', 'man-db', 'vim-tiny', 'alsa-utils', 'office', 'writer', 'sheets', 'slides', 'cumulus-office'], 3: ['starlight', 'beatforge', 'sprout', 'code'], 4: ['help', 'assistant'], 5: ['nodejs', 'python3', 'build-essential', 'default-jdk', 'golang', 'rustc', 'mono-complete', 'kotlin', 'swift', 'php', 'ruby', 'lua5.4', 'perl', 'sqlite3', 'typescript', 'code-runner'], 6: ['breeze'], 7: ['hublight', 'tidepool', 'abyss', 'nx93', 'fondkalkyl', 'jordkalkyl'] };
-  const PKGV = 7;
+  const DEFAULT = ['coreutils', 'bash', 'apt', 'cirrus-desktop', 'files', 'terminal', 'browser', 'editor', 'settings', 'software', 'calculator', 'viewer', 'monitor', 'calendar', 'clock', 'music', 'paint', 'weather', 'notes', 'trash', 'snake', 'mines', 'merge', 'blocks', 'memory', 'tictactoe', 'nano', 'curl', 'wget', 'neofetch', 'iputils-ping', 'bc', 'procps', 'less', 'man-db', 'vim-tiny', 'alsa-utils', 'office', 'writer', 'sheets', 'slides', 'cumulus-office', 'starlight', 'beatforge', 'sprout', 'code', 'help', 'assistant', 'nodejs', 'python3', 'build-essential', 'default-jdk', 'golang', 'rustc', 'mono-complete', 'kotlin', 'swift', 'php', 'ruby', 'lua5.4', 'perl', 'sqlite3', 'typescript', 'code-runner', 'breeze', 'hublight', 'tidepool', 'abyss', 'nx93'];
+  const MIGRATIONS = { 2: ['procps', 'less', 'man-db', 'vim-tiny', 'alsa-utils', 'office', 'writer', 'sheets', 'slides', 'cumulus-office'], 3: ['starlight', 'beatforge', 'sprout', 'code'], 4: ['help', 'assistant'], 5: ['nodejs', 'python3', 'build-essential', 'default-jdk', 'golang', 'rustc', 'mono-complete', 'kotlin', 'swift', 'php', 'ruby', 'lua5.4', 'perl', 'sqlite3', 'typescript', 'code-runner'], 6: ['breeze'], 7: ['hublight', 'tidepool', 'abyss', 'nx93'] };
+  const PKGV = 8;
+  const REMOVED = ['fondkalkyl', 'jordkalkyl'];
 
   const pkg = (OS.pkg = { repo: R });
   const list = () => {
     if (!Array.isArray(OS.settings.installed)) { OS.settings.installed = DEFAULT.slice(); OS.settings.pkgVersion = PKGV; OS.saveSettings(); }
+    if (OS.settings.installed.some((n) => REMOVED.includes(n))) { OS.settings.installed = OS.settings.installed.filter((n) => !REMOVED.includes(n)); OS.saveSettings(); }
     const v = OS.settings.pkgVersion || 1;
     if (v < PKGV) { Object.keys(MIGRATIONS).filter((k) => +k > v).forEach((k) => MIGRATIONS[k].forEach((n) => { if (!OS.settings.installed.includes(n)) OS.settings.installed.push(n); })); OS.settings.pkgVersion = PKGV; OS.saveSettings(); OS.emit('pkg-migrated', v); }
     return OS.settings.installed;

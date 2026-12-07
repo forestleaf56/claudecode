@@ -5,16 +5,14 @@
   const WEBAPPS = [
     { id: 'hublight', name: 'Hublight', url: 'https://hublight-psi.vercel.app/', icon: 'users', color: ['#3b5bdb', '#0b1020'], cat: 'Office', w: 1100, h: 720, desc: 'Team intranet: news, chat and notifications', keywords: 'intranet team company portal' },
     { id: 'tidepool', name: 'Tidepool', url: 'https://tidepool-mu.vercel.app/', icon: 'droplet', color: ['#2bb3a3', '#0e151b'], cat: 'Games', w: 560, h: 820, desc: 'Twenty classic puzzles, fifty levels each', keywords: 'puzzle logic levels brain' },
-    { id: 'abyss', name: 'Abyss & Cosmos', url: 'https://abyss-cosmos.vercel.app/', icon: 'rocket', color: ['#3a2f8f', '#02040b'], cat: 'Education', w: 1100, h: 740, desc: 'Museum of Extremes: from the ocean floor to the edge of the universe', keywords: 'museum space ocean deep sea universe science' },
+    { id: 'abyss', name: 'Abyss & Cosmos', url: 'https://abyss-cosmos.vercel.app/', icon: 'rocket', color: ['#3a2f8f', '#02040b'], cat: 'Education', w: 1100, h: 740, desc: 'Museum of Extremes: from the ocean floor to the edge of the universe', keywords: 'museum space ocean deep sea universe science', windowed: true },
     { id: 'nx93', name: 'NX-93 Field Terminal', url: 'https://nx93.vercel.app/', icon: 'cpu', color: ['#7787bd', '#2c3456'], cat: 'Games', w: 900, h: 700, desc: 'Retro personal field terminal (FIELD-OS 4.2)', keywords: 'retro terminal handheld device field os' },
-    { id: 'fondkalkyl', name: 'Fondkalkyl', url: 'https://fondkalkyl.vercel.app/', icon: 'chart', color: ['#2e9d5b', '#145a32'], cat: 'Office', w: 900, h: 760, desc: 'Fondportfölj – prognos: see how your funds may grow', keywords: 'fund portfolio savings finance invest forecast fond spara' },
-    { id: 'jordkalkyl', name: 'Jordkalkyl', url: 'https://jordkalkyl.vercel.app/', icon: 'leaf', color: ['#5f9a3f', '#24391f'], cat: 'Education', w: 900, h: 760, desc: 'Klimat & natur 2025–2175: climate, nature and wildlife scenarios', keywords: 'climate nature wildlife future temperature klimat natur' },
   ];
   OS.webApps = WEBAPPS;
 
   function launch(win, wa) {
     win.body.classList.add('webapp');
-    win.body.innerHTML = `<div class="wa-frame"><iframe allow="fullscreen; autoplay; clipboard-read; clipboard-write; gamepad; geolocation; microphone; camera; web-share; screen-wake-lock" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    win.body.innerHTML = `<div class="wa-frame"><iframe allow="${wa.windowed ? "fullscreen 'none'" : 'fullscreen'}; autoplay; clipboard-read; clipboard-write; gamepad; geolocation; microphone; camera; web-share; screen-wake-lock"${wa.windowed ? '' : ' allowfullscreen'} referrerpolicy="strict-origin-when-cross-origin"></iframe>
       <div class="wa-load"><span class="app-ico-wrap">${OS.appIcon(wa.id, 64)}</span><div class="wa-name"></div><div class="wa-bar"><i></i></div><div class="wa-msg small"></div><div class="row wa-btns" hidden><button class="btn" data-a="retry">${gl('refresh')} Try again</button><button class="btn" data-a="tab">${gl('external')} Open in new tab</button></div></div></div>
       <button class="wa-tools" data-a="menu" title="Web app menu">${gl('dots')}</button>`;
     const fr = win.body.querySelector('iframe'), load = win.body.querySelector('.wa-load'), msg = load.querySelector('.wa-msg'), btns = load.querySelector('.wa-btns');
