@@ -404,7 +404,7 @@
     }
   }
 
-  const BOOTLOG = ['Linux version 6.8.0-cirrus (gcc 13.2.0) #1 SMP PREEMPT_DYNAMIC', 'Command line: BOOT_IMAGE=/boot/vmlinuz-6.8.0-cirrus root=cirrusfs:/ ro quiet splash', 'x86/fpu: Supporting XSAVE feature 0x001', 'Memory: %MEM%K available', 'smpboot: CPU0: Cirrus vCPU @ 3.20GHz', 'smp: Brought up 1 node, %CPU% CPUs', 'ACPI: Interpreter enabled', 'PCI: Using host bridge windows from ACPI', 'usb 1-1: new high-speed USB device number 2', 'EXT4-fs (cirrusfs): mounted filesystem with ordered data mode', '[ OK ] Started Journal Service.', '[ OK ] Mounted /home.', '[ OK ] Started Network Manager.', '[ OK ] Reached target Network.', '[ OK ] Started PipeWire Multimedia Service.', '[ OK ] Started Cirrus Display Manager.', '[ OK ] Reached target Graphical Interface.'];
+  const BOOTLOG = ['Cirrus version 6.8.0-cirrus (gcc 13.2.0) #1 SMP PREEMPT_DYNAMIC', 'Command line: BOOT_IMAGE=/boot/vmcirrus-6.8.0 root=cirrusfs:/ ro quiet splash', 'x86/fpu: Supporting XSAVE feature 0x001', 'Memory: %MEM%K available', 'smpboot: CPU0: Cirrus vCPU @ 3.20GHz', 'smp: Brought up 1 node, %CPU% CPUs', 'ACPI: Interpreter enabled', 'PCI: Using host bridge windows from ACPI', 'usb 1-1: new high-speed USB device number 2', 'EXT4-fs (cirrusfs): mounted filesystem with ordered data mode', '[ OK ] Started Journal Service.', '[ OK ] Mounted /home.', '[ OK ] Started Network Manager.', '[ OK ] Reached target Network.', '[ OK ] Started PipeWire Multimedia Service.', '[ OK ] Started Cirrus Display Manager.', '[ OK ] Reached target Graphical Interface.'];
   desk.boot = async () => {
     let b = $('#boot'); if (!b) { b = OS.el('<div id="boot"></div>'); document.body.appendChild(b); }
     b.innerHTML = '<div class="log"></div>'; b.hidden = false;

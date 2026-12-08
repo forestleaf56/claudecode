@@ -1855,7 +1855,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
       '.config': D(),
     });
     return D({
-      bin: D(), boot: D({ 'vmlinuz-6.8.0-cirrus': F('\x7fELF (kernel image)'), 'initrd.img': F('initramfs') }),
+      bin: D(), boot: D({ 'vmcirrus-6.8.0': F('\x7fELF (kernel image)'), 'initrd.img': F('initramfs') }),
       dev: D({ null: F(''), zero: F(''), random: F(''), tty: F('') }),
       etc: D({
         hostname: F('cirrus\n'),
@@ -1873,7 +1873,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
       root: D(), run: D(), sbin: D(), srv: D(),
       tmp: D(),
       usr: D({ bin: D(), lib: D(), local: D({ bin: D() }), share: D({ applications: D(), doc: D(), fonts: D(), icons: D() }) }),
-      var: D({ log: D({ syslog: F(`${new Date().toUTCString()} cirrus kernel: Linux version 6.8.0-cirrus\n${new Date().toUTCString()} cirrus systemd[1]: Started Cirrus Desktop.\n`), 'apt': D({ 'history.log': F('') }) }), cache: D(), lib: D({ dpkg: D() }), tmp: D() }),
+      var: D({ log: D({ syslog: F(`${new Date().toUTCString()} cirrus kernel: Cirrus version 6.8.0-cirrus\n${new Date().toUTCString()} cirrus systemd[1]: Started Cirrus Desktop.\n`), 'apt': D({ 'history.log': F('') }) }), cache: D(), lib: D({ dpkg: D() }), tmp: D() }),
     });
   }
 
@@ -1885,6 +1885,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     root = OS.store.get('fs', null);
     if (!root || root.t !== 'd') { root = makeDefault(OS.settings.username); fs.saveNow(); }
     if (!OS.store.get('renamed-os')) { renameOS(); OS.store.set('renamed-os', 1); }
+    if (!OS.store.get('renamed-kernel')) { try { if (fs.exists('/boot/vmlinuz-6.8.0-cirrus')) fs.mv('/boot/vmlinuz-6.8.0-cirrus', '/boot/vmcirrus-6.8.0'); const l = node('/var/log/syslog'); if (l && typeof l.d === 'string') l.d = l.d.replace(/kernel: Linux version/g, 'kernel: Cirrus version'); fs.saveNow(); } catch (e) {} OS.store.set('renamed-kernel', 1); }
   };
   // Cirrus Linux was renamed Cirrus OS: update the system files and the files that came with the system
   function renameOS() {
@@ -1934,7 +1935,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     '/proc/cpuinfo': () => { const n = navigator.hardwareConcurrency || 4; let s = ''; for (let i = 0; i < n; i++) s += `processor\t: ${i}\nvendor_id\t: CirrusVirtual\nmodel name\t: Cirrus vCPU @ 3.20GHz\ncpu MHz\t\t: 3200.000\ncache size\t: 8192 KB\ncpu cores\t: ${n}\n\n`; return s; },
     '/proc/meminfo': () => { const tot = (navigator.deviceMemory || 8) * 1048576, used = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1024) : 812340; return `MemTotal:       ${tot} kB\nMemFree:        ${tot - used - 1200000} kB\nMemAvailable:   ${tot - used} kB\nBuffers:          98304 kB\nCached:          1100000 kB\nSwapTotal:      2097148 kB\nSwapFree:       2097148 kB\n`; },
     '/proc/uptime': () => { const u = (Date.now() - OS.bootTime) / 1000; return `${u.toFixed(2)} ${(u * 3.6).toFixed(2)}\n`; },
-    '/proc/version': () => `Linux version ${OS.kernel} (builder@cirrus) (gcc 13.2.0) #1 SMP PREEMPT_DYNAMIC ${new Date(OS.bootTime).toUTCString()}\n`,
+    '/proc/version': () => `Cirrus version ${OS.kernel} (builder@cirrus) (gcc 13.2.0) #1 SMP PREEMPT_DYNAMIC ${new Date(OS.bootTime).toUTCString()}\n`,
     '/proc/loadavg': () => `${(Math.random() * .6 + .1).toFixed(2)} ${(Math.random() * .5 + .2).toFixed(2)} ${(Math.random() * .4 + .2).toFixed(2)} 1/214 4242\n`,
     '/dev/random': () => Array.from({ length: 64 }, () => String.fromCharCode(33 + Math.random() * 94 | 0)).join(''),
     '/dev/zero': () => '\0'.repeat(32),
@@ -2819,7 +2820,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     }
   }
 
-  const BOOTLOG = ['Linux version 6.8.0-cirrus (gcc 13.2.0) #1 SMP PREEMPT_DYNAMIC', 'Command line: BOOT_IMAGE=/boot/vmlinuz-6.8.0-cirrus root=cirrusfs:/ ro quiet splash', 'x86/fpu: Supporting XSAVE feature 0x001', 'Memory: %MEM%K available', 'smpboot: CPU0: Cirrus vCPU @ 3.20GHz', 'smp: Brought up 1 node, %CPU% CPUs', 'ACPI: Interpreter enabled', 'PCI: Using host bridge windows from ACPI', 'usb 1-1: new high-speed USB device number 2', 'EXT4-fs (cirrusfs): mounted filesystem with ordered data mode', '[ OK ] Started Journal Service.', '[ OK ] Mounted /home.', '[ OK ] Started Network Manager.', '[ OK ] Reached target Network.', '[ OK ] Started PipeWire Multimedia Service.', '[ OK ] Started Cirrus Display Manager.', '[ OK ] Reached target Graphical Interface.'];
+  const BOOTLOG = ['Cirrus version 6.8.0-cirrus (gcc 13.2.0) #1 SMP PREEMPT_DYNAMIC', 'Command line: BOOT_IMAGE=/boot/vmcirrus-6.8.0 root=cirrusfs:/ ro quiet splash', 'x86/fpu: Supporting XSAVE feature 0x001', 'Memory: %MEM%K available', 'smpboot: CPU0: Cirrus vCPU @ 3.20GHz', 'smp: Brought up 1 node, %CPU% CPUs', 'ACPI: Interpreter enabled', 'PCI: Using host bridge windows from ACPI', 'usb 1-1: new high-speed USB device number 2', 'EXT4-fs (cirrusfs): mounted filesystem with ordered data mode', '[ OK ] Started Journal Service.', '[ OK ] Mounted /home.', '[ OK ] Started Network Manager.', '[ OK ] Reached target Network.', '[ OK ] Started PipeWire Multimedia Service.', '[ OK ] Started Cirrus Display Manager.', '[ OK ] Reached target Graphical Interface.'];
   desk.boot = async () => {
     let b = $('#boot'); if (!b) { b = OS.el('<div id="boot"></div>'); document.body.appendChild(b); }
     b.innerHTML = '<div class="log"></div>'; b.hidden = false;
