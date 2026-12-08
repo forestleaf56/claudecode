@@ -1,4 +1,4 @@
-/* Cirrus Linux — accessory apps */
+/* Cirrus OS — accessory apps */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;

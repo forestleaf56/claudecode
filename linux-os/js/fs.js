@@ -1,4 +1,4 @@
-/* Cirrus Linux — persistent virtual file system (stored in localStorage) */
+/* Cirrus OS — persistent virtual file system (stored in localStorage) */
 (function () {
   'use strict';
   const now = () => Date.now();
@@ -12,10 +12,10 @@
   function makeDefault(user) {
     const home = D({
       Desktop: D({
-        'Welcome.txt': F(`Welcome to Cirrus Linux!\n========================\n\nThis is a complete desktop that runs in your browser.\nEverything you create is saved on this device.\n\nThings to try:\n  • Open the Terminal and run:  neofetch\n  • Install software:           sudo apt install cowsay\n                                cowsay "Hello!"\n  • Browse the web with the Browser app\n  • Change themes, accent colors and wallpapers in Settings\n  • Play games from the app menu (Games category)\n  • Right-click (or long-press on touch) for context menus\n  • Drag files from your real computer onto the Files app to import them\n\nKeyboard shortcuts:\n  Ctrl+Alt+T   open a terminal\n  Alt+Space    open the app menu\n  Ctrl+S       save (in the Text Editor)\n\nHave fun!\n`),
+        'Welcome.txt': F(`Welcome to Cirrus OS!\n=====================\n\nThis is a complete desktop that runs in your browser.\nEverything you create is saved on this device.\n\nThings to try:\n  • Open the Terminal and run:  neofetch\n  • Install software:           sudo apt install cowsay\n                                cowsay "Hello!"\n  • Browse the web with the Browser app\n  • Change themes, accent colors and wallpapers in Settings\n  • Play games from the app menu (Games category)\n  • Right-click (or long-press on touch) for context menus\n  • Drag files from your real computer onto the Files app to import them\n\nKeyboard shortcuts:\n  Ctrl+Alt+T   open a terminal\n  Alt+Space    open the app menu\n  Ctrl+S       save (in the Text Editor)\n\nHave fun!\n`),
       }),
       Documents: D({
-        'notes.md': F(`# My notes\n\n- [x] Boot Cirrus Linux\n- [ ] Customize the desktop\n- [ ] Beat my Snake high score\n\n## Ideas\nWrite a shell script in ~/Documents/hello.sh and run it with:\n\n    sh ~/Documents/hello.sh\n`),
+        'notes.md': F(`# My notes\n\n- [x] Boot Cirrus OS\n- [ ] Customize the desktop\n- [ ] Beat my Snake high score\n\n## Ideas\nWrite a shell script in ~/Documents/hello.sh and run it with:\n\n    sh ~/Documents/hello.sh\n`),
         'todo.txt': F('buy milk\nwater the plants\nlearn grep\ncall mum\nfinish the project\n'),
         'hello.sh': F(`#!/bin/sh\n# A tiny shell script. Run it with: sh hello.sh\necho "Hello from a shell script, $USER!"\necho "Today is $(date)"\necho "You are in: $(pwd)"\nls ~\n`),
         'page.html': F(`<!doctype html>\n<html>\n<head><title>My first page</title>\n<style>body{font-family:system-ui;background:linear-gradient(135deg,#6c8cff,#b06cff);color:#fff;display:grid;place-items:center;height:100vh;margin:0}button{font-size:20px;padding:10px 20px;border-radius:12px;border:0}</style>\n</head>\n<body>\n<div style="text-align:center">\n<h1>Hello from Cirrus!</h1>\n<p>This page lives in ~/Documents/page.html</p>\n<button onclick="this.textContent='Clicked ' + (++window.n||(window.n=1)) + 'x'">Click me</button>\n</div>\n</body>\n</html>\n`),
@@ -42,13 +42,13 @@
       dev: D({ null: F(''), zero: F(''), random: F(''), tty: F('') }),
       etc: D({
         hostname: F('cirrus\n'),
-        'os-release': F(`PRETTY_NAME="Cirrus Linux 24.11 (Nimbus)"\nNAME="Cirrus Linux"\nVERSION_ID="24.11"\nVERSION="24.11 (Nimbus)"\nVERSION_CODENAME=nimbus\nID=cirrus\nID_LIKE=debian\nHOME_URL="https://cirruslinux.example"\n`),
+        'os-release': F(`PRETTY_NAME="Cirrus OS 24.11 (Nimbus)"\nNAME="Cirrus OS"\nVERSION_ID="24.11"\nVERSION="24.11 (Nimbus)"\nVERSION_CODENAME=nimbus\nID=cirrus\nID_LIKE=debian\nHOME_URL="https://cirrusos.example"\n`),
         passwd: F(`root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n${user}:x:1000:1000:${user}:/home/${user}:/bin/bash\n`),
         hosts: F('127.0.0.1\tlocalhost\n127.0.1.1\tcirrus\n::1\tlocalhost ip6-localhost\n'),
-        motd: F('Welcome to Cirrus Linux 24.11 (Nimbus)\n\n * Documentation:  type "help"\n * Software:       sudo apt install <package>\n\n'),
+        motd: F('Welcome to Cirrus OS 24.11 (Nimbus)\n\n * Documentation:  type "help"\n * Software:       sudo apt install <package>\n\n'),
         shells: F('/bin/sh\n/bin/bash\n'), timezone: F(Intl.DateTimeFormat().resolvedOptions().timeZone + '\n'),
         fstab: F('# <file system> <mount point> <type> <options>\nlocalStorage  /  cirrusfs  defaults  0 1\n'),
-        apt: D({ 'sources.list': F('deb http://archive.cirruslinux.example/cirrus nimbus main restricted universe\ndeb http://archive.cirruslinux.example/cirrus nimbus-updates main\ndeb http://security.cirruslinux.example/cirrus nimbus-security main\n') }),
+        apt: D({ 'sources.list': F('deb http://archive.cirrusos.example/cirrus nimbus main restricted universe\ndeb http://archive.cirrusos.example/cirrus nimbus-updates main\ndeb http://security.cirrusos.example/cirrus nimbus-security main\n') }),
       }),
       home: D({ [user]: home }),
       lib: D(), media: D(), mnt: D(), opt: D(),
@@ -67,7 +67,19 @@
   fs.load = () => {
     root = OS.store.get('fs', null);
     if (!root || root.t !== 'd') { root = makeDefault(OS.settings.username); fs.saveNow(); }
+    if (!OS.store.get('renamed-os')) { renameOS(); OS.store.set('renamed-os', 1); }
   };
+  // Cirrus Linux was renamed Cirrus OS: update the system files and the files that came with the system
+  function renameOS() {
+    const fix = (t) => t.replace(/Cirrus Linux!\n=+\n/, 'Cirrus OS!\n=====================\n').replace(/Cirrus Linux/g, 'Cirrus OS').replace(/cirruslinux\.example/g, 'cirrusos.example');
+    const SEEDED = /^(Welcome\.txt|notes\.md|Welcome to Cumulus Office\.cdoc|Cirrus Tour\.cslide)$/;
+    const walk = (n, path) => Object.entries(n.c || {}).forEach(([k, v]) => {
+      const p = path + '/' + k;
+      if (v.t === 'd') return walk(v, p);
+      if (typeof v.d === 'string' && (p.startsWith('/etc/') || SEEDED.test(k)) && /Cirrus Linux|cirruslinux/.test(v.d)) v.d = fix(v.d);
+    });
+    try { walk(root, ''); fs.saveNow(); } catch (e) {}
+  }
   fs.saveNow = () => { clearTimeout(saveTimer); saveTimer = null; OS.store.set('fs', root); };
   fs.save = () => { if (!saveTimer) saveTimer = setTimeout(fs.saveNow, 300); };
   window.addEventListener('beforeunload', () => { if (saveTimer) fs.saveNow(); });

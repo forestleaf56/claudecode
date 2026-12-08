@@ -1,4 +1,4 @@
-/* Cirrus Linux — package manager (shared by apt and the Software app) */
+/* Cirrus OS — package manager (shared by apt and the Software app) */
 (function () {
   'use strict';
   // type: 'app' => GUI app (app id = key), 'cli' => terminal command(s), 'lib' => library/meta

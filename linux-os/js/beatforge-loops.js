@@ -1,4 +1,4 @@
-/* Cirrus Linux — BeatForge loop packs.
+/* Cirrus OS — BeatForge loop packs.
    Each pack is one genre in one key and tempo: drum loops, bass lines, chord loops, melodies, arps and FX,
    all made to fit together, plus an arrangement recipe that builds a complete track from them.
    Loops are notes and steps (not audio), so everything stays editable in the rack and piano roll. */

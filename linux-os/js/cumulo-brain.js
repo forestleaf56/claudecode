@@ -1,4 +1,4 @@
-/* Cirrus Linux — Cumulo's extended brain: offline knowledge, memory, follow-ups, live data and question answering */
+/* Cirrus OS — Cumulo's extended brain: offline knowledge, memory, follow-ups, live data and question answering */
 (function () {
   'use strict';
   const esc = OS.esc;
@@ -94,7 +94,7 @@
     if (/battery/.test(t) && !/battery (saver|mode)/.test(t)) { try { const b = await navigator.getBattery(); return { text: `🔋 Battery: **${Math.round(b.level * 100)}%**${b.charging ? ' (charging ⚡)' : ''}.`, md: true }; } catch (e) { return { text: '🔋 This device doesn’t share battery info with me.' }; } }
     if (/what(?:'s| is) my (?:public )?ip|my ip address/.test(t)) { try { const j = await getJSON('https://api.ipify.org?format=json'); return { text: `🌐 Your public IP address is **${esc(j.ip)}**.`, md: true }; } catch (e) { return { text: 'I couldn’t reach the IP service — are you online?' }; } }
     if (/how many apps|what apps (do i have|are installed)|list (my )?apps|installed apps/.test(t)) { const apps = Object.values(OS.apps).filter((a) => OS.pkg.appAvailable(a.id)); return { text: `You have **${apps.length} apps** installed, including ${apps.slice(0, 12).map((a) => esc(a.name)).join(', ')}…`, md: true, actions: [{ label: 'Open Software', fn: () => OS.wm.open('software') }] }; }
-    if (/(what|which) (os|operating system|version)( is this| am i (using|running)| are you running)?|about this (computer|system)|system info/.test(t)) return { text: `🖥️ **Cirrus Linux 24.11 (Nimbus)** · kernel 6.8.0-cirrus · user **${esc(OS.settings.username)}**@${esc(OS.settings.hostname)} · ${navigator.hardwareConcurrency || 4} CPU threads · screen ${screen.width}×${screen.height}.`, md: true, actions: [{ label: 'neofetch', fn: () => OS.wm.open('terminal', { cmd: 'neofetch' }) }] };
+    if (/(what|which) (os|operating system|version)( is this| am i (using|running)| are you running)?|about this (computer|system)|system info/.test(t)) return { text: `🖥️ **Cirrus OS 24.11 (Nimbus)** · kernel 6.8.0-cirrus · user **${esc(OS.settings.username)}**@${esc(OS.settings.hostname)} · ${navigator.hardwareConcurrency || 4} CPU threads · screen ${screen.width}×${screen.height}.`, md: true, actions: [{ label: 'neofetch', fn: () => OS.wm.open('terminal', { cmd: 'neofetch' }) }] };
     if (/(how long|uptime).*(running|been on|up)|^uptime$/.test(t)) return { text: `⏱️ Up for **${OS.shell.uptimeStr()}**.`, md: true };
     if ((m = /^(?:list|show|what(?:'s| is)) (?:the )?(?:files|stuff) in (?:my )?([\w ~/.-]+)$/.exec(t))) { const dir = OS.fs.norm(m[1].startsWith('~') || m[1].startsWith('/') ? m[1].replace(/^~/, OS.home()) : OS.home() + '/' + cap(m[1])); if (OS.fs.isDir(dir)) { const it = OS.fs.ls(dir).filter((f) => !f.name.startsWith('.')); return { text: `📁 **${esc(OS.fs.pretty(dir))}** has ${it.length} item${it.length === 1 ? '' : 's'}:\n${it.slice(0, 15).map((f) => `${f.type === 'dir' ? '📁' : '📄'} ${esc(f.name)}`).join('\n')}${it.length > 15 ? '\n…' : ''}`, md: true, actions: [{ label: 'Open folder', fn: () => OS.wm.open('files', { path: dir }) }] }; } }
     // --- live data ---
@@ -160,7 +160,7 @@
     const isQ = QWORD.test(q) || /\?\s*$/.test(raw);
     const short = q.split(' ').length <= 5 && /^[\p{L}\p{N} .'&-]+$/u.test(q);
     if (!isQ && !short) return null;
-    if (/^(you|your|cumulo|cirrus( linux)?)$/.test(q.replace(/^(who|what) (is|are) /, ''))) return { text: 'Cirrus Linux is the cozy cloud-powered OS you’re using right now — and I’m Cumulo, its resident oracle. ☁️ Try “what can you do?”' };
+    if (/^(you|your|cumulo|cirrus( (os|linux))?)$/.test(q.replace(/^(who|what) (is|are) /, ''))) return { text: 'Cirrus OS is the cozy cloud-powered OS you’re using right now — and I’m Cumulo, its resident oracle. ☁️ Try “what can you do?”' };
     let offline = false;
     try {
       const w = await wikiQA(q, st);

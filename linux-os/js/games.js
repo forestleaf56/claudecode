@@ -1,4 +1,4 @@
-/* Cirrus Linux — games */
+/* Cirrus OS — games */
 (function () {
   'use strict';
   const gl = OS.glyph, esc = OS.esc;

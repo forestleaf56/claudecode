@@ -1,4 +1,4 @@
-/* Cirrus Linux — language runners: real compilers via an online sandbox (Wandbox), real Python via Pyodide,
+/* Cirrus OS — language runners: real compilers via an online sandbox (Wandbox), real Python via Pyodide,
    and an offline "lite" translator for simple programs. Also provides gcc/g++/javac/java/go/rustc/... commands. */
 (function () {
   'use strict';

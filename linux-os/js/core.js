@@ -1,8 +1,8 @@
-/* Cirrus Linux — core utilities, settings, icons, dialogs, notifications */
+/* Cirrus OS — core utilities, settings, icons, dialogs, notifications */
 (function () {
   'use strict';
   const OS = (window.OS = {
-    apps: {}, name: 'Cirrus Linux', version: '24.11', codename: 'Nimbus', kernel: '6.8.0-cirrus',
+    apps: {}, name: 'Cirrus OS', version: '24.11', codename: 'Nimbus', kernel: '6.8.0-cirrus',
     bootTime: Date.now(), clipboard: null, notifications: [],
   });
 

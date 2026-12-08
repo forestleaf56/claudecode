@@ -1,4 +1,4 @@
-/* Cirrus Linux — bash-like shell + terminal emulator */
+/* Cirrus OS — bash-like shell + terminal emulator */
 (function () {
   'use strict';
   const fs = () => OS.fs;
@@ -318,7 +318,7 @@
       'Fun': 'cowsay figlet fortune sl cmatrix lolcat toilet asciiquarium guess banner rot13 yes',
       'Dev': 'node python3 git bc calc jq sh bash js',
     };
-    ctx.println(`${C.b}Cirrus Linux shell${C.r} — GNU bash compatible, version 5.2\n`);
+    ctx.println(`${C.b}Cirrus OS shell${C.r} — GNU bash compatible, version 5.2\n`);
     for (const g in groups) ctx.println(`${C.bcyan}${g}${C.r}\n  ${groups[g].split(' ').join('  ')}\n`);
     ctx.println(`Pipes ${C.yellow}|${C.r}, redirection ${C.yellow}> >> <${C.r}, chaining ${C.yellow}&& || ;${C.r}, variables ${C.yellow}$VAR${C.r}, globs ${C.yellow}*.txt${C.r} and ${C.yellow}$(cmd)${C.r} are supported.`);
     ctx.println(`GUI apps can be launched by name, e.g. ${C.green}firefox${C.r}, ${C.green}nautilus .${C.r}, ${C.green}gedit notes.md${C.r}. Type ${C.green}man <cmd>${C.r} for details.`);
@@ -626,7 +626,7 @@
     ctx.println(`The following NEW packages will be installed:\n  ${todo.join(' ')}\n0 upgraded, ${todo.length} newly installed, 0 to remove and 0 not upgraded.\nNeed to get ${OS.fmtSize(tot * 300)} of archives.\nAfter this operation, ${OS.fmtSize(tot * 1024)} of additional disk space will be used.`);
     if (!ctx.yes && tot > 1000) { const a = await ctx.readLine('Do you want to continue? [Y/n] '); if (a == null || /^n/i.test(a.trim())) { ctx.println('Abort.'); return 1; } }
     let i = 0;
-    for (const n of todo) { i++; ctx.println(`Get:${i} http://archive.cirruslinux.example/cirrus nimbus/main amd64 ${n} amd64 ${R[n].v} [${OS.fmtSize(R[n].size * 300)}]`); await OS.sleep(60); }
+    for (const n of todo) { i++; ctx.println(`Get:${i} http://archive.cirrusos.example/cirrus nimbus/main amd64 ${n} amd64 ${R[n].v} [${OS.fmtSize(R[n].size * 300)}]`); await OS.sleep(60); }
     ctx.println(`Fetched ${OS.fmtSize(tot * 300)} in 1s (${OS.fmtSize(tot * 280)}/s)`);
     for (const n of todo) {
       ctx.println(`Selecting previously unselected package ${n}.\n(Reading database ... ${48000 + Math.floor(Math.random() * 900)} files and directories currently installed.)\nPreparing to unpack .../${n}_${R[n].v}_amd64.deb ...\nUnpacking ${n} (${R[n].v}) ...`);
@@ -658,7 +658,7 @@
     switch (sub) {
       case 'update': {
         if (!ctx.sudo) return lockErr();
-        const src = ['http://archive.cirruslinux.example/cirrus nimbus InRelease', 'http://archive.cirruslinux.example/cirrus nimbus-updates InRelease', 'http://security.cirruslinux.example/cirrus nimbus-security InRelease'];
+        const src = ['http://archive.cirrusos.example/cirrus nimbus InRelease', 'http://archive.cirrusos.example/cirrus nimbus-updates InRelease', 'http://security.cirrusos.example/cirrus nimbus-security InRelease'];
         for (let i = 0; i < src.length; i++) { await OS.sleep(250 + Math.random() * 300); ctx.println(`${i ? 'Get' : 'Hit'}:${i + 1} ${src[i]}${i ? ` [${(90 + Math.random() * 60).toFixed(1)} kB]` : ''}`); }
         ctx.println(`Fetched ${(240 + Math.random() * 90).toFixed(0)} kB in 1s\nReading package lists... Done\nBuilding dependency tree... Done`);
         const up = OS.pkg.upgradable().length; ctx.println(up ? `${up} packages can be upgraded. Run 'apt list --upgradable' to see them.` : 'All packages are up to date.');
@@ -683,7 +683,7 @@
         return aptRemove(ctx, names, sub === 'purge');
       case 'autoremove': if (!ctx.sudo) return lockErr(); ctx.println('Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'); return 0;
       case 'search': { const q = names.join(' '); if (!q) { ctx.err('E: You must give at least one search pattern\n'); return 100; } ctx.println('Sorting... Done\nFull Text Search... Done'); OS.pkg.search(q).forEach((n) => ctx.println(`${C.green}${n}${C.r}/nimbus ${R[n].v} amd64${OS.pkg.isInstalled(n) ? ' [installed]' : ''}\n  ${R[n].desc}\n`)); return 0; }
-      case 'show': case 'info': { const n = names[0]; if (!R[n]) { ctx.err(`E: No packages found\n`); return 100; } ctx.println(`Package: ${n}\nVersion: ${R[n].v}\nPriority: optional\nSection: ${R[n].sec.toLowerCase()}\nMaintainer: Cirrus Developers <dev@cirruslinux.example>\nInstalled-Size: ${R[n].size} kB\nStatus: ${OS.pkg.isInstalled(n) ? 'installed' : 'not installed'}\nDescription: ${R[n].desc}`); return 0; }
+      case 'show': case 'info': { const n = names[0]; if (!R[n]) { ctx.err(`E: No packages found\n`); return 100; } ctx.println(`Package: ${n}\nVersion: ${R[n].v}\nPriority: optional\nSection: ${R[n].sec.toLowerCase()}\nMaintainer: Cirrus Developers <dev@cirrusos.example>\nInstalled-Size: ${R[n].size} kB\nStatus: ${OS.pkg.isInstalled(n) ? 'installed' : 'not installed'}\nDescription: ${R[n].desc}`); return 0; }
       case 'list': {
         let ns = Object.keys(R).sort();
         if (o.installed) ns = ns.filter((n) => OS.pkg.isInstalled(n));
@@ -697,7 +697,7 @@
     }
   });
   def('dpkg', 'package manager backend', (ctx) => { if (ctx.args[0] === '-l' || ctx.args[0] === '--list') { ctx.println('||/ Name                 Version         Description\n+++-====================-===============-========================================'); OS.pkg.installed().sort().forEach((n) => ctx.println(`ii  ${n.padEnd(20)} ${OS.pkg.repo[n].v.padEnd(15)} ${OS.pkg.repo[n].desc}`)); return; } ctx.println('Usage: dpkg -l'); });
-  def('snap flatpak', 'universal packages', (ctx) => ctx.println(`${ctx.name} is not available on Cirrus Linux. Use: sudo apt install <package>`));
+  def('snap flatpak', 'universal packages', (ctx) => ctx.println(`${ctx.name} is not available on Cirrus OS. Use: sudo apt install <package>`));
 
   /* ---------- fun ---------- */
   def('neofetch fastfetch', 'system info with logo', (ctx) => {
@@ -708,7 +708,7 @@
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 + 900) : 1480; const memT = (navigator.deviceMemory || 8) * 1024;
     const info = [
       `${C.bcyan}${s.username}${C.r}@${C.bcyan}${s.hostname}${C.r}`, '-'.repeat(s.username.length + s.hostname.length + 1),
-      `${C.bcyan}OS${C.r}: Cirrus Linux ${OS.version} (${OS.codename}) x86_64`, `${C.bcyan}Host${C.r}: ${browser} Virtual Machine`, `${C.bcyan}Kernel${C.r}: ${OS.kernel}`, `${C.bcyan}Uptime${C.r}: ${uptimeStr()}`, `${C.bcyan}Packages${C.r}: ${OS.pkg.installed().length} (dpkg)`, `${C.bcyan}Shell${C.r}: bash 5.2.21`, `${C.bcyan}Resolution${C.r}: ${screen.width}x${screen.height}`, `${C.bcyan}DE${C.r}: Cirrus Desktop ${OS.version}`, `${C.bcyan}Theme${C.r}: Cirrus-${s.theme} [GTK3]`, `${C.bcyan}Terminal${C.r}: cirrus-terminal`, `${C.bcyan}CPU${C.r}: Cirrus vCPU (${navigator.hardwareConcurrency || 4}) @ 3.20GHz`, `${C.bcyan}Memory${C.r}: ${mem}MiB / ${memT}MiB`, '', COLORS.map((c, i) => `\x1b[4${i}m   `).join('') + C.r, BRIGHT.map((c, i) => `\x1b[48;2;${parseInt(c.slice(1, 3), 16)};${parseInt(c.slice(3, 5), 16)};${parseInt(c.slice(5, 7), 16)}m   `).join('') + C.r,
+      `${C.bcyan}OS${C.r}: Cirrus OS ${OS.version} (${OS.codename}) x86_64`, `${C.bcyan}Host${C.r}: ${browser} Virtual Machine`, `${C.bcyan}Kernel${C.r}: ${OS.kernel}`, `${C.bcyan}Uptime${C.r}: ${uptimeStr()}`, `${C.bcyan}Packages${C.r}: ${OS.pkg.installed().length} (dpkg)`, `${C.bcyan}Shell${C.r}: bash 5.2.21`, `${C.bcyan}Resolution${C.r}: ${screen.width}x${screen.height}`, `${C.bcyan}DE${C.r}: Cirrus Desktop ${OS.version}`, `${C.bcyan}Theme${C.r}: Cirrus-${s.theme} [GTK3]`, `${C.bcyan}Terminal${C.r}: cirrus-terminal`, `${C.bcyan}CPU${C.r}: Cirrus vCPU (${navigator.hardwareConcurrency || 4}) @ 3.20GHz`, `${C.bcyan}Memory${C.r}: ${mem}MiB / ${memT}MiB`, '', COLORS.map((c, i) => `\x1b[4${i}m   `).join('') + C.r, BRIGHT.map((c, i) => `\x1b[48;2;${parseInt(c.slice(1, 3), 16)};${parseInt(c.slice(3, 5), 16)};${parseInt(c.slice(5, 7), 16)}m   `).join('') + C.r,
     ];
     const n = Math.max(L.length, info.length);
     for (let i = 0; i < n; i++) ctx.println(`${C.bcyan}${(L[i] || '').padEnd(34)}${C.r} ${info[i] || ''}`);
@@ -1104,7 +1104,7 @@
         { label: 'New Terminal', icon: 'terminal', action: () => OS.wm.open('terminal', { cwd: sh.cwd }) },
       ]));
       // intro
-      if (!args.cmd) term.write(`${C.b}Cirrus Linux ${OS.version}${C.r} (${OS.codename}) — type ${C.green}help${C.r} for commands, ${C.green}neofetch${C.r} for system info.\n\n`);
+      if (!args.cmd) term.write(`${C.b}Cirrus OS ${OS.version}${C.r} (${OS.codename}) — type ${C.green}help${C.r} for commands, ${C.green}neofetch${C.r} for system info.\n\n`);
       (async () => {
         if (args.cmd) { term.write(ansiToHtml && sh.prompt() + args.cmd + '\n'); busy = true; ctrl = new AbortController(); term.signal = ctrl.signal; await sh.run(args.cmd, term); busy = false; ctrl = null; term.signal = null; }
         showInput(sh.prompt());

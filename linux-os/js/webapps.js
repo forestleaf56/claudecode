@@ -1,4 +1,4 @@
-/* Cirrus Linux — preinstalled web apps (full web applications that run inside a window) */
+/* Cirrus OS — preinstalled web apps (full web applications that run inside a window) */
 (function () {
   'use strict';
   const gl = (n) => OS.glyph(n);

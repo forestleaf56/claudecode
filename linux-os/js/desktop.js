@@ -1,4 +1,4 @@
-/* Cirrus Linux — desktop shell: panel, start menu, desktop icons, quick settings, lock screen, boot */
+/* Cirrus OS — desktop shell: panel, start menu, desktop icons, quick settings, lock screen, boot */
 (function () {
   'use strict';
   const $ = OS.$, esc = OS.esc, gl = OS.glyph;
@@ -400,7 +400,7 @@
   function firstRun() {
     if (!OS.store.get('welcomed')) {
       OS.store.set('welcomed', 1);
-      OS.notify('Welcome to Cirrus Linux', 'Tap the logo to open the app menu. Open Welcome.txt on the desktop for tips.', { icon: 'smile', timeout: 8000, onclick: () => desk.openPath(OS.home() + '/Desktop/Welcome.txt') });
+      OS.notify('Welcome to Cirrus OS', 'Tap the logo to open the app menu. Open Welcome.txt on the desktop for tips.', { icon: 'smile', timeout: 8000, onclick: () => desk.openPath(OS.home() + '/Desktop/Welcome.txt') });
     }
   }
 
@@ -418,7 +418,7 @@
       log.insertAdjacentHTML('beforeend', `<div>${ok ? `[<span class="ok">  OK  </span>]${esc(l.slice(6))}` : `[    ${((performance.now() / 1000) % 9).toFixed(6)}] ${esc(l)}`}</div>`);
       await OS.sleep(45 + Math.random() * 70);
     }
-    b.insertAdjacentHTML('beforeend', `<div class="splash"><div>${OS.logo(84)}<div style="font-size:22px;font-weight:600;color:#fff;letter-spacing:.02em">Cirrus Linux</div><div class="spinner"></div></div></div>`);
+    b.insertAdjacentHTML('beforeend', `<div class="splash"><div>${OS.logo(84)}<div style="font-size:22px;font-weight:600;color:#fff;letter-spacing:.02em">Cirrus OS</div><div class="spinner"></div></div></div>`);
     await OS.sleep(bs === 'quick' ? 150 : skip && bs === 'verbose' ? 300 : 1100);
     b.removeEventListener('pointerdown', sk);
     b.style.transition = 'opacity .5s'; b.style.opacity = 0;

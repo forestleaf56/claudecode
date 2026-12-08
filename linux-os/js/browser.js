@@ -1,4 +1,4 @@
-/* Cirrus Linux — Browser: tabs, history, bookmarks, Cirrus Search, and three ways to show a page:
+/* Cirrus OS — Browser: tabs, history, bookmarks, Cirrus Search, and three ways to show a page:
    direct (iframe), compatible (fetched through a CORS proxy and rendered sandboxed) and reader (text-only). */
 (function () {
   'use strict';

@@ -1,4 +1,4 @@
-/* Cirrus Linux — Nimbus Code: a code editor with syntax highlighting, explorer, search, terminal and run/preview */
+/* Cirrus OS — Nimbus Code: a code editor with syntax highlighting, explorer, search, terminal and run/preview */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;

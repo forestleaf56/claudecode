@@ -1,4 +1,4 @@
-/* Cirrus Linux — Starlight planetarium */
+/* Cirrus OS — Starlight planetarium */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;

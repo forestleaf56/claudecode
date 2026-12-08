@@ -1,4 +1,4 @@
-/* Cirrus Linux — extra apps & games for the Software store, plus fun terminal programs */
+/* Cirrus OS — extra apps & games for the Software store, plus fun terminal programs */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;

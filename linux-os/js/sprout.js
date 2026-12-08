@@ -1,4 +1,4 @@
-/* Cirrus Linux — Sprout: visual block programming */
+/* Cirrus OS — Sprout: visual block programming */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;

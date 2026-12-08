@@ -1,4 +1,4 @@
-/* Cirrus Linux — first-login account setup (out-of-box experience) */
+/* Cirrus OS — first-login account setup (out-of-box experience) */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -19,7 +19,7 @@
       function render() {
         el.querySelector('.ob-steps').innerHTML = STEPS.map((s, i) => `<span class="${i === st.step ? 'on' : i < st.step ? 'done' : ''}"><i>${i < st.step ? '✓' : i + 1}</i><b>${s}</b></span>`).join('');
         back.hidden = st.step === 0 || st.step === 4; next.hidden = st.step === 4; next.textContent = st.step === 0 ? 'Get started' : st.step === 3 ? 'Create account' : 'Next';
-        if (st.step === 0) body.innerHTML = `<div class="ob-hero">${OS.logo(88)}<h1>Welcome to Cirrus Linux</h1><p>Let’s set up your computer. You’ll choose a user name and a password — you’ll need the password every time you log in.</p><div class="ob-feats"><span>${gl('folder')}Your own home folder</span><span>${gl('lock')}Password-protected login</span><span>${gl('palette')}Your favourite look</span></div></div>`;
+        if (st.step === 0) body.innerHTML = `<div class="ob-hero">${OS.logo(88)}<h1>Welcome to Cirrus OS</h1><p>Let’s set up your computer. You’ll choose a user name and a password — you’ll need the password every time you log in.</p><div class="ob-feats"><span>${gl('folder')}Your own home folder</span><span>${gl('lock')}Password-protected login</span><span>${gl('palette')}Your favourite look</span></div></div>`;
         if (st.step === 1) {
           body.innerHTML = `<h2>Who are you?</h2><p class="muted">Your user name is used for your home folder (<code>/home/<span data-v="u">${esc(st.user || 'name')}</span></code>) and in the terminal.</p>
             <label class="ob-f"><span>Your name</span><input class="inp" data-k="fullname" placeholder="e.g. Ada Lovelace" autocomplete="name" value="${esc(st.fullname)}"></label>

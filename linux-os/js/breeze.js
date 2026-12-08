@@ -1,4 +1,4 @@
-/* Cirrus Linux — Breeze: LAN chat with hand-drawn emojis.
+/* Cirrus OS — Breeze: LAN chat with hand-drawn emojis.
    Devices on the same network share a public IP, so they meet in the same encrypted "network room" on a public
    MQTT-over-WebSocket relay. Tabs on the same device also talk directly (BroadcastChannel), even offline.
    All chat content is end-to-end encrypted (AES-GCM; direct messages use per-pair ECDH keys). */

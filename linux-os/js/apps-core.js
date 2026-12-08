@@ -1,4 +1,4 @@
-/* Cirrus Linux — core apps: Files, Trash, Text Editor, Browser, Settings, Software */
+/* Cirrus OS — core apps: Files, Trash, Text Editor, Browser, Settings, Software */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph, fs = () => OS.fs;
@@ -328,7 +328,7 @@
             ${row('Export backup', 'Download all files and settings as a JSON file', `<button class="btn sm" data-a="export">Export</button>`)}${row('Import backup', 'Restore from a backup file', `<button class="btn sm" data-a="import">Import</button>`)}</div>
             <div class="set-gtitle" style="color:#e5484d">Danger zone</div><div class="set-group">${row('Factory reset', 'Erase all files, settings and installed apps', `<button class="btn sm primary danger" data-a="reset">Reset…</button>`)}</div>`;
         } else if (page === 'about') {
-          h = head('About') + `<div class="set-group"><div class="set-row" style="flex-direction:column;padding:28px;gap:10px">${OS.logo(84)}<b style="font-size:22px">Cirrus Linux</b><span class="muted">${OS.version} “${OS.codename}”</span></div>
+          h = head('About') + `<div class="set-group"><div class="set-row" style="flex-direction:column;padding:28px;gap:10px">${OS.logo(84)}<b style="font-size:22px">Cirrus OS</b><span class="muted">${OS.version} “${OS.codename}”</span></div>
             ${row('Device name', esc(S.hostname), '')}${row('Processor', `Cirrus vCPU × ${navigator.hardwareConcurrency || 4}`, '')}${row('Memory', (navigator.deviceMemory || 8) + ' GB', '')}${row('Kernel', OS.kernel, '')}${row('Desktop', 'Cirrus Desktop ' + OS.version, '')}${row('Windowing system', 'Web Compositor (HTML5)', '')}${row('Packages', OS.pkg.installed().length + ' installed', '')}${row('Host browser', esc(navigator.userAgent.split(') ').pop()), '')}</div>`;
         }
         main.innerHTML = `<div class="set-sec">${h}</div>`;
@@ -414,7 +414,7 @@
         main.querySelectorAll('[data-inst]').forEach((b) => (b.onclick = () => install(b.dataset.inst)));
         main.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => { const n = b.dataset.rm; if (!(await OS.confirm(`Remove ${OS.pkg.label(n)}?`, '', 'Remove', true))) return; busy[n] = { p: .5, label: 'Removing…' }; render(); await OS.pkg.remove(n); delete busy[n]; render(); }));
         main.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => OS.wm.open(b.dataset.open)));
-        main.querySelectorAll('[data-try]').forEach((b) => (b.onclick = () => OS.wm.open('terminal', { cmd: { cowsay: 'cowsay Hello from Cirrus!', figlet: 'figlet Cirrus', fortune: 'fortune | cowsay', sl: 'sl', cmatrix: 'cmatrix', lolcat: 'fortune | lolcat', htop: 'htop', tree: 'tree ~', nodejs: 'node', python3: 'python3', git: 'git --version', bc: 'bc', toilet: 'toilet Hi', 'bsd-games': 'guess', asciiquarium: 'asciiquarium', neofetch: 'neofetch', curl: 'curl https://api.github.com/zen', wget: 'wget --help', 'iputils-ping': 'ping -c 3 wikipedia.org', jq: 'echo \'{"hello":"world"}\' | jq .', nano: 'nano', vim: 'vim', 'pipes-sh': 'pipes', '2048-cli': '2048', 'desktop-pet': 'pet', espeak: 'say Hello from Cirrus Linux', boxes: 'boxes -d double Hello from Cirrus', wttr: 'wttr', cbonsai: 'cbonsai', nyancat: 'nyancat', hollywood: 'hollywood', rig: 'rig', 'tty-clock': 'tty-clock -s', donut: 'donut' }[b.dataset.try] || b.dataset.try })));
+        main.querySelectorAll('[data-try]').forEach((b) => (b.onclick = () => OS.wm.open('terminal', { cmd: { cowsay: 'cowsay Hello from Cirrus!', figlet: 'figlet Cirrus', fortune: 'fortune | cowsay', sl: 'sl', cmatrix: 'cmatrix', lolcat: 'fortune | lolcat', htop: 'htop', tree: 'tree ~', nodejs: 'node', python3: 'python3', git: 'git --version', bc: 'bc', toilet: 'toilet Hi', 'bsd-games': 'guess', asciiquarium: 'asciiquarium', neofetch: 'neofetch', curl: 'curl https://api.github.com/zen', wget: 'wget --help', 'iputils-ping': 'ping -c 3 wikipedia.org', jq: 'echo \'{"hello":"world"}\' | jq .', nano: 'nano', vim: 'vim', 'pipes-sh': 'pipes', '2048-cli': '2048', 'desktop-pet': 'pet', espeak: 'say Hello from Cirrus OS', boxes: 'boxes -d double Hello from Cirrus', wttr: 'wttr', cbonsai: 'cbonsai', nyancat: 'nyancat', hollywood: 'hollywood', rig: 'rig', 'tty-clock': 'tty-clock -s', donut: 'donut' }[b.dataset.try] || b.dataset.try })));
         const ua = main.querySelector('[data-a=upall]'); if (ua) ua.onclick = async () => { ua.disabled = true; ua.textContent = 'Updating…'; await OS.sleep(1500); OS.pkg.markUpgraded(); OS.notify('System updated', 'All packages are up to date.', { app: 'software' }); render(); };
       }
       async function install(n) {

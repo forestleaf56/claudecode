@@ -1,4 +1,4 @@
-/* Cirrus Linux — BeatForge music studio (pattern sequencer, piano roll, song mode, mixer, sample packs) */
+/* Cirrus OS — BeatForge music studio (pattern sequencer, piano roll, song mode, mixer, sample packs) */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;

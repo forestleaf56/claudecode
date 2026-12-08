@@ -1,11 +1,11 @@
-/* Cirrus Linux — Help & Guides: markdown documents in ~/Documents/Help and a Help Center viewer */
+/* Cirrus OS — Help & Guides: markdown documents in ~/Documents/Help and a Help Center viewer */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
   const DOCS = {
-    '00 Welcome.md': `# Welcome to Cirrus Linux
+    '00 Welcome.md': `# Welcome to Cirrus OS
 
-Cirrus Linux is a complete desktop operating system that runs inside your web browser — on a computer, tablet or phone. Everything you create is saved on this device.
+Cirrus OS is a complete desktop operating system that runs inside your web browser — on a computer, tablet or phone. Everything you create is saved on this device.
 
 ## Start here
 - [Getting started](01 Getting Started.md) — the desktop, app menu and windows
@@ -685,7 +685,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 14; if (upd) OS.store.set('help-ver', 14);
+    const upd = OS.store.get('help-ver', 1) < 15; if (upd) OS.store.set('help-ver', 15);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;

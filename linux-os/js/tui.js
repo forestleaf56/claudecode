@@ -1,4 +1,4 @@
-/* Cirrus Linux — full-screen terminal programs: nano, vi/vim, less/more, man, top, htop, watch, alsamixer */
+/* Cirrus OS — full-screen terminal programs: nano, vi/vim, less/more, man, top, htop, watch, alsamixer */
 (function () {
   'use strict';
   const { def, opts, readInput, lines, C, stripAnsi, procs, uptimeStr } = OS.shell;
@@ -553,7 +553,7 @@
       if (m && m[2].length) { L.push('', bold('OPTIONS')); m[2].forEach(([o, d]) => { L.push(' '.repeat(ind) + bold(o)); L.push(...wrap(d, 4)); L.push(''); }); L.pop(); }
       if (m && m[3].length) { L.push('', bold('EXAMPLES')); m[3].forEach((e) => L.push(' '.repeat(ind) + '\x1b[32m$\x1b[0m ' + e)); }
       L.push('', bold('SEE ALSO'), ...wrap('help(1), man(1), apropos(1)'), '');
-      const foot = `Cirrus Linux ${OS.version}`, dt = 'November 2026'; L.push(foot + center(dt, Math.max(0, W - foot.length - up.length)) + up);
+      const foot = `Cirrus OS ${OS.version}`, dt = 'November 2026'; L.push(foot + center(dt, Math.max(0, W - foot.length - up.length)) + up);
       return L;
     };
   }

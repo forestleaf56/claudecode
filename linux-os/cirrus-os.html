@@ -7,14 +7,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Cirrus Linux — a complete desktop operating system that runs in your browser.">
-<title>Cirrus Linux</title>
+<meta name="description" content="Cirrus OS — a complete desktop operating system that runs in your browser.">
+<title>Cirrus OS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%237a8cff'/%3E%3Cpath d='M19 42a9 9 0 0 1-.6-18A12 12 0 0 1 41.6 21 10 10 0 0 1 44 42z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* ===== Cirrus Linux — web desktop ===== */
+/* ===== Cirrus OS — web desktop ===== */
 :root{
   --accent:#6c8cff;--accent-fg:#fff;--radius:14px;--panel-h:54px;
   --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Ubuntu,Cantarell,sans-serif;
@@ -1354,11 +1354,11 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 <body>
 <div id="boot"></div>
 <script>
-/* Cirrus Linux — core utilities, settings, icons, dialogs, notifications */
+/* Cirrus OS — core utilities, settings, icons, dialogs, notifications */
 (function () {
   'use strict';
   const OS = (window.OS = {
-    apps: {}, name: 'Cirrus Linux', version: '24.11', codename: 'Nimbus', kernel: '6.8.0-cirrus',
+    apps: {}, name: 'Cirrus OS', version: '24.11', codename: 'Nimbus', kernel: '6.8.0-cirrus',
     bootTime: Date.now(), clipboard: null, notifications: [],
   });
 
@@ -1815,7 +1815,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — persistent virtual file system (stored in localStorage) */
+/* Cirrus OS — persistent virtual file system (stored in localStorage) */
 (function () {
   'use strict';
   const now = () => Date.now();
@@ -1829,10 +1829,10 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
   function makeDefault(user) {
     const home = D({
       Desktop: D({
-        'Welcome.txt': F(`Welcome to Cirrus Linux!\n========================\n\nThis is a complete desktop that runs in your browser.\nEverything you create is saved on this device.\n\nThings to try:\n  • Open the Terminal and run:  neofetch\n  • Install software:           sudo apt install cowsay\n                                cowsay "Hello!"\n  • Browse the web with the Browser app\n  • Change themes, accent colors and wallpapers in Settings\n  • Play games from the app menu (Games category)\n  • Right-click (or long-press on touch) for context menus\n  • Drag files from your real computer onto the Files app to import them\n\nKeyboard shortcuts:\n  Ctrl+Alt+T   open a terminal\n  Alt+Space    open the app menu\n  Ctrl+S       save (in the Text Editor)\n\nHave fun!\n`),
+        'Welcome.txt': F(`Welcome to Cirrus OS!\n=====================\n\nThis is a complete desktop that runs in your browser.\nEverything you create is saved on this device.\n\nThings to try:\n  • Open the Terminal and run:  neofetch\n  • Install software:           sudo apt install cowsay\n                                cowsay "Hello!"\n  • Browse the web with the Browser app\n  • Change themes, accent colors and wallpapers in Settings\n  • Play games from the app menu (Games category)\n  • Right-click (or long-press on touch) for context menus\n  • Drag files from your real computer onto the Files app to import them\n\nKeyboard shortcuts:\n  Ctrl+Alt+T   open a terminal\n  Alt+Space    open the app menu\n  Ctrl+S       save (in the Text Editor)\n\nHave fun!\n`),
       }),
       Documents: D({
-        'notes.md': F(`# My notes\n\n- [x] Boot Cirrus Linux\n- [ ] Customize the desktop\n- [ ] Beat my Snake high score\n\n## Ideas\nWrite a shell script in ~/Documents/hello.sh and run it with:\n\n    sh ~/Documents/hello.sh\n`),
+        'notes.md': F(`# My notes\n\n- [x] Boot Cirrus OS\n- [ ] Customize the desktop\n- [ ] Beat my Snake high score\n\n## Ideas\nWrite a shell script in ~/Documents/hello.sh and run it with:\n\n    sh ~/Documents/hello.sh\n`),
         'todo.txt': F('buy milk\nwater the plants\nlearn grep\ncall mum\nfinish the project\n'),
         'hello.sh': F(`#!/bin/sh\n# A tiny shell script. Run it with: sh hello.sh\necho "Hello from a shell script, $USER!"\necho "Today is $(date)"\necho "You are in: $(pwd)"\nls ~\n`),
         'page.html': F(`<!doctype html>\n<html>\n<head><title>My first page</title>\n<style>body{font-family:system-ui;background:linear-gradient(135deg,#6c8cff,#b06cff);color:#fff;display:grid;place-items:center;height:100vh;margin:0}button{font-size:20px;padding:10px 20px;border-radius:12px;border:0}</style>\n</head>\n<body>\n<div style="text-align:center">\n<h1>Hello from Cirrus!</h1>\n<p>This page lives in ~/Documents/page.html</p>\n<button onclick="this.textContent='Clicked ' + (++window.n||(window.n=1)) + 'x'">Click me</button>\n</div>\n</body>\n</html>\n`),
@@ -1859,13 +1859,13 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
       dev: D({ null: F(''), zero: F(''), random: F(''), tty: F('') }),
       etc: D({
         hostname: F('cirrus\n'),
-        'os-release': F(`PRETTY_NAME="Cirrus Linux 24.11 (Nimbus)"\nNAME="Cirrus Linux"\nVERSION_ID="24.11"\nVERSION="24.11 (Nimbus)"\nVERSION_CODENAME=nimbus\nID=cirrus\nID_LIKE=debian\nHOME_URL="https://cirruslinux.example"\n`),
+        'os-release': F(`PRETTY_NAME="Cirrus OS 24.11 (Nimbus)"\nNAME="Cirrus OS"\nVERSION_ID="24.11"\nVERSION="24.11 (Nimbus)"\nVERSION_CODENAME=nimbus\nID=cirrus\nID_LIKE=debian\nHOME_URL="https://cirrusos.example"\n`),
         passwd: F(`root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n${user}:x:1000:1000:${user}:/home/${user}:/bin/bash\n`),
         hosts: F('127.0.0.1\tlocalhost\n127.0.1.1\tcirrus\n::1\tlocalhost ip6-localhost\n'),
-        motd: F('Welcome to Cirrus Linux 24.11 (Nimbus)\n\n * Documentation:  type "help"\n * Software:       sudo apt install <package>\n\n'),
+        motd: F('Welcome to Cirrus OS 24.11 (Nimbus)\n\n * Documentation:  type "help"\n * Software:       sudo apt install <package>\n\n'),
         shells: F('/bin/sh\n/bin/bash\n'), timezone: F(Intl.DateTimeFormat().resolvedOptions().timeZone + '\n'),
         fstab: F('# <file system> <mount point> <type> <options>\nlocalStorage  /  cirrusfs  defaults  0 1\n'),
-        apt: D({ 'sources.list': F('deb http://archive.cirruslinux.example/cirrus nimbus main restricted universe\ndeb http://archive.cirruslinux.example/cirrus nimbus-updates main\ndeb http://security.cirruslinux.example/cirrus nimbus-security main\n') }),
+        apt: D({ 'sources.list': F('deb http://archive.cirrusos.example/cirrus nimbus main restricted universe\ndeb http://archive.cirrusos.example/cirrus nimbus-updates main\ndeb http://security.cirrusos.example/cirrus nimbus-security main\n') }),
       }),
       home: D({ [user]: home }),
       lib: D(), media: D(), mnt: D(), opt: D(),
@@ -1884,7 +1884,19 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
   fs.load = () => {
     root = OS.store.get('fs', null);
     if (!root || root.t !== 'd') { root = makeDefault(OS.settings.username); fs.saveNow(); }
+    if (!OS.store.get('renamed-os')) { renameOS(); OS.store.set('renamed-os', 1); }
   };
+  // Cirrus Linux was renamed Cirrus OS: update the system files and the files that came with the system
+  function renameOS() {
+    const fix = (t) => t.replace(/Cirrus Linux!\n=+\n/, 'Cirrus OS!\n=====================\n').replace(/Cirrus Linux/g, 'Cirrus OS').replace(/cirruslinux\.example/g, 'cirrusos.example');
+    const SEEDED = /^(Welcome\.txt|notes\.md|Welcome to Cumulus Office\.cdoc|Cirrus Tour\.cslide)$/;
+    const walk = (n, path) => Object.entries(n.c || {}).forEach(([k, v]) => {
+      const p = path + '/' + k;
+      if (v.t === 'd') return walk(v, p);
+      if (typeof v.d === 'string' && (p.startsWith('/etc/') || SEEDED.test(k)) && /Cirrus Linux|cirruslinux/.test(v.d)) v.d = fix(v.d);
+    });
+    try { walk(root, ''); fs.saveNow(); } catch (e) {}
+  }
   fs.saveNow = () => { clearTimeout(saveTimer); saveTimer = null; OS.store.set('fs', root); };
   fs.save = () => { if (!saveTimer) saveTimer = setTimeout(fs.saveNow, 300); };
   window.addEventListener('beforeunload', () => { if (saveTimer) fs.saveNow(); });
@@ -2041,7 +2053,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — package manager (shared by apt and the Software app) */
+/* Cirrus OS — package manager (shared by apt and the Software app) */
 (function () {
   'use strict';
   // type: 'app' => GUI app (app id = key), 'cli' => terminal command(s), 'lib' => library/meta
@@ -2217,7 +2229,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — window manager */
+/* Cirrus OS — window manager */
 (function () {
   'use strict';
   const wm = (OS.wm = { wins: [], z: 100, active: null });
@@ -2401,7 +2413,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — desktop shell: panel, start menu, desktop icons, quick settings, lock screen, boot */
+/* Cirrus OS — desktop shell: panel, start menu, desktop icons, quick settings, lock screen, boot */
 (function () {
   'use strict';
   const $ = OS.$, esc = OS.esc, gl = OS.glyph;
@@ -2803,7 +2815,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
   function firstRun() {
     if (!OS.store.get('welcomed')) {
       OS.store.set('welcomed', 1);
-      OS.notify('Welcome to Cirrus Linux', 'Tap the logo to open the app menu. Open Welcome.txt on the desktop for tips.', { icon: 'smile', timeout: 8000, onclick: () => desk.openPath(OS.home() + '/Desktop/Welcome.txt') });
+      OS.notify('Welcome to Cirrus OS', 'Tap the logo to open the app menu. Open Welcome.txt on the desktop for tips.', { icon: 'smile', timeout: 8000, onclick: () => desk.openPath(OS.home() + '/Desktop/Welcome.txt') });
     }
   }
 
@@ -2821,7 +2833,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
       log.insertAdjacentHTML('beforeend', `<div>${ok ? `[<span class="ok">  OK  </span>]${esc(l.slice(6))}` : `[    ${((performance.now() / 1000) % 9).toFixed(6)}] ${esc(l)}`}</div>`);
       await OS.sleep(45 + Math.random() * 70);
     }
-    b.insertAdjacentHTML('beforeend', `<div class="splash"><div>${OS.logo(84)}<div style="font-size:22px;font-weight:600;color:#fff;letter-spacing:.02em">Cirrus Linux</div><div class="spinner"></div></div></div>`);
+    b.insertAdjacentHTML('beforeend', `<div class="splash"><div>${OS.logo(84)}<div style="font-size:22px;font-weight:600;color:#fff;letter-spacing:.02em">Cirrus OS</div><div class="spinner"></div></div></div>`);
     await OS.sleep(bs === 'quick' ? 150 : skip && bs === 'verbose' ? 300 : 1100);
     b.removeEventListener('pointerdown', sk);
     b.style.transition = 'opacity .5s'; b.style.opacity = 0;
@@ -2890,7 +2902,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — first-login account setup (out-of-box experience) */
+/* Cirrus OS — first-login account setup (out-of-box experience) */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -2911,7 +2923,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
       function render() {
         el.querySelector('.ob-steps').innerHTML = STEPS.map((s, i) => `<span class="${i === st.step ? 'on' : i < st.step ? 'done' : ''}"><i>${i < st.step ? '✓' : i + 1}</i><b>${s}</b></span>`).join('');
         back.hidden = st.step === 0 || st.step === 4; next.hidden = st.step === 4; next.textContent = st.step === 0 ? 'Get started' : st.step === 3 ? 'Create account' : 'Next';
-        if (st.step === 0) body.innerHTML = `<div class="ob-hero">${OS.logo(88)}<h1>Welcome to Cirrus Linux</h1><p>Let’s set up your computer. You’ll choose a user name and a password — you’ll need the password every time you log in.</p><div class="ob-feats"><span>${gl('folder')}Your own home folder</span><span>${gl('lock')}Password-protected login</span><span>${gl('palette')}Your favourite look</span></div></div>`;
+        if (st.step === 0) body.innerHTML = `<div class="ob-hero">${OS.logo(88)}<h1>Welcome to Cirrus OS</h1><p>Let’s set up your computer. You’ll choose a user name and a password — you’ll need the password every time you log in.</p><div class="ob-feats"><span>${gl('folder')}Your own home folder</span><span>${gl('lock')}Password-protected login</span><span>${gl('palette')}Your favourite look</span></div></div>`;
         if (st.step === 1) {
           body.innerHTML = `<h2>Who are you?</h2><p class="muted">Your user name is used for your home folder (<code>/home/<span data-v="u">${esc(st.user || 'name')}</span></code>) and in the terminal.</p>
             <label class="ob-f"><span>Your name</span><input class="inp" data-k="fullname" placeholder="e.g. Ada Lovelace" autocomplete="name" value="${esc(st.fullname)}"></label>
@@ -2986,7 +2998,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — game controller support, on-screen keyboard and touch focus guard.
+/* Cirrus OS — game controller support, on-screen keyboard and touch focus guard.
    Left stick: mouse pointer · Right stick: scroll · RB: left click (hold to drag) · RT: right click
    X: on-screen keyboard · A: Enter · B: Esc · Y: Space · D-pad: arrow keys · LB: switch window
    Start: app menu · Back/View: overview. The on-screen keyboard also works with touch and mouse (panel button). */
@@ -3374,7 +3386,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — bash-like shell + terminal emulator */
+/* Cirrus OS — bash-like shell + terminal emulator */
 (function () {
   'use strict';
   const fs = () => OS.fs;
@@ -3694,7 +3706,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
       'Fun': 'cowsay figlet fortune sl cmatrix lolcat toilet asciiquarium guess banner rot13 yes',
       'Dev': 'node python3 git bc calc jq sh bash js',
     };
-    ctx.println(`${C.b}Cirrus Linux shell${C.r} — GNU bash compatible, version 5.2\n`);
+    ctx.println(`${C.b}Cirrus OS shell${C.r} — GNU bash compatible, version 5.2\n`);
     for (const g in groups) ctx.println(`${C.bcyan}${g}${C.r}\n  ${groups[g].split(' ').join('  ')}\n`);
     ctx.println(`Pipes ${C.yellow}|${C.r}, redirection ${C.yellow}> >> <${C.r}, chaining ${C.yellow}&& || ;${C.r}, variables ${C.yellow}$VAR${C.r}, globs ${C.yellow}*.txt${C.r} and ${C.yellow}$(cmd)${C.r} are supported.`);
     ctx.println(`GUI apps can be launched by name, e.g. ${C.green}firefox${C.r}, ${C.green}nautilus .${C.r}, ${C.green}gedit notes.md${C.r}. Type ${C.green}man <cmd>${C.r} for details.`);
@@ -4002,7 +4014,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     ctx.println(`The following NEW packages will be installed:\n  ${todo.join(' ')}\n0 upgraded, ${todo.length} newly installed, 0 to remove and 0 not upgraded.\nNeed to get ${OS.fmtSize(tot * 300)} of archives.\nAfter this operation, ${OS.fmtSize(tot * 1024)} of additional disk space will be used.`);
     if (!ctx.yes && tot > 1000) { const a = await ctx.readLine('Do you want to continue? [Y/n] '); if (a == null || /^n/i.test(a.trim())) { ctx.println('Abort.'); return 1; } }
     let i = 0;
-    for (const n of todo) { i++; ctx.println(`Get:${i} http://archive.cirruslinux.example/cirrus nimbus/main amd64 ${n} amd64 ${R[n].v} [${OS.fmtSize(R[n].size * 300)}]`); await OS.sleep(60); }
+    for (const n of todo) { i++; ctx.println(`Get:${i} http://archive.cirrusos.example/cirrus nimbus/main amd64 ${n} amd64 ${R[n].v} [${OS.fmtSize(R[n].size * 300)}]`); await OS.sleep(60); }
     ctx.println(`Fetched ${OS.fmtSize(tot * 300)} in 1s (${OS.fmtSize(tot * 280)}/s)`);
     for (const n of todo) {
       ctx.println(`Selecting previously unselected package ${n}.\n(Reading database ... ${48000 + Math.floor(Math.random() * 900)} files and directories currently installed.)\nPreparing to unpack .../${n}_${R[n].v}_amd64.deb ...\nUnpacking ${n} (${R[n].v}) ...`);
@@ -4034,7 +4046,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     switch (sub) {
       case 'update': {
         if (!ctx.sudo) return lockErr();
-        const src = ['http://archive.cirruslinux.example/cirrus nimbus InRelease', 'http://archive.cirruslinux.example/cirrus nimbus-updates InRelease', 'http://security.cirruslinux.example/cirrus nimbus-security InRelease'];
+        const src = ['http://archive.cirrusos.example/cirrus nimbus InRelease', 'http://archive.cirrusos.example/cirrus nimbus-updates InRelease', 'http://security.cirrusos.example/cirrus nimbus-security InRelease'];
         for (let i = 0; i < src.length; i++) { await OS.sleep(250 + Math.random() * 300); ctx.println(`${i ? 'Get' : 'Hit'}:${i + 1} ${src[i]}${i ? ` [${(90 + Math.random() * 60).toFixed(1)} kB]` : ''}`); }
         ctx.println(`Fetched ${(240 + Math.random() * 90).toFixed(0)} kB in 1s\nReading package lists... Done\nBuilding dependency tree... Done`);
         const up = OS.pkg.upgradable().length; ctx.println(up ? `${up} packages can be upgraded. Run 'apt list --upgradable' to see them.` : 'All packages are up to date.');
@@ -4059,7 +4071,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
         return aptRemove(ctx, names, sub === 'purge');
       case 'autoremove': if (!ctx.sudo) return lockErr(); ctx.println('Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.'); return 0;
       case 'search': { const q = names.join(' '); if (!q) { ctx.err('E: You must give at least one search pattern\n'); return 100; } ctx.println('Sorting... Done\nFull Text Search... Done'); OS.pkg.search(q).forEach((n) => ctx.println(`${C.green}${n}${C.r}/nimbus ${R[n].v} amd64${OS.pkg.isInstalled(n) ? ' [installed]' : ''}\n  ${R[n].desc}\n`)); return 0; }
-      case 'show': case 'info': { const n = names[0]; if (!R[n]) { ctx.err(`E: No packages found\n`); return 100; } ctx.println(`Package: ${n}\nVersion: ${R[n].v}\nPriority: optional\nSection: ${R[n].sec.toLowerCase()}\nMaintainer: Cirrus Developers <dev@cirruslinux.example>\nInstalled-Size: ${R[n].size} kB\nStatus: ${OS.pkg.isInstalled(n) ? 'installed' : 'not installed'}\nDescription: ${R[n].desc}`); return 0; }
+      case 'show': case 'info': { const n = names[0]; if (!R[n]) { ctx.err(`E: No packages found\n`); return 100; } ctx.println(`Package: ${n}\nVersion: ${R[n].v}\nPriority: optional\nSection: ${R[n].sec.toLowerCase()}\nMaintainer: Cirrus Developers <dev@cirrusos.example>\nInstalled-Size: ${R[n].size} kB\nStatus: ${OS.pkg.isInstalled(n) ? 'installed' : 'not installed'}\nDescription: ${R[n].desc}`); return 0; }
       case 'list': {
         let ns = Object.keys(R).sort();
         if (o.installed) ns = ns.filter((n) => OS.pkg.isInstalled(n));
@@ -4073,7 +4085,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     }
   });
   def('dpkg', 'package manager backend', (ctx) => { if (ctx.args[0] === '-l' || ctx.args[0] === '--list') { ctx.println('||/ Name                 Version         Description\n+++-====================-===============-========================================'); OS.pkg.installed().sort().forEach((n) => ctx.println(`ii  ${n.padEnd(20)} ${OS.pkg.repo[n].v.padEnd(15)} ${OS.pkg.repo[n].desc}`)); return; } ctx.println('Usage: dpkg -l'); });
-  def('snap flatpak', 'universal packages', (ctx) => ctx.println(`${ctx.name} is not available on Cirrus Linux. Use: sudo apt install <package>`));
+  def('snap flatpak', 'universal packages', (ctx) => ctx.println(`${ctx.name} is not available on Cirrus OS. Use: sudo apt install <package>`));
 
   /* ---------- fun ---------- */
   def('neofetch fastfetch', 'system info with logo', (ctx) => {
@@ -4084,7 +4096,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 + 900) : 1480; const memT = (navigator.deviceMemory || 8) * 1024;
     const info = [
       `${C.bcyan}${s.username}${C.r}@${C.bcyan}${s.hostname}${C.r}`, '-'.repeat(s.username.length + s.hostname.length + 1),
-      `${C.bcyan}OS${C.r}: Cirrus Linux ${OS.version} (${OS.codename}) x86_64`, `${C.bcyan}Host${C.r}: ${browser} Virtual Machine`, `${C.bcyan}Kernel${C.r}: ${OS.kernel}`, `${C.bcyan}Uptime${C.r}: ${uptimeStr()}`, `${C.bcyan}Packages${C.r}: ${OS.pkg.installed().length} (dpkg)`, `${C.bcyan}Shell${C.r}: bash 5.2.21`, `${C.bcyan}Resolution${C.r}: ${screen.width}x${screen.height}`, `${C.bcyan}DE${C.r}: Cirrus Desktop ${OS.version}`, `${C.bcyan}Theme${C.r}: Cirrus-${s.theme} [GTK3]`, `${C.bcyan}Terminal${C.r}: cirrus-terminal`, `${C.bcyan}CPU${C.r}: Cirrus vCPU (${navigator.hardwareConcurrency || 4}) @ 3.20GHz`, `${C.bcyan}Memory${C.r}: ${mem}MiB / ${memT}MiB`, '', COLORS.map((c, i) => `\x1b[4${i}m   `).join('') + C.r, BRIGHT.map((c, i) => `\x1b[48;2;${parseInt(c.slice(1, 3), 16)};${parseInt(c.slice(3, 5), 16)};${parseInt(c.slice(5, 7), 16)}m   `).join('') + C.r,
+      `${C.bcyan}OS${C.r}: Cirrus OS ${OS.version} (${OS.codename}) x86_64`, `${C.bcyan}Host${C.r}: ${browser} Virtual Machine`, `${C.bcyan}Kernel${C.r}: ${OS.kernel}`, `${C.bcyan}Uptime${C.r}: ${uptimeStr()}`, `${C.bcyan}Packages${C.r}: ${OS.pkg.installed().length} (dpkg)`, `${C.bcyan}Shell${C.r}: bash 5.2.21`, `${C.bcyan}Resolution${C.r}: ${screen.width}x${screen.height}`, `${C.bcyan}DE${C.r}: Cirrus Desktop ${OS.version}`, `${C.bcyan}Theme${C.r}: Cirrus-${s.theme} [GTK3]`, `${C.bcyan}Terminal${C.r}: cirrus-terminal`, `${C.bcyan}CPU${C.r}: Cirrus vCPU (${navigator.hardwareConcurrency || 4}) @ 3.20GHz`, `${C.bcyan}Memory${C.r}: ${mem}MiB / ${memT}MiB`, '', COLORS.map((c, i) => `\x1b[4${i}m   `).join('') + C.r, BRIGHT.map((c, i) => `\x1b[48;2;${parseInt(c.slice(1, 3), 16)};${parseInt(c.slice(3, 5), 16)};${parseInt(c.slice(5, 7), 16)}m   `).join('') + C.r,
     ];
     const n = Math.max(L.length, info.length);
     for (let i = 0; i < n; i++) ctx.println(`${C.bcyan}${(L[i] || '').padEnd(34)}${C.r} ${info[i] || ''}`);
@@ -4480,7 +4492,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
         { label: 'New Terminal', icon: 'terminal', action: () => OS.wm.open('terminal', { cwd: sh.cwd }) },
       ]));
       // intro
-      if (!args.cmd) term.write(`${C.b}Cirrus Linux ${OS.version}${C.r} (${OS.codename}) — type ${C.green}help${C.r} for commands, ${C.green}neofetch${C.r} for system info.\n\n`);
+      if (!args.cmd) term.write(`${C.b}Cirrus OS ${OS.version}${C.r} (${OS.codename}) — type ${C.green}help${C.r} for commands, ${C.green}neofetch${C.r} for system info.\n\n`);
       (async () => {
         if (args.cmd) { term.write(ansiToHtml && sh.prompt() + args.cmd + '\n'); busy = true; ctrl = new AbortController(); term.signal = ctrl.signal; await sh.run(args.cmd, term); busy = false; ctrl = null; term.signal = null; }
         showInput(sh.prompt());
@@ -4493,7 +4505,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — full-screen terminal programs: nano, vi/vim, less/more, man, top, htop, watch, alsamixer */
+/* Cirrus OS — full-screen terminal programs: nano, vi/vim, less/more, man, top, htop, watch, alsamixer */
 (function () {
   'use strict';
   const { def, opts, readInput, lines, C, stripAnsi, procs, uptimeStr } = OS.shell;
@@ -5048,7 +5060,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
       if (m && m[2].length) { L.push('', bold('OPTIONS')); m[2].forEach(([o, d]) => { L.push(' '.repeat(ind) + bold(o)); L.push(...wrap(d, 4)); L.push(''); }); L.pop(); }
       if (m && m[3].length) { L.push('', bold('EXAMPLES')); m[3].forEach((e) => L.push(' '.repeat(ind) + '\x1b[32m$\x1b[0m ' + e)); }
       L.push('', bold('SEE ALSO'), ...wrap('help(1), man(1), apropos(1)'), '');
-      const foot = `Cirrus Linux ${OS.version}`, dt = 'November 2026'; L.push(foot + center(dt, Math.max(0, W - foot.length - up.length)) + up);
+      const foot = `Cirrus OS ${OS.version}`, dt = 'November 2026'; L.push(foot + center(dt, Math.max(0, W - foot.length - up.length)) + up);
       return L;
     };
   }
@@ -5277,7 +5289,7 @@ body.vkbd-open:not(:has(#lock)):not(:has(#oobe)) #vkbd{bottom:calc(var(--panel-h
 
 </script>
 <script>
-/* Cirrus Linux — language runners: real compilers via an online sandbox (Wandbox), real Python via Pyodide,
+/* Cirrus OS — language runners: real compilers via an online sandbox (Wandbox), real Python via Pyodide,
    and an offline "lite" translator for simple programs. Also provides gcc/g++/javac/java/go/rustc/... commands. */
 (function () {
   'use strict';
@@ -5622,7 +5634,7 @@ _b.input = _cirrus_input
 
 </script>
 <script>
-/* Cirrus Linux — core apps: Files, Trash, Text Editor, Browser, Settings, Software */
+/* Cirrus OS — core apps: Files, Trash, Text Editor, Browser, Settings, Software */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph, fs = () => OS.fs;
@@ -5952,7 +5964,7 @@ _b.input = _cirrus_input
             ${row('Export backup', 'Download all files and settings as a JSON file', `<button class="btn sm" data-a="export">Export</button>`)}${row('Import backup', 'Restore from a backup file', `<button class="btn sm" data-a="import">Import</button>`)}</div>
             <div class="set-gtitle" style="color:#e5484d">Danger zone</div><div class="set-group">${row('Factory reset', 'Erase all files, settings and installed apps', `<button class="btn sm primary danger" data-a="reset">Reset…</button>`)}</div>`;
         } else if (page === 'about') {
-          h = head('About') + `<div class="set-group"><div class="set-row" style="flex-direction:column;padding:28px;gap:10px">${OS.logo(84)}<b style="font-size:22px">Cirrus Linux</b><span class="muted">${OS.version} “${OS.codename}”</span></div>
+          h = head('About') + `<div class="set-group"><div class="set-row" style="flex-direction:column;padding:28px;gap:10px">${OS.logo(84)}<b style="font-size:22px">Cirrus OS</b><span class="muted">${OS.version} “${OS.codename}”</span></div>
             ${row('Device name', esc(S.hostname), '')}${row('Processor', `Cirrus vCPU × ${navigator.hardwareConcurrency || 4}`, '')}${row('Memory', (navigator.deviceMemory || 8) + ' GB', '')}${row('Kernel', OS.kernel, '')}${row('Desktop', 'Cirrus Desktop ' + OS.version, '')}${row('Windowing system', 'Web Compositor (HTML5)', '')}${row('Packages', OS.pkg.installed().length + ' installed', '')}${row('Host browser', esc(navigator.userAgent.split(') ').pop()), '')}</div>`;
         }
         main.innerHTML = `<div class="set-sec">${h}</div>`;
@@ -6038,7 +6050,7 @@ _b.input = _cirrus_input
         main.querySelectorAll('[data-inst]').forEach((b) => (b.onclick = () => install(b.dataset.inst)));
         main.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => { const n = b.dataset.rm; if (!(await OS.confirm(`Remove ${OS.pkg.label(n)}?`, '', 'Remove', true))) return; busy[n] = { p: .5, label: 'Removing…' }; render(); await OS.pkg.remove(n); delete busy[n]; render(); }));
         main.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => OS.wm.open(b.dataset.open)));
-        main.querySelectorAll('[data-try]').forEach((b) => (b.onclick = () => OS.wm.open('terminal', { cmd: { cowsay: 'cowsay Hello from Cirrus!', figlet: 'figlet Cirrus', fortune: 'fortune | cowsay', sl: 'sl', cmatrix: 'cmatrix', lolcat: 'fortune | lolcat', htop: 'htop', tree: 'tree ~', nodejs: 'node', python3: 'python3', git: 'git --version', bc: 'bc', toilet: 'toilet Hi', 'bsd-games': 'guess', asciiquarium: 'asciiquarium', neofetch: 'neofetch', curl: 'curl https://api.github.com/zen', wget: 'wget --help', 'iputils-ping': 'ping -c 3 wikipedia.org', jq: 'echo \'{"hello":"world"}\' | jq .', nano: 'nano', vim: 'vim', 'pipes-sh': 'pipes', '2048-cli': '2048', 'desktop-pet': 'pet', espeak: 'say Hello from Cirrus Linux', boxes: 'boxes -d double Hello from Cirrus', wttr: 'wttr', cbonsai: 'cbonsai', nyancat: 'nyancat', hollywood: 'hollywood', rig: 'rig', 'tty-clock': 'tty-clock -s', donut: 'donut' }[b.dataset.try] || b.dataset.try })));
+        main.querySelectorAll('[data-try]').forEach((b) => (b.onclick = () => OS.wm.open('terminal', { cmd: { cowsay: 'cowsay Hello from Cirrus!', figlet: 'figlet Cirrus', fortune: 'fortune | cowsay', sl: 'sl', cmatrix: 'cmatrix', lolcat: 'fortune | lolcat', htop: 'htop', tree: 'tree ~', nodejs: 'node', python3: 'python3', git: 'git --version', bc: 'bc', toilet: 'toilet Hi', 'bsd-games': 'guess', asciiquarium: 'asciiquarium', neofetch: 'neofetch', curl: 'curl https://api.github.com/zen', wget: 'wget --help', 'iputils-ping': 'ping -c 3 wikipedia.org', jq: 'echo \'{"hello":"world"}\' | jq .', nano: 'nano', vim: 'vim', 'pipes-sh': 'pipes', '2048-cli': '2048', 'desktop-pet': 'pet', espeak: 'say Hello from Cirrus OS', boxes: 'boxes -d double Hello from Cirrus', wttr: 'wttr', cbonsai: 'cbonsai', nyancat: 'nyancat', hollywood: 'hollywood', rig: 'rig', 'tty-clock': 'tty-clock -s', donut: 'donut' }[b.dataset.try] || b.dataset.try })));
         const ua = main.querySelector('[data-a=upall]'); if (ua) ua.onclick = async () => { ua.disabled = true; ua.textContent = 'Updating…'; await OS.sleep(1500); OS.pkg.markUpgraded(); OS.notify('System updated', 'All packages are up to date.', { app: 'software' }); render(); };
       }
       async function install(n) {
@@ -6056,7 +6068,7 @@ _b.input = _cirrus_input
 
 </script>
 <script>
-/* Cirrus Linux — Browser: tabs, history, bookmarks, Cirrus Search, and three ways to show a page:
+/* Cirrus OS — Browser: tabs, history, bookmarks, Cirrus Search, and three ways to show a page:
    direct (iframe), compatible (fetched through a CORS proxy and rendered sandboxed) and reader (text-only). */
 (function () {
   'use strict';
@@ -6324,7 +6336,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — accessory apps */
+/* Cirrus OS — accessory apps */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -6802,7 +6814,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — games */
+/* Cirrus OS — games */
 (function () {
   'use strict';
   const gl = OS.glyph, esc = OS.esc;
@@ -7145,7 +7157,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — Cumulus Office: Writer, Sheets, Slides and the start center */
+/* Cirrus OS — Cumulus Office: Writer, Sheets, Slides and the start center */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -7974,14 +7986,14 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
     if (OS.store.get('office-samples')) return; OS.store.set('office-samples', 1);
     const dir = OS.home() + '/Documents'; try { OS.fs.mkdir(dir, { p: true }); } catch (e) { return; }
     const put = (n, c) => { const p = OS.fs.join(dir, n); if (!OS.fs.exists(p)) OS.fs.write(p, c); };
-    put('Welcome to Cumulus Office.cdoc', `<!-- cumulus-writer 1 -->\n<h1>Welcome to Cumulus Office</h1><p>Cumulus Office is a complete office suite for Cirrus Linux. It includes:</p><ul><li><b>Writer</b> — a word processor with styles, fonts, colors, lists, tables, images, find &amp; replace and export to Word, HTML and PDF.</li><li><b>Sheets</b> — a spreadsheet with formulas like <code>=SUM(B2:B6)</code>, number formats, sorting, charts and CSV import/export.</li><li><b>Slides</b> — a presentation editor with themes, text, shapes, images and a full-screen slideshow.</li></ul><h2>Try it</h2><p>Select some text and use the toolbar to make it <b>bold</b>, <i>italic</i>, <span style="color:#e5484d">colorful</span> or <span style="background-color:#fff176">highlighted</span>. Right-click (or long-press) a table to add rows and columns:</p><table class="wr-table"><tbody><tr><th>App</th><th>File type</th><th>Opens</th></tr><tr><td>Writer</td><td>.cdoc</td><td>.cdoc .doc .html .txt .md</td></tr><tr><td>Sheets</td><td>.csht</td><td>.csht .csv .tsv</td></tr><tr><td>Slides</td><td>.cslide</td><td>.cslide</td></tr></tbody></table><p>Have fun! ✨</p>`);
+    put('Welcome to Cumulus Office.cdoc', `<!-- cumulus-writer 1 -->\n<h1>Welcome to Cumulus Office</h1><p>Cumulus Office is a complete office suite for Cirrus OS. It includes:</p><ul><li><b>Writer</b> — a word processor with styles, fonts, colors, lists, tables, images, find &amp; replace and export to Word, HTML and PDF.</li><li><b>Sheets</b> — a spreadsheet with formulas like <code>=SUM(B2:B6)</code>, number formats, sorting, charts and CSV import/export.</li><li><b>Slides</b> — a presentation editor with themes, text, shapes, images and a full-screen slideshow.</li></ul><h2>Try it</h2><p>Select some text and use the toolbar to make it <b>bold</b>, <i>italic</i>, <span style="color:#e5484d">colorful</span> or <span style="background-color:#fff176">highlighted</span>. Right-click (or long-press) a table to add rows and columns:</p><table class="wr-table"><tbody><tr><th>App</th><th>File type</th><th>Opens</th></tr><tr><td>Writer</td><td>.cdoc</td><td>.cdoc .doc .html .txt .md</td></tr><tr><td>Sheets</td><td>.csht</td><td>.csht .csv .tsv</td></tr><tr><td>Slides</td><td>.cslide</td><td>.cslide</td></tr></tbody></table><p>Have fun! ✨</p>`);
     const cells = {}; const set = (k, v, s) => (cells[k] = s ? { v, s } : { v });
     set('A1', 'Monthly Budget', { b: 1 }); set('A3', 'Category', { b: 1, bg: '#dbe7ff' }); set('B3', 'Budget', { b: 1, bg: '#dbe7ff', al: 'right' }); set('C3', 'Spent', { b: 1, bg: '#dbe7ff', al: 'right' }); set('D3', 'Left', { b: 1, bg: '#dbe7ff', al: 'right' });
     [['Rent', 900, 900], ['Groceries', 350, 296.4], ['Transport', 120, 84], ['Internet', 40, 40], ['Fun', 150, 172.5], ['Savings', 300, 300]].forEach(([c, b, s], i) => { const r = i + 4; set('A' + r, c); set('B' + r, String(b), { fmt: 'usd' }); set('C' + r, String(s), { fmt: 'usd' }); set('D' + r, `=B${r}-C${r}`, { fmt: 'usd' }); });
     set('A10', 'Total', { b: 1 }); set('B10', '=SUM(B4:B9)', { b: 1, fmt: 'usd' }); set('C10', '=SUM(C4:C9)', { b: 1, fmt: 'usd' }); set('D10', '=B10-C10', { b: 1, fmt: 'usd' });
     set('A12', 'Spent of budget'); set('B12', '=C10/B10', { fmt: 'pct' }); set('A13', 'Over budget items'); set('B13', '=COUNTIF(D4:D9,"<0")'); set('A14', 'Status'); set('B14', '=IF(D10>=0,"On track 👍","Over budget")');
     put('Budget.csht', JSON.stringify({ v: 1, app: 'cumulus-sheets', sheets: [Object.assign(newSheet('Budget'), { cells, colW: { 0: 150 } })], active: 0 }));
-    const s1 = mkSlide('Title'); s1.els[0].html = 'Cirrus Linux'; s1.els[1].html = 'A complete desktop in your browser';
+    const s1 = mkSlide('Title'); s1.els[0].html = 'Cirrus OS'; s1.els[1].html = 'A complete desktop in your browser';
     const s2 = mkSlide(); s2.els[0].html = 'What you get'; s2.els[1].html = '<ul><li>A real terminal with apt, nano, vim and top</li><li>Files, Browser, Settings and many apps</li><li>Games and the Cumulus Office suite</li><li>Works on phones, tablets and desktops</li></ul>';
     const s3 = mkSlide('Section'); s3.els[0].html = 'Thank you!'; s3.els.push({ id: uid(), t: 'shape', shape: 'star', x: 430, y: 330, w: 100, h: 100 });
     put('Cirrus Tour.cslide', JSON.stringify({ v: 1, app: 'cumulus-slides', theme: 'Midnight', slides: [s1, s2, s3] }));
@@ -7991,7 +8003,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — personalization: theme presets, fonts, live wallpapers, screensaver, widgets, fun effects */
+/* Cirrus OS — personalization: theme presets, fonts, live wallpapers, screensaver, widgets, fun effects */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -8287,7 +8299,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — Starlight planetarium */
+/* Cirrus OS — Starlight planetarium */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -8528,7 +8540,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — BeatForge loop packs.
+/* Cirrus OS — BeatForge loop packs.
    Each pack is one genre in one key and tempo: drum loops, bass lines, chord loops, melodies, arps and FX,
    all made to fit together, plus an arrangement recipe that builds a complete track from them.
    Loops are notes and steps (not audio), so everything stays editable in the rack and piano roll. */
@@ -8876,7 +8888,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — BeatForge music studio (pattern sequencer, piano roll, song mode, mixer, sample packs) */
+/* Cirrus OS — BeatForge music studio (pattern sequencer, piano roll, song mode, mixer, sample packs) */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -9405,7 +9417,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — Sprout: visual block programming */
+/* Cirrus OS — Sprout: visual block programming */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -9843,7 +9855,7 @@ window.open=function(u){if(u)go(new URL(u,B).href,true);return null};try{documen
 
 </script>
 <script>
-/* Cirrus Linux — Nimbus Code example programs (generated by tools/build-examples.py from examples/) */
+/* Cirrus OS — Nimbus Code example programs (generated by tools/build-examples.py from examples/) */
 OS.codeExamples = {
 "README.md": "# Example programs\n\n93 programs in 18 languages, ready to run. Open any file and press **F5** or the ▶ **Run** button.\n\n| Folder | Run with |\n|---|---|\n| `python/` | `python3 file.py` — real Python 3 when online |\n| `javascript/`, `typescript/` | `node file.js`, `ts-node file.ts` |\n| `c/`, `cpp/` | `gcc` / `g++`, then `./program` |\n| `java/` | `java File.java` |\n| `csharp/` | `csc` + `mono` |\n| `go/`, `rust/` | `go run`, `rustc` |\n| `kotlin/`, `swift/` | `kotlinc`, `swift` |\n| `ruby/`, `php/`, `perl/`, `lua/` | `ruby`, `php`, `perl`, `lua` |\n| `sql/` | `sqlite3 :memory: < file.sql` |\n| `shell/` | `bash file.sh` |\n| `web/` | Live preview |\n\nCompiled languages use real compilers on an online build service. Offline, simple programs still run with the built-in lite runner.\nThese are real programs you **play or use** — nothing solves itself: Towers of Hanoi where *you* move the disks (with hints), tic-tac-toe against an unbeatable computer, hangman, FizzBuzz as a counting game, Nim, blackjack, a text adventure, quizzes, a Game of Life editor, a Mandelbrot explorer, a turtle drawing program, an address book, a todo list, converters and more. Answer the prompts right in the terminal panel (press Enter to accept a default shown in [brackets]).\n",
 "c/01_guess_your_number.c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* Think of a number - the computer guesses it with as few questions as possible (binary search) */\n/* Ask for a number; Enter keeps the default. Returns 0 at end of input. */\nint ask_int(const char *prompt, int def, int lo, int hi, int *out) {\n    char line[128];\n    for (;;) {\n        printf(\"%s [%d]: \", prompt, def);\n        fflush(stdout);\n        if (!fgets(line, sizeof line, stdin)) return 0;\n        if (line[0] == '\\n') { *out = def; return 1; }\n        char *end;\n        long v = strtol(line, &end, 10);\n        if (end != line && v >= lo && v <= hi) { *out = (int)v; return 1; }\n        printf(\"Please enter a number from %d to %d.\\n\", lo, hi);\n    }\n}\n\nint again(void) {\n    char line[32];\n    printf(\"Play again? (y/n) \");\n    fflush(stdout);\n    return fgets(line, sizeof line, stdin) && (line[0] == 'y' || line[0] == 'Y');\n}\n\n\n\nint main(void) {\n    char line[64];\n    printf(\"What's your name? \");\n    fflush(stdout);\n    if (!fgets(line, sizeof line, stdin)) return 0;\n    line[strcspn(line, \"\\n\")] = '\\0';\n    printf(\"Hi %s! Think of a whole number and I'll guess it.\\n\", line[0] ? line : \"there\");\n    do {\n        int top;\n        if (!ask_int(\"Your number is between 1 and\", 100, 2, 1000000, &top)) return 0;\n        int lo = 1, hi = top, tries = 0, found = 0;\n        while (lo <= hi) {\n            int mid = lo + (hi - lo) / 2;\n            tries++;\n            printf(\"Is it %d? (h = higher, l = lower, c = correct) \", mid);\n            fflush(stdout);\n            if (!fgets(line, sizeof line, stdin)) return 0;\n            if (line[0] == 'c' || line[0] == 'C') { found = 1; break; }\n            if (line[0] == 'h' || line[0] == 'H') lo = mid + 1;\n            else if (line[0] == 'l' || line[0] == 'L') hi = mid - 1;\n            else { printf(\"Please answer h, l or c.\\n\"); tries--; }\n        }\n        if (found) printf(\"Got it in %d tries!\\n\", tries);\n        else printf(\"Hmm, your answers don't add up - did you change your number?\\n\");\n    } while (again());\n    return 0;\n}\n",
@@ -9944,7 +9956,7 @@ OS.codeExamples = {
 
 </script>
 <script>
-/* Cirrus Linux — Nimbus Code: a code editor with syntax highlighting, explorer, search, terminal and run/preview */
+/* Cirrus OS — Nimbus Code: a code editor with syntax highlighting, explorer, search, terminal and run/preview */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -10407,7 +10419,7 @@ OS.codeExamples = {
 
 </script>
 <script>
-/* Cirrus Linux — extra apps & games for the Software store, plus fun terminal programs */
+/* Cirrus OS — extra apps & games for the Software store, plus fun terminal programs */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -10912,7 +10924,7 @@ OS.codeExamples = {
 
 </script>
 <script>
-/* Cirrus Linux — preinstalled web apps (full web applications that run inside a window) */
+/* Cirrus OS — preinstalled web apps (full web applications that run inside a window) */
 (function () {
   'use strict';
   const gl = (n) => OS.glyph(n);
@@ -10967,14 +10979,14 @@ OS.codeExamples = {
 
 </script>
 <script>
-/* Cirrus Linux — Help & Guides: markdown documents in ~/Documents/Help and a Help Center viewer */
+/* Cirrus OS — Help & Guides: markdown documents in ~/Documents/Help and a Help Center viewer */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
   const DOCS = {
-    '00 Welcome.md': `# Welcome to Cirrus Linux
+    '00 Welcome.md': `# Welcome to Cirrus OS
 
-Cirrus Linux is a complete desktop operating system that runs inside your web browser — on a computer, tablet or phone. Everything you create is saved on this device.
+Cirrus OS is a complete desktop operating system that runs inside your web browser — on a computer, tablet or phone. Everything you create is saved on this device.
 
 ## Start here
 - [Getting started](01 Getting Started.md) — the desktop, app menu and windows
@@ -11654,7 +11666,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
   const helpDir = () => OS.home() + '/Documents/Help';
   OS.ensureHelpDocs = (force) => {
     const d = helpDir(); try { OS.fs.mkdir(d, { p: true }); } catch (e) { return; }
-    const upd = OS.store.get('help-ver', 1) < 14; if (upd) OS.store.set('help-ver', 14);
+    const upd = OS.store.get('help-ver', 1) < 15; if (upd) OS.store.set('help-ver', 15);
     let n = 0; Object.entries(DOCS).forEach(([name, c]) => { const p = OS.fs.join(d, name); if (force || upd || !OS.fs.exists(p)) { OS.fs.write(p, c); n++; } });
     const ds = OS.home() + '/Desktop/Help & Guides.desktop'; if (!OS.store.get('help-desk') && OS.fs.isDir(OS.home() + '/Desktop')) { OS.store.set('help-desk', 1); if (!OS.fs.exists(ds)) OS.fs.write(ds, '[Desktop Entry]\nType=Application\nName=Help & Guides\nExec=help\n'); }
     return n;
@@ -11729,7 +11741,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
 
 </script>
 <script>
-/* Cirrus Linux — Breeze: LAN chat with hand-drawn emojis.
+/* Cirrus OS — Breeze: LAN chat with hand-drawn emojis.
    Devices on the same network share a public IP, so they meet in the same encrypted "network room" on a public
    MQTT-over-WebSocket relay. Tabs on the same device also talk directly (BroadcastChannel), even offline.
    All chat content is end-to-end encrypted (AES-GCM; direct messages use per-pair ECDH keys). */
@@ -12047,7 +12059,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
 
 </script>
 <script>
-/* Cirrus Linux — Cumulo's extended brain: offline knowledge, memory, follow-ups, live data and question answering */
+/* Cirrus OS — Cumulo's extended brain: offline knowledge, memory, follow-ups, live data and question answering */
 (function () {
   'use strict';
   const esc = OS.esc;
@@ -12143,7 +12155,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
     if (/battery/.test(t) && !/battery (saver|mode)/.test(t)) { try { const b = await navigator.getBattery(); return { text: `🔋 Battery: **${Math.round(b.level * 100)}%**${b.charging ? ' (charging ⚡)' : ''}.`, md: true }; } catch (e) { return { text: '🔋 This device doesn’t share battery info with me.' }; } }
     if (/what(?:'s| is) my (?:public )?ip|my ip address/.test(t)) { try { const j = await getJSON('https://api.ipify.org?format=json'); return { text: `🌐 Your public IP address is **${esc(j.ip)}**.`, md: true }; } catch (e) { return { text: 'I couldn’t reach the IP service — are you online?' }; } }
     if (/how many apps|what apps (do i have|are installed)|list (my )?apps|installed apps/.test(t)) { const apps = Object.values(OS.apps).filter((a) => OS.pkg.appAvailable(a.id)); return { text: `You have **${apps.length} apps** installed, including ${apps.slice(0, 12).map((a) => esc(a.name)).join(', ')}…`, md: true, actions: [{ label: 'Open Software', fn: () => OS.wm.open('software') }] }; }
-    if (/(what|which) (os|operating system|version)( is this| am i (using|running)| are you running)?|about this (computer|system)|system info/.test(t)) return { text: `🖥️ **Cirrus Linux 24.11 (Nimbus)** · kernel 6.8.0-cirrus · user **${esc(OS.settings.username)}**@${esc(OS.settings.hostname)} · ${navigator.hardwareConcurrency || 4} CPU threads · screen ${screen.width}×${screen.height}.`, md: true, actions: [{ label: 'neofetch', fn: () => OS.wm.open('terminal', { cmd: 'neofetch' }) }] };
+    if (/(what|which) (os|operating system|version)( is this| am i (using|running)| are you running)?|about this (computer|system)|system info/.test(t)) return { text: `🖥️ **Cirrus OS 24.11 (Nimbus)** · kernel 6.8.0-cirrus · user **${esc(OS.settings.username)}**@${esc(OS.settings.hostname)} · ${navigator.hardwareConcurrency || 4} CPU threads · screen ${screen.width}×${screen.height}.`, md: true, actions: [{ label: 'neofetch', fn: () => OS.wm.open('terminal', { cmd: 'neofetch' }) }] };
     if (/(how long|uptime).*(running|been on|up)|^uptime$/.test(t)) return { text: `⏱️ Up for **${OS.shell.uptimeStr()}**.`, md: true };
     if ((m = /^(?:list|show|what(?:'s| is)) (?:the )?(?:files|stuff) in (?:my )?([\w ~/.-]+)$/.exec(t))) { const dir = OS.fs.norm(m[1].startsWith('~') || m[1].startsWith('/') ? m[1].replace(/^~/, OS.home()) : OS.home() + '/' + cap(m[1])); if (OS.fs.isDir(dir)) { const it = OS.fs.ls(dir).filter((f) => !f.name.startsWith('.')); return { text: `📁 **${esc(OS.fs.pretty(dir))}** has ${it.length} item${it.length === 1 ? '' : 's'}:\n${it.slice(0, 15).map((f) => `${f.type === 'dir' ? '📁' : '📄'} ${esc(f.name)}`).join('\n')}${it.length > 15 ? '\n…' : ''}`, md: true, actions: [{ label: 'Open folder', fn: () => OS.wm.open('files', { path: dir }) }] }; } }
     // --- live data ---
@@ -12209,7 +12221,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
     const isQ = QWORD.test(q) || /\?\s*$/.test(raw);
     const short = q.split(' ').length <= 5 && /^[\p{L}\p{N} .'&-]+$/u.test(q);
     if (!isQ && !short) return null;
-    if (/^(you|your|cumulo|cirrus( linux)?)$/.test(q.replace(/^(who|what) (is|are) /, ''))) return { text: 'Cirrus Linux is the cozy cloud-powered OS you’re using right now — and I’m Cumulo, its resident oracle. ☁️ Try “what can you do?”' };
+    if (/^(you|your|cumulo|cirrus( (os|linux))?)$/.test(q.replace(/^(who|what) (is|are) /, ''))) return { text: 'Cirrus OS is the cozy cloud-powered OS you’re using right now — and I’m Cumulo, its resident oracle. ☁️ Try “what can you do?”' };
     let offline = false;
     try {
       const w = await wikiQA(q, st);
@@ -12225,7 +12237,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
 
 </script>
 <script>
-/* Cirrus Linux — Cumulo, the all-knowing (and slightly dramatic) cloud assistant */
+/* Cirrus OS — Cumulo, the all-knowing (and slightly dramatic) cloud assistant */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;
@@ -12294,7 +12306,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
       if (pending) { const p = pending; pending = null; if (p.type === 'trivia' && !/^(skip|i don'?t know|idk|pass|give up)$/.test(t)) { const ok = p.ans.some((a) => !a || t.includes(a)); return { text: ok ? pick(['🎉 Correct! You are wise beyond your clouds.', '✅ Nailed it!', '🌟 Yes! Brilliant.']) : `❌ Not quite — the answer is **${p.ans[0]}**.`, chips: ['Another trivia question', 'Tell me a joke'] }; } if (p.type === 'riddle') { const ok = t.includes(p.ans.replace(/^(a|an|your) /, '').split(' ')[0]); return { text: ok ? `🎉 Yes! It's **${p.ans}**.` : `The answer is **${p.ans}**. 🧩`, chips: ['Another riddle', 'Tell me a fun fact'] }; } }
       // greetings & identity
       if (/^(hi|hello|hey|yo|sup|hiya|howdy|greetings|good (morning|afternoon|evening))\b/.test(t) && t.split(' ').length <= 4) { const h = new Date().getHours(); return { text: `${pick([`${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${esc(S.fullname.split(' ')[0])}! ☁️`, 'Hello, seeker of knowledge! ✨', 'Hey there! The skies are clear for questions.'])} What can I do for you?`, chips: ['What can you do?', 'Tell me a joke', 'Weather today', 'Open the terminal'] }; }
-      if (/^(who|what) are you|your name|introduce yourself/.test(t)) return { text: 'I am **Cumulo**, the all-knowing cloud of Cirrus Linux. ☁️🔮 I float above your desktop, peer into Wikipedia, read the weather, do maths, run your computer and tell questionable jokes. Ask me anything!', chips: ['What can you do?'] };
+      if (/^(who|what) are you|your name|introduce yourself/.test(t)) return { text: 'I am **Cumulo**, the all-knowing cloud of Cirrus OS. ☁️🔮 I float above your desktop, peer into Wikipedia, read the weather, do maths, run your computer and tell questionable jokes. Ask me anything!', chips: ['What can you do?'] };
       if (/^(what can you do|help|commands|what do you know|abilities|features)$/.test(t)) return { text: '**I know (almost) everything — try me!**\n• **Any question** — “how tall is the Eiffel Tower?”, “why is the sky blue?”, “when did the Berlin Wall fall?” (then “tell me more”, or follow up with “how old was he?”)\n• **Facts offline** — capitals, currencies, populations, chemical elements, planets, science constants\n• **Maths** — “15% of 240”, “solve 3x + 5 = 20”, “is 97 prime?”, “255 in binary”, “50!”, “average of 3, 8, 10”\n• **Dates** — “days until Christmas”, “what day was 1969-07-20?”, “is 2028 a leap year?”\n• **Live data** — weather, world time, “100 usd to eur”, “bitcoin price”, “latest news”, “translate good morning to Japanese”, “synonyms for happy”\n• **Your computer** — open/install apps, themes, wallpaper, volume, timers, reminders, notes, find files, battery, storage, run commands\n• **Memory** — “call me Captain”, “remember that my bike code is 1234”, “what do you remember?”\n• **Fun** — jokes, facts, riddles, trivia, poems, stories, Magic Cloud 🎱, rock-paper-scissors', md: true, chips: ['How tall is the Eiffel Tower?', 'Days until Christmas', '100 usd to eur', 'Latest news', 'Solve 3x + 5 = 20', 'Capital of Australia'] };
       if (/^(thanks|thank you|thx|ty|cheers|awesome|great|cool|nice)\b/.test(t)) return { text: pick(['You’re welcome! ☁️', 'Anytime — I’m always floating around.', 'My pleasure! ✨', 'Happy to help, cloud-friend.']) };
       if (/^(bye|goodbye|see you|cya|good night|gn)\b/.test(t)) return { text: pick(['Farewell! May your skies stay clear. ☀️', 'Bye! I’ll be here, drifting.', 'Good night! 🌙 Dream in cumulus.']) };
@@ -12302,7 +12314,7 @@ Open **Help** from the app menu or the desktop, look in \`~/Documents/Help\`, or
       if (/i love you|you'?re (the best|amazing|awesome|cool|smart)|good (bot|job)/.test(t)) return { text: pick(['Aww, you’re making me rain happy tears. 🌧️💖', 'Stop it, I’m blushing a sunset pink. 🌅', 'You’re pretty amazing yourself! ✨']) };
       if (/(i'?m|i am|feeling) (sad|down|depressed|lonely|tired|stressed|anxious|bored)/.test(t)) { const mood = t.match(/(sad|down|depressed|lonely|tired|stressed|anxious|bored)/)[1]; if (mood === 'bored') return { text: 'Bored? Not on my watch! 🎮 Try a game, or let me tell you something amazing.', chips: ['Open Solitaire', 'Tell me a fun fact', 'Tell me a story', 'Open Fireworks'] }; return { text: `I’m sorry you’re feeling ${mood}. 💙 Even the stormiest clouds pass. Take a deep breath — in for 4, hold for 4, out for 4. Want a joke, a calming starfield, or a focus timer?`, chips: ['Tell me a joke', 'Start the starfield screensaver', 'Open Focus Timer', 'Compliment me'] }; }
       if (/meaning of life|answer to (life|everything)/.test(t)) return { text: '42. Obviously. 🌌 (Also: kindness, curiosity and good snacks.)' };
-      if (/are you (real|alive|human|sentient|an? ai|chatgpt)/.test(t)) return { text: 'I’m a cloud of clever rules living inside Cirrus Linux, with a window to Wikipedia. Not human, not magic — but I *do* sparkle. ✨' };
+      if (/are you (real|alive|human|sentient|an? ai|chatgpt)/.test(t)) return { text: 'I’m a cloud of clever rules living inside Cirrus OS, with a window to Wikipedia. Not human, not magic — but I *do* sparkle. ✨' };
       // --- extended skills: memory, follow-ups, offline facts, maths, dates, system info, live data ---
       { const sk = await OS.cumulo.skills(t, text, st); if (sk) return sk; }
       // --- OS actions ---

@@ -1,4 +1,4 @@
-/* Cirrus Linux — window manager */
+/* Cirrus OS — window manager */
 (function () {
   'use strict';
   const wm = (OS.wm = { wins: [], z: 100, active: null });

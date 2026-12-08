@@ -1,4 +1,4 @@
-/* Cirrus Linux — personalization: theme presets, fonts, live wallpapers, screensaver, widgets, fun effects */
+/* Cirrus OS — personalization: theme presets, fonts, live wallpapers, screensaver, widgets, fun effects */
 (function () {
   'use strict';
   const esc = OS.esc, gl = OS.glyph;

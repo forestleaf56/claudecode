@@ -1,4 +1,4 @@
-/* Cirrus Linux — game controller support, on-screen keyboard and touch focus guard.
+/* Cirrus OS — game controller support, on-screen keyboard and touch focus guard.
    Left stick: mouse pointer · Right stick: scroll · RB: left click (hold to drag) · RT: right click
    X: on-screen keyboard · A: Enter · B: Esc · Y: Space · D-pad: arrow keys · LB: switch window
    Start: app menu · Back/View: overview. The on-screen keyboard also works with touch and mouse (panel button). */

@@ -13,9 +13,9 @@ A cozy, story-driven 2D platformer RPG set in the sleepy Swedish harbor village 
 
 ---
 
-# Cirrus Linux (`linux-os/`)
+# Cirrus OS (`linux-os/`)
 
-A mobile-friendly Linux-style desktop that runs entirely in the browser. Open `linux-os/index.html` (no build step, works offline except for web features), or use the single-file bundle `linux-os/cirrus-linux.html`.
+A mobile-friendly Linux-style desktop that runs entirely in the browser. Open `linux-os/index.html` (no build step, works offline except for web features), or use the single-file bundle `linux-os/cirrus-os.html`.
 
 - **Desktop:** boot log and splash screen, first-login account setup (name, user name, password, computer name; home folder and system files follow your user name), password-protected lock screen, wallpaper, desktop icons, panel with pinned and running apps, app menu with search and categories, quick settings, notifications, calendar popup, window overview, context menus (long-press on touch).
 - **Windows:** drag, resize, snap to edges, maximize, minimize. On phones, windows open full-screen.
