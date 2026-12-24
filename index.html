@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thornwake</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0c0f10"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="./manifest.webmanifest"><title>Thornwake</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#0c0f10;color:#d9cfb8;font-family:Georgia,serif}
-#app canvas{display:block}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c0f10;color:#d9cfb8;font-family:Georgia,serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app canvas{display:block;touch-action:none}
 #load{position:fixed;inset:0;display:grid;place-content:center;gap:18px;background:#0c0f10;letter-spacing:.35em;font-size:34px;transition:opacity 1s;z-index:9;text-align:center}
 #load::after{content:"";height:2px;background:linear-gradient(90deg,#c57b32 calc(var(--p,0)*100%),#2a2f30 0)}
 .ready #load{opacity:0;pointer-events:none}

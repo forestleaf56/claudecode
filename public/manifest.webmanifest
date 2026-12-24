@@ -1,0 +1,6 @@
+{
+  "name": "Thornwake", "short_name": "Thornwake", "start_url": "./", "scope": "./",
+  "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "landscape",
+  "background_color": "#0c0f10", "theme_color": "#0c0f10",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

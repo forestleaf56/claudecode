@@ -2,23 +2,25 @@ import * as THREE from 'three';
 import { loadHeightfield } from './world/heightfield.js';
 import { createEvents } from './core/events.js';
 import { views } from './core/views.js';
+import { createPlatform } from './core/platform.js';
 // Order matters: later systems read what earlier ones place on ctx. Missing files are skipped, failures are reported.
 const order = ['world/sky', 'world/terrain', 'world/water', 'world/vegetation', 'world/village', 'core/input', 'actors/player', 'actors/creatures', 'actors/npcs', 'game/combat', 'game/quests', 'ui/hud', 'audio/audio', 'render/post'];
 const modules = import.meta.glob('./{world,core,actors,game,ui,audio,render}/*.js');
 const q = new URLSearchParams(location.search), view = views[q.get('view')], only = q.get('only')?.split(',');
+const platform = createPlatform({ still: !!view });
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.getElementById('app').append(renderer.domElement);
 const ctx = {
   THREE, renderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(55, 1, 0.1, 6000),
-  events: createEvents(), quality: q.get('q') ?? 'high', view, headless: !!view,
+  events: createEvents(), quality: q.get('q') ?? platform.defaultQuality, platform, view, headless: !!view,
   time: { hour: view?.hour ?? 8.5, dayLength: 1440 }, wind: { dir: new THREE.Vector2(0.8, 0.6), strength: 0.5 },
-  sun: null, systems: {}, errors: [], render: null,
+  sun: null, systems: {}, errors: [], render: null, timeScale: 1, inputLocked: false,
 };
 window.__game = ctx;
 const resize = () => {
-  renderer.setPixelRatio(ctx.headless ? 1 : Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(ctx.headless ? 1 : Math.min(devicePixelRatio, platform.maxPixelRatio)); renderer.setSize(innerWidth, innerHeight);
   ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.events.emit('resize', { width: innerWidth, height: innerHeight });
 };
 addEventListener('resize', resize); resize();
@@ -38,10 +40,13 @@ function placeView() {
   const [x, h, z] = view.pos, [a, b, c] = view.look;
   ctx.camera.position.set(x, ctx.ground.heightAt(x, z) + h, z); ctx.camera.lookAt(a, ctx.ground.heightAt(a, c) + b, c);
 }
+if (!view) platform.startAutosave(ctx.events);
+// Hit-stop and pause slow the simulation; UI, audio and rendering keep real time.
+const scaled = new Set(['player', 'creatures', 'npcs']);
 let last = performance.now(), t = 0;
 function step(dt) {
-  t += dt; if (!view) ctx.time.hour = (ctx.time.hour + dt * 24 / ctx.time.dayLength) % 24;
-  for (const s of Object.values(ctx.systems)) s?.update?.(dt, t);
+  t += dt; if (!view) ctx.time.hour = (ctx.time.hour + dt * ctx.timeScale * 24 / ctx.time.dayLength) % 24;
+  for (const [id, s] of Object.entries(ctx.systems)) s?.update?.(scaled.has(id) ? dt * ctx.timeScale : dt, t);
   placeView(); ctx.camera.updateMatrixWorld();
   ctx.render ? ctx.render(dt) : renderer.render(ctx.scene, ctx.camera);
 }

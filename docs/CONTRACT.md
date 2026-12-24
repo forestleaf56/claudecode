@@ -28,3 +28,18 @@ An original third-person open-world dark-fantasy RPG in Three.js (WebGL2).
 - `node tools/shot.mjs --view <name> --out .shots/x.png` renders a named view.
 - This container has software rendering only, so never claim a frame rate measured here.
 - A builder does not grade its own work. A separate critic looks at the image.
+
+## Platforms (binding)
+- Desktop, gamepad and phones/tablets in landscape are all first class. `ctx.platform.touch` says which UI to show.
+- `ctx.platform.setFullscreen(bool)` / `.fullscreen` / `.canFullscreen`. Fullscreen is on by default from the first gesture.
+- `ctx.events` emits `autosave` every 30 s and whenever the page is hidden. The save module listens; the handler must be synchronous.
+- Phones default to quality `low`: under 350 draw calls, 700k triangles and about 350 MB of GPU memory, textures at 1K or less,
+  a 30 fps target, and dynamic resolution. Every module must honour `ctx.quality`.
+- Input switches live between touch, gamepad and keyboard; prompts follow the last device used.
+
+## Gameplay interfaces (binding)
+- `ctx.timeScale` (0..1) is set by the game modules. main.js already scales `dt` for player, creatures, npcs and the clock; nobody else should.
+- `ctx.inputLocked` is true while a menu, dialogue or title is open.
+- `ctx.combat.damagePlayer(amount, attackerPosition)` returns 'dodged' | 'parried' | 'blocked' | 'hit'. Creatures call it and never lower player health themselves.
+- `ctx.spawnCreature(kind, x, z)`, kind 'husk' | 'hound' | 'stag', returns the object also held in `ctx.creatures`.
+- `src/game/cast.js` exports the named NPCs (id, name, position, look) for actors/npcs.
