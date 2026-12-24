@@ -7,6 +7,13 @@ import { createPlatform } from './core/platform.js';
 const order = ['world/sky', 'world/terrain', 'world/water', 'world/vegetation', 'world/village', 'core/input', 'actors/player', 'actors/creatures', 'actors/npcs', 'game/combat', 'game/quests', 'ui/hud', 'audio/audio', 'render/post'];
 const modules = import.meta.glob('./{world,core,actors,game,ui,audio,render}/*.js');
 const q = new URLSearchParams(location.search), view = views[q.get('view')], only = q.get('only')?.split(',');
+// URL beats the saved setting, which beats the device default. Still views ignore saved settings so shots are repeatable.
+const TIERS = ['low', 'medium', 'high', 'ultra'];
+function pickQuality() {
+  let saved = null;
+  if (!view) try { saved = JSON.parse(localStorage.getItem('thornwake.settings'))?.quality; } catch { /* private mode or damaged data */ }
+  return [q.get('q'), saved].find(v => TIERS.includes(v)) ?? platform.defaultQuality;
+}
 const platform = createPlatform({ still: !!view });
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -14,7 +21,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.getElementById('app').append(renderer.domElement);
 const ctx = {
   THREE, renderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(55, 1, 0.1, 6000),
-  events: createEvents(), quality: q.get('q') ?? platform.defaultQuality, platform, view, headless: !!view,
+  events: createEvents(), quality: pickQuality(), platform, view, headless: !!view,
   time: { hour: view?.hour ?? 8.5, dayLength: 1440 }, wind: { dir: new THREE.Vector2(0.8, 0.6), strength: 0.5 },
   sun: null, systems: {}, errors: [], render: null, timeScale: 1, inputLocked: false,
 };
