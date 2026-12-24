@@ -14,6 +14,8 @@ export const UBO = /* glsl */`
 #define TW_UBO
 layout(std140) uniform TwAtmos { highp vec4 twSun; highp vec4 twSunCol; highp vec4 twAmb; highp vec4 twBeta; highp vec4 twHeight; highp vec4 twMist; highp vec4 twMisc; highp vec4 twFrame; highp vec4 twHoriz[ ${HORIZON} ]; };
 float twHG( float c, float g ) { float g2 = g * g; return ( 1.0 - g2 ) * 0.0795775 / pow( max( 1e-4, 1.0 + g2 - 2.0 * g * c ), 1.5 ); }
+// Forward scatter with a bounded peak, so haze glows towards the sun without erasing the horizon
+float twPhase( float c ) { return twHG( c, 0.5 ) * 0.42 + 0.045; }
 float twIgn( vec2 p ) { return fract( 52.9829189 * fract( dot( p + 5.588238 * mod( twFrame.y, 64.0 ), vec2( 0.06711056, 0.00583715 ) ) ) ); }
 #endif
 `;
@@ -33,7 +35,7 @@ void twFogSegment( vec3 cam, vec3 rel, float aerial, out vec3 add, out vec3 tran
 	float od2 = ( lo + mi ) * d, T2 = exp( - od2 );
 	// The sun part of the first metres is marched with shadows in post; here only what lies beyond it
 	float Ts = exp( - ( lo + mi ) * min( d, twSun.w ) );
-	float c = dot( v, twSun.xyz ), ph = twHG( c, 0.62 ) * 0.7 + 0.03;
+	float c = dot( v, twSun.xyz ), ph = twPhase( c );
 	vec3 L = twHorizon( v );
 	add = L * ( 1.0 - T1 ) * T2 + twAmb.rgb * ( 1.0 - T2 ) + twSunCol.rgb * ph * max( 0.0, Ts - T2 );
 	trans = T1 * T2;
@@ -84,7 +86,7 @@ C.opaque_fragment += /* glsl */`
 	{ const vec3 W = vec3( 0.2126, 0.7152, 0.0722 ); gl_FragColor.a = clamp( dot( reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular, W ) / ( dot( outgoingLight, W ) + 1e-5 ), 0.0, 1.0 ); }
 #endif
 `;
-export function installShadows({ cascades, taps, wide }) {
+export function installShadows({ cascades, taps, wide, steady }) {
   swap('shadowmap_pars_fragment', '#define SUN_LIGHT_CASCADES 2', `#define SUN_LIGHT_CASCADES ${cascades}`);
   const s = C.shadowmap_pars_fragment, a = s.indexOf('float getSunShadow('), b = s.indexOf('#if NUM_POINT_LIGHT_SHADOWS > 0', a);
   if (a < 0 || b < 0) throw new Error('getSunShadow chunk changed');
@@ -98,7 +100,7 @@ export function installShadows({ cascades, taps, wide }) {
 		#endif
 		float twCascade( TW_SHADOW_MAP map, vec2 size, vec3 wp, vec3 n, int i, float phi ) {
 			float texel = sunShadowCascade[ i ].w;
-			vec4 c = sunShadowMatrix[ i ] * vec4( wp + n * ( texel * 1.6 + 0.004 ), 1.0 );
+			vec4 c = sunShadowMatrix[ i ] * vec4( wp + n * ( texel * ${steady ? '1.7 + 0.008' : '1.6 + 0.004'} ), 1.0 );
 			if ( c.z >= 1.0 || c.z <= 0.0 ) return 1.0;
 			vec2 px = 1.0 / size; float r = max( 1.3, 0.018 / texel );
 			${wide ? `// Contact hardening from a compare sampler: test for occluders well above the receiver and widen the kernel if there are any
@@ -106,6 +108,8 @@ export function installShadows({ cascades, taps, wide }) {
 			float rw = min( 0.11 / texel, 7.0 ), hi = 0.0;
 			for ( int k = 0; k < 4; k ++ ) hi += 1.0 - TW_CMP( map, vec3( c.xy + vogelDiskSample( k, 4, phi ) * rw * px, c.z - 3.5 * zPer ) );
 			r = mix( r, max( r, rw ), hi * 0.25 );` : ''}
+			${steady ? `// No temporal filter on this tier: a fixed tent instead of a rotated disk, so nothing is left as grain
+			vec2 e = px * 0.75; return ( TW_CMP( map, vec3( c.xy + vec2( -e.x, -e.y ), c.z ) ) + TW_CMP( map, vec3( c.xy + vec2( e.x, -e.y ), c.z ) ) + TW_CMP( map, vec3( c.xy + vec2( -e.x, e.y ), c.z ) ) + TW_CMP( map, vec3( c.xy + e, c.z ) ) ) * 0.25;` : ''}
 			float s = 0.0;
 			for ( int k = 0; k < ${taps}; k ++ ) s += TW_CMP( map, vec3( c.xy + vogelDiskSample( k, ${taps}, phi ) * r * px, c.z ) );
 			return s / ${taps}.0;

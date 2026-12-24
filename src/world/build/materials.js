@@ -18,7 +18,7 @@ float bN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
 `;
 const COMMON = /* glsl */`
 vec3 bCol = diffuseColor.rgb; float bL = dot(bCol, vec3(.3, .55, .15)), bE = pow(abs(vData.g * 2. - 1.), 7.), bR = vData.a, bD = vData.b, bRough = 1., bMetal = 0., bAO = vData.r;
-float n1 = bN(vWP * 1.7), n2 = bN(vWP * 6.3), nn = n1 * .65 + n2 * .35;
+float bO = bH(floor(twO * .5 + .5)), bO2 = fract(bO * 17.3); float n1 = bN(vWP * 1.7), n2 = bN(vWP * 6.3), nn = n1 * .65 + n2 * .35;
 `;
 const MOSS = /* glsl */`
 { float up = clamp(normalize(vWN).y, -1., 1.); float m = smoothstep(.86, 1.12, bD * uMossK + up * .24 + nn * .62 + (1. - bAO) * .1 - bE * .12); vec3 mt = texture2D(uMoss, vWP.xz * .9 + vWP.y * .7).rgb; float ml = dot(mt, vec3(.33));
@@ -26,15 +26,17 @@ const MOSS = /* glsl */`
 `;
 // Each body edits bCol (linear albedo), bRough (multiplier) and bMetal.
 const BODY = {
-  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.05, .037, .026) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .55 + .6 * bN(vWP * .45);
+  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.05, .037, .026) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .5 + .5 * bN(vWP * .45) + .5 * bO; tarC *= .85 + .75 * bO2;
     bCol = mix(tarC, grey, wear * .8); bRough = mix(.95, 1.2, wear); if (bR > .925) { bCol = bL * vec3(2.5, 1.85, 1.25) + .02; bRough = 1.05; }
-    else if (bR > .85) { float c = bH(floor(twOrig * .5 + .5)); vec3 dye = c < .4 ? vec3(.125, .036, .022) : c < .72 ? vec3(.05, .078, .085) : vec3(.165, .092, .03); bCol = mix(dye * (.35 + bL * 5.5), grey, smoothstep(.4, .8, nn * .85 + bE * .6 + bD * .2)); }
-    bCol *= mix(1., .62, bD);`,
+    else if (bR > .85) { float c = bO; vec3 dye = c < .4 ? vec3(.125, .036, .022) : c < .72 ? vec3(.05, .078, .085) : vec3(.165, .092, .03); bCol = mix(dye * (.35 + bL * 5.5), grey, smoothstep(.4, .8, nn * .85 + bE * .6 + bD * .2)); }
+    bCol *= mix(1., .62, bD);
+    float rn = bN(vec3(vWP.x * 5., vWP.y * .6, vWP.z * 5.)); bCol *= .8 + .4 * rn; bCol = mix(bCol, vec3(.15, .14, .12) * (.4 + bL * 3.), smoothstep(.62, .9, rn) * .3 * (1. - bD));`,
   wood: `bCol = bCol * mix(vec3(.62, .52, .42), vec3(1.02, .92, .8), bR) * (.75 + .5 * n1); bCol = mix(bCol, bCol * 1.7, bE * .5); bCol *= mix(1., .55, bD * .8);`,
   pale: `bCol = pow(max(bCol, 0.), vec3(.82)) * vec3(1.16, 1.05, .88) * (.68 + .5 * nn) * (.88 + .24 * bR); bCol = mix(bCol, vec3(.62, .57, .47), bE * .35 * n2); bCol *= mix(1., .5, bD * .85);`,
-  stone: `bCol = bCol * mix(vec3(.72, .74, .76), vec3(1.12, 1.05, .95), bR) * (.8 + .35 * n1); bCol = mix(bCol, bCol * 1.6 + .02, bE * .45 * (.4 + n2)); float li = smoothstep(.66, .78, bN(vWP * 9.) * .6 + bN(vWP * 2.9 + 7.) * .5); bCol = mix(bCol, vec3(.36, .36, .28) * (.6 + bL * 1.6), li * .5); bCol *= mix(1., .55, clamp(bD * 1.1 - .1, 0., 1.)); bRough = mix(1., .8, bD);`,
+  stone: `bCol = bCol * mix(vec3(.72, .74, .76), vec3(1.12, 1.05, .95), bR) * (.8 + .35 * n1); bCol = mix(bCol, bCol * 1.6 + .02, bE * .45 * (.4 + n2)); float li = smoothstep(.66, .78, bN(vWP * 9.) * .6 + bN(vWP * 2.9 + 7.) * .5); bCol = mix(bCol, vec3(.36, .36, .28) * (.6 + bL * 1.6), li * .5); bCol *= mix(1., .55, clamp(bD * 1.1 - .1, 0., 1.)); bRough = mix(1., .8, bD);
+    float big = bN(vWP * .22 + 5.), st = bN(vec3(vWP.x * 2.3, vWP.y * .16, vWP.z * 2.3)); bCol *= mix(vec3(.74, .76, .8), vec3(1.16, 1.08, .96), big); bCol *= mix(1., .52, smoothstep(.55, .85, st) * smoothstep(1.2, 5., vWP.y - twO.y + 1.)); bCol = mix(bCol, vec3(.42, .41, .37), smoothstep(.72, .9, bN(vec3(vWP.x * 3.7, vWP.y * .3, vWP.z * 3.7) + 21.)) * .28);`,
   lichen: `bCol = bCol * vec3(1., .96, .92) * (.75 + .4 * n1); bCol = mix(bCol, bCol * 1.5, bE * .3); bCol *= mix(1., .6, bD * .7);`,
-  turf: `bCol = mix(vec3(bL), bCol, .7) * vec3(1.15, 1.5, 1.05) * (.55 + .8 * n1); bCol = mix(bCol, vec3(.125, .105, .055) * (.5 + bL * 5.), smoothstep(.5, .75, bN(vWP * .8 + 3.)) * .55); bRough = 1.2;`,
+  turf: `bCol = mix(vec3(bL), bCol, .7) * mix(vec3(1.0, 1.55, .98), vec3(1.4, 1.35, .95), bO) * (.55 + .8 * n1); float dry = bN(vWP * .8 + 3.) * .7 + bN(vWP * 3.1) * .3; bCol = mix(bCol, vec3(.13, .105, .055) * (.5 + bL * 5.), smoothstep(.62 - .3 * bO2, .8 - .2 * bO2, dry) * .7); bCol = mix(bCol, vec3(.05, .075, .02) * (.6 + bL * 6.), smoothstep(.6, .8, bN(vWP * 1.3 + 11.)) * .6); bRough = 1.2;`,
   soil: `bCol *= .8 + .4 * n1; bRough = 1.1;`,
   peat: `bCol = bCol * vec3(.62, .48, .38) * (.6 + .8 * bR) + bE * .02; bRough = 1.2;`,
   iron: `bCol = mix(bCol * .35, vec3(.09, .088, .085), .55 + .3 * n1); bCol = mix(bCol, vec3(.32), bE * .4); bMetal = .75; bRough = .8;`,
@@ -44,16 +46,25 @@ const BODY = {
   carved: `bCol = bCol * vec3(1., .97, .94) * (.75 + .4 * n1); bCol = mix(bCol, bCol * 1.5, bE * .3); bCol *= mix(1., .6, bD * .7); { float c = tCarve(vLP, vLN); bCol *= mix(1., .34, c); bRough = mix(1., 1.2, c); }`,
   cloth: `vec3 dye = bR < .3 ? vec3(.36, .19, .05) : bR < .6 ? vec3(.085, .13, .17) : vec3(.27, .07, .045); bCol = dye * (.35 + bL * 1.1) * (.75 + .5 * n1); bCol *= mix(1., .7, smoothstep(.3, .5, vData.g)); bRough = 1.2;`,
   rope: `bCol = bCol * vec3(.85, .74, .56) * (.6 + .5 * n2) * (.75 + .35 * sin(vMapUv.y * 260. + vMapUv.x * 40.)); bRough = 1.2;`,
-  eel: `bCol = mix(vec3(.028, .026, .02), vec3(.14, .115, .07), bL * 1.4 + bR * .15); bRough = .42;`,
+  eel: `bCol = mix(vec3(.022, .024, .018), vec3(.12, .1, .055), bL * 1.2 + bR * .3) * (.7 + .6 * n2); bCol = mix(bCol, vec3(.42, .36, .26), bD * .75); bCol = mix(bCol, vec3(.5, .24, .17), step(.95, bR)); bRough = mix(.2, .36, n2);`,
   net: `vec2 q = vec2(vMapUv.x + vMapUv.y, vMapUv.x - vMapUv.y) * 4.6; vec2 g = abs(fract(q) - .5); vec2 fw = fwidth(q); float ln = max(smoothstep(.5 - .05 - fw.x, .5 - .05, g.x), smoothstep(.5 - .05 - fw.y, .5 - .05, g.y)); ln = mix(ln, .3, clamp(max(fw.x, fw.y) * 1.6 - .3, 0., 1.)); diffuseColor.a = ln; bCol = vec3(.16, .125, .08) * (.7 + .5 * n1); bRough = 1.;`,
   glass: `bCol = vec3(.05, .04, .025); bRough = .35;`,
   dark: `bCol = vec3(.006); bRough = 1.;`,
   ground: ``,
 };
+const FLOOD = /* glsl */`
+{ float fy = vWP.y - .4 + (bN(vWP * vec3(.7, 0., .7)) - .5) * .35 + (n2 - .5) * .14; if (fy < 3.2) { float wet = 1. - smoothstep(.25, .75, fy), alg = (1. - smoothstep(.1, 1.15, fy)) * (.45 + .55 * n1), silt = smoothstep(.85, 1.05, fy) * (1. - smoothstep(1.12, 1.3, fy)) + .6 * smoothstep(1.9, 2., fy) * (1. - smoothstep(2.04, 2.12, fy));
+  bCol = mix(bCol, vec3(.035, .045, .016) * (.5 + bL * 5.), alg * .85); bCol = mix(bCol, vec3(.4, .37, .3) * (.4 + bL * 2.), silt * .5 * smoothstep(.25, .6, n1)); bCol *= mix(1., .55, wet); bRough *= mix(1., .45, wet); } }
+`;
 const CARVE = /* glsl */`varying vec3 vLP; varying vec3 vLN;
-float tCarve(vec3 p, vec3 n) { if (n.z < .15) return 0.; vec2 q = p.xy - vec2(0., 2.25); float r = length(q), w = .03, d = 1e3; for (int i = 1; i < 4; i++) d = min(d, abs(r - .15 * float(i)) + (q.y > .0 && abs(q.x) < .05 ? .06 : 0.)); d = min(d, r - .035);
-  vec2 k = q - vec2(0., -.62); if (k.y < .1 && k.y > -.95) for (int i = 0; i < 4; i++) { float o = float(i) * .24; d = min(d, abs(length(vec2(k.x, k.y + o + .42)) - .42) + smoothstep(.0, -.25, k.y + o) * .1); }
-  return smoothstep(w, w * .35, d + (bN(p * 11.) - .5) * .02); }
+float tSeg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)); }
+// Founder's marks: the half-section of a bell mould with its cast rings, over a ruled flood tally.
+float tCarve(vec3 p, vec3 n) { if (n.z < .15) return 0.; vec2 q = p.xy - vec2(0., 2.35); float ax = abs(q.x), d = 1e3;
+  d = min(d, tSeg(vec2(ax, q.y), vec2(0., .52), vec2(.16, .47))); d = min(d, tSeg(vec2(ax, q.y), vec2(.16, .47), vec2(.21, .2))); d = min(d, tSeg(vec2(ax, q.y), vec2(.21, .2), vec2(.27, -.16))); d = min(d, tSeg(vec2(ax, q.y), vec2(.27, -.16), vec2(.42, -.38))); d = min(d, tSeg(vec2(ax, q.y), vec2(.42, -.38), vec2(.34, -.42)));
+  if (q.x > 0.) { d = min(d, tSeg(q, vec2(0., .38), vec2(.1, .34))); d = min(d, tSeg(q, vec2(.1, .34), vec2(.19, -.18))); d = min(d, tSeg(q, vec2(.19, -.18), vec2(.33, -.41))); }
+  if (ax < .2) d = min(d, min(abs(q.y - .3), abs(q.y - .24))); if (ax < .27) d = min(d, min(abs(q.y + .1), abs(q.y + .16))); d = min(d, tSeg(q, vec2(0., -.56), vec2(0., .68)));
+  vec2 k = q - vec2(0., -.8); if (abs(k.x) < .5) d = min(d, abs(k.y)); for (int r = 0; r < 2; r++) { float y = k.y + .1 + float(r) * .42, i = floor(k.x / .085 + .5), five = step(abs(mod(i + float(r) * 2., 5.) - 2.), .1); if (abs(i) < (r == 0 ? 5.5 : 3.5)) d = min(d, tSeg(vec2(k.x - i * .085, -y), vec2(0., 0.), vec2(.012, .14 + .14 * five)) + .006); }
+  return smoothstep(.03, .011, d + (bN(p * 11.) - .5) * .018); }
 `;
 const TEX = { carved: 'lichen', tar: 'tar', wood: 'wood', pale: 'wood', stone: 'stone', lichen: 'lichen', turf: 'turf', soil: 'soil', peat: 'soil', iron: 'metal', bronze: 'metal', cloth: 'linen', rope: 'hessian', eel: 'metal' };
 const NS = { carved: 1.6, tar: 1.1, wood: 1.2, pale: 1.1, stone: 1.5, lichen: 1.6, turf: 1.4, soil: 1.5, iron: .5, bronze: .35, cloth: .8, rope: .6, eel: .3, peat: 1.6 };
@@ -67,22 +78,22 @@ export async function createMaterials(ctx) {
     const key = name + '|' + (sway ?? ''), body = BODY[name], moss = MOSSK[name];
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, uniforms, { uMoss: { value: cache.turf.c } });
-      s.vertexShader = HEAD_V + (body.includes('twOrig') ? 'flat varying vec3 twO;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      s.vertexShader = HEAD_V + 'flat varying vec3 twO;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         mat4 twM = modelMatrix;
         #ifdef USE_BATCHING
           twM = modelMatrix * getBatchingMatrix(getIndirectIndex(gl_DrawID));
         #elif defined(USE_INSTANCING)
           twM = modelMatrix * instanceMatrix;
         #endif
-        vData = aData; ${sway ? SWAY[sway] : ''} vWP = (twM * vec4(transformed, 1.)).xyz; vWN = mat3(twM) * normal; ${body.includes('twOrig') ? 'twO = twM[3].xyz;' : ''} ${name === 'carved' ? 'vLP = position; vLN = normal;' : ''}`);
+        vData = aData; ${sway ? SWAY[sway] : ''} vWP = (twM * vec4(transformed, 1.)).xyz; vWN = mat3(twM) * normal; twO = twM[3].xyz; ${name === 'carved' ? 'vLP = position; vLN = normal;' : ''}`);
       if (name === 'carved') s.vertexShader = 'varying vec3 vLP; varying vec3 vLN;\n' + s.vertexShader;
-      if (m.isMeshStandardMaterial) s.fragmentShader = HEAD_F + (name === 'carved' ? CARVE : '') + (body.includes('twOrig') ? 'flat varying vec3 twO;\n' : '') + s.fragmentShader
-        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + body.replaceAll('twOrig', 'twO') + (moss ? MOSS.replace('uMossK', moss.toFixed(2)) : '') + 'diffuseColor.rgb = bCol * mix(.72, 1., bAO);')
+      if (m.isMeshStandardMaterial) s.fragmentShader = HEAD_F + (name === 'carved' ? CARVE : '') + 'flat varying vec3 twO;\n' + s.fragmentShader
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + body.replaceAll('twOrig', 'twO') + (moss ? MOSS.replace('uMossK', moss.toFixed(2)) : '') + (/tar|wood|pale|stone|carved/.test(name) ? FLOOD : '') + 'diffuseColor.rgb = bCol * mix(.8, 1., bAO);')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * bRough, .05, 1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
         .replace('#include <emissivemap_fragment>', name === 'glass' ? `{ vec2 g = vMapUv; float c = bH(floor(vWP * .7)); float pane = .55 + .45 * bN(vec3(g * 3., c * 9.)); float v = 1. - .55 * length((g - vec2(.5, .35)) * vec2(1.1, 1.)); float fl = .92 + .08 * sin(uTime * (5. + c * 3.) + c * 40.); totalEmissiveRadiance += vec3(1., .43, .12) * pane * v * fl * uGlow * 5.5 * step(.18, c); }` : '#include <emissivemap_fragment>')
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-reflectedLight.indirectDiffuse *= bAO; reflectedLight.indirectSpecular *= bAO * bAO * ${name === 'tar' ? '.3' : name === 'stone' || name === 'wood' ? '.6' : '1.'}; reflectedLight.directDiffuse *= mix(.65, 1., smoothstep(0., .45, bAO));`);
+reflectedLight.indirectDiffuse *= ${low ? '1.7 * mix(.3, 1., bAO)' : '1.18 * mix(.16, 1., bAO)'}; reflectedLight.indirectSpecular *= bAO * bAO * ${name === 'tar' ? '.3' : name === 'stone' || name === 'wood' ? '.6' : '1.'}; reflectedLight.directDiffuse *= mix(.65, 1., smoothstep(0., .45, bAO));`);
       if (name === 'carved') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float e = .008, c0 = tCarve(vLP, vLN); vec3 dx = vec3(e, 0., 0.), dy = vec3(0., e, 0.); vec2 g = vec2(tCarve(vLP + dx, vLN) - c0, tCarve(vLP + dy, vLN) - c0) * .9; vec3 px = normalize(dFdx(vLP) + 1e-6), wx = normalize(dFdx(-vViewPosition)), tx = normalize(cross(vec3(0., 1., 0.), normal) + 1e-5); normal = normalize(normal + (viewMatrix * vec4(0., 1., 0., 0.)).xyz * g.y + normalize(cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal)) * g.x); }`);
       if (name === 'net') s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '');

@@ -68,7 +68,7 @@ void main() {
 	float far = exp( - t0 / 42000.0 );
 	if ( t0 < 90000.0 ) {
 		float dt = min( t1 - t0, 15000.0 ) / float( STEPS ), t = t0 + dt * fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-		float ph0 = mix( hg( c, 0.78 ), hg( c, -0.2 ), 0.35 ) + 0.4 * hg( c, 0.93 ), ph1 = mix( hg( c, 0.42 ), hg( c, -0.12 ), 0.35 ), ph2 = hg( c, 0.15 );
+		float ph0 = mix( min( hg( c, 0.70 ), 0.55 ), hg( c, -0.2 ), 0.35 ) + 0.10 * hg( c, 0.88 ), ph1 = mix( hg( c, 0.42 ), hg( c, -0.12 ), 0.35 ), ph2 = hg( c, 0.15 );
 		float sub = 1.0;
 		for ( int i = 0; i < STEPS * 4; i ++ ) {
 			if ( t > t1 || T < 0.012 ) break;
@@ -100,7 +100,7 @@ void main() {
 		vec2 p = ( v.xz * tc + uWind * 1.7 ) / 39000.0; p = mat2( 0.82, 0.57, -0.57, 0.82 ) * p;
 		float k = texture( tCirrus, p ).r, k2 = texture( tCirrus, p * 3.1 + 0.37 ).r; float pm = textureLod( tWeather, p * 0.31 + 0.6, 0.0 ).g; k = saturate( k * 0.8 + k * k2 * 1.1 - 0.07 ) * smoothstep( 0.25, 0.75, pm );
 		float a = saturate( k * uCloud.w ) * 0.72 * exp( - tc / 70000.0 );
-		vec3 S = uSunHi * ( hg( c, 0.72 ) * 0.5 + 0.105 ) + uAmbTop * 0.5; L += T * a * mix( sky, S, exp( - tc / 60000.0 ) ); T *= 1.0 - a;
+		vec3 S = uSunHi * ( min( hg( c, 0.62 ), 0.5 ) * 0.5 + 0.105 ) + uAmbTop * 0.5; L += T * a * mix( sky, S, exp( - tc / 60000.0 ) ); T *= 1.0 - a;
 	}
 	o = vec4( PENC( L ), T );
 }`;
@@ -138,7 +138,8 @@ vec3 stars( vec3 v ) {
 }
 void main() {
 	vec3 v = normalize( vRay ), u = normalize( vec3( v.x, max( v.y, 0.0008 ), v.z ) ); vec3 c = skyView( u );
-	if ( uEnv > 0.5 ) { vec4 k = pano( tPanoE, u, vec2( 0.0 ) ); c = c * k.a + min( k.rgb, vec3( 9.0 ) ); if ( v.y < 0.0 ) c = mix( c, uGround, smoothstep( 0.0, -0.09, v.y ) ); gl_FragColor = vec4( c, 1.0 ); return; }
+	if ( uEnv > 0.5 ) { vec4 k = pano( tPanoE, u, vec2( 0.0 ) ); c = c * k.a + min( k.rgb, vec3( 5.0 ) ); c = mix( vec3( dot( c, vec3( 0.3, 0.55, 0.15 ) ) ), c, 0.72 ); // shade reads as neutral, not navy
+		 if ( v.y < 0.0 ) c = mix( c, uGround, smoothstep( 0.0, -0.09, v.y ) ); gl_FragColor = vec4( c, 1.0 ); return; }
 	float md = dot( v, uMoonDir.xyz ), mr = 0.0135; vec3 body = vec3( 0.0 );
 	float mm = 0.0;
 	if ( uStars > 0.001 && v.y > -0.01 ) {

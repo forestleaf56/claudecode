@@ -100,7 +100,7 @@ export async function createPlayer(ctx) {
     const dx = t.x - pos.x, dz = t.z - pos.z, d = hypot(dx, dz); L.w = w0; L.yaw = wrap(atan2(dx, dz) - player.yaw) * 57.3; L.pitch = -atan2((t.y ?? pos.y) + 1.2 - pos.y - 1.6, d) * 57.3; if (abs(L.yaw) > 100) L.w = 0;
   }
   function camera(dt, lock) {
-    if (ctx.view) return; const C = ctx.camera, k = r => cam.snap ? 1 : 1 - exp(-dt * r), sp = player.speed;
+    if (ctx.view) { group.visible = hypot(ctx.camera.position.x - pos.x, ctx.camera.position.z - pos.z) > .9; return; } const C = ctx.camera, k = r => cam.snap ? 1 : 1 - exp(-dt * r), sp = player.speed;
     if (lock) { const y = atan2(lock.position.x - pos.x, lock.position.z - pos.z); cam.yaw = wrap(cam.yaw + wrap(y - cam.yaw) * k(5)); cam.pitch += (.20 - cam.pitch) * k(3); }
     else if (ctx.input?.device !== 'keyboard' && sp > 2 && abs(ctx.input?.look.x ?? 0) < 1e-4) cam.yaw = wrap(cam.yaw + clamp(wrap(player.yaw - cam.yaw), -1.2, 1.2) * dt * .55); // thumbs get a gentle follow
     const shoulder = 1.48 + motion.pose[P.py] * .5; v.set(pos.x, pos.y + shoulder, pos.z); if (cam.snap) cam.focus.copy(v); else { cam.focus.x += (v.x - cam.focus.x) * k(18); cam.focus.z += (v.z - cam.focus.z) * k(18); cam.focus.y += (v.y - cam.focus.y) * k(9); }

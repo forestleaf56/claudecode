@@ -12,7 +12,7 @@ import { HERO, cast } from './cast.js';
 import { people, trees } from './people.js';
 import { questFiles } from './quests/index.js';
 import { REP, repOf } from './data.js';
-export const nameOf = id => id === 'isaura' ? HERO : (cast[id] ?? people[id])?.name ?? '';
+export const nameOf = id => id?.[0] === '@' ? id.slice(1) : id === 'isaura' ? HERO : (cast[id] ?? people[id])?.name ?? '';
 export const isPerson = id => id in cast || id in people;
 export async function makeEngine(ctx, hooks = {}) {
   const { events } = ctx, S = ctx.game, sfx = (name, position, gain = 1) => events.emit('sfx', { name, position, gain });
@@ -35,7 +35,7 @@ export async function makeEngine(ctx, hooks = {}) {
     marked: (q, id) => !!rec(q)?.marks?.includes(id), marks: q => rec(q)?.marks?.length ?? 0,
     tone(n) { if (!S.data.tones.includes(n)) { S.data.tones.push(n); events.emit('newtone', n); sfx(n); } },
     trade(shop) { events.emit('shop', shop); }, play(who, stake) { events.emit('ninefold', { who, stake }); }, board() { events.emit('board'); }, bench(what) { events.emit('bench', what); },
-    ferry: (...a) => hooks.ferry?.(...a), end: (...a) => hooks.end?.(...a), hour: h => { ctx.time.hour = h; }, sfx,
+    ambush: (...a) => hooks.ambush?.(...a), after: p => hooks.after?.(p), ferry: (...a) => hooks.ferry?.(...a), end: (...a) => hooks.end?.(...a), hour: h => { ctx.time.hour = h; }, sfx,
     lampsLit: () => [0, 1, 2].reduce((n, i) => n + (S.data.flags['lamp' + i] ? 1 : 0), 0),
   };
   // ---- conversation. ctx.talk is what the interface draws.
@@ -53,6 +53,8 @@ export async function makeEngine(ctx, hooks = {}) {
     }
     if (!tree || !node0) return false; T.id = id; T.open = true; hooks.opened?.(id, T.owner); enter(node0); return true;
   }
+  /** A conversation that belongs to no quest: a road event, a clue, a bell. */
+  function tell(id, t, phase) { tree = t; T.owner = null; T.touch = null; const n = phase ?? t.start(g); if (!n) { tree = null; return false; } T.id = id; T.open = true; hooks.opened?.(id, null); enter(n); return true; }
   const topicsFor = id => Object.values(quests).flatMap(q => (q.talk?.[id]?.topics ?? []).filter(t => t.if(g)).map(t => ({ t: t.t, topic: q.id, to: t.to, do: t.do })));
   function enter(n) {
     if (n === 'hub') { tree = own(T.id); T.owner = null; n = tree.start(g); }
@@ -70,7 +72,7 @@ export async function makeEngine(ctx, hooks = {}) {
   const freeze = () => ({ open: T.open, id: T.id, owner: T.owner, touch: T.touch, own: tree && tree === own(T.id), node: node?.id, line, did: node?.did });
   function thaw(f) { Object.assign(T, { open: f.open, id: f.id, owner: f.owner, touch: f.touch, picks: null }); if (!f.open) return; tree = f.own ? own(f.id) : quests[f.owner].talk[f.id]; const src = tree.nodes[f.node]; node = { id: f.node, ...src, did: true }; node.say = typeof src.say === 'function' ? src.say(g) : src.say; line = f.line; show(); }
   const api = {
-    g, T, quests, begin, close, freeze, thaw,
+    g, T, quests, begin, tell, close, freeze, thaw,
     /** Places and people the current stages ask for. */
     wants() { const out = []; for (const id in S.data.quests) { if (!quests[id] || done(id)) continue; const s = spec(id); if (!s) continue; if (s.touch) out.push({ quest: id, id: null, at: s.touch.at ?? s.at, r: s.touch.r ?? 3.2, label: s.touch.label, talk: s.touch.talk, hours: s.hours, tones: s.tones }); for (const t of s.touches ?? []) if (!g.marked(id, t.id)) out.push({ quest: id, r: 2.8, hours: s.hours, ...t }); } return out; },
     open: (hours, h = ctx.time.hour) => !hours || (hours[0] < hours[1] ? h >= hours[0] && h < hours[1] : h >= hours[0] || h < hours[1]),

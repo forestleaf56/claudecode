@@ -25,6 +25,18 @@ export const items = {
   tallystick: { name: 'Half a tally stick', kind: 'charm', value: 0, health: 15, note: '+15 health. Nine notches, and a tenth begun.' },
   whistletooth: { name: 'Whistling tooth', kind: 'charm', value: 45, stamina: 15, note: '+15 stamina.' },
   lampglass: { name: 'Lamp glass', kind: 'charm', value: 60, recharge: 0.12, note: 'Tones return 12% sooner.' },
+  // hunt rewards: each changes how a fight goes. `perk` is read by combat.js and state.js
+  tollcollar: { name: 'Tollgate collar', kind: 'charm', value: 120, perk: 'dodgeback', note: 'Dodge through a blow and 18 stamina comes back.' },
+  bridalhook: { name: 'Bridal hook', kind: 'axe', value: 210, damage: 25, perk: 'burnbite', note: 'Bites 30% deeper into anything that is burning.' },
+  eelcoat: { name: 'Eelskin coat', kind: 'coat', value: 220, armour: 0.18, slow: -0.18, note: 'Turns 18% of a blow. Stamina returns 18% faster. Never quite dry.' },
+  gravewhistle: { name: 'Grave whistle', kind: 'charm', value: 160, perk: 'tollheal', note: 'Each foe the Toll strikes gives back 5 health.' },
+  slowmatch: { name: 'Slow-match', kind: 'axe', value: 300, damage: 30, perk: 'heavyburn', note: 'Heavy swings set light to what they hit.' },
+  ramhide: { name: 'Slate-ram hide', kind: 'coat', value: 340, armour: 0.3, slow: 0.1, perk: 'stoneguard', note: 'Turns 30% of a blow. Guarding costs a third less. Stamina returns 10% slower.' },
+  captainrivet: { name: 'The Captain\'s rivet', kind: 'charm', value: 260, perk: 'parrytoll', note: 'A parry sounds a small Toll of its own.' },
+  twoknot: { name: 'Two-knot', kind: 'charm', value: 280, perk: 'freeswing', note: 'After a kill, the next three swings cost nothing.' },
+  choirstone: { name: 'Choir stone', kind: 'charm', value: 320, perk: 'longstill', note: 'Stillness holds for four seconds longer.' },
+  antlerbit: { name: 'Antler-bit', kind: 'axe', value: 480, damage: 38, perk: 'punish', note: 'Deals 30% more to anything staggered.' },
+  childlabel: { name: 'A child\'s label', kind: 'charm', value: 0, health: 12, stamina: 8, note: '+12 health, +8 stamina. The name has been ruled through, and written in again above.' },
   // quest
   clapper: { name: "Marrow's clapper", kind: 'quest', value: 0, note: 'Sawn through at the shank. Not rusted. Sawn.' },
   namestone: { name: 'Rubbing of the names', kind: 'quest', value: 0, note: 'One hundred and twelve names in charcoal on sailcloth.' },
@@ -53,21 +65,24 @@ export const branches = [
     { id: 'e2b', tier: 1, fork: 'e2', name: 'Felling Weight', text: 'Heavy swings deal 35% more and always stagger.' },
     { id: 'e3', tier: 2, name: 'Second Wind', text: 'A kill gives back 20 stamina.' },
     { id: 'e4a', tier: 3, fork: 'e4', name: 'Red Tally', text: 'Each blow within three seconds of the last deals 6% more, up to 30%.' },
-    { id: 'e4b', tier: 3, fork: 'e4', name: 'Clean Stroke', text: 'The first blow on an unhurt enemy deals double.' }] },
+    { id: 'e4b', tier: 3, fork: 'e4', name: 'Clean Stroke', text: 'The first blow on an unhurt enemy deals double.' },
+    { id: 'e5', tier: 4, ranks: 12, name: 'Long Practice', text: 'Axe blows deal 1.5% more with each rank.' }] },
   { id: 'guard', name: 'The Guard', line: 'What the shield owes', nodes: [
     { id: 'g1', tier: 0, name: 'Fen Legs', text: '+20 stamina.' },
     { id: 'g2a', tier: 1, fork: 'g2', name: 'Boss and Rim', text: 'The parry window is half as long again.' },
     { id: 'g2b', tier: 1, fork: 'g2', name: 'Wet Leather', text: 'Dodging costs 40% less stamina.' },
     { id: 'g3', tier: 2, name: 'Thick Quilting', text: '+25 health.' },
     { id: 'g4a', tier: 3, fork: 'g4', name: 'Answering Blow', text: 'The blow after a parry deals double.' },
-    { id: 'g4b', tier: 3, fork: 'g4', name: 'Stubborn Flame', text: 'Once every 90 seconds, a killing blow leaves you at 25 health.' }] },
+    { id: 'g4b', tier: 3, fork: 'g4', name: 'Stubborn Flame', text: 'Once every 90 seconds, a killing blow leaves you at 25 health.' },
+    { id: 'g5', tier: 4, ranks: 12, name: 'Weathered', text: '+4 health and +2 stamina with each rank.' }] },
   { id: 'tongue', name: 'The Tongue', line: 'What the bells allow', nodes: [
     { id: 't1', tier: 0, name: 'Good Ear', text: 'Tones return 15% sooner.' },
     { id: 't2a', tier: 1, fork: 't2', name: 'Wide Toll', text: 'Toll reaches 40% further.' },
     { id: 't2b', tier: 1, fork: 't2', name: 'Deep Toll', text: 'Toll deals 60% more.' },
     { id: 't3', tier: 2, name: 'Banked Coals', text: 'Ember burns three seconds longer.' },
     { id: 't4a', tier: 3, fork: 't4', name: 'Held Breath', text: 'Stillness all but stops what it touches.' },
-    { id: 't4b', tier: 3, fork: 't4', name: 'Change Ringing', text: 'Sounding a tone gives back 25 stamina and takes two seconds from the others.' }] },
+    { id: 't4b', tier: 3, fork: 't4', name: 'Change Ringing', text: 'Sounding a tone gives back 25 stamina and takes two seconds from the others.' },
+    { id: 't5', tier: 4, ranks: 12, name: 'Deep Listening', text: 'Tones deal 2.5% more with each rank.' }] },
 ];
 export const skillById = Object.fromEntries(branches.flatMap(b => b.nodes.map(n => [n.id, { ...n, branch: b.id }])));
 export const tones = {
@@ -76,13 +91,13 @@ export const tones = {
   stillness: { name: 'Stillness', cooldown: 18, text: 'A held note. Inside it, everything but you is slow.' },
 };
 export const foes = {
-  husk: { name: 'Husk', xp: 22, loot: [['reedcord', 0.7], ['bogbean', 0.35], ['ironscrap', 0.3]], coin: [2, 6] },
-  hound: { name: 'Gale-hound', xp: 28, loot: [['houndtooth', 0.8], ['reedcord', 0.2]], coin: [0, 0] },
-  stag: { name: 'Mire-stag', xp: 260, loot: [['tine', 1], ['kindlecap', 1]], coin: [0, 0] },
+  husk: { name: 'Husk', text: 'What the flood kept of somebody. It walks where they walked, and it is slow until it is close. Its long rake can be parried. Ember dries it out.', xp: 22, loot: [['reedcord', 0.7], ['bogbean', 0.35], ['ironscrap', 0.3]], coin: [2, 6] },
+  hound: { name: 'Gale-hound', text: 'It hunts by the sound the wind makes in it. It circles, then comes in a straight line. Stillness takes the wind away.', xp: 28, loot: [['houndtooth', 0.8], ['reedcord', 0.2]], coin: [0, 0] },
+  stag: { name: 'Mire-stag', text: 'Peat, antler and temper. It cannot turn in a charge. Stand near something it will regret hitting.', xp: 260, loot: [['tine', 1], ['kindlecap', 1]], coin: [0, 0] },
 };
 // Standing: what the three peoples of the Reach think of a warden, from -100 to 100.
 export const REP = { harrowmere: { name: 'Harrowmere', seat: 'harrowmere' }, saltmarket: { name: 'Saltmarket', seat: 'saltmarket' }, unlisted: { name: 'The Unlisted', seat: 'rookery' } };
 export const REPS = [{ id: 'hated', name: 'Shut out', from: -100, price: 1.5 }, { id: 'cold', name: 'Watched', from: -40, price: 1.2 }, { id: 'known', name: 'Known', from: -10, price: 1 }, { id: 'liked', name: 'Welcome', from: 20, price: 0.92 }, { id: 'trusted', name: 'Trusted', from: 50, price: 0.82 }, { id: 'kin', name: 'One of ours', from: 80, price: 0.72 }];
 export const repOf = v => REPS.findLast(r => v >= r.from) ?? REPS[0];
-export const xpFor = level => 60 + (level - 1) * 55; // to leave this level
-export const MAX_LEVEL = 12;
+export const xpFor = level => Math.round(60 + (level - 1) * 55 + Math.max(0, level - 10) ** 1.6 * 14); // to leave this level
+export const MAX_LEVEL = 40;

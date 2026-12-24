@@ -10,11 +10,11 @@ def smooth(P, n, it=2):
     for _ in range(it): Q[1:-1] = (Q[:-2] + 2 * Q[1:-1] + Q[2:]) / 4
     return Q
 class Body:
-    def __init__(b, L, hw, F=.55, E=2.2, H=5.6, sag=.3, bow=.1, rib=2.3, base='stone', op=None, open_front=False, over=.55, louvre=False, prow=.9, noridge=False):
+    def __init__(b, L, hw, F=.55, E=2.2, H=5.6, sag=.3, bow=.1, rib=2.3, base='stone', op=None, open_front=False, over=.55, louvre=False, prow=.9, noridge=False, lop=.0, patch=(), boss=True):
         b.__dict__.update(locals()); b.op = op or {}
     def w(b, x): return b.hw * (1 - b.bow * (2 * np.asarray(x) / b.L) ** 2)
     def prof(b, x, t, off=0):
-        x = np.asarray(x, float); t = np.asarray(t, float); u = 2 * x / b.L; w = b.w(x); q = .15 * t + .85 * np.abs(t) ** 1.9; h = b.H - b.E + b.sag * (u * u - .35)
+        x = np.asarray(x, float); t = np.asarray(t, float); u = 2 * x / b.L; w = b.w(x); q = .15 * t + .85 * np.abs(t) ** 1.9; h = b.H - b.E + b.sag * (np.minimum(1, (u - b.lop) ** 2) - .35)
         z = w * (1 - q); y = b.F + b.E + h * t; dz = -w * (.15 + 1.615 * np.abs(t) ** .9); n = np.stack([h * np.ones_like(dz), -dz], -1); n = n / np.linalg.norm(n, axis=-1, keepdims=True)
         return z + n[..., 0] * off, y + n[..., 1] * off
     def ytop(b, x, z, off):
@@ -82,7 +82,7 @@ def run(k, pos, S, y0, ytop, ops, meta, T0):
             p, n, d = at(c, (a + bb) / 2, -.12 if ty != 'gate' else -.5); k.grid([[p - d - V(0, bb - a, 0) * .7, p - d + V(0, bb - a, 0) * .7], [p + d - V(0, bb - a, 0) * .7, p + d + V(0, bb - a, 0) * .7]], 'dark', flip=n)
     for h0, h1, a, bb, ty, c in hol:
         p, n, d = at(c, a, .03); k.push(tr(p[0], p[1] + (.08 if ty == 'win' else 0), p[2], np.arctan2(n[0], n[2])))
-        if ty == 'door': door(k, meta); step(k, y0) if T0.base == 'stone' else None
+        if ty == 'door': door(k, meta); step(k, y0) if T0.base == 'stone' else None; hood(k) if T0.base == 'stone' and T0.L < 18 else None
         if ty == 'win': window(k)
         W = (k.T[-1] @ np.r_[0, 0, 0, 1])[:3]; f = (k.T[-1] @ np.r_[0, 0, 1, 0])[:3]
         if k.d == 0: meta[ty + 's' if ty != 'gate' else 'doors'].append([*map(float, W), float(np.arctan2(f[0], f[2]))])
@@ -96,8 +96,8 @@ def body(k, b, meta):
         z, y = b.prof(X, T); o = lump(X, y, z * sg) * np.minimum(1, 6 * (1 - T) + .4); z, y = b.prof(X, T, o + .02); y = y - .1 * np.exp(-T * 14) * 0
         top = np.stack([X, y, z * sg], -1); nrmref = np.stack([X * 0, np.full_like(X, .5), np.full_like(X, sg)], -1); eu = np.clip(1 - np.minimum(np.minimum(T * 4, 1), (L2 - np.abs(X)) * 1.8), 0, 1)
         k.grid(top, 'turf', damp=lambda P: .75 - eu * .5, flip=nrmref, edge=.5 + eu * .5)
-        z2, y2 = b.prof(X, T, -.24); und = np.stack([X, y2, z2 * sg], -1); k.grid(und, 'tar', flip=-nrmref, rnd=.3)
-        ed = np.stack([top[:, 0], (top[:, 0] + und[:, 0]) / 2 + V(0, -.03, .05 * sg), und[:, 0]], 1); k.grid(ed, 'soil', damp=.3, flip=V(0, -.2, sg))
+        z2, y2 = b.prof(X, T, -.24 - .16 * np.exp(-T * 9) * (1 + .5 * np.sin(X * 1.9 + b.L))); und = np.stack([X, y2, z2 * sg], -1); k.grid(und, 'tar', flip=-nrmref, rnd=.3)
+        ed = np.stack([top[:, 0], (top[:, 0] + und[:, 0]) / 2 + V(0, -.05, .09 * sg), und[:, 0]], 1); k.grid(ed, 'soil', damp=.3, flip=V(0, -.2, sg))
         for e, dr in ((0, -1), (-1, 1)): g = np.stack([top[e], (top[e] + und[e]) / 2 + V(dr * .05, 0, 0), und[e]], 1); k.grid(g, 'soil', damp=.3, flip=V(dr, 0, 0))
         # eave log pegged against the turf, wall plate, rafter tails
         ex = np.linspace(-L2 - .15, L2 + .15, max(3, nx // 3)); ez, ey = b.prof(ex, ex * 0 + .02, .05)
@@ -107,7 +107,7 @@ def body(k, b, meta):
                 x += R(-.05, .05); a, c = b.prof(x, 0.); d, e = b.prof(x, .16, -.32); k.beam([(x, e, d * sg), (x, c - .22, (a - .3) * sg), (x, c - .42, (a + .1) * sg)], V(1, 0, 0), .09, .1, 'wood')
     # ridge beam: pale, sagging, sweeping up past the gables
     if not b.noridge:
-        ex = L2 + b.prow; x = np.linspace(-ex, ex, 33 if lod == 0 else 13 if lod == 1 else 7); y = b.F + b.H + b.sag * ((2 * np.clip(np.abs(x), 0, L2) / b.L) ** 2 - .35) + .1 + np.clip(np.abs(x) - L2 + .4, 0, 9) ** 1.7 * .42; r = np.interp(np.abs(x), [0, L2, ex], [.3, .27, .1])
+        ex = L2 + b.prow; x = np.linspace(-ex, ex, 33 if lod == 0 else 13 if lod == 1 else 7); y = b.F + b.H + b.sag * (np.minimum(1, (2 * np.clip(x, -L2, L2) / b.L - b.lop) ** 2) - .35) + .1 + np.clip(np.abs(x) - L2 + .4, 0, 9) ** 1.7 * .42; r = np.interp(np.abs(x), [0, L2, ex], [.3, .27, .1])
         k.beam(np.stack([x, y, x * 0], 1), V(0, 1, 0), r, r * .95, 'pale', c=.05, damp=.25, rnd=.4)
         if lod < 2:
             for e in (-1, 1): k.coil((e * (L2 + .28), y[-1] - .33, 0), V(1, .3 * e, 0), .19, 4, .016)
@@ -132,12 +132,14 @@ def body(k, b, meta):
     run(k, lambda s: (W2 - s, -hw(W2 - s)), 2 * W2, y0, lambda s: yt, bk, meta, b)
     run(k, lambda s: (W2, g1 - s), 2 * g1, y0, lambda s: b.ytop(W2, g1 - s, -.2), ri, meta, b)
     run(k, lambda s: (-W2, -g0 + s), 2 * g0, y0, lambda s: b.ytop(-W2, -g0 + s, -.2), li, meta, b)
+    for e in (-1, 1): gable(k, b, e, W2, hw, yt)
+    for q in b.patch: roofpatch(k, b, *q)
     for sg in (1, -1):   # sills, plates and posts
         x = np.linspace(-W2 - .1, W2 + .1, 9 if lod < 2 else 4); k.beam(np.stack([x, x * 0 + F - .06, [sg * (hw(q) + .03) for q in x]], 1), V(0, 1, 0), .24, .22, 'wood', damp=.6, rnd=.2)
         if not (b.open_front and sg == 1): k.beam(np.stack([x, x * 0 + yt - .2, [sg * (hw(q) + .06) for q in x]], 1), V(0, 1, 0), .1, .16, 'wood', rnd=.3)
         e = sg * W2; g = hw(e); k.beam([(e, F - .06, -g - .15), (e, F - .06, g + .15)], V(0, 1, 0), .24, .22, 'wood', damp=.6, rnd=.25)
         k.beam([(e + sg * .07, yt + .12, -g + .1), (e + sg * .08, yt + .16, 0), (e + sg * .07, yt + .12, g - .1)], V(0, 1, 0), .14, .2, 'pale', damp=.2)
-        if lod < 2 and b.H - b.E > 2.6:
+        if False:
             zz = np.linspace(-1, 1, 7); gy = yt + (b.H - b.E) * .52; gw = (g + .3) * .42; k.beam(np.stack([zz * 0 + e + sg * .08, gy + .1 * (1 - zz ** 2), zz * gw], 1), V(0, 1, 0), .12, .15, 'pale')
             k.beam([(e + sg * .08, yt + .2, 0), (e + sg * .08, gy + .1, 0)], V(sg, 0, 0), .14, .1, 'pale')
         for z in (-g, g): k.beam([(e, F - .1, z), (e, yt, z)], V(1, 0, 0), .22, .22, 'wood', c=.02, damp=lambda P: .6 - P[:, 1] * .4, rnd=.3)
@@ -151,7 +153,7 @@ def body(k, b, meta):
         for x, z, yw, _ in per:
             h = F - .16; o = nrm(V(x if yw else 0, 0, 0 if yw else z))
             k.stone(V(x, h / 2 + .02, z) + o * R(.0, .05) + V(R(-.04, .04) * (yw == 0), R(-.02, .02), 0), (ln * R(.85, 1.1), h * R(.9, 1.05), R(.4, .5)), 'stone', yw + R(-.08, .08), n=4, k=4.5, damp=.6)
-            k.stone(V(x, -.22, z) + o * R(.07, .16) + V(.2 * (yw == 0), 0, .2 * (yw != 0)), (ln * R(1., 1.3), .6, R(.5, .7)), 'stone', yw + R(-.15, .15), n=4, k=4, damp=.75)
+            if lod != 1: k.stone(V(x, -.22, z) + o * R(.07, .16) + V(.2 * (yw == 0), 0, .2 * (yw != 0)), (ln * R(1., 1.3), .6, R(.5, .7)), 'stone', yw + R(-.15, .15), n=4, k=4, damp=.75)
     else:
         dk = b.__dict__.get('deck', 1.5); xs = np.linspace(-W2 + .1, W2 - .1, max(2, int(b.L / 2.6) + 1))
         for z in (-hw(0) + .1, 0, hw(0) - .05, hw(0) + dk):
@@ -169,6 +171,83 @@ def body(k, b, meta):
         ns = int(np.ceil((F + .9) / .24))
         for sx in (-.55, .55): k.beam([(sx, F - .15, hw(0) + dk + .2), (sx, F - .15 - ns * .24, hw(0) + dk + .2 + ns * .27)], V(0, 1, 0), .07, .22, 'wood', damp=.6)
         for i in range(ns): k.board((-.62, F - .12 - (i + 1) * .24, hw(0) + dk + .3 + i * .27 + .1), (.62, F - .12 - (i + 1) * .24, hw(0) + dk + .3 + i * .27 + .1), V(0, 1, 0), .26, .045, 'wood', seg=1, damp=.5)
+def rings(k, r, bronze=True):
+    """Gable boss: the stepped section of a bell mould turned about +Z. The founder's mark of the Reach."""
+    k.push(tr(tilt=np.pi / 2)); pr = [(0, .05), (r * .2, .06), (r * .24, .03), (r * .42, .03), (r * .46, .08), (r * .58, .08), (r * .62, .04), (r * .78, .04), (r * .82, .1), (r * .96, .1), (r, .06), (r, -.05)]
+    k.lathe(pr, 'pale', 28, edge=[.5, .8, .5, .5, .9, .9, .5, .5, .9, .9, .8, .5], damp=.2, rnd=.6)
+    if bronze: k.lathe([(0, .1), (r * .12, .095), (r * .2, .07), (r * .22, .03)], 'bronze', 16, edge=[.8, .8, .9, .5])
+    k.pop()
+def tally(k, a, b, out, n=9, h=.1):
+    """Flood tally: notches cut along a board, every fifth one longer."""
+    a, b = V(*a), V(*b); d = nrm(b - a); up = np.cross(out, d)
+    for i in range(n): c = a + (b - a) * (i + .5) / n; q = h * (1.7 if i % 5 == 4 else 1); k.beam([c - up * q / 2, c + up * q / 2], out, .022, .02, 'dark', c=.003)
+def gable(k, b, e, W2, hw, yt):
+    """Everything proud of the gable boards: verge boards, herringbone upper planking, battens, flood rail and founder's boss."""
+    x = e * W2; g = hw(x); o = V(e, 0, 0); pk = b.ytop(x, 0, -.32); lod = k.d
+    t = np.linspace(.04, 1, 12 if lod == 0 else 6)
+    for sg in (1, -1):
+        z, y = b.prof(np.full(len(t), x), t, -.36); P = np.stack([z * 0 + x + e * .16, y, z * sg], 1); k.beam(P, nrm(np.cross(np.gradient(P, axis=0), o)) * sg, .08, .24, 'pale', c=.015, damp=.2, rnd=.45)
+    if lod == 2: return
+    ytop = lambda z: b.ytop(x, z, -.34); y = yt + .25; i = 0
+    while y < pk + g * .55:
+        for sg in (1, -1):
+            zz = np.linspace(.03, g + .3, 40); yy = y - .55 * zz; ok = np.array([yy[j] < ytop(zz[j]) - .02 and yy[j] > yt + .2 for j in range(40)])
+            if ok.sum() > 2:
+                j = np.flatnonzero(ok); a, c = j[0], j[-1]; q = e * (.07 + (i % 2) * .03); k.board((x + q, yy[a], sg * zz[a]), (x + q, yy[c], sg * zz[c]), o, .27, .032, 'tar', seg=1, bow=.008, damp=.15, rnd=.93 + .06 * R() if R() > .86 else R(.3, .84))
+        y += .25; i += 1
+    k.beam([(x + e * .15, yt + .1, 0), (x + e * .16, pk - .05, 0)], o, .15, .09, 'pale', c=.02)
+    if b.boss and pk - yt > 1.5: k.push(tr(x + e * .2, yt + (pk - yt) * .46, 0, e * np.pi / 2)); rings(k, min(.46, (pk - yt) * .17)); k.pop()
+    ops = b.op.get('right' if e > 0 else 'left', []); hol = [(c - (.85 if ty == 'door' else 1.35 if ty == 'gate' else .8), c + (.85 if ty == 'door' else 1.35 if ty == 'gate' else .8)) for ty, c, *_ in ops]
+    s = .55
+    while s < 2 * g - .3:   # battens over the lower boards
+        if not any(a < s < c for a, c in hol): z = (g - s) * e; k.beam([(x + e * .1, b.F + .02, z), (x + e * .11 + R(-.01, .01), yt + .05, z + R(-.02, .02))], o, .075, .05, 'wood', c=.01, damp=lambda P: .6 - (P[:, 1] - b.F) * .5, rnd=R(.3, 1))
+        s += R(.62, .8)
+    if lod == 0: tally(k, (x + e * .19, yt + .14, -g * .62), (x + e * .19, yt + .14, g * .62), o, 17)
+def roofpatch(k, b, x, t, w=1.4, l=1.3, sg=1):
+    """Slip repaired with planks: boards along the ridge direction pinned by two battens."""
+    n = max(3, int(l / .22)); dt = l / (b.H - b.E + 1.2)
+    if k.d == 2: return
+    for i in range(n):
+        q = t + dt * i / n; z, y = b.prof(np.array([x - w / 2, x + w / 2]), np.full(2, q), .13); z2, y2 = b.prof(x, q, .6); up = nrm(V(0, float(y2) - y.mean(), float(z2) - z.mean())); j = R(-.12, .12)
+        k.board((x - w / 2 + j, y[0], sg * z[0]), (x + w / 2 + j, y[1], sg * z[1]), up * V(1, 1, sg), .24, .035, 'tar', seg=1, bow=.01, damp=.5, rnd=R(.3, 1))
+    for u in (-.33, .33):
+        q = np.linspace(t - .04, t + dt, 5); z, y = b.prof(np.full(5, x + u * w), q, .18); P = np.stack([z * 0 + x + u * w, y, z * sg], 1); k.beam(P, nrm(np.cross(np.gradient(P, axis=0), V(1, 0, 0))) * sg, .09, .05, 'pale', c=.01)
+def lean(k, b, x0, x1, depth=2., sg=1, h0=2., h1=1.35, wall=True):
+    """Open lean-to against a long wall: plank roof on crooked posts, some boards newer than others."""
+    zw = float(b.w((x0 + x1) / 2)) - .35; F = b.F; up = nrm(V(0, depth, (h0 - h1) * sg)); x = x0 - .15
+    while x < x1 + .1:
+        w = R(.2, .3) if k.d < 2 else .8; k.board((x + w / 2, F + h0 + .06 + R(0, .03), sg * zw), (x + w / 2 + R(-.03, .03), F + h1 - .06 + R(-.03, .03), sg * (zw + depth + R(.1, .3))), up, w + .03, .035, 'tar', seg=2, bow=.03, damp=.45, rnd=R(.2, 1)); x += w
+    for y, z in ((h0 - .06, zw + .06), (h1 - .02, zw + depth)): k.beam([(x0 - .3, F + y, sg * z), ((x0 + x1) / 2, F + y - .05, sg * z), (x1 + .3, F + y, sg * z)], V(0, 1, 0), .14, .15, 'pale', c=.02)
+    for x in np.linspace(x0, x1, max(2, int((x1 - x0) / 2) + 1)): j = R(-.08, .08); k.beam([(x, -.35, sg * (zw + depth)), (x + j, F * .5 + .6, sg * (zw + depth + .03)), (x, F + h1 - .06, sg * (zw + depth))], V(1, 0, 0), .16, .16, 'pale', c=.025, damp=lambda P: .6 - P[:, 1] * .4); k.stone((x, 0, sg * (zw + depth)), (.5, .35, .5), 'stone', R(0, 3), damp=.6)
+    if wall and k.d < 2:
+        for z in np.arange(zw + .1, zw + depth, .27): k.board((x0, -.1, sg * z), (x0, F + np.interp(z, [zw, zw + depth], [h0, h1]) - .12, sg * z), V(-1, 0, 0), .26, .032, 'tar', seg=1, damp=lambda P: .7 - P[:, 1] * .4, rnd=R(0, 1))
+        for r in range(4):
+            for j in range(int((x1 - x0) * 3.2)): xx = x0 + .35 + j * .3 + (r % 2) * .15; k.tube([(xx, .12 + r * .24, sg * (zw + .15)), (xx, .12 + r * .24, sg * (zw + .95 + R(0, .15)))], R(.1, .14), 'wood', 7, rnd=R()) if xx < x1 - .1 else None
+def bellhouse(k, r, F, E, H, meta, ops):
+    """Round house under a turf roof with the outline of a hung bell, ribs meeting through a bronze crown ring."""
+    lod = k.d; A = {0: 72, 1: 30, 2: 14}[lod]; nt = {0: 26, 1: 11, 2: 6}[lod]; t = np.linspace(0, 1, nt)
+    def pr(t, off=0):
+        t = np.asarray(t, float); y = F + E - .3 + (H - E + .3) * np.interp(t, [0, .12, .3, .55, .78, .92, 1], [0, .06, .22, .55, .84, .965, 1.]); q = np.interp(t, [0, .12, .3, .55, .78, .92, 1], [r + .95, r + .45, r * .84, r * .62, r * .47, r * .28, .12]); dy, dq = np.gradient(y), np.gradient(q); n = np.hypot(dy, dq) + 1e-9; return q + dy / n * off, y - dq / n * off
+    def surf(off, nz=0): q, y = pr(np.linspace(0, 1, nt), off); a = np.linspace(0, 2 * np.pi, A + 1); W = 0 if not nz else nz * fbm(np.stack([np.cos(a)[None] * 2.2 + q[:, None] * 0, y[:, None] * .9 + a[None] * 0, np.sin(a)[None] * 2.2 + q[:, None] * 0], -1), 3); W = W if not nz else W * np.minimum(1, 6 * (1 - t))[:, None]; W = np.concatenate([W[:, :-1], W[:, :1]], 1) if nz else 0; qq = q[:, None] + W; return np.stack([qq * np.cos(a), np.repeat(y[:, None], A + 1, 1) + W * .3, qq * np.sin(a)], -1)
+    top = surf(.04, .16); out = top * V(1, 0, 1) + V(0, 1.5, 0); k.grid(top, 'turf', damp=.6, flip=out, edge=np.clip(1 - t * 4, 0, 1)[:, None] * .5 + .5, closed=True); und = surf(-.26); k.grid(und, 'tar', flip=-out, rnd=.3, closed=True)
+    k.grid(np.stack([top[0], (top[0] + und[0]) / 2 + V(0, -.06, 0), und[0]], 0), 'soil', damp=.35, flip=(top[0] * V(1, 0, 1))[None], closed=True)
+    nr = 9
+    for i in range(nr):
+        a = (i + .5) / nr * 2 * np.pi + np.pi / 2; o = V(np.cos(a), 0, np.sin(a)); q, y = pr(np.linspace(.03, 1, 14), .13); P = [o * (r + 1.0) + V(0, -.3, 0), o * (r + 1.05) + V(0, F + E * .4, 0)] + [o * qq + V(0, yy, 0) for qq, yy in zip(q, y)] + [o * -.12 + V(0, y[-1] + .55, 0), o * -.5 + V(0, y[-1] + 1.15, 0)]
+        P = smooth(P, {0: 26, 1: 12, 2: 7}[lod]); side = V(-o[2], 0, o[0]); up = nrm(np.cross(side, np.gradient(P, axis=0))); s = np.linspace(0, 1, len(P)); wd = np.interp(s, [0, .3, .8, 1], [.24, .19, .13, .05]); k.beam(P, up, wd * .85, wd * 1.1, 'pale', c=.03, damp=lambda Q: .55 - Q[:, 1] * .3, rnd=R(.2, .7))
+        if lod < 2: k.stone(o * (r + 1.0), (.6, .45, .6), 'stone', R(0, 3), n=5, damp=.5)
+    cy = float(pr(np.array([.9, .95, 1.]), 0)[1][1]); k.lathe([(.62, cy - .1), (.68, cy - .02), (.68, cy + .1), (.6, cy + .16), (.52, cy + .1)], 'bronze', 24, edge=[.6, .9, .9, .9, .5]); k.lathe([(1.5, cy - 1.3), (1.56, cy - 1.24), (1.5, cy - 1.18)], 'rope', 28)
+    C = 2 * np.pi * r; run(k, lambda s: (r * np.sin(s / r - np.pi), r * np.cos(s / r - np.pi)), C, F, lambda s: F + E + .1, [(ty, C / 2 + a * r, *q) for ty, a, *q in ops], meta, Body(6, r))
+    a = np.linspace(0, 2 * np.pi, 25); k.tube(np.stack([np.cos(a) * (r + .08), a * 0 + F + E - .12, np.sin(a) * (r + .08)], 1), .075, 'pale', 6); k.lathe([(0, F - .02), (r, F - .02)], 'tar', 24, rnd=.6)
+    n = int(C / (.56 if lod < 2 else 1.6))
+    for i in range(n):
+        a = i / n * 2 * np.pi; o = V(np.cos(a), 0, np.sin(a)); k.stone(o * (r + .02) + V(0, F / 2 - .06, 0), (C / n * 1.02, F, .46), 'stone', np.pi / 2 - a, n=4, k=4.5, damp=.6)
+        if lod != 1: k.stone(o * (r + .16) + V(0, -.2, 0), (C / n * 1.2, .55, .6), 'stone', np.pi / 2 - a, n=4, k=4, damp=.75)
+def hood(k, d=.75):
+    """Short plank hood over a door, in the door's own frame."""
+    for sx in (-1, 1): k.beam([(sx * .78, 1.75, .06), (sx * .78, 2.12, d * .55), (sx * .78, 2.24, d)], V(1, 0, 0), .08, .09, 'pale', c=.015)
+    for i in range(4 if k.d < 2 else 1): w = 1 if k.d < 2 else 4; q = (i + w / 2) / 4; k.board((-.98 + R(-.04, .04), 2.62 - q * .4 + R(0, .015), q * d), (.98 + R(-.04, .04), 2.62 - q * .4 + R(0, .015), q * d), nrm(V(0, d, .4)), d / 4 * w + .05, .03, 'tar', seg=1, damp=.4, rnd=R(.3, 1))
+    k.board((-.9, 2.2, d - .02), (.9, 2.2, d - .02), V(0, 0, 1), .13, .04, 'pale', seg=1); tally(k, (-.6, 2.2, d + .02), (.6, 2.2, d + .02), V(0, 0, 1), 11, .06) if k.d == 0 else None
 def chimney(k, x, z, y0, y1, meta, w=.9):
     y = y0
     while y < y1:
@@ -207,26 +286,32 @@ def make(name):
     for d in range(3):
         B.seed(sum(map(ord, name)) * 7); k = B.Kit(d)
         if name == 'hall':
-            b = Body(19, 4.6, F=.7, E=2.7, H=7.6, sag=.75, rib=2.6, prow=1.5, op=dict(front=[('win', 3.2, .95), ('win', 14.8, .95), ('door', 9)], back=[('win', 4, .95), ('win', 13, .95)], right=[('door', 3.72)], left=[('win', 2.4, .95), ('win', 5, .95)])); body(k, b, meta); louvre(k, b, meta)
+            b = Body(19, 4.6, F=.7, E=2.7, H=7.6, sag=.95, lop=.12, patch=((-5.2, .3, 1.6, 1.5), (4.1, .18, 1.3, 1.)), rib=2.6, prow=1.5, op=dict(front=[('win', 3.2, .95), ('win', 14.8, .95), ('door', 9)], back=[('win', 4, .95), ('win', 13, .95)], right=[('door', 3.72)], left=[('win', 2.4, .95), ('win', 5, .95)])); body(k, b, meta); louvre(k, b, meta)
             k.push(tr(0, .7, 4.3)); porch(k, b, 0); k.pop(); k.push(tr(9.1, .7, 0, np.pi / 2)); porch(k, b, 0, 1.9); k.pop(); bx = [[0, 0, 9.2, 4.4]]
         elif name == 'long':
-            b = Body(13, 3.5, F=.5, E=2.15, H=5.5, sag=.5, rib=2.45, prow=1., op=dict(front=[('win', 2.2, .9), ('door', 6), ('win', 9.8, .9)], back=[('win', 4, .9), ('win', 9, .9)], right=[('win', 2.6, .95)])); body(k, b, meta); chimney(k, 3.2, -.9, 4.3, 6.7, meta); bx = [[0, 0, 6.1, 3.3]]
+            b = Body(13, 3.5, F=.5, E=2.15, H=5.5, sag=.8, lop=-.22, patch=((-3.7, .22, 1.5, 1.2),), rib=2.45, prow=1., op=dict(front=[('win', 2.2, .9), ('door', 6), ('win', 9.8, .9)], back=[('win', 4, .9), ('win', 9, .9)], right=[('win', 2.6, .95)])); body(k, b, meta); chimney(k, 3.2, -.9, 4.3, 6.7, meta); bx = [[0, 0, 6.1, 3.3]]
         elif name == 'ell':
-            b = Body(10.5, 3.2, F=.6, E=2.2, H=5.2, sag=.4, rib=2.3, op=dict(front=[('win', 7.9, .9)], back=[('win', 3, .9), ('win', 7, .9)], right=[('win', 2.4, .9)])); body(k, b, meta)
+            b = Body(10.5, 3.2, F=.6, E=2.2, H=5.2, sag=.62, lop=.2, patch=((3.4, .2, 1.4, 1.3), (-2.2, .3, 1.2, 1., -1)), rib=2.3, op=dict(front=[('win', 7.9, .9)], back=[('win', 3, .9), ('win', 7, .9)], right=[('win', 2.4, .9)])); body(k, b, meta)
             k.push(tr(-2.6, 0, 3.1, -np.pi / 2)); w = Body(7.2, 2.5, F=.6, E=2.1, H=4.5, sag=.3, rib=2.2, op=dict(right=[('door', 1.93)], front=[('win', 4.6, .9)], back=[('win', 2., .9)])); body(k, w, meta); k.pop(); chimney(k, 2.4, .7, 4., 6.3, meta, .8); bx = [[0, 0, 5, 3], [-2.6, 3.2, 2.3, 3.4]]
         elif name == 'stilt':
-            b = Body(8.4, 2.9, F=1.55, E=2.1, H=5., sag=.35, rib=2.1, base='stilt', op=dict(front=[('door', 3.65), ('win', 6., .9), ('win', 1.4, .9)], back=[('win', 3.6, .9)], left=[('win', 2., .9)])); body(k, b, meta); louvre(k, b, meta); bx = [[0, 0, 4, 2.7]]
+            b = Body(8.4, 2.9, F=1.55, E=2.1, H=5., sag=.55, lop=.2, patch=((-1., .2, 1.3, 1.1),), rib=2.1, base='stilt', op=dict(front=[('door', 3.65), ('win', 6., .9), ('win', 1.4, .9)], back=[('win', 3.6, .9)], left=[('win', 2., .9)])); body(k, b, meta); louvre(k, b, meta); bx = [[0, 0, 4, 2.7]]
         elif name == 'smoke':
             b = Body(5.2, 2.35, F=.5, E=2.3, H=6.3, sag=.18, bow=.05, rib=1.6, prow=.8, op=dict(front=[('door', 2.05)], right=[('win', 1.8, 1.9)])); body(k, b, meta); louvre(k, b, meta); bx = [[0, 0, 2.4, 2.2]]
         elif name == 'byre':
-            b = Body(10, 3.1, F=.3, E=2.35, H=4.9, sag=.45, rib=2.35, open_front=True, op=dict(left=[('win', 2.2, .95)])); body(k, b, meta); bx = [[0, -2.4, 4.6, .4], [-4.5, 0, .3, 2.6], [4.5, 0, .3, 2.6]]
+            b = Body(10, 3.1, F=.3, E=2.35, H=4.9, sag=.7, lop=.15, patch=((-1.2, .16, 1.7, 1.6), (2.3, .4, 1.2, .9)), rib=2.35, open_front=True, op=dict(left=[('win', 2.2, .95)])); body(k, b, meta); bx = [[0, -2.4, 4.6, .4], [-4.5, 0, .3, 2.6], [4.5, 0, .3, 2.6]]
             if d == 0: meta['doors'].append([0, .3, 2.9, 0])
         elif name == 'hut':
-            b = Body(6.4, 2.6, F=.45, E=2.05, H=4.4, sag=.22, rib=1.95, op=dict(front=[('door', 1.65), ('win', 3.9, .9)], left=[('win', 2., .9)])); body(k, b, meta); chimney(k, 1.6, -.6, 3.4, 5.4, meta, .7); bx = [[0, 0, 2.9, 2.4]]
+            b = Body(6.4, 2.6, F=.45, E=2.05, H=4.4, sag=.4, lop=-.2, patch=((.1, .25, 1.1, 1.),), rib=1.95, op=dict(front=[('door', 1.65), ('win', 3.9, .9)], left=[('win', 2., .9)])); body(k, b, meta); chimney(k, 1.6, -.6, 3.4, 5.4, meta, .7); bx = [[0, 0, 2.9, 2.4]]
         elif name == 'boat':
             b = Body(9, 2.9, F=1.0, E=2.5, H=5.3, sag=.4, rib=2.1, base='stilt', op=dict(right=[('gate', 2.1)], front=[('door', 2.4), ('win', 5.2, .95)], back=[('win', 4, .95)])); body(k, b, meta); bx = [[0, 0, 4.3, 2.7]]
+        elif name == 'round': b = Body(6, 3.1, F=.5, E=2.05, H=6.1); bellhouse(k, 3.1, .5, 2.05, 6.1, meta, [('door', 0), ('win', 1.25, .9), ('win', -1.3, .9), ('win', 2.7, .9)]); bx = [[0, 0, 2.9, 2.9]]; meta['smoke'] = [[0, 6.9, 0]]; meta['ribs'] = [0]
+        elif name == 'lean':
+            b = Body(9, 2.9, F=.5, E=2.3, H=5.3, sag=.6, lop=.25, rib=2.15, patch=((-2.6, .2, 1.3, 1.2),), op=dict(front=[('door', 2.1), ('win', 3.9, .9)], back=[('win', 5.6, .9)], left=[('win', 2.3, .9)])); body(k, b, meta); lean(k, b, .9, 4.1, 2.1); lean(k, b, -3.6, .2, 1.7, -1, 1.9, 1.2); chimney(k, 2.7, -.7, 4., 6.2, meta, .75); bx = [[0, 0, 4.1, 2.7], [2.5, 3.2, 1.8, 1.1], [-1.7, -3.1, 2.1, .9]]
+        elif name == 'twin':
+            b = Body(8.4, 3.3, F=.6, E=2.5, H=6.1, sag=.5, lop=-.15, rib=2.2, prow=1.1, patch=((1.4, .2, 1.4, 1.4),), op=dict(front=[('door', 3.7), ('win', 6., 1.)], left=[('win', 2.6, 1.)], back=[('win', 3, 1.)])); body(k, b, meta)
+            k.push(tr(6.5, 0, -.75, .13)); w = Body(6.6, 2.5, F=.4, E=1.9, H=4.1, sag=.45, lop=.3, rib=2.1, patch=((.6, .22, 1.5, 1.2),), op=dict(front=[('win', 3.4, .85)], right=[('win', 1.9, .85)])); body(k, w, meta); k.pop(); chimney(k, 1.9, -.8, 4.8, 7.1, meta, .85); bx = [[0, 0, 4, 3.1], [6.4, -.75, 3.1, 2.3]]
         meta['box'] = bx; meta['h'] = b.F + b.H + 1; lods.append(k)
     B.dump(name, lods, OUT, meta)
-ALL = 'hall long ell stilt smoke byre hut boat'.split()
+ALL = 'hall long ell stilt smoke byre hut boat round lean twin'.split()
 if __name__ == '__main__':
     with Pool(3) as p: p.map(make, sys.argv[1:] or ALL, chunksize=1)

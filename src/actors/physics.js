@@ -11,7 +11,7 @@ export function makePhysics(ctx) {
     // Decks run from y0 to y1 along local +X, turned like an Object3D's rotation.y. One more than STEP above the feet is overhead, not underfoot.
     const STEP = .6; function deckAt(x, z, feet = 1e9) { let best = -1e9; const all = ctx.decks; if (!all) return best; for (const d of all) { const dx = x - d.x, dz = z - d.z, R = d.hx + d.hz + .1; if (dx > R || dx < -R || dz > R || dz < -R) continue; const c = Math.cos(d.yaw), s = Math.sin(d.yaw), u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) > d.hx + .05 || Math.abs(v) > d.hz + .05) continue; const y = d.y0 + (d.y1 - d.y0) * (u / d.hx * .5 + .5); if (y > best && y <= feet + STEP) best = y; } return best; }
     const P = {
-      ground, deckAt,
+      ground, deckAt, dirty() { count = -1; },
       /** Standing height at a point for someone whose feet are at `feet`: the higher of the ground and any deck in reach. */
       height(x, z, feet) { const g = ground.heightAt(x, z), d = deckAt(x, z, feet); return d > g ? d : g; },
       onDeck: (x, z, feet) => deckAt(x, z, feet) > ground.heightAt(x, z),

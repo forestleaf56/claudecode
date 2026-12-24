@@ -33,8 +33,27 @@ def post(k, h=2.9):
     m = 16 if k.d == 0 else 7; P = smooth([(0, h - .55, .02), (0, h - .1, .1), (0, h + .22, .32), (0, h + .24, .62), (0, h + .08, .86), (0, h + .12, .98)], m); up = nrm(np.cross(np.gradient(P, axis=0), V(1, 0, 0))); carved(k, P, up, np.linspace(.13, .055, m), np.linspace(.16, .05, m), damp=.2, rnd=.55)
     k.stone((0, h + .03, 0), (.24, .2, .24), 'pale', n=5, k=3, rough=.03, damp=.35); k.tube([(0, h + .17, .62), (0, h + .02, .62)], .012, 'rope')
     for a in np.arange(0, 6.28, 1.05): k.stone((np.cos(a) * .3, .02, np.sin(a) * .3), (.32, .3, .26), 'stone', a, damp=.7, n=4)
-def eel(k, x, z, L, r):
-    n = 12 if k.d == 0 else 5; t = np.linspace(0, 1, n); ph = R(0, 6); P = np.c_[x + .03 * np.sin(t * 5 + ph) * t, -t * L, z + .025 * np.cos(t * 4 + ph) * t]; k.tube(P, r * np.interp(t, [0, .06, .14, .5, .9, 1], [.35, .9, 1, .85, .4, .1]), 'eel', 8, edge=t * .5 + .02, rnd=R())
+def eel(k, L, r, v):
+    """A hung eel, head up on its string. v: 0 straight, 1 S-bend, 2 curled tail, 3 split and pegged open, 4 thick with a sideways twist."""
+    n = {0: 18, 1: 7, 2: 4}[k.d]; t = np.linspace(0, 1, n); ph = R(0, 6.28); c, s = np.cos(ph), np.sin(ph); w = [.02, .075, .05, .015, .06][v] * L * 1.6; r = r * [1, .95, 1, 1.05, 1.35][v]
+    off = w * np.sin(t * [3, 6.4, 4, 2, 5][v]) * t ** .8; y = -t * L
+    if v == 2: q = np.clip((t - .72) / .28, 0, 1); off = off + .13 * (1 - np.cos(q * 3.6)); y = y + .14 * np.sin(q * 3.6) * q + .1 * q
+    P = np.c_[off * c, y, off * s]; W = r * np.interp(t, [0, .025, .07, .12, .17, .5, .8, 1], [.3, .62, .92, .88, 1, .95, .6, .06]); T = nrm(np.gradient(P, axis=0)); tw = ph + t * [.4, 1., 1.6, .2, 3.2][v]; U = np.stack([np.cos(tw), tw * 0, np.sin(tw)], 1); U = nrm(U - T * (U * T).sum(1)[:, None]); S = np.cross(T, U); m = {0: 11, 1: 6, 2: 4}[k.d]; a = np.linspace(0, 2 * pi, m + 1); rn = R(0, .5) + .05 * v; hd = np.interp(t, [0, .1, .6, 1], [1.0, 1.05, 1.2, 1.9])
+    ring = P[:, None] + (U[:, None] * np.cos(a)[None, :, None] * hd[:, None, None] + S[:, None] * np.sin(a)[None, :, None] * np.interp(t, [0, .1, .6, 1], [1.05, .95, .8, .35])[:, None, None]) * W[:, None, None]
+    belly = np.clip(-np.cos(a), 0, 1)[None] ** 1.5 * np.ones((n, 1)); k.grid(ring, 'eel', damp=belly, flip=ring - P[:, None], edge=(t * .5 + .02)[:, None], rnd=rn, closed=True, uv=np.stack([np.repeat(a[None] * .05, n, 0), np.repeat(t[:, None] * L * 2, m + 1, 1)], -1))
+    if k.d == 2: return
+    for sg, a0, h in ((1, .3, 1.), (-1, .48, .8)):   # dorsal and anal fins run together round the tail
+        q = np.linspace(a0, 1, n); Q, Uq = np.stack([np.interp(q, t, P[:, i]) for i in range(3)], 1), np.stack([np.interp(q, t, U[:, i]) for i in range(3)], 1); wq = np.interp(q, t, W * hd); f = r * h * np.interp(q, [a0, a0 + .12, .9, 1], [0, .75, .8, .5]) * (1 + .12 * np.sin(q * 70)); F = np.stack([Q + Uq * sg * (wq * .9)[:, None], Q + Uq * sg * (wq + f)[:, None]], 1)
+        k.grid(F, 'eel', damp=.0, flip=S.mean(0), edge=(q * .5)[:, None], rnd=rn + .1); k.grid(F, 'eel', damp=.0, flip=-S.mean(0), edge=(q * .5)[:, None], rnd=rn + .1)
+    if k.d == 0:
+        for sg in (-1, 1):
+            i = 3; o = P[i] + S[i] * sg * W[i] * .85; k.grid([[o, o + T[i] * r * 1.1 + S[i] * sg * r * .35], [o + U[i] * r * .5, o + T[i] * r * 1.5 + S[i] * sg * r * .9 + U[i] * r * .5]], 'eel', flip=S[i] * sg, edge=.1, rnd=rn)   # pectoral fin behind the gill
+            e = P[1] + S[1] * sg * W[1] * .8 + U[1] * W[1] * .45; k.stone(e, (r * .32,) * 3, 'glass' if False else 'dark', n=3, k=2, rough=0)
+        k.tube([P[0] + T[0] * r * .2 + U[0] * -r * .9, P[0] + T[0] * r * 1.9 - U[0] * r * .82], r * .14, 'dark', 4)   # mouth line
+        k.tube([P[0] + V(0, .05, 0), P[0] + V(0, .0, 0), P[2]], .006, 'rope', 4, edge=.01)
+    if v == 3:   # split belly showing pale flesh, held open by two pegs
+        q = np.linspace(.2, .78, 9); Q = np.stack([np.interp(q, t, P[:, i]) for i in range(3)], 1); o = np.sin((q - .2) / .58 * pi) * r * 1.5; g = np.stack([Q - U[1] * r * 1.02 - S[1] * o[:, None], Q - U[1] * r * .6, Q - U[1] * r * 1.02 + S[1] * o[:, None]], 1); k.grid(g, 'eel', damp=1., flip=-U[1], edge=(q * .5)[:, None], rnd=.99)
+        for y_ in (.36, .6): c_ = np.array([np.interp(y_, t, P[:, i]) for i in range(3)]) - U[1] * r * 1.1; k.tube([c_ - S[1] * r * 1.9, c_ + S[1] * r * 1.9], .005, 'pale', 4, edge=y_ * .5)
 def make(name):
     lods = []; meta = {}; gd = 0.; ds = 1.6
     for d in range(3):
@@ -91,8 +110,8 @@ def make(name):
         elif name == 'eels':
             for y, z in ((2.1, 0), (1.42, .33), (1.42, -.33)):
                 for x in np.arange(-1.75, 1.8, .16 if d < 2 else .4):
-                    if R() < .16 or min(abs(x), abs(abs(x) - 1.9)) < .1: continue
-                    k.push(tr(x + R(-.03, .03), y, z)); eel(k, 0, 0, R(.5, .95) if y < 2 else R(.45, .62), R(.021, .032) * (1 if d < 2 else 1.6)); k.pop()
+                    if R() < .3 or min(abs(x), abs(abs(x) - 1.9)) < .1: continue
+                    k.push(tr(x + R(-.03, .03), y, z)); eel(k, R(.6, 1.05) if y > 2 else R(.45, .68), R(.022, .031) * (1 if d < 2 else 1.6), [0, 1, 4, 2, 3, 1, 0, 4, 2, 1][int(R(0, 10))]); k.pop()
         elif name == 'peat':
             for layer in range(9):
                 r = 1.35 * np.sqrt(max(.03, 1 - (layer / 9.6) ** 2)) ; n = int(2 * pi * r / .34) if d < 2 else 5
@@ -142,6 +161,14 @@ def make(name):
                 for x in (-2.8, 0, 2.8): k.beam([(x, .1, sg * 1.85), (x, 1.15, sg * 1.87)], V(0, 0, 1), .11, .11, 'pale')
                 k.beam([(-3, 1.1, sg * 1.87), (0, 1.07, sg * 1.87), (3, 1.1, sg * 1.87)], UP, .1, .09, 'pale'); k.rope((-2.8, .65, sg * 1.87), (0, .65, sg * 1.87), .06, .018); k.rope((0, .65, sg * 1.87), (2.8, .65, sg * 1.87), .06, .018)
             ribpair(k, 0, 1.75, 3.0, .17, ext=.6, foot=.2); k.coil((2.2, .3, .9), UP, .28, 5, .03); gd = None
+        elif name == 'floodpost':   # height of every remembered flood, ringed and notched into one tall post
+            y = np.linspace(-.8, 4.2, 70 if d == 0 else 14 if d == 1 else 6); r = np.interp(y, [-.8, 0, 4.2], [.21, .19, .13]); mk = (.7, 1.25, 1.55, 2.3, 3.1)
+            if d == 0:
+                for c in mk: r = r + .035 * np.exp(-((y - c) / .05) ** 4)
+            k.lathe(np.c_[r, y], 'pale', 14, damp=lambda P: .9 - P[..., 1] * .22, rnd=.5)
+            for i, c in enumerate(mk): q = float(np.interp(c, y, r)); k.lathe([(q + .01, c - .05), (q + .035, c - .03), (q + .035, c + .03), (q + .01, c + .05)], 'bronze' if i in (1, 4) else 'iron', 16, edge=[.5, .9, .9, .5], damp=.3) if d < 2 else None; H.tally(k, (-.0, c + .1, .21 - c * .012), (.0, c + .1 + .1 * (i + 2), .21 - c * .012), V(0, 0, 1), i + 2, .11) if d == 0 else None
+            k.push(tr(0, 4.22, 0)); k.lathe([(0, .28), (.1, .26), (.2, .12), (.27, .02), (.27, -.05), (.12, -.05)], 'bronze', 18, edge=[.6, .6, .7, .95, .9, .5]); k.pop()
+            for a in np.arange(0, 6.2, .9): k.stone((np.cos(a) * .42, 0, np.sin(a) * .42), (.45, .5, .4), 'stone', a, n=5, damp=.8)
         elif name == 'winch':
             for z in (-.55, .55): k.beam([(0, -.8, z), (0, 1.35, z)], V(0, 0, 1), .22, .22, 'pale', c=.03, damp=.5)
             k.tube([(0, .95, -.8), (0, .95, .8)], .13, 'wood', 12); k.coil((0, .95, 0), V(0, 0, 1), .15, 14, .025); [k.beam([(-.6 * np.cos(a), .95 - .6 * np.sin(a), .85), (.6 * np.cos(a), .95 + .6 * np.sin(a), .85)], V(0, 0, 1), .06, .05, 'wood') for a in (.4, .4 + pi / 2)]
@@ -208,13 +235,13 @@ def make(name):
                 return False
             y, ci = -2.5, 0
             while y < HT + .5:
-                h = R(.36, .5) if d == 0 else .85 if d == 1 else 1.7; yc = y + h / 2; led = min(abs(yc - q) for q in (6.3, 13.2, 19.2)) < h * .5; S = side(yc) + (.17 if led else 0)
+                h = ([.62, .34, .42, .27, .55, .38, .3][ci % 7] * R(.92, 1.1)) if d == 0 else .85 if d == 1 else 1.7; yc = y + h / 2; led = min(abs(yc - q) for q in (6.3, 13.2, 19.2)) < h * .5; S = side(yc) + (.17 if led else 0)
                 for s_ in range(4):
                     k.push(tr(yaw=s_ * pi / 2)); u = -S + (.0 if (ci + s_) % 2 else .95); e = S - (.95 if (ci + s_) % 2 else 0)
                     while u < e - .05:
                         l = min({0: R(.55, 1.05), 1: 1.5, 2: 2.6}[d], e - u); l = e - u if e - u - l < .3 else l; uc = u + l / 2; wx = k.T[-1][:3, :3] @ V(uc, 0, S)
                         if not inhole(s_, uc, yc) and yc < top(wx[0], wx[2]):
-                            j = R(-.05, .05) if d < 2 else 0; k.beam([(u + .012, y, S - .45 + j), (uc, y + R(-.01, .01), S - .45 + j + .01), (u + l - .012, y, S - .45 + j)] if d == 0 else [(u, y, S - .45 + j), (u + l, y, S - .45 + j)], UP, .92, h - .02 if d < 2 else h, 'stone', c=.035, damp=lambda P: np.clip(1.05 - (P[:, 1] - 1.4) * .2, .32, 1) + (.35 if led else 0), rnd=R(), twist=R(-.02, .02) if d == 0 else 0)
+                            j = 0 if d == 2 else R(-.05, .05) + (R(.05, .13) if R() > .88 else -R(.08, .3) if R() > .93 else 0); k.beam([(u + .012, y, S - .45 + j), (uc, y + R(-.01, .01), S - .45 + j + .01), (u + l - .012, y, S - .45 + j)] if d == 0 else [(u, y, S - .45 + j), (u + l, y, S - .45 + j)], UP, .92, h - .02 if d < 2 else h, 'stone', c=.035, damp=lambda P: np.clip(1.05 - (P[:, 1] - 1.4) * .2, .32, 1) + (.35 if led else 0), rnd=R(), twist=R(-.02, .02) if d == 0 else 0)
                         u += l
                     k.pop()
                 y += h; ci += 1
@@ -246,6 +273,6 @@ def make(name):
             k.beam([(0, 25.9, -3.2), (0, 25.95, -1.), (.1, 25.5, .7)], UP, .24, .26, 'pale', c=.04, damp=.3); meta = dict(bell=[0, 17.9, 0], h=HT); ds = 2.6; gd = None
         lods.append(k)
     B.dump(name, lods, H.OUT, meta, ground=gd, dist=ds)
-ALL = 'tower mootbell stand0 stand1 stand2 stand3 gate bellpost bell_s bell_t walk_a walk_b walk_c eelrack eels peat netframe net fence logpile bench cloth clothline punt ferry winch altar strand windbell chime rubble cause_a cause_b'.split()
+ALL = 'tower mootbell stand0 stand1 stand2 stand3 gate bellpost bell_s bell_t walk_a walk_b walk_c eelrack eels peat floodpost netframe net fence logpile bench cloth clothline punt ferry winch altar strand windbell chime rubble cause_a cause_b'.split()
 if __name__ == '__main__':
     with Pool(3) as p: p.map(make, sys.argv[1:] or ALL, chunksize=1)

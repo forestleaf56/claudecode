@@ -60,14 +60,16 @@ export async function createCreatures(ctx) {
     const s = src[kind], rig = new Rig(s.near ?? s.far), M = s.near ? rig.meshes : null, F = s.near ? rig.addLevel(s.far) : rig.meshes, mat = outfitMaterial(A, { side: kind === 'husk' ? THREE.DoubleSide : THREE.FrontSide, mud: kind === 'stag' ? .35 : .8 }), sk = kind === 'husk' ? skinMaterial(A, ds, dn, { scatter: .35, oil: 1.6 }) : null, us = [mat.userData.u]; if (sk) us.push(sk.userData.u);
     for (const L of [M, F]) if (L) { L.outfit.material = mat; if (L.skin) L.skin.material = sk; if (L.eyes) L.eyes.material = eye; if (L.hair) { L.hair.material = hair; L.hair.customDepthMaterial = hairD; L.hair.castShadow = L === M && kind !== 'husk'; } }
     if (kind === 'stag') for (const L of [M, F]) if (L) for (const m of Object.values(L)) { m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2.2, .3), 3.8); m.boundingBox = new THREE.Box3(new THREE.Vector3(-3.6, -.6, -3.8), new THREE.Vector3(3.6, 5.6, 4.2)); }
-    return { rig, M, F, us, anim: kind === 'husk' ? new Husk(rig, phys) : new Beast(rig, phys, kind) };
+    return { rig, M, F, us, mats: sk ? [mat, sk] : [mat], anim: kind === 'husk' ? new Husk(rig, phys) : new Beast(rig, phys, kind) };
   }
   const body = kind => { const b = pool[kind].pop() ?? make(kind); return b; };
   for (const k of ['husk', 'hound', 'stag']) pool[k].push(make(k)); // so the first fight never waits on a shader
   const voice = (c, type) => ctx.events.emit('creature:voice', { kind: c.kind, type, position: c.position });
+  ctx.creatureKinds = Object.keys(KIND);
+  /** opt: { yaw, passive } and the multipliers { scale, health, damage, speed }, plus tint (hex) laid over the whole hide. */
   ctx.spawnCreature = (kind, x, z, opt = {}) => {
-    if (!KIND[kind]) kind = 'husk'; const K = KIND[kind], B = body(kind), an = B.anim, pos = an.root; pos.set(x, phys.height(x, z), z); an.a = null; if (an.dead !== undefined) an.dead = 0; for (const u of B.us) { u.uFlash.value = 0; u.uWet.value = -10; } B.rig.root.scale.setScalar(1); group.add(B.rig.root);
-    const c = { kind, position: pos, yaw: opt.yaw ?? Math.random() * 6.28, health: K.hp, maxHealth: K.hp, radius: K.r, state: 'idle', slow: 1, passive: !!opt.passive, group: B.rig.root, home: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), t: Math.random() * 3, stun: 0, gone: 0, level: -1, goal: null, struck: false, circ: Math.random() < .5 ? 1 : -1, say: 2 + Math.random() * 6, B, an, height: B.rig.meta.height,
+    if (!KIND[kind]) kind = 'husk'; const base = KIND[kind], size = opt.scale ?? 1, K = { ...base, hp: Math.round(base.hp * (opt.health ?? 1)), dmg: base.dmg * (opt.damage ?? 1), walk: base.walk * (opt.speed ?? 1), speed: base.speed * (opt.speed ?? 1), r: base.r * size, reach: base.reach * (.4 + .6 * size) }, B = body(kind), an = B.anim, pos = an.root; pos.set(x, phys.height(x, z), z); an.a = null; if (an.dead !== undefined) an.dead = 0; for (const u of B.us) { u.uFlash.value = 0; u.uWet.value = -10; } B.rig.root.scale.setScalar(size); for (const m of B.mats) m.color.set(opt.tint ?? 0xffffff); group.add(B.rig.root);
+    const c = { kind, K, size, position: pos, yaw: opt.yaw ?? Math.random() * 6.28, health: K.hp, maxHealth: K.hp, radius: K.r, state: 'idle', slow: 1, passive: !!opt.passive, group: B.rig.root, home: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), t: Math.random() * 3, stun: 0, gone: 0, lod: -1, goal: null, struck: false, circ: Math.random() < .5 ? 1 : -1, say: 2 + Math.random() * 6, B, an, height: B.rig.meta.height * size,
       hit(n, d, o = {}) { if (c.health <= 0) return; c.health -= n; for (const u of B.us) u.uFlash.value = 1; if (d) { c.vel.x += d.x * (kind === 'stag' ? .4 : 1.8); c.vel.z += d.z * (kind === 'stag' ? .4 : 1.8); } if (c.health <= 0) { c.health = 0; die(c); return; } voice(c, 'hurt'); if (c.state === 'idle' || c.state === 'patrol') alert(c); if (o.stagger || kind !== 'stag' && c.state !== 'attack' && Math.random() < .5) { set(c, 'stagger'); c.stun = o.source === 'parry' ? K.stun * 1.6 : o.stagger ? K.stun : .3; an.start('stagger', c.stun + .1); } },
       remove() { const i = list.indexOf(c); if (i >= 0) list.splice(i, 1); B.rig.root.removeFromParent(); if (!c.freed) { c.freed = true; pool[kind].push(B); } } };
     an.yaw = c.yaw; an.settle(); an.onStep = (p, v) => { if (v > .3) ctx.events.emit('footstep', { surface: phys.surface(p.x, p.z, pos.y), position: tmp.set(p.x, pos.y, p.z), gain: kind === 'stag' ? 1.6 : kind === 'husk' ? .5 : .3, creature: kind }); }; list.push(c); return c;
@@ -77,7 +79,7 @@ export async function createCreatures(ctx) {
   function die(c) { set(c, 'dead'); voice(c, 'die'); c.an.start('die', c.kind === 'stag' ? 2.1 : c.kind === 'husk' ? 1.5 : .8); }
   let attackers = 0;
   function think(c, dt) {
-    const K = KIND[c.kind], p = ctx.player, pp = p?.position, pos = c.position, dx = pp ? pp.x - pos.x : 99, dz = pp ? pp.z - pos.z : 99, d = hypot(dx, dz) || 1, calm = !pp || p.dead || c.passive; let wx = 0, wz = 0, face = null; c.t += dt;
+    const K = c.K, p = ctx.player, pp = p?.position, pos = c.position, dx = pp ? pp.x - pos.x : 99, dz = pp ? pp.z - pos.z : 99, d = hypot(dx, dz) || 1, calm = !pp || p.dead || c.passive; let wx = 0, wz = 0, face = null; c.t += dt;
     if (calm && c.state !== 'idle' && c.state !== 'patrol' && c.state !== 'stagger') set(c, 'idle');
     switch (c.state) {
       case 'idle': case 'patrol':
@@ -105,14 +107,14 @@ export async function createCreatures(ctx) {
     if ((c.say -= dt) < 0) { c.say = 5 + Math.random() * 9; if (d < 45 && c.state !== 'dead') voice(c, 'idle'); }
   }
   function step(c, dt) {
-    const K = KIND[c.kind], pos = c.position, x0 = pos.x, z0 = pos.z; if (c.state !== 'dead') think(c, dt); else { c.vel.multiplyScalar(exp(-dt * 6)); c.gone += dt; }
+    const K = c.K, pos = c.position, x0 = pos.x, z0 = pos.z; if (c.state !== 'dead') think(c, dt); else { c.vel.multiplyScalar(exp(-dt * 6)); c.gone += dt; }
     pos.x += c.vel.x * dt; pos.z += c.vel.z * dt; phys.collide(pos, K.r * .8, pos.y); if (c.state !== 'dead') for (const o of list) { if (o === c || o.health <= 0) continue; const ax = pos.x - o.position.x, az = pos.z - o.position.z, l = hypot(ax, az), m = K.r + o.radius + .25; if (l < m && l > 1e-3) { pos.x += ax / l * (m - l) * .5; pos.z += az / l * (m - l) * .5; } }
     const g = phys.height(pos.x, pos.z, pos.y), w = phys.depth(pos.x, pos.z, pos.y), deep = c.kind === 'stag' ? 1.9 : c.kind === 'hound' ? .62 : 1.2, y = w > deep ? g + w - deep : g; pos.y += (y - pos.y) * (1 - exp(-dt * 16)); if (c.gone > K.fade) pos.y = g - (c.gone - K.fade) * .28 * K.r; if (c.gone > K.fade + 4) { c.remove(); return; }
-    let vx = (pos.x - x0) / max(dt, 1e-4), vz = (pos.z - z0) / max(dt, 1e-4); const sp = min(hypot(vx, vz), K.speed * 1.2), an = c.an; tmp.set(vx, 0, vz); const back = vx * sin(c.yaw) + vz * cos(c.yaw) < -.1; an.yaw = c.yaw; an.calm = c.state === 'idle'; an.alert = c.state === 'alert' || c.state === 'chase'; an.update(dt, c.state === 'attack' || c.state === 'dead' ? min(sp, .05) : sp, tmp);
+    let vx = (pos.x - x0) / max(dt, 1e-4), vz = (pos.z - z0) / max(dt, 1e-4); const sp = min(hypot(vx, vz), K.speed * 1.2), an = c.an; tmp.set(vx, 0, vz); const back = vx * sin(c.yaw) + vz * cos(c.yaw) < -.1; an.yaw = c.yaw; an.calm = c.state === 'idle'; an.alert = c.state === 'alert' || c.state === 'chase'; tmp.divideScalar(c.size); an.update(dt, (c.state === 'attack' || c.state === 'dead' ? min(sp, .05) : sp) / c.size, tmp);
     const r = c.group; r.position.copy(pos); r.rotation.y = c.yaw; for (const u of c.B.us) { u.uFlash.value *= exp(-dt * 8); if (w > .02) u.uWet.value = max(u.uWet.value, w); else u.uWet.value -= dt * .05; } if (back) c.back = true;
   }
   const cam = new THREE.Vector3();
-  function detail(c) { const d = hypot(cam.x - c.position.x, cam.z - c.position.z), N = (c.kind === 'stag' ? 26 : 12) * (low ? .5 : 1), l = d > (low ? 90 : 170) ? -1 : c.B.M && d < (c.level === 1 ? N * 1.15 : N) ? 1 : 0; if (l === c.level) return; c.level = l; c.group.visible = l >= 0; if (c.B.M) { for (const m of Object.values(c.B.M)) m.visible = l === 1; } for (const m of Object.values(c.B.F)) m.visible = l === 0; }
+  function detail(c) { const d = c.pin ? 0 : hypot(cam.x - c.position.x, cam.z - c.position.z), N = (c.kind === 'stag' ? 26 : 12) * (low ? .5 : 1), l = d > (low ? 90 : 170) ? -1 : c.B.M && d < (c.lod === 1 ? N * 1.15 : N) ? 1 : 0; if (l === c.lod) return; c.lod = l; c.group.visible = l >= 0; if (c.B.M) { for (const m of Object.values(c.B.M)) m.visible = l === 1; } for (const m of Object.values(c.B.F)) m.visible = l === 0; }
   // Still views show the fen inhabited, far enough off to read as shapes in the mist.
   if (ctx.view && !ctx.view.noCreatures && ctx.view.creatures) for (const [k, x, z, yaw] of ctx.view.creatures) ctx.spawnCreature(k, x, z, { yaw, passive: true });
   return { update(dt) { ctx.camera.getWorldPosition(cam); attackers = 0; for (let i = list.length - 1; i >= 0; i--) { const c = list[i]; if (!c) continue; const h = min(dt * (c.slow ?? 1), .1); step(c, h); if (!c.freed) detail(c); } } };

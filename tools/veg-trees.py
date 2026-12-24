@@ -77,7 +77,7 @@ def regrid(m, sides=16):
         for j in range(sides): a = i * n + j; f += [[a, a + 1, a + n + 1], [a, a + n + 1, a + n]]
     c = np.ones((len(P), 4)); c[:, 3] = 0; return M(np.array(P), L.norm(np.array(N)), np.array(U), c, f)
 
-def fir(src, variant, name, budgets, trunkmat, ref=3.0, snag=None):
+def fir(src, variant, name, budgets, trunkmat, ref=3.0, snag=None, cut=None):
     o = bpy.data.objects[f'{src}_{variant}_LOD2']; m, mi = L.from_mesh(o.data); mn = [x.name if x else '' for x in o.data.materials]; pick = lambda *k: m.faces(np.isin(mi, [i for i, x in enumerate(mn) if any(q in x for q in k)]))
     m.c = np.c_[m.c[:, :3], m.c[:, 0]]
     cards = cards_from(pick('twig')); wood = split(pick('dead')) if 'dead' in ' '.join(mn) else []; tr = pick('trunk')
@@ -86,6 +86,8 @@ def fir(src, variant, name, budgets, trunkmat, ref=3.0, snag=None):
     else: # drop the scanned soil plinth, keep the root flare
         z = tr.p[tr.f, 2].max(1); r = np.hypot(tr.p[tr.f, 0], tr.p[tr.f, 1]).max(1); tr = tr.faces(((z > .16) & (r < .75)) | (r < .34))
     tr = regrid(tr, 16 if ref > 2.5 else 8); trunkmat = 'fbark'
+    if cut: # an old tree that lost its top and most of one side
+        zt = cut * tr.p[:, 2].max(); r_ = np.random.default_rng(41); tr = tr.faces(tr.p[tr.f, 2].max(1) < zt); cards = [c for c in cards if c[3][2] < zt and (c[3][0] > -.4 or r_.random() < .3 or c[3][2] < zt * .45 and r_.random() < .6)]; wood = [w for w in wood if w.p[:, 2].max() < zt + .2]; br = [b for b in br if b.p[:, 2].max() < zt + .2]
     ax = lambda q: np.c_[q[:, :2] / np.maximum(.3, np.hypot(q[:, 0], q[:, 1]))[:, None] * .85, np.full(len(q), .55)]
     lods(name, cards, wood + br, tr, ax, (trunkmat, 'fir'), ref, budgets, None)
     if snag: lods(snag, [], wood + br, tr, ax, (trunkmat, 'fir'), ref, [(0, 900, 3000, .3), (0, 500, 900, .7), (0, 90, 160, 1.4)], None)
@@ -155,6 +157,8 @@ if __name__ == '__main__':
     fir('fir_tree_01', 'b', 'firB', [(3700, 900, 2300, .5), B1(1500, 320, 450), B2(270)], 'trunk_b')
     fir('fir_tree_01', 'c', 'firC', [(1500, 900, 2800, .4), B1(620, 420, 900), B2(190)], 'trunk_c', snag='snag')
     load('fir_sapling_medium')
+    fir('fir_tree_01', 'b', 'firD', [(3000, 900, 1900, .5), B1(1100, 320, 450), B2(200)], 'trunk_b', cut=.72)
+    birch('birchD', 14.5, .04, 1.45, 30, [B0(1100, 260, 1700), B1(560, 110, 500), B2(150)], r0=.11)
     fir('fir_sapling_medium', 'a', 'sapA', [B0(1300, 260, 2200), B1(520, 90, 420), B2(170)], 'trunk_c', 2.2)
     fir('fir_sapling_medium', 'c', 'sapB', [B0(860, 200, 1300), B1(360, 70, 260), B2(130)], 'trunk_c', 1.8)
     L.write_glb(f'{L.TMP}/trees.glb', out)

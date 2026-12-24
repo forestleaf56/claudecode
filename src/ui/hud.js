@@ -3,7 +3,7 @@ import { css } from './style.js';
 import { icon } from './icons.js';
 import { makeMenus } from './menus.js';
 import { settingsStore, SETTINGS_KEY } from '../game/state.js';
-import { foes } from '../game/data.js';
+import { foes, REP } from '../game/data.js';
 const GLYPH = { // each bell wears its own mark
   toll: '<path d="M8 21h16M11 15.5h10M13.5 10.5h5"/>', ember: '<path d="M16 8c4 5 5 8 3.6 11-1.4 2.6-5.800 2.600-7.200 0C11 16 13.500 14 16 8z"/>', stillness: '<circle cx="16" cy="15.5" r="5"/><circle cx="16" cy="15.5" r="1.2" fill="currentColor"/>' };
 const COLOR = { toll: '#d9b36c', ember: '#e07b3c', stillness: '#8fc1c6' }, NAMES = ['toll', 'ember', 'stillness'];
@@ -41,16 +41,17 @@ export async function createHud(ctx) {
   const shout = (t, s = '') => { big.innerHTML = `${t}${s ? `<small>${s}</small>` : ''}`; big.classList.remove('on'); void big.offsetWidth; big.classList.add('on'); };
   let capT = 0; const tell = (secs = 7) => { const t = Q.tracked(); if (!t) { capT = 0; return; } caption.innerHTML = `<small>${t.title}</small>${t.line}`; capT = secs; };
   events.on('notice', ({ text }) => note(text)); events.on('xp', n => note(`<span style="color:var(--dim)">${n} experience</span>`));
-  events.on('levelup', n => shout(`Level ${n}`, 'A skill point is waiting.')); events.on('discover', w => shout(w.name, 'Bell-post found'));
+  events.on('levelup', n => shout(`Level ${n}`, 'A skill point is waiting.')); events.on('discover', w => shout(w.name, w.sub ?? 'Bell-post found'));
+  events.on('standing', e => { const r = REP[e.id].name; if (e.crossed) shout(r, `Their word for you now: ${e.name.toLowerCase()}.`); else if (Math.abs(e.by) > 1) note(`<span style="color:var(--dim)">${r}: ${e.by > 0 ? 'better' : 'worse'} thought of</span>`); }); events.on('trust', e => note(`<span style="color:var(--dim)">${e.name} will remember that</span>`));
   events.on('newtone', n => shout({ toll: 'Toll', ember: 'Ember', stillness: 'Stillness' }[n], { ember: 'Candle has lent you her note.', stillness: 'Thrush has lent you her note.' }[n] ?? ''));
-  events.on('quest', q => { if (q.kind === 'done') shout('Finished', Q.list().find(k => k.id === q.id)?.title); tell(q.kind === 'new' ? 10 : 8); }); events.on('loaded', () => tell(9));
+  events.on('quest', q => { if (q.kind === 'done' && q.id !== 'hunt') shout('Finished', Q.list().find(k => k.id === q.id)?.title); tell(q.kind === 'new' ? 10 : 8); }); events.on('loaded', () => tell(9));
   events.on('winded', () => { wind = 0.5; }); let wind = 0;
   events.on('autosaved', ok => { const s = $('.saved'); if (!ok) { note('The autosave could not be stored.'); return; } s.classList.add('on'); savedT = 1.6; }); let savedT = 0;
   events.on('toneready', n => { const b = bells[NAMES.indexOf(n)]; b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); });
   let subT = 0; const hear = t => { if (!settings.captions) return; sub.textContent = `[${t}]`; sub.classList.add('on'); subT = 2.6; }; events.on('sfx', e => { if (CAPTIONS[e.name]) hear(CAPTIONS[e.name]); }); events.on('creature:voice', e => { if (e.type === 'alert' && VOICE[e.kind]) hear(VOICE[e.kind]); });
   let hurtK = 0; events.on('hurt', n => { hurtK = Math.min(1, hurtK + n / 22); });
   // ---- enemies: a thin line above whoever was struck last, and a top line for the stag
-  const bars = new Map(), pool = $('.foes'), v = new THREE.Vector3(); events.on('damage', d => { if (d.creature.kind !== 'stag') { let b = bars.get(d.creature); if (!b) { const e = document.createElement('div'); e.className = 'foe'; e.innerHTML = '<em></em><b></b>'; pool.append(e); b = { e, hp: e.lastChild, lag: e.firstChild, t: 0, seen: null }; bars.set(d.creature, b); } b.t = 4; } if (settings.numbers) { const e = document.createElement('div'); e.className = 'dmg'; e.textContent = d.amount; if (d.heavy) e.style.color = 'var(--amber)'; if (project(d.position, 1.9, e)) { pool.append(e); e.addEventListener('animationend', () => e.remove()); } } });
+  const bars = new Map(), pool = $('.foes'), v = new THREE.Vector3(); events.on('damage', d => { if (d.creature.kind !== 'stag' && !d.creature.foe?.name) { let b = bars.get(d.creature); if (!b) { const e = document.createElement('div'); e.className = 'foe'; e.innerHTML = '<em></em><b></b>'; pool.append(e); b = { e, hp: e.lastChild, lag: e.firstChild, t: 0, seen: null }; bars.set(d.creature, b); } b.t = 4; } if (settings.numbers) { const e = document.createElement('div'); e.className = 'dmg'; e.textContent = d.amount; if (d.heavy) e.style.color = 'var(--amber)'; if (project(d.position, 1.9, e)) { pool.append(e); e.addEventListener('animationend', () => e.remove()); } } });
   const HIGH = { husk: 2.1, hound: 1.35, stag: 3.6 }, project = (p, h, e) => { v.set(p.x, p.y + h, p.z).project(ctx.camera); if (v.z > 1 || Math.abs(v.x) > 1.1) return false; e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px)`; return true; };
   // ---- touch
   const pads = $('.pads'), PADS = [['attack', 'axe', 'a', 22, 26], ['heavy', 'heavy', '', 108, 18], ['dodge', 'dodge', '', 104, 86], ['block', 'shield', '', 30, 112], ['heal', 'vial', '', 172, 20], ['lockon', 'lock', '', 96, 148], ['pause', 'pause', 'top', 12, 10], ['map', 'map', 'top', 74, 10]];
@@ -66,7 +67,7 @@ export async function createHud(ctx) {
     for (let b = 0; b < 360; b += 15) { const d = off(b); if (Math.abs(d) > SPAN) continue; x.globalAlpha = A(d) * 0.7; x.strokeStyle = '#e4dbc6'; x.beginPath(); x.moveTo(X(d), 24); x.lineTo(X(d), b % 45 ? 21 : 18); x.stroke(); }
     x.textAlign = 'center'; x.fillStyle = '#efe6d2'; for (const [b, t, main] of DIR) { const d = off(b); if (Math.abs(d) > SPAN) continue; x.globalAlpha = A(d) * (main ? 1 : 0.6); x.font = main ? '600 18px Grenze' : '14px Grenze'; x.fillText(t, X(d), 14); }
     const mark = (q, draw, clamp) => { let d = off(Math.atan2(q.x - p.x, p.z - q.z) * 57.29578); if (clamp) d = Math.max(-SPAN * 0.94, Math.min(SPAN * 0.94, d)); if (Math.abs(d) > SPAN) return; x.globalAlpha = clamp ? 1 : A(d); draw(X(d)); };
-    for (const w2 of Q.posts) { if (!S.data.found.includes(w2.id)) continue; const q = { x: w2.at[0], z: w2.at[1] }; if (Math.hypot(q.x - p.x, q.z - p.z) < 420) mark(q, k => { x.fillStyle = '#b9b09b'; x.beginPath(); x.moveTo(k - 5, 35); x.quadraticCurveTo(k - 3, 32, k - 3, 29); x.quadraticCurveTo(k, 25, k + 3, 29); x.quadraticCurveTo(k + 3, 32, k + 5, 35); x.fill(); }); }
+    for (const w2 of Q.foundPosts()) { const q = { x: w2.at[0], z: w2.at[1] }; if (Math.hypot(q.x - p.x, q.z - p.z) < 420) mark(q, k => { x.fillStyle = '#b9b09b'; x.beginPath(); x.moveTo(k - 5, 35); x.quadraticCurveTo(k - 3, 32, k - 3, 29); x.quadraticCurveTo(k, 25, k + 3, 29); x.quadraticCurveTo(k + 3, 32, k + 5, 35); x.fill(); }); }
     const t = Q.tracked(); if (t?.target) mark(t.target, k => { x.fillStyle = '#e6a24c'; x.beginPath(); x.moveTo(k, 26); x.bezierCurveTo(k + 9, 37, k + 5, 42, k, 42); x.bezierCurveTo(k - 5, 42, k - 9, 37, k, 26); x.fill(); const m = Math.round(Math.hypot(t.target.x - p.x, t.target.z - p.z)); x.fillStyle = '#d9cfb8'; x.font = '13px "Alegreya Sans"'; x.fillText(m > 12 ? `${m} m` : 'here', k, 55); }, true); x.globalAlpha = 1; x.shadowBlur = 0;
   }
   let hpS = 1, stS = 1, lagS = 1;
@@ -85,7 +86,7 @@ export async function createHud(ctx) {
   }
   function labels() { for (let i = 0; i < 3; i++) bells[i].querySelector('.key').textContent = label('tone' + (i + 1)) || (NAMES[i] === ctx.combat?.tone ? label('cast') : ''); prompt.querySelector('.key').textContent = label('interact'); root.classList.toggle('touch', ctx.input?.device === 'touch'); root.toggleAttribute('data-pad', ctx.input?.device === 'gamepad'); }
   events.on('inputdevice', labels); apply(); labels(); ctx.quest.g.S.shakeScale = settings.shake;
-  let vialKey = '', toneSel = '', promptText = '', idle = 0;
+  let bossName = '', vialKey = '', toneSel = '', promptText = '', idle = 0;
   if (still) { S.data.quests.main = { stage: 'belfry' }; tell(999); } else menus.title();
   return {
     menus,
@@ -101,7 +102,7 @@ export async function createHud(ctx) {
       const pt = still ? '' : Q.prompt; if (pt !== promptText) { promptText = pt; if (pt) { prompt.lastChild.textContent = pt; prompt.querySelector('.key').textContent = label('interact'); } prompt.classList.toggle('on', !!pt); }
       idle = ctx.player.state === 'idle' ? idle + dt : 0; if (idle > 25) { idle = -60; tell(6); } if (capT > 0) capT -= dt; caption.classList.toggle('on', capT > 0 && !ctx.combat?.engaged);
       for (const [c, b] of bars) { b.t -= dt; const ok = b.t > 0 && c.health > 0 && project(c.position, HIGH[c.kind] ?? 2, b.e); b.e.hidden = !ok; if (b.seen !== c.health) { b.seen = c.health; const k = Math.max(0, c.health / (c.maxHealth ?? 60)); b.hp.style.transform = b.lag.style.transform = `scaleX(${k})`; } if (b.t <= 0) { b.e.remove(); bars.delete(c); } }
-      const l = ctx.player.lockTarget; reticle.hidden = !(l && project(l.position, (HIGH[l.kind] ?? 2) * 0.58, reticle)); let stag = null; for (const c of ctx.creatures ?? []) if (c.kind === 'stag' && c.health > 0 && c.state !== 'idle' && c.position.distanceTo(ctx.player.position) < 60) stag = c; boss.hidden = !stag; if (stag) { boss.firstChild.textContent = foes.stag.name; boss.querySelector('b').style.transform = `scaleX(${stag.health / (stag.maxHealth ?? stag.health)})`; }
+      const l = ctx.player.lockTarget; reticle.hidden = !(l && project(l.position, (HIGH[l.kind] ?? 2) * 0.58, reticle)); let stag = null; for (const c of ctx.creatures ?? []) if ((c.kind === 'stag' || c.foe?.name) && c.health > 0 && c.state !== 'idle' && c.position.distanceTo(ctx.player.position) < 60) stag = c; boss.hidden = !stag; if (stag) { const nm = stag.foe?.name ?? foes[stag.kind]?.name ?? ''; if (nm !== bossName) boss.firstChild.textContent = bossName = nm; boss.querySelector('b').style.transform = `scaleX(${stag.health / (stag.maxHealth ?? stag.health)})`; }
       if (i?.device === 'touch') { const s = i.stick; stick.hidden = false; stick.classList.toggle('idle', !s.active); if (s.active) { stick.style.left = `${s.x}px`; stick.style.top = `${s.y}px`; knob.style.transform = `translate(${s.dx * 40}px,${s.dy * 40}px)`; } else { stick.style.left = 'calc(168px + var(--l))'; stick.style.top = 'calc(100% - 112px)'; knob.style.transform = ''; } }
     },
   };

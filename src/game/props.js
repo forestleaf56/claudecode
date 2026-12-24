@@ -56,6 +56,11 @@ export function makeProps(ctx) {
     for (const x of [east + 1.6, west - 1.6]) g.add(cyl(0.13, 0.17, 2.6, M.wood, x, top(x) + 0.7, z - 1.4, 0, (x > west ? -1 : 1) * 0.06, 9)); const ay = top(east + 1.6) + 1.7, by = top(west - 1.6) + 1.7;
     for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(new THREE.Vector3(east + 1.6 + (west - east - 3.2) * t, Math.max(0.55, ay + (by - ay) * t - 5 * t * (1 - t)), z - 1.4)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.028, 5), M.rope)); fold(g); g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g;
   }
+  function board() { // a lidded slip-board: two posts, a boarded back, a small roof, and papers nailed anyhow
+    const g = new THREE.Group(), r = rnd(23), paper = new THREE.MeshStandardMaterial({ color: 0xcdbf9c, roughness: 0.95, side: THREE.DoubleSide }); g.add(cyl(0.07, 0.085, 2.3, M.wood, -0.72, 0.95, 0, 0, 0.02, 8), cyl(0.07, 0.085, 2.35, M.wood, 0.72, 0.97, 0, 0, -0.03, 8));
+    for (let i = 0; i < 5; i++) g.add(box(1.36 + r() * 0.06, 0.19, 0.04, M.wood, 0, 0.92 + i * 0.205, 0, 0, 0, (r() - 0.5) * 0.02)); for (const q of [-1, 1]) g.add(box(1.75, 0.035, 0.42, M.wood, 0, 2.1, q * 0.17, q * 0.55, 0, 0));
+    for (let i = 0; i < 9; i++) { const w = 0.17 + r() * 0.1, h = 0.22 + r() * 0.12, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 3, 4), paper), q = m.geometry.attributes.position; for (let k = 0; k < q.count; k++) q.setZ(k, q.getY(k) < 0 ? 0.02 * (0.5 - q.getY(k) / h) * (1 + r()) : 0); m.geometry.computeVertexNormals(); m.position.set(-0.5 + (i % 5) * 0.25 + (r() - 0.5) * 0.08, 1.58 - Math.floor(i / 5) * 0.38 + (r() - 0.5) * 0.08, 0.032); m.rotation.z = (r() - 0.5) * 0.24; g.add(m); g.add(box(0.012, 0.012, 0.02, M.iron, m.position.x, m.position.y + h * 0.42, 0.04)); } return g;
+  }
   function planks(len) { // three barge boards somebody laid across the break in the causeway. Local +X is along the walk
     const g = new THREE.Group(), r = rnd(9); for (let i = 0; i < 3; i++) g.add(box(len + r() * 0.5, 0.07, 0.3 + r() * 0.05, M.wood, (r() - 0.5) * 0.3, -0.035 + i * 0.006, (i - 1) * 0.36, 0, (r() - 0.5) * 0.05, (r() - 0.5) * 0.02)); for (const x of [-len * 0.36, len * 0.33]) g.add(box(0.12, 0.09, 1.15, M.wood, x, -0.11, 0)); return g;
   }
@@ -105,5 +110,5 @@ export function makeProps(ctx) {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     return { list, show(h, on) { if (h.gone === !on) return; h.gone = !on; h.mesh.setMatrixAt(h.i, on ? h.m : zero); h.mesh.instanceMatrix.needsUpdate = true; } };
   }
-  return { M, bell, frame, lamp, cart, ferry, planks, doorframe, waypost, person, herbs, place };
+  return { M, bell, frame, lamp, cart, ferry, planks, board, doorframe, waypost, person, herbs, place };
 }

@@ -14,10 +14,12 @@ import { createClears } from './veg/clears.js';
 import { createGrass, groundTextures } from './veg/grass.js';
 // lods: mesh LOD end distances; geo: which baked LOD each uses. rock: LOD0 end, range, range per metre of radius.
 const G = (tile, r0, r1, fade, density, segs, w, len, grow) => ({ tile, r0, r1, fade, density, segs, w, len, grow });
+// Clump cards: the short filler under the blades, and the whole meadow further out.
+const K = (...a) => ({ ...G(...a), card: true });
 const TIERS = {
-  low: { low: true, lods: [10, 26], geo: [1, 2], caps: [60, 260], band: 3, shadowR: 24, rock: [9, 260, 60], plantR: 20, plantL: 0, aniso: 2, grass: [G(4, 0, 11, 4, 42, 2, .019, 1.0, .03), G(8, 11, 36, 8, 8, 1, .042, 1.0, .035)] },
-  medium: { lods: [9, 24, 48], geo: [0, 1, 2], caps: [60, 200, 600], band: 4, shadowR: 26, rock: [16, 600, 110], plantR: 30, plantL: 5, aniso: 4, grass: [G(3, 0, 9, 3, 180, 3, .0098, 1.05, .03), G(6, 9, 28, 6, 60, 2, .016, 1.05, .035), G(12, 28, 75, 14, 12, 1, .04, 1.05, .022)] },
-  high: { lods: [13, 34, 66], geo: [0, 1, 2], caps: [100, 300, 900], band: 5, shadowR: 26, rock: [22, 1000, 170], plantR: 40, plantL: 6.5, plantShadow: true, aniso: 8, grass: [G(3, 0, 8, 3, 320, 3, .0080, 1.05, .035), G(6, 8, 32, 8, 92, 2, .0140, 1.05, .035), G(12, 32, 115, 20, 12, 1, .048, 1.05, .022)] },
+  low: { low: true, lods: [10, 26], geo: [1, 2], caps: [60, 260], band: 3, shadowR: 24, rock: [9, 260, 60], plantR: 20, plantL: 0, aniso: 2, grass: [K(4, 0, 11, 4, 20, 2, .17, .86, .02), K(8, 11, 38, 9, 5.5, 1, .24, .95, .022)] },
+  medium: { lods: [9, 24, 48], geo: [0, 1, 2], caps: [60, 200, 600], band: 4, shadowR: 26, rock: [16, 600, 110], plantR: 30, plantL: 5, aniso: 4, grass: [G(3, 0, 8, 4, 170, 3, .0052, 1.05, .05), K(4, 0, 20, 8, 17, 2, .15, .72, .02), K(8, 20, 75, 14, 4.5, 1, .22, .95, .016)] },
+  high: { lods: [11, 28, 60], geo: [0, 1, 2], caps: [100, 300, 900], band: 5, shadowR: 26, rock: [15, 1000, 170], plantR: 38, plantL: 5, plantShadow: true, aniso: 8, grass: [G(3, 0, 11, 6, 300, 3, .0042, 1.08, .055), K(4, 0, 26, 9, 22, 2, .15, .70, .015), K(12, 26, 115, 22, 5.5, 1, .20, .95, .015)] },
 };
 const GUST = { storm: 2, overcast: 1.3, mist: .5 };
 TIERS.ultra = { ...TIERS.high, lods: [20, 50, 100], caps: [200, 600, 1800] };

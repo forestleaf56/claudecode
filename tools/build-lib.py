@@ -46,8 +46,9 @@ class Kit:
         if twist: a = np.linspace(-twist, twist, n)[:, None]; S, U = S * np.cos(a) + U * np.sin(a), U * np.cos(a) - S * np.sin(a)
         rnd = R() if rnd is None else rnd; tile = TILE[mat]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
         lo = s.d >= 1; c = 0 if lo else c
+        chip = rng.uniform(.93, 1.0, (n, 2)) if mat == 'stone' and s.d == 0 and n > 2 else np.ones((n, 2))
         def ring(i, inset=0):
-            a, b = max(w[i] - inset, 1e-3), max(h[i] - inset, 1e-3); k = min(c, a * .6, b * .6)
+            a, b = max(w[i] - inset, 1e-3), max(h[i] - inset, 1e-3); a *= chip[i, 0]; b *= chip[i, 1]; k = min(c, a * .6, b * .6)
             x = np.array([-a + k, a - k, a, a, a - k, -a + k, -a, -a]); y = np.array([b, b, b - k, -b + k, -b, -b, -b + k, b - k]); return x, y
         SG = np.array([-1, 1, 1, -1, -1, 1, 1, -1]); u0, v0 = R(0, 1, 2); pk = int(R(0, 5))
         if damp is True: damp = .5

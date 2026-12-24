@@ -39,7 +39,7 @@ function celestial(hour, decl, out) {
 }
 export async function createSky(ctx) {
   const { scene, renderer, camera } = ctx, tier = tierOf(ctx), hdr = hdrSupport(renderer), still = ctx.headless;
-  installShadows({ cascades: tier.shadow.splits.length, taps: tier.taps, wide: tier.wide }); if (!hdr) installEncode();
+  installShadows({ cascades: tier.shadow.splits.length, taps: tier.taps, wide: tier.wide, steady: !tier.taa }); if (!hdr) installEncode();
   const ubo = createUniformBuffer(renderer);
   const clouds = await createClouds(ctx, { ...tier.clouds, hdr }); installFarShadow(clouds.farRT.texture);
   const sun = ctx.sun = createSunLight(camera, tier.shadow); sun.name = 'sun'; scene.add(sun, clouds.dome);
@@ -66,7 +66,9 @@ export async function createSky(ctx) {
   const rowInto = r => { const m = r >= SKY_H ? 1 : 0; if (active[m]) skyRow(halves[m], r % SKY_H, Math.asin((m ? moonDir : sunDir).y), m ? MOON_E : SUN_E * twilight()); };
   // The eye adapts through civil twilight; a camera with limited latitude needs the glow lifted instead
   const twilight = () => 1 + 7 * smooth(.02, -.13, sunDir.y);
-  function publish() { for (let i = 0; i < table.length; i++) clouds.skyData[i] = half(Math.min(6e4, table[i])); clouds.tSky.needsUpdate = true; }
+  // The aureole of a low sun is hundreds of times the sky around it. Roll it off per texel, keeping its hue.
+  const roll = l => { const c = 3.2 * skyE.g + .25 * sunG.g, q = l - c; return q <= 0 || l <= 0 ? 1 : (c + q / (1 + q / (2.2 * c))) / l; };
+  function publish() { for (let i = 0; i < table.length; i += 4) { const f = roll(Math.max(table[i], table[i + 1], table[i + 2])); for (let c = 0; c < 3; c++) clouds.skyData[i + c] = half(table[i + c] * f); } clouds.tSky.needsUpdate = true; }
   // Horizon and ambient straight from the table that is on screen
   function derive() {
     const day = active[0]; sky.night = 1 - smooth(-.14, .02, sunDir.y);
@@ -81,7 +83,7 @@ export async function createSky(ctx) {
     transmittance(0, Math.max(0, moonDir.y), t3); const mo = MOON_E * smooth(0, .15, moonDir.y) * smooth(-.03, -.12, sunDir.y); moonG.setRGB(t3[0] * mo * .82, t3[1] * mo * .96, t3[2] * mo * 1.28);
     // Overcast luminance follows from the light that would have reached the ground
     const E = sunG, k = .30 / Math.PI, up = Math.max(.05, sunDir.y), mu = Math.max(0, moonDir.y); over.setRGB(E.r * up * k + skyE.r * .5 + moonG.r * mu * k, E.g * up * k + skyE.g * .5 + moonG.g * mu * k, E.b * up * k + skyE.b * .5 + moonG.b * mu * k); const ol = over.r * .3 + over.g * .5 + over.b * .2; over.lerp(tmp.setRGB(ol * .95, ol, ol * 1.08), .75); if (P.rain > 0) over.multiplyScalar(1 - .45 * P.rain);
-    for (let i = 0; i < HORIZON; i++) { const s = i / (HORIZON - 1), az = 2 * Math.asin(s), u = Math.sqrt(az / Math.PI) * (SKY_W - 1), i0 = Math.min(SKY_W - 2, u | 0), f = u - i0; for (let c = 0; c < 3; c++) { let v = (c === 0 ? .0022 : c === 1 ? .0032 : .0056); const p = base + (jh * SKY_W + i0) * 4 + c; v += table[p] * (1 - f) + table[p + 4] * f; if (day && active[1]) v += table[SKY_W * SKY_H * 4 + (jh * SKY_W + 40) * 4 + c]; hor[i * 3 + c] = v + ((c === 0 ? over.r : c === 1 ? over.g : over.b) * .66 - v) * P.over; } }
+    for (let i = 0; i < HORIZON; i++) { const s = i / (HORIZON - 1), az = 2 * Math.asin(s), u = Math.sqrt(az / Math.PI) * (SKY_W - 1), i0 = Math.min(SKY_W - 2, u | 0), f = u - i0; for (let c = 0; c < 3; c++) { let v = (c === 0 ? .0022 : c === 1 ? .0032 : .0056); const p = base + (jh * SKY_W + i0) * 4 + c; v += table[p] * (1 - f) + table[p + 4] * f; if (day && active[1]) v += table[SKY_W * SKY_H * 4 + (jh * SKY_W + 40) * 4 + c]; hor[i * 3 + c] = v; } const rf = roll(Math.max(hor[i * 3], hor[i * 3 + 1], hor[i * 3 + 2])); for (let c = 0; c < 3; c++) { const v = hor[i * 3 + c] * rf; hor[i * 3 + c] = v + ((c === 0 ? over.r : c === 1 ? over.g : over.b) * .66 - v) * P.over; } }
   }
   // Colours that follow from sky and weather, cheap enough for every frame
   function apply(t) {
@@ -103,8 +105,8 @@ export async function createSky(ctx) {
     for (const [u, h, dip] of [[M.uSunE, 2.4, .026], [M.uSunHi, 8.2, .05]]) { if (useSun) { transmittance(h, sunDir.y + dip * .8, t3); const e = SUN_E * smooth(-dip, .01, sunDir.y); u.value.setRGB(t3[0] * e, t3[1] * e, t3[2] * e); } else u.value.copy(moonG); }
     M.uSunE.value.multiplyScalar(1 - .75 * P.over); M.uAmbTop.value.copy(skyE).multiplyScalar(.95); M.uAmbBot.value.copy(skyE).multiplyScalar(.42).add(tmp.copy(sunG).multiplyScalar(Math.max(0, sunDir.y) * .026)); M.uFlash.value = flash * .5;
     D.uStars.value = smooth(-.05, -.2, sunDir.y) * (1 - P.over); D.uTime.value = t; D.uPixel.value = Math.tan(camera.fov * DEG / 2) * 2 / Math.min(1080, renderer.domElement.height || 720); const disc = SUN_E * 26; transmittance(0, sunDir.y, t3); D.uSunDisc.value.setRGB(t3[0] * disc + sunG.r * 3, t3[1] * disc + sunG.g * 2, t3[2] * disc + sunG.b * 2); D.uMoonLit.value.setRGB(.62, .60, .55).multiplyScalar(.35 + 1.2 * (1 - sky.night));
-    const a = .115 * (1 - .35 * sky.wetness), gl = Math.max(0, dir.y) * .55 / Math.PI; D.uGround.value.setRGB((c.r * gl + sky.skyColor.r) * a * 1.05, (c.g * gl + sky.skyColor.g) * a, (c.b * gl + sky.skyColor.b) * a * .72);
-    scene.environmentIntensity = .52 + .48 * P.over;
+    const a = .19 * (1 - .35 * sky.wetness), gl = Math.max(0, dir.y) * .85 / Math.PI; D.uGround.value.setRGB((c.r * gl + sky.skyColor.r) * a * 1.05, (c.g * gl + sky.skyColor.g) * a, (c.b * gl + sky.skyColor.b) * a * .72);
+    scene.environmentIntensity = .80 + .20 * P.over;
     rain.mesh.visible = P.rain > .02; rain.u.uTime.value = t % 600; rain.u.uAmount.value = P.rain; rain.u.uWind.value.set(ctx.wind.dir.x, ctx.wind.dir.y).multiplyScalar(1.1 * P.wind); rain.u.uColor.value.copy(sky.skyColor).multiplyScalar(1.5);
     if (hemi) { hemi.color.copy(sky.skyColor); hemi.groundColor.copy(D.uGround.value); hemi.intensity = Math.PI; }
   }
@@ -114,7 +116,7 @@ export async function createSky(ctx) {
     envRT = pmrem.fromScene(clouds.envScene, 0, .1, 100); renderer.toneMapping = tm; renderer.shadowMap.autoUpdate = au; scene.environment = sky.envMap = envRT.texture; old?.dispose(); renderer.setRenderTarget(null); sky.refresh++;
   }
   const place = () => { celestial(ctx.time.hour, DECL, sunDir); celestial((ctx.time.hour + 12.9) % 24, 9 * DEG, moonDir); active[0] = sunDir.y > -.3; active[1] = moonDir.y > 0 && sunDir.y < .09; };
-  function rebuildAll(t) { place(); for (let r = 0; r < H2; r++) rowInto(r); publish(); derive(); apply(t); ubo.upload(); bakeEnv(); clouds.renderFar(); lastHour = ctx.time.hour; row = 0; }
+  function rebuildAll(t) { place(); for (let r = 0; r < H2; r++) rowInto(r); derive(); publish(); apply(t); ubo.upload(); bakeEnv(); clouds.renderFar(); lastHour = ctx.time.hour; row = 0; }
   clouds.shared.uWind.value.set(START[0], START[1]);
   const keys = ['cover', 'dens', 'strat', 'cirrus', 'over', 'sun', 'haze', 'fog', 'mist', 'rain', 'wind'];
   // Closed meshes cast from their lit faces: casting from the back, three's default, leaks light where things touch the ground
@@ -139,7 +141,7 @@ export async function createSky(ctx) {
       flash = Math.max(0, flash - dt * 5); if (P.rain > .7 && (nextFlash -= dt) < 0) { nextFlash = 7 + Math.random() * 16; flash = 1; ctx.events.emit('lightning', { delay: 1 + Math.random() * 5 }); }
       // Large jumps (sleeping, fast travel) rebuild at once; otherwise three rows per frame
       const jump = Math.abs(((hour - lastHour + 36) % 24) - 12); if (jump > .25 || dirty) { dirty = false; rebuildAll(t); clouds.invalidate(); }
-      else { if (row === 0) { place(); lastHour = hour; } for (let i = 0; i < 3 && row < H2; i++) rowInto(row++); if (row >= H2) { row = 0; publish(); derive(); } else if (moving) derive(); }
+      else { if (row === 0) { place(); lastHour = hour; } for (let i = 0; i < 3 && row < H2; i++) rowInto(row++); if (row >= H2) { row = 0; derive(); publish(); } else if (moving) derive(); }
       apply(t); ubo.upload();
       if ((tFar += dt) > .5) { tFar = 0; clouds.renderFar(); }
       const key = sky.skyColor.g + sky.sunColor.g * .3; if ((tEnv += dt) > tier.envEvery && Math.abs(key - envKey) > .035 * envKey || Number.isNaN(envKey)) { tEnv = 0; envKey = key; bakeEnv(); }

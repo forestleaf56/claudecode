@@ -1,20 +1,29 @@
-// Runs the story: stages, encounters, things to touch, conversation, loot, travel, autosave and the two endings.
-import { quests, talk, places, waypoints, epilogue } from './story.js';
-import { cast, HERO } from './cast.js';
+// Puts the story into the world: people, encounters, things to touch, conversation camera, loot, travel, autosave and the endings.
+// What happens next is decided by engine.js and the files in quests/; nothing here knows a quest by name except the staging of act one.
+import { places, waypoints } from './story.js';
+import { cast } from './cast.js';
+import { people } from './people.js';
+import { siteIds, site } from './sites.js';
 import { foes, items } from './data.js';
 import { AUTO_KEY } from './state.js';
 import { makeProps } from './props.js';
-const AMBIENT = [['husk', 2, -60, 300, 9], ['husk', 3, -420, 300, 12], ['husk', 2, 40, 620, 10], ['hound', 2, 212, -150, 12], ['hound', 3, 372, -400, 12], ['hound', 2, 470, 120, 12], ['husk', 2, 170, 560, 10], ['husk', 2, 60, 850, 10], ['hound', 2, -190, -330, 14], ['husk', 2, -180, 560, 10], ['hound', 2, 640, 130, 12]];
+import { makeEngine, isPerson } from './engine.js';
+import { makeLiving } from './living.js';
+const AMBIENT = [['husk', 2, -60, 300, 9], ['husk', 3, -420, 300, 12], ['husk', 2, 40, 620, 10], ['hound', 2, 212, -150, 12], ['hound', 3, 372, -400, 12], ['hound', 2, 470, 120, 12], ['husk', 2, 170, 560, 10], ['husk', 2, 60, 850, 10], ['hound', 2, -190, -330, 14], ['husk', 2, -180, 560, 10], ['hound', 2, 640, 130, 12],
+  ['husk', 3, -500, 480, 14], ['husk', 3, -380, 600, 14], ['hound', 3, -560, -150, 14], ['hound', 3, -640, -230, 14], ['hound', 3, 560, -170, 14], ['hound', 2, 380, -120, 12], ['husk', 3, 330, 660, 14], ['hound', 3, 210, -640, 14], ['husk', 3, -690, 420, 14], ['hound', 2, -300, -200, 14], ['husk', 2, 420, 480, 12], ['hound', 3, 820, -40, 14]];
 export async function createQuests(ctx) {
   const { THREE, events, ground } = ctx, S = ctx.game, props = makeProps(ctx), still = !!ctx.view, P = () => ctx.player;
   const sfx = (name, position, gain = 1) => events.emit('sfx', { name, position, gain }), say = text => events.emit('notice', { text, kind: 'note' });
   const fade = (fn, text) => ctx.ui?.fade ? ctx.ui.fade(fn, text) : Promise.resolve(fn());
   const V = (x, z) => new THREE.Vector3(x, ground.heightAt(x, z), z);
+  // Dry, level, open ground at or nearest to a point: sites are still being built, and nobody should stand in a wall or a river.
+  const clear = (x, z, r = 0.5) => ground.heightAt(x, z) > 0.55 && ground.waterAt(x, z) < 0.3 && ground.slopeAt(x, z) < 0.75 && !(ctx.colliders ?? []).some(c => c.kind !== 'person' && c.r && Math.hypot(c.x - x, c.z - z) < c.r + r);
+  function stand(x, z, r) { if (clear(x, z, r)) return [x, z]; for (let d = 1.5; d < 60; d += 1.5) for (let i = 0, n = Math.ceil(d * 3); i < n; i++) { const a = i / n * 6.2832, u = x + Math.cos(a) * d, v = z + Math.sin(a) * d; if (clear(u, v, r)) return [u, v]; } return [x, z]; }
   // ---- people. The village or the npc module may know better than the cast sheet where somebody stands.
   const folk = {}, npcOf = id => { const n = ctx.npcs; return Array.isArray(n) ? n.find(o => o.id === id) : n?.[id] ?? n?.get?.(id); };
   const spotOf = id => { const s = ctx.village?.npcSpots; return Array.isArray(s) ? s.find(o => o.id === id || o.npc === id) : s?.[id]; };
-  for (const [id, c] of Object.entries(cast)) {
-    const s = spotOf(id), sp = s?.position ?? s, f = folk[id] = { id, position: V(sp?.x ?? c.x, sp?.z ?? c.z), yaw: s?.yaw ?? c.yaw, name: c.name, height: c.build.height };
+  for (const [id, c] of Object.entries({ ...cast, ...people })) {
+    const s = spotOf(id), at0 = id in people ? stand(c.x, c.z) : null, sp = s?.position ?? s ?? (at0 && { x: at0[0], z: at0[1] }), f = folk[id] = { id, position: V(sp?.x ?? c.x, sp?.z ?? c.z), yaw: s?.yaw ?? c.yaw, name: c.name, height: c.build.height };
     if (sp?.y != null) f.position.y = sp.y;
     if (!npcOf(id)) { f.mesh = props.person(c.build); f.mesh.position.copy(f.position); f.mesh.rotation.y = f.yaw; f.mesh.traverse(o => { o.castShadow = true; }); ctx.scene.add(f.mesh); }
   }
@@ -27,48 +36,35 @@ export async function createQuests(ctx) {
   const cart = props.place(props.cart(), ...places.cart, 0.5), farm = props.place(props.doorframe(), ...places.farm, 0.5), lamps = places.lamps.map(([x, z], i) => props.place(props.lamp(), x, z, i * 2.1));
   const posts = waypoints.map(w => props.place(props.waypost(), ...w.at, facing(...w.at, 0, 0))), herbs = props.herbs();
   const lampLight = new THREE.PointLight(0xffa552, 0, 18, 1.7); ctx.scene.add(lampLight);
-  // ---- quest state
-  const stage = id => S.data.quests[id]?.stage ?? null, spec = id => quests[id].stages[stage(id)], isDone = id => !!S.data.quests[id]?.done;
-  const at = a => { // stage target to {x, z}
-    if (Array.isArray(a)) return { x: a[0], z: a[1] }; if (cast[a]) return posOf(a);
-    if (a === 'nextlamp') { let b = null, bd = 1e9; lamps.forEach((l, i) => { if (S.data.flags['lamp' + i] != null) return; const d = l.position.distanceTo(P().position); if (d < bd) { bd = d; b = l.position; } }); return b ?? posOf('hob'); }
-    if (a === 'bell') return bellAt; return { x: places[a][0], z: places[a][1] };
-  };
-  const g = {
-    S, stage, done: isDone, get flags() { return S.data.flags; }, flag(k, v) { S.data.flags[k] = v; },
-    start(id) { if (S.data.quests[id]) return; S.data.quests[id] = { stage: quests[id].first }; S.data.tracked = id; events.emit('quest', { id, stage: stage(id), kind: 'new' }); if (id !== 'main') sfx('quest'); },
-    to(id, s) { if (!S.data.quests[id]) g.start(id); if (stage(id) === s) return; S.data.quests[id].stage = s; S.data.tracked = id; if (id === 'main') S.xp(25); if (s === 'stag') ctx.time.hour = 19.1; events.emit('quest', { id, stage: s, kind: 'step' }); sfx('quest'); },
-    finish(id) { S.data.quests[id].done = true; S.xp(id === 'main' ? 300 : 90); if (S.data.tracked === id) S.data.tracked = 'main'; events.emit('quest', { id, kind: 'done' }); sfx('done'); },
-    tone(n) { if (!S.data.tones.includes(n)) { S.data.tones.push(n); events.emit('newtone', n); sfx(n); } },
+  const lamps2 = [];
+  // ---- quest state and conversation
+  const E = await makeEngine(ctx, {
     ferry(side) { const [x, z] = side === 'west' ? farBank : [places.landing[0] + 3, places.landing[1] + 3]; return fade(() => { S.teleport(x, z, side === 'west' ? -Math.PI / 2 : Math.PI / 2); ctx.time.hour = (ctx.time.hour + 0.2) % 24; }, 'The rope creaks. Nobody talks.'); },
-    trade(shop) { events.emit('shop', shop); },
-    lamp(on) { const i = lampAt; if (i < 0) return; g.flag('lamp' + i, on); sfx(on ? 'light' : 'snuff', lamps[i].position); if (stage('lamps') === 'see' && !isDone('lamps') && lamps.every((_, k) => S.data.flags['lamp' + k] != null)) g.to('lamps', 'hob'); },
-    lampsLit: () => lamps.reduce((n, _, i) => n + (S.data.flags['lamp' + i] ? 1 : 0), 0), end,
+    end, ambush: (...a) => L.ambush(...a), after: p => L.after(p),
+    opened(id) { cine.t = 0; if (isPerson(id)) faceTalk(id); if (tower && (id === 'marrow' || id === 'choice')) P().teleport?.(-290.4, 404.5, Math.atan2(-0.907, -0.421)); S.lock('talk', true); },
+    closed() { focus = null; if (talker) { talker.talking = false; talker = null; } S.lock('talk', false); },
+  }), { g, T } = E; ctx.talk = T; let talker = null;
+  const settled = new Map(), settle = ([x, z]) => { const k = `${x},${z}`; let v = settled.get(k); if (!v) { const [a, b] = stand(x, z, 0.9); settled.set(k, v = { x: a, z: b }); } return v; };
+  /** A stage target as { x, z }: coordinates, a person, a named place, a site, or the nearest thing still to be touched. */
+  const at = (a, quest) => {
+    if (Array.isArray(a)) return settle(a); if (typeof a === 'function') return at(a(g), quest); if (isPerson(a)) return posOf(a);
+    if (a === 'next') { let b = null, bd = 1e9; for (const w of E.wants()) if (w.quest === quest && w.id != null) { const o = at(w.at, quest), d = Math.hypot(o.x - P().position.x, o.z - P().position.z); if (d < bd) { bd = d; b = o; } } return b ?? P().position; }
+    if (a === 'bell') return bellAt; if (places[a]) return { x: places[a][0], z: places[a][1] }; if (siteIds.includes(a)) { const o = site(a); return settle([o.x, o.z]); } throw new Error(`no place ${a}`);
   };
-  // ---- conversation. ctx.talk is what the interface draws.
-  const T = ctx.talk = { open: false, who: '', name: '', text: '', picks: null, id: null, next, choose, begin };
-  let talker = null, lampAt = -1, conv = null, node = null, line = 0;
-  function begin(id) { conv = talk[id]; if (!conv) return; T.id = id; T.open = true; cine.t = 0; if (tower && (id === 'marrow' || id === 'choice')) P().teleport?.(-290.4, 404.5, Math.atan2(-0.907, -0.421)); S.lock('talk', true); enter(conv.start(g)); }
-  function enter(n) { node = { id: n, ...conv.nodes[n] }; node.say = typeof node.say === 'function' ? node.say(g) : node.say; line = 0; show(); }
-  function show() {
-    const [who, text] = node.say[line]; T.who = who; T.text = text; T.name = who === 'isaura' ? HERO : who ? cast[who].name : ''; T.picks = null;
-    if (line === node.say.length - 1 && node.pick) { if (node.do && !node.did) { node.did = true; node.do(g); } T.picks = node.pick.filter(p => !p.if || p.if(g)); }
-    events.emit('talk', T);
-  }
-  function next() { if (!T.open || T.picks) return; if (++line < node.say.length) { show(); return; } const n = node; if (n.to) { n.do?.(g); enter(n.to); } else { close(); n.do?.(g); } }
-  function choose(i) { const p = T.picks?.[i]; if (!p) return; sfx('pick'); if (p.to) { p.do?.(g); enter(p.to); } else { close(); p.do?.(g); } }
-  function close() { if (talker) { talker.talking = false; talker = null; } T.open = false; T.picks = null; S.lock('talk', false); events.emit('talk', T); }
   // ---- things within reach
   const spots = [], near0 = { d: 0 }; let near = null;
   const spot = (pos, r, label, act, extra) => { const s = { pos: typeof pos === 'function' ? pos : () => pos, r, label, act, ...extra }; spots.push(s); return s; };
-  for (const id in cast) spot(() => posOf(id), 2.8, () => `Talk to ${cast[id].name}`, () => { faceTalk(id); begin(id); }, { npc: id });
-  spot(V(...places.bell), 4.2, () => S.data.ending ? '' : stage('main') === 'marrow' ? 'Look at the bell' : stage('main') === 'choice' ? 'Hang the clapper' : '', () => begin(stage('main') === 'marrow' ? 'marrow' : 'choice'));
-  spot(thrush.position, 3, () => stage('main') === 'thrush' ? 'Strike the bell' : '', () => begin('thrush'));
-  spot(cart.position, 3.2, () => stage('salt') === 'look' ? 'Search the cart' : '', () => begin('cart'));
-  spot(farm.position, 3, () => stage('tally') === 'farm' ? 'Approach the doorway' : '', () => begin('dannel'));
-  lamps.forEach((l, i) => spot(l.position, 2.6, () => stage('lamps') === 'see' && S.data.flags['lamp' + i] == null ? 'See to the lamp' : '', () => { lampAt = i; begin('lamp'); }));
+  for (const id in folk) spot(() => posOf(id), 2.8, () => folk[id].away ? '' : `Talk to ${folk[id].name}`, () => E.begin(id), { npc: id });
+  // Whatever the current stages want touched. Rebuilt five times a second from the engine.
+  let asks = []; const askPos = new THREE.Vector3();
+  function lookFor(p) {
+    let best = null, bd = 1e9; asks = E.wants();
+    for (const w of asks) { if (!E.open(w.hours)) continue; const o = at(w.at, w.quest), d = Math.hypot(o.x - p.x, o.z - p.z); if (d < w.r && d < bd) { bd = d; best = w; askPos.set(o.x, o.y ?? ground.heightAt(o.x, o.z), o.z); } }
+    return best && { d: bd, w: best };
+  }
+  const ask = { r: 0, label: () => ask.w.label, pos: () => askPos, act() { near0.pos = askPos; E.begin(ask.w.talk, { owner: ask.w.quest, touch: ask.w.id }); } };
   posts.forEach((p, i) => spot(p.position, 2.6, () => S.data.found.includes(waypoints[i].id) && !ctx.combat?.engaged ? 'Rest at the bell-post' : '', () => fade(() => { ctx.time.hour = ctx.time.hour < 7 || ctx.time.hour >= 19 ? 7 : 19; P().health = S.stats.maxHealth; P().stamina = S.stats.maxStamina; S.save(); }, 'You sleep with your boots on.')));
-  spot(V(farBank[0], farBank[1]), 4, () => stage('main') && stage('main') !== 'reeve' ? 'Ring for the ferry' : '', () => g.ferry('east'));
+  spot(V(farBank[0], farBank[1]), 4, () => g.stage('main') && g.stage('main') !== 'reeve' ? 'Ring for the ferry' : '', () => g.ferry('east'));
   props.place(props.waypost(), farBank[0] - 1.5, farBank[1] + 1.5, 0);
   { const z = farBank[1]; let e = places.landing[0]; while (e > farBank[0] && ground.heightAt(e, z) > 0.5) e -= 0.5; let w = farBank[0]; while (w < e && ground.heightAt(w, z) > 0.5) w += 0.5; ctx.scene.add(props.ferry(e, w, z)); }
   if (tower && ctx.decks) { // the break in the belfry causeway: boards to cross by, and a way back up for whoever misses them
@@ -85,24 +81,28 @@ export async function createQuests(ctx) {
   const dropSpot = { r: 2.2, label: () => 'Search the remains', pos: () => dropSpot.d?.pos, act() { const d = dropSpot.d; drops.splice(drops.indexOf(d), 1); d.got.forEach(id => S.give(id)); if (d.coin) S.pay(d.coin); ctx.fx?.pickup(d.pos); sfx('loot', d.pos); dropSpot.d = null; } };
   // ---- encounters: quest foes appear as the player comes near; ambient ones return after a while
   const groups = [], live = c => c.health > 0 && c.state !== 'dead';
-  function spawnGroup(id, f) {
-    const o = at(f.at), list = []; for (let i = 0; i < f.n; i++) { let x = o.x, z = o.z; for (let k = 0; k < 8; k++) { const a = (i / f.n + k * 0.13) * 6.283 + 0.6, r = f.r * (0.55 + 0.45 * ((i * 0.37 + k * 0.21) % 1)); x = o.x + Math.cos(a) * r; z = o.z + Math.sin(a) * r; if (ground.waterAt(x, z) < 0.05 && ground.slopeAt(x, z) < 0.7) break; } const c = ctx.spawnCreature?.(f.kind, x, z); if (c) { c.quest = id; list.push(c); } }
+  function spawnGroup(id, f, quest) {
+    const o = at(f.at, quest), list = []; for (let i = 0; i < f.n; i++) { let x = o.x, z = o.z; for (let k = 0; k < 8; k++) { const a = (i / f.n + k * 0.13) * 6.283 + 0.6, r = f.r * (0.55 + 0.45 * ((i * 0.37 + k * 0.21) % 1)); x = o.x + Math.cos(a) * r; z = o.z + Math.sin(a) * r; if (ground.waterAt(x, z) < 0.05 && ground.slopeAt(x, z) < 0.7) break; } const c = ctx.spawnCreature?.(f.kind, x, z); if (c) { c.quest = id; list.push(c); } }
     const q = { id, list, o, n: f.n }; groups.push(q); return q;
   }
-  const dismiss = q => { for (const c of q.list) if (live(c)) c.remove?.(); groups.splice(groups.indexOf(q), 1); };
+  const dismiss = q => { if (!groups.includes(q)) return; for (const c of q.list) if (live(c)) c.remove?.(); groups.splice(groups.indexOf(q), 1); };
   const ownAmbient = (ctx.creatures?.length ?? 0) > 0;
   function encounters() {
     const p = P().position;
     for (const id in S.data.quests) {
-      const s = !isDone(id) && spec(id); if (!s?.foes) continue; const key = `${id}.${stage(id)}`, o = at(s.foes.at), d = Math.hypot(o.x - p.x, o.z - p.z), q = groups.find(k => k.id === key);
-      if (!q && d < 80) spawnGroup(key, s.foes); else if (q && q.list.length && q.list.every(c => !live(c))) { groups.splice(groups.indexOf(q), 1); g.to(id, s.clear); } else if (q && d > 190) dismiss(q);
+      const s = !g.done(id) && g.spec(id); if (!s) continue; const key = `${id}.${g.stage(id)}`;
+      if (s.reach) { const o = at(s.at, id); if (E.open(s.hours) && Math.hypot(o.x - p.x, o.z - p.z) < s.reach) { g.to(id, s.then); continue; } }
+      if (!s.foes || !E.open(s.hours)) continue; const o = at(s.foes.at, id), d = Math.hypot(o.x - p.x, o.z - p.z), q = groups.find(k => k.id === key);
+      if (!q && d < 80) spawnGroup(key, s.foes, id); else if (q && q.list.length && q.list.every(c => !live(c))) { groups.splice(groups.indexOf(q), 1); g.to(id, s.clear); } else if (q && d > 190) dismiss(q);
     }
     if (!ownAmbient) AMBIENT.forEach(([kind, n, x, z, r], i) => {
       const key = 'a' + i, d = Math.hypot(x - p.x, z - p.z), q = groups.find(k => k.id === key), last = S.data.taken[key];
       if (q) { if (q.list.every(c => !live(c))) { S.data.taken[key] = Math.round(S.data.played); groups.splice(groups.indexOf(q), 1); } else if (d > 170) dismiss(q); }
-      else if (d < 95 && d > 40 && !(S.data.ending && kind === 'husk') && (last == null || S.data.played - last > 600)) spawnGroup(key, { kind, n, at: [x, z], r });
+      else if (d < 95 && d > 40 && !L.quiet(x, z) && !(S.data.ending && kind === 'husk') && (last == null || S.data.played - last > 600)) spawnGroup(key, { kind, n, at: [x, z], r });
     });
   }
+  let focus = null; const L = makeLiving(ctx, { E, props, stand, spawnGroup, dismiss, live, sfx, lights: lamps2, get beats() { return beats; }, focus(p, height) { focus = { position: p, height: height ?? 0 }; near0.pos = p; } });
+  events.on('called', c => { const q = groups[0]; if (q) q.list.push(c); });
   const clearFoes = () => { while (groups.length) dismiss(groups[0]); drops.length = 0; };
   // ---- camera for talk, title and ending. Runs after the player's own camera.
   const cine = { on: null, t: 0, from: new THREE.Vector3(), look: new THREE.Vector3() }, a = new THREE.Vector3(), b = new THREE.Vector3(), side = new THREE.Vector3();
@@ -118,20 +118,20 @@ export async function createQuests(ctx) {
     if (tower && (T.id === 'marrow' || T.id === 'choice')) { // from the broken causeway, looking past her to the bell
       const u = Math.min(1, cine.t / 30); a.set(-281.6 - u * 1.2, 2.5, 412.4); b.set(-296.5, 6.6 + u * 1.4, 402.6); cam.position.copy(a); cam.lookAt(b); return;
     }
-    const n = cast[T.id] ? posOf(T.id) : near0.pos ?? p, hN = cast[T.id] ? folk[T.id].height * 0.92 : 1.3; side.set(n.z - p.z, 0, p.x - n.x).normalize();
-    if (cast[T.id]) { // a clean single of whoever has the line, from just past the other's shoulder
+    const man = folk[T.id] ?? (focus?.height ? focus : null), n = folk[T.id] ? posOf(T.id) : near0.pos ?? p, hN = man ? man.height * 0.92 : 1.3; side.set(n.z - p.z, 0, p.x - n.x).normalize();
+    if (man) { // a clean single of whoever has the line, from just past the other's shoulder
       const me = T.who === 'isaura', f = me ? p : n, o = me ? n : p, h = me ? 1.5 : hN - 0.04, dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 1, far = Math.max(1.45, Math.min(1.95, d)), s = me ? 0.5 : -0.5;
       a.set(f.x + dx / d * far, f.y + h + 0.05, f.z + dz / d * far).addScaledVector(side, s * 1.5); b.set(f.x, f.y + h - 0.1, f.z).addScaledVector(side, s * -0.55);
     }
-    else { a.copy(p).addScaledVector(side, -0.62); a.x -= (n.x - p.x) * 0.3; a.z -= (n.z - p.z) * 0.3; a.y = p.y + (cast[T.id] ? 1.62 : 2); b.set(n.x, n.y + hN - 0.06, n.z); 
-      if (!cast[T.id]) { const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz) || 1; a.set(p.x - dx / d * 1.9, p.y + 1.85, p.z - dz / d * 1.9).addScaledVector(side, -1.75); b.set(p.x + dx * 0.75, p.y + 1.15, p.z + dz * 0.75).addScaledVector(side, -0.35); } }
+    else { a.copy(p).addScaledVector(side, -0.62); a.x -= (n.x - p.x) * 0.3; a.z -= (n.z - p.z) * 0.3; a.y = p.y + (man ? 1.62 : 2); b.set(n.x, n.y + hN - 0.06, n.z); 
+      if (!man) { const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz) || 1; a.set(p.x - dx / d * 1.9, p.y + 1.85, p.z - dz / d * 1.9).addScaledVector(side, -1.75); b.set(p.x + dx * 0.75, p.y + 1.15, p.z + dz * 0.75).addScaledVector(side, -0.35); } }
     a.y = Math.max(a.y, ground.heightAt(a.x, a.z) + 0.5); cam.position.copy(a); cam.lookAt(b);
   }
   // ---- endings
   function end(kind) {
     S.data.ending = kind; g.to('main', 'after'); clearFoes(); S.lock('cine', true); cine.on = 'end'; cine.t = 0; drawEnding();
     const tolls = kind === 'ring' ? 4 : 2; for (let i = 0; i < tolls; i++) beats.push({ t: 0.4 + i * 1.5, f() { if (kind === 'ring') { ctx.fx?.toll(b.set(marrow.position.x, 0.4, marrow.position.z), 30); sfx('marrow', null, 1); } else { ctx.fx?.sparks(b.copy(marrow.position).setY(marrow.position.y + 1.8), 60); sfx('crack', null, 1); } ctx.combat?.shake(0.4); } });
-    beats.push({ t: tolls * 1.5 + 1.4, f() { const e = epilogue[kind], pages = e.pages(g); const done = () => fade(() => { cine.on = null; S.lock('cine', false); S.teleport(...waypoints[0].at, Math.PI); ctx.time.hour = 7.2; g.finish('main'); keepSafe(true); S.write(AUTO_KEY, safe); }); ctx.ui?.epilogue ? ctx.ui.epilogue({ kind, title: e.title, pages }, done) : done(); } });
+    beats.push({ t: tolls * 1.5 + 1.4, f() { const e = E.quests.main.epilogue[kind], pages = e.pages(g); const done = () => fade(() => { cine.on = null; S.lock('cine', false); S.teleport(...waypoints[0].at, Math.PI); ctx.time.hour = 7.2; g.finish('main', kind); keepSafe(true); S.write(AUTO_KEY, safe); }); ctx.ui?.epilogue ? ctx.ui.epilogue({ kind, title: e.title, pages }, done) : done(); } });
   }
   const beats = [];
   function drawEnding() { const broken = S.data.ending === 'break', pv = marrow.userData.pivot; pv.position.set(broken ? 0.5 : 0, broken ? 1.05 : 2.67, broken ? 0.5 : 0); pv.rotation.set(broken ? 1.9 : 0, 0, broken ? 0.5 : 0); }
@@ -140,15 +140,15 @@ export async function createQuests(ctx) {
   const isSafe = () => playing && !P().dead && !T.open && !cine.on && P().health > 0;
   const keepSafe = force => { if (force || isSafe()) safe = S.snapshot(); };
   events.on('autosave', ({ reason } = {}) => { if (!playing) return; if (isSafe()) keepSafe(); else if (reason !== 'hidden') return; if (safe) events.emit('autosaved', S.write(AUTO_KEY, safe)); });
-  events.on('loaded', () => { clearFoes(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; if (!S.data.quests.main) g.start('main'); if (T.open) close(); });
+  events.on('loaded', () => { clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; if (!S.data.quests.main) g.start('main'); if (T.open) E.close(); });
   const Q = ctx.quest = {
-    g, where: posOf, posts: waypoints, title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
+    g, where: posOf, get posts() { return [...waypoints, ...L.posts()]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
     get prompt() { return near && !ctx.inputLocked ? near.text : ''; }, get playing() { return playing; },
     begin() { S.reset(); start(); ctx.time.hour = 7.6; }, resume(key) { if (!S.load(key)) return false; start(); return true; },
-    tracked() { const id = S.data.tracked in quests && S.data.quests[S.data.tracked] && !isDone(S.data.tracked) ? S.data.tracked : 'main', s = S.data.quests[id] && spec(id); return s?.line ? { id, title: quests[id].title, line: s.line, target: at(s.at) } : null; },
-    track(id) { if (S.data.quests[id] && !isDone(id)) { S.data.tracked = id; events.emit('quest', { id, stage: stage(id), kind: 'track' }); } },
-    list: () => Object.keys(S.data.quests).map(id => ({ id, title: quests[id].title, kind: quests[id].kind, done: isDone(id), line: spec(id)?.line, log: spec(id)?.log, history: Object.keys(quests[id].stages).slice(0, Object.keys(quests[id].stages).indexOf(stage(id)) + 1).map(k => quests[id].stages[k].log), tracked: Q.tracked()?.id === id })),
-    travel(id) { const w = waypoints.find(k => k.id === id); if (!w || !S.data.found.includes(id) || ctx.combat?.engaged || P().dead) return false; fade(() => { clearFoes(); S.teleport(w.at[0] + 1.6, w.at[1] + 1.6, facing(...w.at, ...places.belfry)); ctx.time.hour = (ctx.time.hour + 0.6) % 24; }, w.name); return true; },
+    living: L, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(t.at ?? 'harrowmere', t.id); return t; },
+    track(id) { if (id === 'hunt' ? S.data.hunt : g.active(id)) { S.data.tracked = id; events.emit('quest', { id, stage: g.stage(id), kind: 'track' }); } },
+    list: E.list, engine: E, stand,
+    travel(id) { const w = Q.foundPosts().find(k => k.id === id); if (!w || ctx.combat?.engaged || P().dead) return false; fade(() => { clearFoes(); S.teleport(w.at[0] + 1.6, w.at[1] + 1.6, facing(...w.at, ...places.belfry)); ctx.time.hour = (ctx.time.hour + 0.6) % 24; }, w.name); return true; },
     respawn() { let best = waypoints[0], bd = 1e9; for (const w of waypoints) if (S.data.found.includes(w.id)) { const d = Math.hypot(w.at[0] - P().position.x, w.at[1] - P().position.z); if (d < bd) { bd = d; best = w; } } clearFoes(); ctx.combat?.reset(); P().health = S.stats.maxHealth; P().stamina = S.stats.maxStamina; S.teleport(best.at[0] + 1.6, best.at[1] + 1.6, 0); P().play?.('revive', { duration: 1 }); S.lock('dead', false); },
   };
   function start() { playing = true; cine.on = null; S.lock('title', false); ctx.combat?.reset(); keepSafe(true); }
@@ -158,7 +158,7 @@ export async function createQuests(ctx) {
       const p = P(), sdt = ctx.paused ? 0 : dt; if (!marrow.userData.stopped && S.data.ending !== 'break') marrow.userData.pivot.rotation.x = Math.sin(t * 1.1) * 0.05;
       for (let i = beats.length - 1; i >= 0; i--) if ((beats[i].t -= dt) <= 0) beats.splice(i, 1)[0].f();
       const night = ctx.time.hour > 18.2 || ctx.time.hour < 6.5; let bl = null, bd = 90;
-      lamps.forEach((l, i) => { const on = S.data.flags['lamp' + i] !== false; l.userData.glass.emissiveIntensity = on ? (night ? 7 : 2) * (0.92 + Math.sin(t * 9 + i) * 0.04 + Math.sin(t * 23) * 0.03) : 0; const d = l.position.distanceTo(ctx.camera.position); if (on && d < bd) { bd = d; bl = l; } });
+      for (let i = 0, n = lamps.length + lamps2.length; i < n; i++) { const l = lamps[i] ?? lamps2[i - lamps.length], on = i >= lamps.length || S.data.flags['lamp' + i] !== false; l.userData.glass.emissiveIntensity = on ? (night ? 7 : 2) * (0.92 + Math.sin(t * 9 + i) * 0.04 + Math.sin(t * 23) * 0.03) : 0; const d = l.position.distanceTo(ctx.camera.position); if (on && d < bd) { bd = d; bl = l; } }
       if (bl) { lampLight.position.copy(bl.userData.light).applyAxisAngle(THREE.Object3D.DEFAULT_UP, bl.rotation.y).add(bl.position); lampLight.intensity = (night ? 26 : 5) * (0.94 + Math.sin(t * 9) * 0.05); } else lampLight.intensity = 0;
       if (still) return;
       if (playing && !ctx.inputLocked) {
@@ -170,13 +170,15 @@ export async function createQuests(ctx) {
           let db = 2.2; dropSpot.d = null; for (const d of drops) { const k = Math.hypot(d.pos.x - p.position.x, d.pos.z - p.position.z); if (k < db) { db = k; dropSpot.d = d; } }
           for (let i = drops.length - 1; i >= 0; i--) if ((drops[i].t -= 0.2) <= 0) drops.splice(i, 1);
           near = null; let nd = 1e9; if (!p.dead) for (const s of spots) { const q = s.pos(), d = Math.hypot(q.x - p.position.x, q.z - p.position.z); if (d < s.r && d < nd) { const text = s.label(); if (text) { near = s; near.text = text; nd = d; near0.pos = q; } } }
-          if (!near && !p.dead) near = dropSpot.d ? dropSpot : herbSpot.h ? herbSpot : null; if (near) near.text = near.label();
-          if (near && ctx.combat?.engaged && near.npc && stage('main') !== 'landing') near = null;
+          if ((!near || near === ask) && !p.dead && !near) near = dropSpot.d ? dropSpot : herbSpot.h ? herbSpot : null; if (near) near.text ??= '', near.label && (near.text = near.label());
+          if (near && ctx.combat?.engaged && near.npc && g.stage('main') !== 'landing') near = null;
+          const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && w.d < nd) { ask.w = w.w; near = ask; near.text = w.w.label; nd = w.d; }
+          const l = !p.dead && !ctx.combat?.engaged && L.nearest(p.position); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } L.tick(0.2);
         }
         if (near && ctx.input?.pressed('interact')) { const s = near; near = null; tick = 0.3; s.act(); }
         if (!S.data.ending && (hum -= sdt) <= 0) { hum = night ? 11 : 19; const d = Math.hypot(bellAt.x - p.position.x, bellAt.z - p.position.z); if (d < 420) sfx('marrow', marrow.position, 0.55); }
       }
-      camera(dt);
+      if (playing) L.frame(sdt, t); camera(dt);
     },
   };
 }

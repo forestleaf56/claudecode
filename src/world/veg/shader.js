@@ -24,7 +24,7 @@ vec3 vegRot( vec3 p ) { return vec3( p.x * iB.x + p.z * iB.y, p.y, p.z * iB.x - 
 ${kind === 'rock' ? 'vec3 vegTilt( vec3 p ) { vec3 u = normalize( vec3( iC.x, 1.0, iC.y ) ), r = normalize( cross( u, vec3( 0.0, 0.0, 1.0 ) ) ); return mat3( r, u, cross( r, u ) ) * p; }' : ''}
 `;
 const VMAIN = kind => /* glsl */`
-	vec3 transformed = vegRot( position ) * iA.w; vC = aC; vObj = position * iA.w; float vegD = distance( uEye.xz, iA.xz );
+	${kind === 'wood' || kind === 'leaf' ? 'float gw = mix( 0.74, 1.30, fract( iB.w * 7.31 ) ); vec3 transformed = vegRot( position * vec3( gw, 1.0, gw ) ) * iA.w;' : 'vec3 transformed = vegRot( position ) * iA.w;'} vC = aC; vObj = position * iA.w; float vegD = distance( uEye.xz, iA.xz );
 	vFade = vec2( 1.0 - smoothstep( uFade.z, uFade.w, vegD ), smoothstep( uFade.x, uFade.y, vegD ) ); if ( uFade.w <= 0.0 ) vFade = vec2( 1.0 );
 	${kind === 'rock' ? 'transformed = vegTilt( transformed );' : /* glsl */`
 	{ vec2 g = vegGust( iA.xz + transformed.xz * 0.35 ); float w = uWind.z, ph = ( aC.b + iB.w ) * 6.2832, y = max( 0.0, transformed.y ), sw = ( 0.25 + g.x ) * w;
@@ -61,8 +61,8 @@ export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade
     let f = once(s.fragmentShader, '#include <common>', `#include <common>\n#define COVER ${cover.toFixed(3)}\n${FADE_F} varying vec4 vC, vI; varying vec3 vObj; uniform sampler2D tBark, tBarkN; vec3 vegAlb; vec4 vegN; ${TONE}`);
     f = once(f, '#include <map_fragment>', leaf ? `vegFade(); ${LEAF_UV} vegN = texture2D( normalMap, vMapUv ); vegAlb = tx.rgb * vec3( ${tint.map(x => x.toFixed(3)).join()} );
       ${kind === 'leaf' ? `vegAlb *= mix( 0.84, 1.14, vC.a ); vegAlb = vegTone( vegAlb, vI.xy, ${autumn.toFixed(2)} );` : 'vegAlb *= mix( vec3( 0.82, 0.9, 0.8 ), vec3( 1.16, 1.08, 0.9 ), vI.x );'}
-      diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vC.r ), tx.a );` : kind === 'wood' ? `vegFade(); vec4 tx = texture2D( map, vMapUv ); vegN = texture2D( normalMap, vMapUv );
-      ${bark ? 'vec3 an = abs( normalize( cross( dFdx( vObj ), dFdy( vObj ) ) ) ); vec2 bu = an.x > an.z ? vec2( vObj.z * 0.9, vObj.y * 0.5 ) : vec2( vObj.x * 0.9, vObj.y * 0.5 ); float bk = smoothstep( 0.3, 0.7, vC.a ); vec2 bx = dFdx( vObj.xy + vObj.z ) * 0.7, by = dFdy( vObj.xy + vObj.z ) * 0.7; tx = mix( tx, textureGrad( tBark, bu, bx, by ) * 1.25, bk ); vegN = mix( vegN, textureGrad( tBarkN, bu, bx, by ), bk );' : ''}
+      diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vC.r ), tx.a );` : kind === 'wood' ? `vegFade(); ${bark ? 'vec2 wu = vMapUv * vec2( 2.0, 1.7 );' : 'vec2 wu = vMapUv;'} vec4 tx = texture2D( map, wu ); vegN = texture2D( normalMap, wu );
+      ${bark ? 'vec3 an = abs( normalize( cross( dFdx( vObj ), dFdy( vObj ) ) ) ); vec2 bu = an.x > an.z ? vec2( vObj.z * 0.9, vObj.y * 0.5 ) : vec2( vObj.x * 0.9, vObj.y * 0.5 ); float bk = smoothstep( 0.3, 0.7, vC.a ); vec2 bx = dFdx( vObj.xy + vObj.z ) * 0.7, by = dFdy( vObj.xy + vObj.z ) * 0.7; tx.rgb *= clamp( pow( dot( tx.rgb, vec3( 0.33 ) ) / 0.062, 1.3 ), 0.30, 2.1 ) * mix( 0.72, 1.25, texture2D( map, vMapUv * 0.37 ).g * 9.0 ); tx = mix( tx, textureGrad( tBark, bu, bx, by ) * 1.25, bk ); vegN = mix( vegN, textureGrad( tBarkN, bu, bx, by ), bk );' : ''}
       vegAlb = tx.rgb * vec3( ${tint.map(x => x.toFixed(3)).join()} ) * mix( 0.85, 1.12, vI.y ); vegAlb = mix( vegAlb, vec3( 0.055, 0.075, 0.022 ) * ( 0.6 + 1.6 * tx.g ), smoothstep( 1.3, 0.0, vObj.y + tx.r * 1.2 - vI.x * 0.7 ) * 0.75 );
       diffuseColor = vec4( vegAlb * mix( 0.6, 1.0, vC.r ), 1.0 );` : /* rock */`vegFade(); vec4 tx = texture2D( map, vMapUv ); vegN = texture2D( normalMap, vMapUv ); float lu = dot( tx.rgb, vec3( 0.3, 0.6, 0.1 ) );
       vegAlb = mix( vec3( lu ), tx.rgb, ${sat.toFixed(2)} ) * vec3( ${tint.map(x => x.toFixed(3)).join()} ) * mix( 0.8, 1.15, vI.y );
@@ -93,7 +93,7 @@ vec3 impQuad( vec3 dir ) {
 	float az = atan( dir.x * iB.x - dir.z * iB.y, dir.z * iB.x + dir.x * iB.y ) * 1.9098593; az = mod( az + 12.0, 12.0 ); float el = asin( clamp( dir.y, -1.0, 1.0 ) ) * 57.29578, e = el < 10.0 ? 0.0 : el < 35.0 ? 1.0 : 2.0, ea = e < 0.5 ? 0.0 : e < 1.5 ? 0.34907 : 0.87266;
 	float a0 = floor( az ), base = iD.x + e * 12.0; vW = smoothstep( 0.3, 0.7, az - a0 ); vec2 q = position.xy; vUv2 = vec4( impUv( base + a0, q ), impUv( base + mod( a0 + 1.0, 12.0 ), q ) );
 	vec2 h = normalize( dir.xz ); vec3 r = vec3( h.y, 0.0, - h.x ), u = vec3( - h.x * sin( ea ), cos( ea ), - h.y * sin( ea ) ); float s = iA.w;
-	vec3 p = ( r * q.x * 0.5 + u * q.y ) * iD.y * s; float y = max( 0.0, p.y + iD.z * s ); vec2 g = vegGust( iA.xz ); p.xz += uWind.xy * ( 0.25 + g.x ) * uWind.z * 0.0011 * y * y;
+	vec3 p = ( r * q.x * 0.5 * mix( 0.74, 1.30, fract( iB.w * 7.31 ) ) + u * q.y ) * iD.y * s; float y = max( 0.0, p.y + iD.z * s ); vec2 g = vegGust( iA.xz ); p.xz += uWind.xy * ( 0.25 + g.x ) * uWind.z * 0.0011 * y * y;
 	vI = vec4( iB.z, iB.w, y / ( iD.z * s * 2.0 ), 0.0 ); return p + vec3( iA.x, iA.y + iD.z * s, iA.z );
 }
 `;

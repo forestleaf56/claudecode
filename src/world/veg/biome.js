@@ -12,19 +12,26 @@ function openAt(x, z, reach = 0) { for (const [cx, cz, r] of clearings) { const 
 export function createBiome(ground) {
   const { heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt } = ground;
   const treeline = (x, z) => 168 + 34 * noise(x / 90, z / 90) + 18 * noise(x / 31, z / 31);
-  // Forest cover 0..1: clumps with clearings, thinner in the fen, none above the treeline.
+  // Moisture 0..1 on an 8 m grid: hollows and gullies hold water, spurs and brows shed it.
+  const MN = 257, moist = new Float32Array(MN * MN); for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) { const x = i * 8 - 1024, z = j * 8 - 1024, h = heightAt(x, z); let a = 0; for (let k = 0; k < 8; k++) a += heightAt(x + 44 * Math.cos(k * .785), z + 44 * Math.sin(k * .785)); moist[j * MN + i] = Math.min(1, Math.max(0, .5 + (a / 8 - h) / 13)); }
+  const moistAt = (x, z) => { const u = Math.min(MN - 1.001, Math.max(0, (x + 1024) / 8)), v = Math.min(MN - 1.001, Math.max(0, (z + 1024) / 8)), i = u | 0, j = v | 0, p = j * MN + i, a = u - i, b = v - j; return (moist[p] * (1 - a) + moist[p + 1] * a) * (1 - b) + (moist[p + MN] * (1 - a) + moist[p + MN + 1] * a) * b; };
+  // Slopes that face away from the sun stay cool and dark: 1 there, 0 on southern faces.
+  const shadeAt = (x, z) => ss(-.35, .45, (heightAt(x, z + 6) - heightAt(x, z - 6)) / 12);
+  // Forest cover 0..1, the density trees are planted at (the terrain paints its forest floor from it): clumps with clearings, thinner in the fen, none above the treeline.
   function forest(x, z, h = heightAt(x, z)) {
-    const north = ss(140, -260, z), n = fbm(x / 170 + 5, z / 170), gap = fbm(x / 46 + 31, z / 46 - 12); let f = ss(-.10, .20, n + north * .30 - .10 + gap * .30);
+    const north = ss(140, -260, z), m = moistAt(x, z), n = fbm(x / 170 + 5, z / 170) + (m - .5) * .55 + (shadeAt(x, z) - .5) * .22, gap = fbm(x / 46 + 31, z / 46 - 12); let f = ss(-.10, .20, n + north * .30 - .10 + gap * .30);
     const hill = ss(6, 26, h); f = Math.max(f * (.55 + .45 * north), hill * ss(-.32, .1, n + gap * .55 + .12)); const gx = x - 214, gz = z + 262; f = Math.max(f, ss(118, 84, Math.hypot(gx, gz * .85)) * (.88 + .2 * gap)); f *= 1 - ss(treeline(x, z) - 34, treeline(x, z) + 14, h); f *= ss(.55, 1.15, h) * (1 - ss(.9, 1.35, slopeAt(x, z)));
+    // Trees stand in groups of a dozen or so with gaps between, closing up where it is damp.
+    if (f > 0) f *= .10 + .90 * ss(-.26, .16, noise(x / 21 + 8, z / 21 - 21) * .62 + noise(x / 47 - 3, z / 47 + 61) * .5 + (f - .62) * .55 + (m - .5) * .5);
     return f * (1 - ss(.05, .5, villageAt(x, z))) * (1 - ss(.02, .4, waterAt(x, z)));
   }
   // Tall things keep out of the lines of sight that the named views need.
   function sight(x, z, y, top) {
-    for (const l of lines) { const px = x - l.x, pz = z - l.z, a = px * l.dx + pz * l.dz; if (px * px + pz * pz < 16) return false; if (a < 0 || a > l.open[2]) continue; const s = Math.abs(px * l.dz - pz * l.dx); if (s > l.open[0] + a * l.open[1]) continue; if (l.k === 'forest') return false;
+    for (const l of lines) { const px = x - l.x, pz = z - l.z, a = px * l.dx + pz * l.dz; if (px * px + pz * pz < 16) return false; if (a < 0 || a > l.open[2]) continue; const s = Math.abs(px * l.dz - pz * l.dx); if (s > l.open[0] + a * l.open[1]) continue; if (l.k === 'forest' || (l.k === 'vista' && a < 34 && top > 1.4)) return false;
       l.eye ??= heightAt(l.x, l.z) + l.h; l.pitch ??= (heightAt(l.look[0], l.look[2]) + l.look[1] - l.eye) / l.L; l.pitch = Math.max(l.pitch, l.k === 'crag' ? -.10 : -.02); if (y + top > l.eye + a * (l.pitch - (l.k === 'vista' ? .03 : .015)) - 1) return false; }
     return true;
   }
-  return { forest, sight, open: openAt, treeline, heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt, noise, fbm };
+  return { forest, moistAt, shadeAt, sight, open: openAt, treeline, heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt, noise, fbm };
 }
 // Trees and rocks for the whole Reach, deterministic. Returns arrays of { t (type), x, y, z, s, a (yaw), tint, seed }.
 export function placeAll(ground, B) {
@@ -37,13 +44,13 @@ export function placeAll(ground, B) {
     if (roadAt(x, z) > .04 || waterAt(x, z) > .1) continue; const v = villageAt(x, z); if (v > .55) continue;
     const f = B.forest(x, z, h), r = hash(i, j, 3), wet = wetAt(x, z), sl = slopeAt(x, z); let near = 0; for (let k = 0; k < 4; k++) near = Math.max(near, roadAt(x + [2.6, -2.6, 0, 0][k], z + [0, 0, 2.6, -2.6][k]));
     if (near > .1) continue;
-    const north = ss(120, -240, z), birchy = ss(.12, -.12, B.noise(x / 85 + 3, z / 85) + (north - .5) * .55 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
+    const north = ss(120, -240, z), birchy = ss(.08, -.08, B.noise(x / 62 + 3, z / 62) + (north - .5) * .45 + (B.shadeAt(x, z) - .5) * .5 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
     let t = null, s = 1, top = 17;
-    const stand = .42 + .78 * ss(-.45, .4, B.noise(x / 17 + 8, z / 17 - 21)); if (r < f * .62 * stand) {
-      if (q < birchy * .8) { t = g < .4 ? 'birchA' : g < .72 ? 'birchB' : 'birchC'; s = .5 + .82 * hash(i, j, 10) ** 1.25; top = 14; }
-      else { t = g < .34 ? 'firA' : g < .66 ? 'firB' : g < .86 ? 'firC' : 'sapA'; s = (t === 'sapA' ? .8 : .62) + .7 * hash(i, j, 10); top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
-      if (hash(i, j, 11) < .016) { t = 'snag'; }
-    } else if (r < f * .62 + ss(.03, .4, f) * (1 - .55 * f) * .30) { // understorey and forest edge
+    const size = Math.min(1.6, Math.max(.5, (.46 + 1.2 * hash(i, j, 10) ** 1.7) * (.80 + .34 * f))); if (r < f * .80) {
+      if (q < .04 + birchy * .88) { t = g < .28 ? 'birchA' : g < .52 ? 'birchB' : g < .74 ? 'birchC' : 'birchD'; s = size; top = 14; }
+      else { t = g < .26 ? 'firA' : g < .50 ? 'firB' : g < .70 ? 'firC' : g < .84 ? 'firD' : g < .93 ? 'sapA' : 'sapB'; s = t[0] === 's' ? .7 + .8 * hash(i, j, 10) : size; top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
+      if (hash(i, j, 11) < .045) { t = 'snag'; s = Math.min(s, 1.15); }
+    } else if (r < f * .80 + ss(.03, .4, f) * (1 - .55 * f) * .30) { // understorey and forest edge
       t = q < birchy * .75 ? (g < .5 ? 'birchS' : g < .78 ? 'sallowA' : 'sallowB') : g < .55 ? 'sapB' : 'sapA'; s = .4 + .7 * hash(i, j, 10); top = 5;
     } else if (h < 24 && v < .3 && r > .987 - .30 * wet * ss(.7, 1.3, h) * ss(-.12, .4, B.noise(x / 27 + 50, z / 27))) { t = g < .6 ? 'sallowA' : 'sallowB'; s = .8 + .55 * hash(i, j, 10); top = 2.8; }
     else if (h < 140 && v < .2 && r < .24 && r < .24 * ss(.08, .5, Math.max(B.forest(x + 8, z), B.forest(x - 8, z), B.forest(x, z + 8), B.forest(x, z - 8)))) { // scrub in front of the treeline

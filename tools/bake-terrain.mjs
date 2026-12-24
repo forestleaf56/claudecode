@@ -175,14 +175,17 @@ for (const s of outer) for (let j = Math.max(0, (s.z + H) / 2 - 90 | 0); j < Mat
 { // Glass quarry: two benches cut into the hill on its north side, with a clean vertical face
   const s = site('glassquarry'); for (let j = (s.z + H) / 2 - 60 | 0; j < (s.z + H) / 2 + 10; j++) for (let i = (s.x + H) / 2 - 45 | 0; i < (s.x + H) / 2 + 45; i++) {
     const x = i * 2 - H, z = j * 2 - H, id = j * N + i, dx = x - s.x, back = s.z - z; if (Math.abs(dx) > 88) continue;
-    const hill = h[id] + 13 * Math.exp(-((dx / 52) ** 2 + ((back - 62) / 30) ** 2)), arc = back - 30 + dx * dx * 0.007 + 2.2 * noise(x / 9, 4) + 1.2 * noise(x / 3.7, z / 9);
+    const side = sm(82, 46, Math.abs(dx)), hill = h[id] + 17 * Math.exp(-((dx / 50) ** 2 + ((back - 46) / 26) ** 2)), arc = back - 29 + dx * dx * 0.0045 + 2 * noise(x / 9, 4) + 0.9 * noise(x / 3.7, z / 9);
     // Only ever quarried away: where the hill runs out at the sides the benches die into the slope.
-    if (arc >= 0) h[id] = Math.min(hill, s.y + 9 * sm(0, 2.4, arc) + 8 * sm(9, 11.6, arc) + Math.max(0, arc - 18) * 1.1 + 0.6 * noise(x / 5, z / 5)); } }
+    if (arc >= -1) h[id] = mix(hill, Math.min(hill, s.y + 12 * sm(-0.6, 1.6, arc) + 9 * sm(9, 11.4, arc) + Math.max(0, arc - 17) * 1.3 + 0.6 * noise(x / 5, z / 5)), side); } }
 for (const l of layout.lakes) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { // basins, with a bank so that no tarn spills
   const x = i * 2 - H, z = j * 2 - H; if (Math.hypot(x - l.x, z - l.z) > l.radius * 2.6) continue; const id = j * N + i, d = lakeD(l, x, z), bed = l.level - l.depth * (1 - Math.exp(d / (l.radius * 0.35))) - 0.12;
   let y = h[id]; if (d < 0) y = bed; else { const rim = l.level + 0.1 + d * 0.11 + 0.3 * fbm(x / 10, z / 10, 3) * sm(0, 6, d); y = mix(Math.max(rim, Math.min(y, l.level + 0.3 + d * 0.55)), y, sm(l.radius * 0.35, l.radius * 1.1, d)); const s = site(l.id); y = mix(y, h[id], sm(s.radius, s.radius * 0.6, Math.hypot(x - s.x, z - s.z))); }
   h[id] = y;
 }
+{ // Rain has worked on every open slope: rills and small slumps, stronger where it is steeper, none on the pads
+  const c = h.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const id = j * N + i, x = i * 2 - H, z = j * 2 - H, slope = Math.hypot(c[id + 1] - c[id - 1], c[id + N] - c[id - N]) / 4, k = sm(0.07, 0.42, slope) * sm(0.1, 1.2, c[id] - WL); if (k <= 0) continue;
+    let free = 1; for (const s of layout.sites) free = Math.min(free, sm(s.radius * 0.8, s.radius * 1.25, Math.hypot(x - s.x, z - s.z))); if (free) h[id] += free * k * (1.5 * (0.42 - ridged(x / 19 + 0.6 * noise(x / 40, z / 40), z / 19, 4)) + 0.8 * fbm(x / 8, z / 8, 2)); } }
 // Roads: solve a graded profile along each route, then cut and fill to it with natural side slopes.
 const solve = (list, sweep, grade, lift) => list.map(r => curve(r, 2)).map(p => {
   const v = p.map(([x, z]) => hAt(x, z)), near = p.map(([x, z]) => river.d[Math.round((z + H) / 2) * N + Math.round((x + H) / 2)]), within = ([x, z]) => outer.find(s => Math.hypot(x - s.x, z - s.z) < s.radius * 0.7);
@@ -210,6 +213,8 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     if (z < 170) y = mix(y, Math.max(y, lvl + 0.4 + 0.03 * (wd - 17)), sm(15, 20, wd) * sm(64, 40, rd));
     const plain = sm(205, 250, z) * sm(72, 118, Math.hypot(x - village.x, z - village.z)) * sm(8, 24, road.d[id]); // open floodplain below the village
     if (plain) y = mix(y, Math.min(y, lvl + 0.35 + Math.max(0, wd - 13) * 0.045 + Math.max(0, rd - 46) ** 1.3 * 0.07 + 0.3 * fbm(x / 9, z / 9, 3)), plain * sm(120, 70, rd));
+    // The current undercuts its banks: a broken step above the waterline, lower where the bank has slumped
+    const cutBank = (0.55 + 1.15 * sm(-0.25, 0.45, noise(x / 38 + 3, z / 38))) * sm(14.5, 17.5, wd + 1.4 * noise(x / 6, z / 6)) * sm(34, 24, wd); if (cutBank > 0) y = mix(y, Math.max(y, lvl + 0.12 + cutBank), 0.85 * sm(8, 16, road.d[id]));
     const ford = sm(9, 4, road.d[id]), bed = lvl - mix(mix(2.2, 0.75 + 0.5 * noise(x / 7, z / 7), up), 0.65, ford) + (1 - ford) * 0.45 * noise(x / 14, z / 14);
     y = mix(y, Math.min(y, bed), sm(17, 5, wd));
   }

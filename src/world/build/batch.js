@@ -9,14 +9,14 @@ export function plain(g, matrix) {
   const c = g.attributes.color, d = new Uint8Array(o.attributes.position.count * 4).fill(255); if (c) for (let i = 0; i < c.count; i++) for (let k = 0; k < 4; k++) d[i * 4 + k] = Math.round(c.getComponent(i, k) * 255);
   o.setAttribute('aData', new THREE.BufferAttribute(d, 4, true)); o.setIndex(new THREE.BufferAttribute(new Uint32Array(g.index.array), 1)); if (matrix) o.applyMatrix4(matrix); return o;
 }
+const pieces = new Map();   // decoded once, shared by every place that uses the piece
 export async function loadKit(names) {
-  const kit = {};
-  await Promise.all(names.map(async n => {
+  const kit = {}; await Promise.all(names.map(async n => { kit[n] = await (pieces.get(n) ?? pieces.set(n, loadPiece(n)).get(n)); })); return kit;
+}
+async function loadPiece(n) {
     const g = await gltf.loadAsync(`./assets/build/${n}.glb`), lods = []; g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => { if (!o.isMesh) return; let q = o; while (q.parent && q.parent !== g.scene) q = q.parent; const i = +(q?.name.match(/_(\d)$/)?.[1] ?? 0); (lods[i] ??= {})[o.material.name] = plain(o.geometry, o.matrixWorld); o.geometry.dispose(); });
-    kit[n] = lods; const b = new THREE.Box3(); for (const x of Object.values(lods[0])) { x.computeBoundingBox(); b.union(x.boundingBox); } lods.size = b.getSize(new THREE.Vector3()).length();
-  }));
-  return kit;
+    const b = new THREE.Box3(); for (const x of Object.values(lods[0])) { x.computeBoundingBox(); b.union(x.boundingBox); } lods.size = b.getSize(new THREE.Vector3()).length(); return lods;
 }
 const p = new THREE.Vector3(), last = new THREE.Vector3();
 export class Site {
@@ -27,7 +27,7 @@ export class Site {
     for (const it of this.items) this.kit[it.kind].forEach((L, li) => { if (low && li === 0 && this.kit[it.kind].length > 1) return; for (const m in L) { if (li === 2 && m === 'rope' && it.kind !== 'strand') continue; const key = m + '|' + (this.sway[it.kind] ?? ''); const n = need.get(key) ?? need.set(key, { inst: new Set(), geos: new Map() }).get(key); n.inst.add(it); n.geos.set(it.kind + li, L[m]); } });
     for (const [key, n] of need) {
       const [m, sw] = key.split('|'); let v = 0, i = 0; for (const g of n.geos.values()) { v += g.attributes.position.count; i += g.index.count; }
-      const mat = this.mats.get(m, sw || undefined), b = new THREE.BatchedMesh(n.inst.size, v, i, mat); b.sortObjects = false; b.castShadow = !/glass|dark|net|rope|iron|soil/.test(m) && !(low && /eel|stone|bronze|wood|peat/.test(m)); b.receiveShadow = true; b.name = 'build-' + key; if (mat.userData.depth) b.customDepthMaterial = mat.userData.depth;
+      const mat = this.mats.get(m, sw || undefined), b = new THREE.BatchedMesh(n.inst.size, v, i, mat); b.sortObjects = false; b.castShadow = !/glass|dark|net|rope|iron|soil/.test(m) && !(low && /eel|stone|bronze|wood|peat/.test(m)); b.receiveShadow = true; b.userData.shadowCascades = /stone|eel|soil|iron|bronze/.test(m) ? 1 : /wood|peat|lichen|cloth/.test(m) ? 2 : /pale|tar/.test(m) ? 3 : 4; b.name = 'build-' + key; if (mat.userData.depth) b.customDepthMaterial = mat.userData.depth;
       const id = new Map(); for (const [k, g] of n.geos) id.set(k, b.addGeometry(g));
       const any = id.values().next().value; for (const it of n.inst) { const h = b.addInstance(any); b.setMatrixAt(h, it.matrix); b.setVisibleAt(h, false); it.ids.push({ b, h, id }); }
       this.batches.set(key, b); this.group.add(b);

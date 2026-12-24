@@ -31,8 +31,8 @@ export function createRoofGrass(ctx, kit, items) {
     }
     im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = false; im.userData.n = n; group.add(im); list.push(im);
   }
-  ctx.scene.add(group); const c = A, far = low ? 22 : 95, near = low ? 3 : 6;
-  return { update(cam) { for (const im of list) { const d = c.copy(im.boundingSphere.center).distanceTo(cam) - im.boundingSphere.radius; im.count = Math.floor(im.userData.n * (d >= far ? 0 : d < near ? 1 : Math.min(1, (near / d) ** 1.7) * Math.min(1, (far - d) / (far * .3)))); im.visible = im.count > 0; } }, dispose() { g.dispose(); m.dispose(); list.forEach(i => i.dispose()); group.removeFromParent(); } };
+  ctx.scene.add(group); const c = A, far = low ? 22 : 95, near = low ? 3 : 5;
+  return { update(cam) { for (const im of list) { const d = c.copy(im.boundingSphere.center).distanceTo(cam) - im.boundingSphere.radius; im.count = Math.floor(im.userData.n * (d >= far ? 0 : d < near ? 1 : Math.min(1, (near / d) ** 1.9) * Math.min(1, (far - d) / (far * .3)))); im.visible = im.count > 0; } }, dispose() { g.dispose(); m.dispose(); list.forEach(i => i.dispose()); group.removeFromParent(); } };
 }
 export function createSmoke(ctx, sources) {
   const n = ctx.quality === 'low' ? 9 : 22, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), src = [], sd = []; g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);

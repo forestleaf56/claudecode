@@ -1,4 +1,6 @@
 // The save file and every rule that reads or writes it. No rendering here.
+import { makeFoes } from './foes.js';
+import { bells } from './wayside.js';
 import { items, recipes, shops, skillById, tones, xpFor, repOf, MAX_LEVEL } from './data.js';
 export const SAVE_KEY = 'thornwake.save', AUTO_KEY = 'thornwake.auto', SETTINGS_KEY = 'thornwake.settings', VERSION = 2;
 const fresh = () => ({
@@ -6,6 +8,7 @@ const fresh = () => ({
   items: { redthread: 2, wardenaxe: 1, quiltcoat: 1 }, equip: { axe: 'wardenaxe', coat: 'quiltcoat', charm: null },
   tones: ['toll'], quests: {}, tracked: 'main', flags: {}, taken: {}, found: ['harrowmere'], kills: {}, ending: null, played: 0,
   rep: { harrowmere: 0, saltmarket: 0, unlisted: 0 }, trust: {}, finale: null,
+  bells: {}, hunts: {}, hunt: null, board: { seed: 0, at: 0, done: 0 }, bestiary: {}, finds: [], events: {}, practice: {}, difficulty: 1, cycle: 0,
   at: null, health: null, hour: null,
 });
 // Saves from older versions gain what they lack and lose nothing.
@@ -24,14 +27,15 @@ export function makeState(ctx) {
     data: fresh(), buffs: {}, stats: {},
     // Who is holding the controls: any lock stops play, 'menu' and 'title' also stop time.
     locks: new Set(), lock(who, on) { on ? S.locks.add(who) : S.locks.delete(who); ctx.inputLocked = S.locks.size > 0; ctx.paused = S.locks.has('menu') || S.locks.has('dead'); },
-    has: id => S.data.skills.includes(id), count: id => S.data.items[id] ?? 0,
+    has: id => S.data.skills.includes(id), rank: id => S.data.practice[id] ?? 0, perk: n => Object.values(S.data.equip).some(k => items[k]?.perk === n), heal(f) { const p = ctx.player; if (p) p.health = Math.min(S.stats.maxHealth, p.health + S.stats.maxHealth * f); },
+    count: id => S.data.items[id] ?? 0,
     refresh() {
       const e = S.data.equip, g = k => items[e[k]] ?? {}, c = g('charm');
       Object.assign(S.stats, {
-        damage: (g('axe').damage ?? 14) * (S.has('e1') ? 1.1 : 1) * (1 + (S.data.level - 1) * 0.035),
-        toneDamage: (1 + (S.data.level - 1) * 0.06) * (1 + (g('axe').tone ?? 0)), armour: g('coat').armour ?? 0,
-        maxHealth: 100 + (S.data.level - 1) * 6 + (S.has('g3') ? 25 : 0) + (c.health ?? 0),
-        maxStamina: 100 + (S.has('g1') ? 20 : 0) + (c.stamina ?? 0),
+        damage: (g('axe').damage ?? 14) * (S.has('e1') ? 1.1 : 1) * (1 + S.rank('e5') * 0.015) * (1 + (S.data.level - 1) * 0.035),
+        toneDamage: (1 + (S.data.level - 1) * 0.06) * (1 + S.rank('t5') * 0.025) * (1 + (g('axe').tone ?? 0)), armour: g('coat').armour ?? 0,
+        maxHealth: 100 + (S.data.level - 1) * 6 + (S.has('g3') ? 25 : 0) + S.rank('g5') * 4 + (c.health ?? 0),
+        maxStamina: 100 + (S.has('g1') ? 20 : 0) + S.rank('g5') * 2 + (c.stamina ?? 0),
         regen: 1 - (g('coat').slow ?? 0), recharge: 1 - (S.has('t1') ? 0.15 : 0) - (c.recharge ?? 0),
       });
       if (ctx.player) { ctx.player.maxHealth = S.stats.maxHealth; ctx.player.maxStamina = S.stats.maxStamina; }
@@ -54,12 +58,12 @@ export function makeState(ctx) {
       }
     },
     skillStatus(id) { // 'owned' | 'open' | 'closed' (other side of a fork taken) | 'locked'
-      const n = skillById[id]; if (S.has(id)) return 'owned';
+      const n = skillById[id]; if (n.ranks ? S.rank(id) >= n.ranks : S.has(id)) return 'owned';
       const peers = Object.values(skillById).filter(o => o.branch === n.branch);
       if (n.fork && peers.some(o => o.fork === n.fork && S.has(o.id))) return 'closed';
       return n.tier === 0 || peers.some(o => o.tier === n.tier - 1 && S.has(o.id)) ? 'open' : 'locked';
     },
-    learn(id) { if (S.data.points < 1 || S.skillStatus(id) !== 'open') return false; S.data.points--; S.data.skills.push(id); S.refresh(); events.emit('sfx', { name: 'learn' }); return true; },
+    learn(id) { if (S.data.points < 1 || S.skillStatus(id) !== 'open') return false; S.data.points--; if (skillById[id].ranks) S.data.practice[id] = S.rank(id) + 1; else S.data.skills.push(id); S.refresh(); events.emit('sfx', { name: 'learn' }); return true; },
     equip(id) { const k = items[id]?.kind; if (!(k in S.data.equip) || !S.count(id)) return false; S.data.equip[k] = S.data.equip[k] === id && k === 'charm' ? null : id; S.refresh(); events.emit('sfx', { name: 'equip' }); events.emit('equip', S.data.equip); return true; },
     canCraft: r => Object.entries(r.needs).every(([k, n]) => S.count(k) >= n),
     craft(id, smith = false) {
@@ -72,8 +76,10 @@ export function makeState(ctx) {
       else if (it.use === 'tones') events.emit('tones:reset'); else S.buffs[it.use] = it.time;
       S.take(id); events.emit('sfx', { name: 'drink' }); events.emit('used', id); return true;
     },
+    /** What a shop has: its own wares, and what mended bells have brought back to the road. */
+    stock: shop => [...new Set([...shops[shop].sells, ...bells.filter(b => S.data.bells[b.id] === 'mended' && b.trade[0] === shop).map(b => b.trade[1])])],
     price: (shop, id, buying) => { const k = repOf(S.data.rep[shops[shop].people] ?? 0).price; return Math.max(1, Math.round(items[id].value * (buying ? shops[shop].markup * k : 0.5 / Math.sqrt(k)))); },
-    buy(shop, id) { const c = S.price(shop, id, true); if (S.data.coin < c || !shops[shop].sells.includes(id)) return false; S.data.coin -= c; S.give(id, 1, true); events.emit('sfx', { name: 'coin' }); return true; },
+    buy(shop, id) { const c = S.price(shop, id, true); if (S.data.coin < c || !S.stock(shop).includes(id)) return false; S.data.coin -= c; S.give(id, 1, true); events.emit('sfx', { name: 'coin' }); return true; },
     sell(shop, id) { if (!items[id].value || !S.count(id) || Object.values(S.data.equip).includes(id)) return false; S.data.coin += S.price(shop, id, false); S.take(id); events.emit('sfx', { name: 'coin' }); return true; },
     // Two slots: the player's own save and the autosave. Each is written beside itself first, read back, then moved over.
     snapshot() {
@@ -85,8 +91,8 @@ export function makeState(ctx) {
     newest() { const a = S.read(SAVE_KEY), b = S.read(AUTO_KEY); return !a ? b : !b ? a : (a.time ?? 0) >= (b.time ?? 0) ? a : b; },
     hasSave: () => !!S.newest(),
     save() { const ok = S.write(SAVE_KEY, S.snapshot()); say(ok ? 'Saved.' : 'This browser would not store the save.', 'save'); return ok; },
-    load(key) { const d = key ? S.read(key) : S.newest(); if (!d) return false; S.data = { ...fresh(), ...migrate(d) }; S.apply(); return true; },
-    reset() { S.data = fresh(); S.apply(); },
+    load(key) { const d = key ? S.read(key) : S.newest(); if (!d) return false; S.data = { ...fresh(), ...migrate(d) }; S.data.board.seed ||= (Math.random() * 2 ** 31) | 0; S.apply(); return true; },
+    reset() { S.data = fresh(); S.data.board.seed = (Math.random() * 2 ** 31) | 0; S.apply(); },
     teleport(x, z, yaw) { const p = ctx.player; if (p.teleport) p.teleport(x, z, yaw); else { p.position.set(x, ctx.ground.heightAt(x, z), z); if (yaw != null) p.yaw = yaw; } },
     apply() {
       S.buffs = {}; S.refresh(); const p = ctx.player, d = S.data;
@@ -96,7 +102,7 @@ export function makeState(ctx) {
     },
     update(dt) { S.data.played += dt; for (const k in S.buffs) if ((S.buffs[k] -= dt) <= 0) delete S.buffs[k]; },
   };
-  return S;
+  S.foes = makeFoes(ctx, S); return S;
 }
 export const settingsStore = store;
 export { tones };
