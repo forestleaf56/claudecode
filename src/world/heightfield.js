@@ -3,8 +3,8 @@ export const GRID = 1025, SIZE = 2048, HALF = SIZE / 2, CELL = SIZE / (GRID - 1)
 export { layout };
 export async function loadHeightfield() {
   const get = async f => { const r = await fetch(`./assets/terrain/${f}`); if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return r.arrayBuffer(); };
-  const [a, b] = await Promise.all([get('height.f32'), get('mask.rgba')]);
-  const height = new Float32Array(a), mask = new Uint8Array(b);
+  const [a, b] = await Promise.all([get('height.u16'), get('mask.rgba')]);
+  const height = Float32Array.from(new Uint16Array(a), v => v / 160 - 8), mask = new Uint8Array(b);
   const sample = (arr, stride, ch, x, z) => {
     const fx = Math.min(GRID - 1.001, Math.max(0, (x + HALF) / CELL)), fz = Math.min(GRID - 1.001, Math.max(0, (z + HALF) / CELL));
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, p = (j * GRID + i) * stride + ch, w = GRID * stride;
