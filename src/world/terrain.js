@@ -1,8 +1,208 @@
-import { GRID, HALF, CELL } from './heightfield.js';
+// THORNWAKE ground. One quadtree of instanced grid patches covers 10 km: 2 m cells near the player (exactly the triangles heightAt
+// samples), 8 m and coarser towards the mountain ring. Patches morph into their coarser neighbour, so there are no cracks or pops.
+// ctx.terrain = { mesh (near), group, material, wetness: uniform 0..1, heightTexture, farHeightAt(x, z), woodsAt(x, z), layers, normals, noise }.
+import { GRID, HALF, WATER_LEVEL } from './heightfield.js';
+const FAR = 5120, FN = 1281, ROOT = 2048, LAYERS = ['grass', 'forest', 'mud', 'road', 'cliff', 'scree', 'snow', 'bed'];
+const TIERS = { low: { cells: 32, k: 1.2, tex: 512, layers: 2 }, medium: { cells: 64, k: 1.25, tex: 1024, layers: 3 }, high: { cells: 64, k: 1.35, tex: 1024, layers: 3 }, ultra: { cells: 64, k: 2.4, tex: 1024, layers: 3 } };
+const base = './assets/terrain/';
+const bitmap = async f => { const r = await fetch(base + f); if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
+async function pixels(f, size) { const b = await bitmap(f), c = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), { width: size, height: size }) : new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data; }
+
+// Shared by the lit pass and the shadow pass.
+const VERT = /* glsl */`
+attribute vec3 aGrid; attribute vec4 aNode; // aGrid: cell i, j, skirt | aNode: origin x, z, cell size, level range
+uniform highp sampler2D tH; uniform vec3 uGridInfo; uniform vec2 uCam;
+float hh( ivec2 p ) { return texelFetch( tH, clamp( p, ivec2( 0 ), ivec2( int( uGridInfo.x ) - 1 ) ), 0 ).r; }
+vec3 patchPos() {
+	vec2 w = aNode.xy + aGrid.xy * aNode.z; int s = int( aNode.z / uGridInfo.z + 0.5 ); ivec2 p = ivec2( ( w + uGridInfo.y ) / uGridInfo.z + 0.5 ), o = ivec2( mod( aGrid.xy, 2.0 ) + 0.5 ) * s;
+	float h = hh( p ), m = clamp( ( distance( w, uCam ) / aNode.w - 0.8 ) / 0.17, 0.0, 1.0 );
+	if ( m > 0.0 && ( o.x > 0 || o.y > 0 ) ) h = mix( h, 0.5 * ( hh( p + ivec2( o.x, - o.y ) ) + hh( p + ivec2( - o.x, o.y ) ) ), m );
+	return vec3( w.x, h - aGrid.z * aNode.z * 1.5, w.y );
+}`;
+const FRAG = /* glsl */`
+uniform highp sampler2DArray tC; uniform highp sampler2DArray tN; uniform sampler2D tSurf; uniform sampler2D tMask; uniform sampler2D tAux; uniform sampler2D tNoise; uniform sampler2D tWoods; uniform float uWet; uniform vec2 uSurf;
+varying highp vec3 vWP;
+float gSub = 0.0, gPud, gAO, gRough; vec3 gN, gAlb;
+const float TILE[8] = float[8]( 2.6, 2.4, 1.9, 1.7, 6.8, 3.0, 5.0, 2.9 );
+const float LATE[8] = float[8]( 0.35, 0.6, 0.0, 0.9, 0.0, 0.8, 0.0, 0.9 ); // scans with recognisable leaves and stones keep true scale for longer
+const mat2 ROT = mat2( 0.7986, 0.6018, -0.6018, 0.7986 );
+// One material: colour plus height, normal offset in the plane, roughness. The tile grows with distance, blending between octaves.
+void planar( vec2 p, vec2 dx, vec2 dy, int l, float lod, out vec4 c, out vec2 n, out float r ) {
+	lod = max( 0.0, lod - LATE[ l ] ); float k0 = min( floor( lod ), 3.0 ), kf = k0 > 2.5 ? 0.0 : smoothstep( 0.25, 0.95, fract( lod ) );
+	float s = 1.0 / ( TILE[ l ] * pow( 5.0, k0 ) ); mat2 R = mod( k0, 2.0 ) < 0.5 ? mat2( 1.0 ) : ROT;
+	vec3 u = vec3( R * p * s, float( l ) ); c = textureGrad( tC, u, R * dx * s, R * dy * s ); vec4 t = textureGrad( tN, u, R * dx * s, R * dy * s ); n = ( ( t.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) ) * R; r = t.z;
+	if ( kf > 0.01 ) { s *= 0.2; R = mod( k0, 2.0 ) < 0.5 ? ROT : mat2( 1.0 ); u = vec3( R * p * s, float( l ) ); c = mix( c, textureGrad( tC, u, R * dx * s, R * dy * s ), kf );
+		#if TERRAIN_LAYERS > 2
+			t = textureGrad( tN, u, R * dx * s, R * dy * s ); n = mix( n, ( ( t.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) ) * R, kf ); r = mix( r, t.z, kf );
+		#else
+			n *= 1.0 - kf;
+		#endif
+	}
+}
+vec4 ns( vec2 p ) { return texture2D( tNoise, p ); }
+void terrainSurface() {
+	vec3 p = vWP, g0 = texture2D( tSurf, ( p.xz + uSurf.x ) * uSurf.y ).xyz; vec2 nxz = g0.xy * 2.0 - 1.0; vec3 N = vec3( nxz.x, sqrt( max( 0.02, 1.0 - dot( nxz, nxz ) ) ), nxz.y ); N = normalize( N );
+	float dist = distance( cameraPosition, p ), tn = length( N.xz ) / N.y; vec2 dx = dFdx( p.xz ), dy = dFdy( p.xz );
+	vec4 a = ns( p.xz / 41.0 ), b = ns( p.xz / 233.0 + 0.31 ), c = ns( p.xz / 1370.0 + 0.7 ), f = mix( ns( p.xz / 7.3 ), vec4( 0.5 ), smoothstep( 50.0, 160.0, dist ) ); // short tiles bow out before they repeat visibly
+	#ifdef TERRAIN_FAR
+		vec4 mask = vec4( 0.0, 0.0, 0.0, smoothstep( 2.6, 0.7, p.y ) ); float scr = 0.45, ds = 0.0, da = 99.0, flow = 0.0;
+	#else
+		vec2 mu = ( p.xz + ${HALF}.0 + 1.0 ) / ${GRID * 2}.0; vec4 mask = texture2D( tMask, mu ), ax = texture2D( tAux, mu ); float scr = ax.b, ds = ( ax.r - 0.50196 ) * 16.0, da = ax.g * 16.0, flow = ax.b;
+	#endif
+	float n1 = a.r * 0.65 + f.g * 0.35, n2 = b.g * 0.7 + a.g * 0.3, high = smoothstep( 150.0, 330.0, p.y + ( n2 - 0.5 ) * 190.0 ), under = WLEVEL - p.y;
+	float wC = smoothstep( 0.62, 0.98, tn + ( n1 - 0.5 ) * 0.55 + high * 0.10 ), up = smoothstep( 60.0, -160.0, p.z );
+	float wS = ( 1.0 - wC ) * clamp( smoothstep( 0.44, 0.78, tn + ( n2 - 0.5 ) * 0.3 ) * smoothstep( 40.0, 130.0, p.y ) * ( 0.35 + scr ) + high * 0.75 + flow * 0.6 * smoothstep( 0.18, 0.5, tn ), 0.0, 1.0 );
+	float snowy = smoothstep( 0.0, 95.0, p.y - 395.0 + ( n2 - 0.5 ) * 210.0 + N.z * 60.0 ) * smoothstep( 1.25, 0.62, tn + ( n1 - 0.5 ) * 0.5 );
+	float wet = mask.a, woods = 0.0;
+	#ifdef TERRAIN_FAR
+		woods = smoothstep( 0.46, 0.60, b.r * 0.6 + a.b * 0.25 + c.b * 0.25 ) * smoothstep( 215.0, 150.0, p.y + ( n2 - 0.5 ) * 60.0 ) * smoothstep( 2.0, 9.0, p.y ) * smoothstep( 1.35, 0.9, tn );
+	#else
+		woods = texture2D( tWoods, ( p.xz + 1024.0 ) / 2048.0 ).r;
+	#endif
+	float cover = woods; woods = smoothstep( 0.25, 0.75, woods + ( n1 - 0.5 ) * 0.7 );
+	float w[8]; w[4] = wC; w[5] = wS; float rest = ( 1.0 - wC ) * ( 1.0 - wS );
+	float mud = clamp( smoothstep( 0.55, 1.0, wet + ( n1 - 0.5 ) * 0.7 ) + mask.b * smoothstep( 0.60, 0.80, n1 + 0.10 * mask.b ) * 0.8, 0.0, 1.0 ) * smoothstep( 1.3, 0.5, tn );
+	w[2] = rest * mud; w[1] = rest * ( 1.0 - mud ) * woods; w[0] = rest * ( 1.0 - mud ) * ( 1.0 - woods ); w[7] = 0.0; w[3] = 0.0; w[6] = 0.0;
+	float bed = mask.g * max( up, 0.35 * smoothstep( 0.4, 0.7, n1 ) ); for ( int i = 0; i < 6; i ++ ) w[ i ] *= 1.0 - bed; w[7] = bed;
+	// Roads: two worn wheel tracks with a grassy crown between them, broken up along the way.
+	float road = mask.r * ( 1.0 - bed ), rut = 0.0; float wob = ds + ( a.a - 0.5 ) * 0.7;
+	if ( road > 0.004 ) { float edge = smoothstep( 3.0, 1.5, da + ( n1 - 0.5 ) * 2.6 ); road = min( 1.0, road * 2.0 ) * edge; float q = ( abs( wob ) - 0.80 ) / 0.26; rut = exp( - q * q ) * road * ( 0.45 + 0.55 * smoothstep( 0.3, 0.6, a.g ) ); float crown = smoothstep( 0.5, 0.15, abs( wob ) ) * smoothstep( 0.42, 0.62, b.a * 0.4 + a.b * 0.6 ) * ( 1.0 - mask.b * 0.8 ); road *= 1.0 - 0.85 * crown; }
+	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - road; float muddy = clamp( rut * 0.8 + wet * 0.5, 0.0, 0.85 ); w[3] = road * ( 1.0 - muddy ); w[2] += road * muddy;
+	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - snowy; w[6] = snowy;
+	// Heaviest layers only, blended by scanned height so stones stand out of mud and grass creeps over gravel.
+	float lod = max( 0.0, log2( max( dist, 1.0 ) / 16.0 ) / 2.3219 ), top = 0.0, sum = 0.0;
+	vec4 C[ TERRAIN_LAYERS ]; vec3 D[ TERRAIN_LAYERS ]; float W[ TERRAIN_LAYERS ], R[ TERRAIN_LAYERS ]; int id[ TERRAIN_LAYERS ];
+	for ( int s = 0; s < TERRAIN_LAYERS; s ++ ) {
+		int m = 0; float best = -1.0; for ( int i = 0; i < 8; i ++ ) if ( w[ i ] > best ) { best = w[ i ]; m = i; } w[ m ] = -2.0; id[ s ] = m; W[ s ] = 0.0; C[ s ] = vec4( 0.0 ); D[ s ] = vec3( 0.0 ); R[ s ] = 1.0;
+		if ( best < 0.02 ) continue; vec4 cc; vec2 nn; float rr;
+		if ( m == 4 ) {
+			vec3 t = pow( abs( N ), vec3( TERRAIN_LAYERS > 2 ? 4.0 : 9.0 ) ); t /= t.x + t.y + t.z; t = max( t - 0.12, 0.0 ); t /= t.x + t.y + t.z; R[ s ] = 0.0; vec3 px = dFdx( p ), py = dFdy( p );
+			if ( t.x > 0.0 ) { planar( vec2( p.z, - p.y ), vec2( px.z, - px.y ), vec2( py.z, - py.y ), m, lod, cc, nn, rr ); C[ s ] += cc * t.x; D[ s ] += vec3( 0.0, - nn.y, nn.x ) * t.x; R[ s ] += rr * t.x; }
+			if ( t.z > 0.0 ) { planar( vec2( p.x, - p.y ), vec2( px.x, - px.y ), vec2( py.x, - py.y ), m, lod, cc, nn, rr ); C[ s ] += cc * t.z; D[ s ] += vec3( nn.x, - nn.y, 0.0 ) * t.z; R[ s ] += rr * t.z; }
+			if ( t.y > 0.0 ) { planar( p.xz, dx, dy, m, lod, cc, nn, rr ); C[ s ] += cc * t.y; D[ s ] += vec3( nn.x, 0.0, nn.y ) * t.y; R[ s ] += rr * t.y; }
+		} else { planar( p.xz, dx, dy, m, lod, cc, nn, rr ); C[ s ] = cc; D[ s ] = vec3( nn.x, 0.0, nn.y ); R[ s ] = rr; }
+		W[ s ] = best * exp2( C[ s ].a * 5.0 ); top = max( top, W[ s ] );
+	}
+	vec3 alb = vec3( 0.0 ), d = vec3( 0.0 ); float rough = 0.0, hgt = 0.0, straw = smoothstep( 0.35, 0.72, c.r * 0.5 + b.b * 0.5 );
+	for ( int s = 0; s < TERRAIN_LAYERS; s ++ ) {
+		float v = max( W[ s ] - 0.45 * top, 0.0 ); if ( v <= 0.0 ) continue; int m = id[ s ]; vec3 q = C[ s ].rgb;
+		// Macro colour: straw against green on the grass, iron staining and lichen on rock.
+		if ( m == 0 ) q *= mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), straw ) * ( 0.72 + 0.56 * n2 ); else if ( m == 4 || m == 5 ) { q *= mix( vec3( 1.10, 0.99, 0.88 ), vec3( 0.86, 0.93, 1.0 ), smoothstep( 0.35, 0.65, c.g * 0.4 + b.a * 0.6 ) ) * ( 0.62 + 0.76 * n2 ); q = mix( q, q * vec3( 0.72, 0.86, 0.48 ), smoothstep( 0.5, 0.75, a.b ) * smoothstep( 1.6, 0.7, tn ) * ( 1.0 - high ) ); } else if ( m == 1 ) q = mix( q, q * vec3( 0.96, 1.30, 0.70 ), smoothstep( 0.42, 0.66, f.r * 0.5 + a.g * 0.5 ) ) * ( 0.75 + 0.5 * n1 ); else if ( m == 2 ) q *= vec3( 1.55, 1.32, 1.12 ) * ( 0.75 + 0.5 * n1 ); else if ( m != 6 ) q *= 0.75 + 0.5 * n1;
+		alb += q * v; d += D[ s ] * v * ( m == 4 ? 1.25 : m == 6 ? 0.5 : 1.0 ); rough += R[ s ] * v; hgt += C[ s ].a * v; sum += v;
+	}
+	alb /= sum; d /= sum; rough /= sum; hgt /= sum;
+	#if TERRAIN_LAYERS > 2
+		// Blade-and-grit detail underfoot, finer than the scans resolve.
+		float nearby = smoothstep( 16.0, 3.0, dist ) * ( id[ 0 ] == 4 ? 0.0 : 1.0 ); if ( nearby > 0.0 ) { mat2 R = ROT * 1.47; vec3 u = vec3( R * p.xz, float( id[ 0 ] ) ); float dh = textureGrad( tC, u, R * dx, R * dy ).a; vec2 dn = ( textureGrad( tN, u, R * dx, R * dy ).xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) * ROT; alb *= mix( 1.0, 0.42 + 1.16 * dh, nearby * 0.85 ); d.xz += dn * nearby * 0.75; }
+	#endif
+	#ifdef TERRAIN_CANOPY
+		// Woods seen from afar: crowns read as dark, lumpy pile on every slope that would carry fir.
+		float cz = smoothstep( 0.30, 0.62, cover + ( n1 - 0.5 ) * 0.35 ) * smoothstep( 260.0, 900.0, dist );
+		if ( cz > 0.0 ) { vec4 t1 = ns( p.xz / 97.0 ), t2 = ns( p.xz / 97.0 + vec2( 0.012, 0.0 ) ), t3 = ns( p.xz / 97.0 + vec2( 0.0, 0.012 ) ); float lump = t1.a; alb = mix( alb, mix( vec3( 0.010, 0.016, 0.008 ), vec3( 0.036, 0.047, 0.018 ), lump ) * ( 0.8 + 0.5 * n2 ), cz ); d = mix( d, vec3( t1.a - t2.a, 0.0, t1.a - t3.a ) * 3.2, cz ); rough = mix( rough, 0.95, cz ); }
+	#endif
+	float w2 = clamp( max( wet, rut * 0.75 ) + uWet * 0.7, 0.0, 1.0 ), soak = w2 * smoothstep( 1.1, 0.3, tn ); alb *= mix( 1.0, 0.52, soak ); rough = mix( rough, rough * 0.80, soak );
+	// Standing water where wheels and hooves have pressed the ground down.
+	float fine = f.r * 0.45 + ns( p.xz / 1.9 ).g * 0.55, spot = ( rut * smoothstep( 0.52, 0.70, a.g * 0.6 + b.r * 0.4 ) * 0.95 + mask.b * 0.7 * smoothstep( 0.66, 0.76, a.r ) * road + smoothstep( 0.55, 0.9, w2 ) * smoothstep( 0.62, 0.74, a.g ) * smoothstep( 0.10, 0.02, tn ) * ( 0.35 + uWet ) ) - hgt * 0.42 - ( fine - 0.5 ) * 0.95 - 0.04;
+	float margin = smoothstep( -0.02, 0.22, spot ), pud = smoothstep( 0.20, 0.30, spot );
+	alb *= mix( 1.0, 0.48, margin ); rough = mix( rough, 0.42, margin * 0.8 ); alb = mix( alb, vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); rough = mix( rough, 0.10, pud ); d *= 1.0 - 0.93 * pud; gPud = pud;
+	#ifndef TERRAIN_FAR
+		if ( rut > 0.01 ) { vec2 gr = vec2( texture2D( tAux, mu + vec2( 1.0 / ${GRID}.0, 0.0 ) ).r - ax.r, texture2D( tAux, mu + vec2( 0.0, 1.0 / ${GRID}.0 ) ).r - ax.r ); float gl2 = length( gr ); if ( gl2 > 0.02 && gl2 < 0.25 ) { float q = ( abs( wob ) - 0.80 ) / 0.26; d.xz += gr / gl2 * sign( wob ) * q * rut * -0.75 * ( 1.0 - pud ); } }
+	#endif
+	d *= smoothstep( 3500.0, 900.0, dist ) * 0.6 + 0.4;
+	gN = normalize( N + d * 0.95 ); gAO = g0.z * mix( 0.62, 1.0, smoothstep( 0.0, 0.55, hgt ) ); gRough = clamp( max( rough, 0.46 * ( 1.0 - pud ) ), 0.05, 1.0 ); gAlb = alb;
+	#ifndef TERRAIN_FAR
+		// Light falls off through the water column before it reaches the bed.
+		float depth = max( 0.0, under ) * mask.g; gSub = smoothstep( 0.0, 0.08, depth ); gAlb *= exp( - depth * vec3( 0.55, 0.42, 0.62 ) );
+	#endif
+}`;
+
+function noiseTexture(THREE) { // Tileable fractal noise, four independent channels stretched to the full range
+  const S = 256, out = new Uint8Array(S * S * 4), f = new Float32Array(S * S); let seed = 19; const rnd = () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296; };
+  for (let c = 0; c < 4; c++) {
+    f.fill(0);
+    for (let o = 0, n = 4, a = 1; o < 6; o++, n *= 2, a *= 0.55) {
+      const ang = Float32Array.from({ length: n * n }, () => rnd() * 6.2831853), g = (i, j, x, y) => { const r = ang[(j % n) * n + i % n]; return Math.cos(r) * x + Math.sin(r) * y; };
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const X = x / S * n, Y = y / S * n, i = X | 0, j = Y | 0, u = X - i, v = Y - j, su = u * u * u * (u * (u * 6 - 15) + 10), sv = v * v * v * (v * (v * 6 - 15) + 10), p = g(i, j, u, v), q = g(i + 1, j, u - 1, v), r = g(i, j + 1, u, v - 1), s = g(i + 1, j + 1, u - 1, v - 1); f[y * S + x] += a * (p + (q - p) * su + (r - p + (p - q - r + s) * su) * sv); }
+    }
+    const s = Float32Array.from(f).sort(), lo = s[S * S * 0.01 | 0], hi = s[S * S * 0.99 | 0]; for (let k = 0; k < S * S; k++) out[k * 4 + c] = Math.max(0, Math.min(255, (f[k] - lo) / (hi - lo) * 255));
+  }
+  const t = new THREE.DataTexture(out, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
 export async function createTerrain(ctx) {
-  const { THREE, ground } = ctx, pos = new Float32Array(GRID * GRID * 3), idx = new Uint32Array((GRID - 1) ** 2 * 6);
-  for (let j = 0, p = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) { pos[p++] = i * CELL - HALF; pos[p++] = ground.height[j * GRID + i]; pos[p++] = j * CELL - HALF; }
-  for (let j = 0, p = 0; j < GRID - 1; j++) for (let i = 0; i < GRID - 1; i++) { const a = j * GRID + i, b = a + 1, c = a + GRID, d = c + 1; idx.set([a, c, b, b, c, d], p); p += 6; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5d6b3c, roughness: 1 })); ctx.scene.add(mesh); return { mesh, update() {} };
+  const { THREE, ground, renderer } = ctx, low = ctx.quality === 'low', tier = TIERS[ctx.quality] ?? TIERS.high, sfx = low ? '-low' : '', S = tier.tex, L = LAYERS.length;
+  const buf = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return r.arrayBuffer(); });
+  const arrC = new Uint8Array(S * S * 4 * L), arrN = new Uint8Array(S * S * 4 * L);
+  const layer = async (name, l) => { const [c, n, h] = await Promise.all(['c', 'n', 'h'].map(k => pixels(`${name}_${k}${sfx}.webp`, S))), o = l * S * S * 4; for (let k = 0; k < S * S * 4; k += 4) c[k + 3] = h[k]; arrC.set(c, o); arrN.set(n, o); };
+  const [aux, far16, surfB, farB] = await Promise.all([bitmap('aux.webp'), buf('far.u16'), bitmap(`surf${sfx}.webp`), bitmap('far.webp'), ...LAYERS.map(layer)]);
+  const aniso = Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+  const array = (data, srgb) => { const t = new THREE.DataArrayTexture(data, S, S, L); t.format = THREE.RGBAFormat; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
+  const image = b => { const t = new THREE.Texture(b); t.flipY = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; t.needsUpdate = true; return t; };
+  const bytes = d => { const t = new THREE.DataTexture(d, GRID, GRID, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
+  const floats = (d, n) => { const t = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+  const farH = new Float32Array(FN * FN); { const u = new Uint16Array(far16); for (let k = 0; k < u.length; k++) farH[k] = u[k] / 25 - 40; }
+  const nearH = floats(ground.height, GRID), wetness = { value: 0 }, uCam = { value: new THREE.Vector2() }, noise = noiseTexture(THREE);
+  // The forest floor lies under the trees the vegetation plants, by the same rule.
+  let forest = () => 0; { const f = Object.values(import.meta.glob('./veg/biome.js'))[0]; if (f) try { forest = (await f()).createBiome(ground).forest; } catch (e) { console.warn('terrain: no biome', e); } }
+  const WS = 512, wd = new Uint8Array(WS * WS); for (let j = 0; j < WS; j++) for (let i = 0; i < WS; i++) wd[j * WS + i] = 255 * forest(i * 4 + 2 - HALF, j * 4 + 2 - HALF);
+  const tWoods = new THREE.DataTexture(wd, WS, WS, THREE.RedFormat); tWoods.magFilter = THREE.LinearFilter; tWoods.minFilter = THREE.LinearMipmapLinearFilter; tWoods.generateMipmaps = true; tWoods.needsUpdate = true;
+  const shared = { tC: { value: array(arrC, true) }, tN: { value: array(arrN, false) }, tMask: { value: bytes(ground.mask) }, tAux: { value: Object.assign(image(aux), { anisotropy: 1 }) }, tNoise: { value: noise }, tWoods: { value: tWoods }, uWet: wetness, uCam };
+  const sets = {
+    near: { tH: { value: nearH }, uGridInfo: { value: new THREE.Vector3(GRID, HALF, 2) }, tSurf: { value: image(surfB) }, uSurf: { value: new THREE.Vector2(HALF, 1 / (2 * HALF)) } },
+    far: { tH: { value: floats(farH, FN) }, uGridInfo: { value: new THREE.Vector3(FN, FAR, 8) }, tSurf: { value: image(farB) }, uSurf: { value: new THREE.Vector2(FAR + 4, 1 / (8 * FN)) } },
+  };
+  // Grid patch with a skirt; quads split along the same diagonal as heightAt.
+  const n = tier.cells, verts = [], idx = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) verts.push(i, j, 0);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, c = a + n + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+  const rim = []; for (let i = 0; i < n; i++) rim.push([i, 0]); for (let j = 0; j < n; j++) rim.push([n, j]); for (let i = n; i > 0; i--) rim.push([i, n]); for (let j = n; j > 0; j--) rim.push([0, j]);
+  const s0 = verts.length / 3; for (const [i, j] of rim) verts.push(i, j, 1); rim.forEach(([i, j], k) => { const q = (k + 1) % rim.length, a = j * (n + 1) + i, b = rim[q][1] * (n + 1) + rim[q][0]; idx.push(a, b, s0 + k, b, s0 + q, s0 + k); });
+  const grid = new THREE.BufferAttribute(new Float32Array(verts), 3), index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
+  const material = kind => {
+    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { ...shared, ...sets[kind] }; m.name = `terrain-${kind}`; m.defines = { ...m.defines, TERRAIN_LAYERS: tier.layers, WLEVEL: WATER_LEVEL.toFixed(2), TERRAIN_CANOPY: 1, ...(kind === 'far' ? { TERRAIN_FAR: 1 } : {}) };
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, u);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}\nuniform sampler2D tSurf; uniform vec2 uSurf; varying highp vec3 vWP;`)
+        .replace('#include <beginnormal_vertex>', 'vec3 tp = patchPos(); vWP = tp; vec2 tn2 = textureLod( tSurf, ( tp.xz + uSurf.x ) * uSurf.y, 0.0 ).xy * 2.0 - 1.0; vec3 objectNormal = normalize( vec3( tn2.x, sqrt( max( 0.02, 1.0 - dot( tn2, tn2 ) ) ), tn2.y ) );')
+        .replace('#include <begin_vertex>', 'vec3 transformed = tp;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;\n${FRAG}`)
+        .replace('#include <map_fragment>', 'terrainSurface(); diffuseColor.rgb = gAlb;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( ( viewMatrix * vec4( gN, 0.0 ) ).xyz ); vec3 nonPerturbedNormal = normalize( vNormal );')
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.directSpecular *= 1.0 - gSub; reflectedLight.indirectSpecular *= ( 1.0 - gSub ) * gAO * mix( 1.0, 0.38, gPud );');
+    };
+    m.customProgramCacheKey = () => `terrain-${kind}-${tier.layers}`;
+    const depth = new THREE.MeshDepthMaterial(); depth.onBeforeCompile = s => { Object.assign(s.uniforms, { tH: u.tH, uGridInfo: u.uGridInfo, uCam }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <begin_vertex>', 'vec3 transformed = patchPos();'); }; depth.customProgramCacheKey = () => 'terrain-depth';
+    return { m, depth };
+  };
+  const MAX = 512, count = { near: 0, far: 0 }, group = new THREE.Group(); group.name = 'terrain'; const meshes = {}, data = {}; let casters = 0;
+  for (const kind of ['near', 'far']) {
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('aGrid', grid); g.setAttribute('position', grid); g.setAttribute('normal', grid); g.setIndex(index); data[kind] = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aNode', data[kind]); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 9000);
+    const { m, depth } = material(kind), mesh = new THREE.Mesh(g, m); mesh.customDepthMaterial = depth; mesh.name = `terrain-${kind}`; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.castShadow = kind === 'near' && !low; if (mesh.castShadow) { mesh.onBeforeShadow = () => { g.instanceCount = casters; }; mesh.onAfterShadow = () => { g.instanceCount = count.near; }; } meshes[kind] = mesh; group.add(mesh);
+  }
+  ctx.scene.add(group);
+  // Height bounds per 128 m block for culling.
+  const BL = 80, lo = new Float32Array(BL * BL).fill(1e9), hi = new Float32Array(BL * BL).fill(-1e9);
+  for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const y = farH[j * FN + i]; for (let b = Math.max(0, Math.ceil(j / 16) - 1); b <= Math.min(BL - 1, j >> 4); b++) for (let a = Math.max(0, Math.ceil(i / 16) - 1); a <= Math.min(BL - 1, i >> 4); a++) { const k = b * BL + a; if (y < lo[k]) lo[k] = y; if (y > hi[k]) hi[k] = y; } }
+  const bounds = new Map(), bound = (x, z, s) => { const k = ((x + FAR) / 32 | 0) * 65536 + ((z + FAR) / 32 | 0) * 128 + Math.round(Math.log2(s)); let b = bounds.get(k); if (!b) { b = new THREE.Box3(new THREE.Vector3(x, 1e9, z), new THREE.Vector3(x + s, -1e9, z + s)); const e = Math.max(1, s / 128); for (let q = 0; q < e; q++) for (let p = 0; p < e; p++) { const c = (Math.min(BL - 1, (z + FAR) / 128 + q | 0)) * BL + Math.min(BL - 1, (x + FAR) / 128 + p | 0); b.min.y = Math.min(b.min.y, lo[c] - 14); b.max.y = Math.max(b.max.y, hi[c] + 14); } bounds.set(k, b); } return b; };
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), k = tier.k, keep = low ? 0 : 170;
+  function visit(x, z, s, kind, cx, cz) {
+    const dx = Math.max(x - cx, 0, cx - x - s), dz = Math.max(z - cz, 0, cz - z - s), d = Math.hypot(dx, dz);
+    if (d > keep && !frustum.intersectsBox(bound(x, z, s))) return;
+    if (d < k * s && s / n > (kind === 'near' ? 2 : 8)) { const h = s / 2, a = cx > x + h ? 1 : 0, b = cz > z + h ? 1 : 0; for (let q = 0; q < 4; q++) visit(x + ((q & 1) ^ a ? h : 0), z + ((q >> 1) ^ b ? h : 0), h, kind, cx, cz); return; }
+    if (count[kind] < MAX) data[kind].array.set([x, z, s / n, 2 * k * s], count[kind]++ * 4); if (kind === 'near' && d < 420) casters = count.near;
+  }
+  const roots = []; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) roots.push([i * ROOT - HALF, j * ROOT - HALF, i || j ? 'far' : 'near']);
+  const sample = (x, z) => { const fx = Math.min(FN - 1.001, Math.max(0, (x + FAR) / 8)), fz = Math.min(FN - 1.001, Math.max(0, (z + FAR) / 8)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, p = j * FN + i; return (farH[p] * (1 - u) + farH[p + 1] * u) * (1 - v) + (farH[p + FN] * (1 - u) + farH[p + FN + 1] * u) * v; };
+  // Woodland mask (0..1) the forest floor is painted from: the planting rule itself.
+  const woodsAt = (x, z) => forest(x, z);
+  ctx.terrain = { mesh: meshes.near, group, material: meshes.near.material, wetness, heightTexture: nearH, farHeightTexture: sets.far.tH.value, surfaceTexture: sets.near.tSurf.value, layers: shared.tC.value, normals: shared.tN.value, noise, woodsAt, farHeightAt: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < HALF ? ground.heightAt(x, z) : sample(x, z) };
+  return {
+    mesh: meshes.near,
+    update() {
+      const cam = ctx.camera; cam.updateMatrixWorld(); uCam.value.set(cam.position.x, cam.position.z); wetness.value = ctx.sky?.wetness ?? 0;
+      frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); count.near = count.far = casters = 0;
+      for (const r of roots) visit(r[0], r[1], ROOT, r[2], cam.position.x, cam.position.z);
+      for (const q of ['near', 'far']) { meshes[q].geometry.instanceCount = count[q]; meshes[q].visible = count[q] > 0; data[q].clearUpdateRanges(); data[q].addUpdateRange(0, count[q] * 4); data[q].needsUpdate = true; }
+    },
+  };
 }

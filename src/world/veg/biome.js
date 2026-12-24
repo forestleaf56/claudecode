@@ -1,0 +1,70 @@
+// Where things grow. Pure functions of position and the heightfield, shared by placement, and usable by other modules through ctx.vegetation.
+import { views } from '../../core/views.js';
+import * as story from '../../game/story.js';
+export const hash = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function noise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1; }
+const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 7.3, y * 2.1 + 1.7) * .28 + noise(x * 4.3 + 3.1, y * 4.3 + 9.2) * .17;
+const lines = Object.entries(views).map(([k, v]) => { const dx = v.look[0] - v.pos[0], dz = v.look[2] - v.pos[2], L = Math.hypot(dx, dz); return { k, x: v.pos[0], z: v.pos[2], h: v.pos[1], dx: dx / L, dz: dz / L, L, look: v.look, open: { forest: [2.2, .035, 26], hero: [3, .5, 26], square: [5, .5, 80], village: [5, .34, 95], vista: [8, .36, 300], river: [6, .40, 170], belfry: [6, .42, 90], crag: [9, .55, 500] }[k] ?? [5, .3, 80] }; });
+// Quest spots stay open: an uneven treeline around each, 1 inside and 0 in the woods. reach widens it for tall crowns.
+const clearings = Array.isArray(story.clearings) ? story.clearings : [];
+function openAt(x, z, reach = 0) { for (const [cx, cz, r] of clearings) { const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz, m = r * 1.45 + reach + 3; if (d2 > m * m) continue; const d = Math.sqrt(d2), k = Math.max(d, 1e-3), e = r + reach + r * (.22 + .24 * noise(dx / k * 1.7 + cx, dz / k * 1.7 + cz)) + 1.5 * noise(x / 3.1, z / 3.1); if (d < Math.max(r + reach, e)) return true; } return false; }
+export function createBiome(ground) {
+  const { heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt } = ground;
+  const treeline = (x, z) => 168 + 34 * noise(x / 90, z / 90) + 18 * noise(x / 31, z / 31);
+  // Forest cover 0..1: clumps with clearings, thinner in the fen, none above the treeline.
+  function forest(x, z, h = heightAt(x, z)) {
+    const north = ss(140, -260, z), n = fbm(x / 170 + 5, z / 170), gap = fbm(x / 46 + 31, z / 46 - 12); let f = ss(-.10, .20, n + north * .30 - .10 + gap * .30);
+    const hill = ss(6, 26, h); f = Math.max(f * (.55 + .45 * north), hill * ss(-.32, .1, n + gap * .55 + .12)); const gx = x - 214, gz = z + 262; f = Math.max(f, ss(118, 84, Math.hypot(gx, gz * .85)) * (.88 + .2 * gap)); f *= 1 - ss(treeline(x, z) - 34, treeline(x, z) + 14, h); f *= ss(.55, 1.15, h) * (1 - ss(.9, 1.35, slopeAt(x, z)));
+    return f * (1 - ss(.05, .5, villageAt(x, z))) * (1 - ss(.02, .4, waterAt(x, z)));
+  }
+  // Tall things keep out of the lines of sight that the named views need.
+  function sight(x, z, y, top) {
+    for (const l of lines) { const px = x - l.x, pz = z - l.z, a = px * l.dx + pz * l.dz; if (px * px + pz * pz < 16) return false; if (a < 0 || a > l.open[2]) continue; const s = Math.abs(px * l.dz - pz * l.dx); if (s > l.open[0] + a * l.open[1]) continue; if (l.k === 'forest') return false;
+      l.eye ??= heightAt(l.x, l.z) + l.h; l.pitch ??= (heightAt(l.look[0], l.look[2]) + l.look[1] - l.eye) / l.L; l.pitch = Math.max(l.pitch, l.k === 'crag' ? -.10 : -.02); if (y + top > l.eye + a * (l.pitch - (l.k === 'vista' ? .03 : .015)) - 1) return false; }
+    return true;
+  }
+  return { forest, sight, open: openAt, treeline, heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt, noise, fbm };
+}
+// Trees and rocks for the whole Reach, deterministic. Returns arrays of { t (type), x, y, z, s, a (yaw), tint, seed }.
+export function placeAll(ground, B) {
+  const trees = [], rocks = [], H = 1016, { heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt } = ground;
+  const CELL = 4.1, n = Math.floor(2 * H / CELL), occupied = new Map(), key = (x, z) => Math.floor(x / 3) * 4096 + Math.floor(z / 3);
+  const put = (list, t, x, z, s, i, j, sink = 0, tilt = 0) => { list.push({ t, x, y: heightAt(x, z) - sink, z, s, a: hash(i, j, 5) * 6.2832, tint: hash(i, j, 6), seed: hash(i, j, 7), tilt }); };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = -H + (i + hash(i, j, 1)) * CELL, z = -H + (j + hash(i, j, 2)) * CELL, h = heightAt(x, z); if (h < .75) { // drowned firs and reeds' neighbours
+      if (h > -.9 && hash(i, j, 3) < .012 && waterAt(x, z) < .3 && villageAt(x, z) < .1 && B.sight(x, z, h, 12) && !B.open(x, z, 1)) put(trees, 'snag', x, z, .5 + .5 * hash(i, j, 4), i, j, .3); continue; }
+    if (roadAt(x, z) > .04 || waterAt(x, z) > .1) continue; const v = villageAt(x, z); if (v > .55) continue;
+    const f = B.forest(x, z, h), r = hash(i, j, 3), wet = wetAt(x, z), sl = slopeAt(x, z); let near = 0; for (let k = 0; k < 4; k++) near = Math.max(near, roadAt(x + [2.6, -2.6, 0, 0][k], z + [0, 0, 2.6, -2.6][k]));
+    if (near > .1) continue;
+    const north = ss(120, -240, z), birchy = ss(.12, -.12, B.noise(x / 85 + 3, z / 85) + (north - .5) * .55 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
+    let t = null, s = 1, top = 17;
+    if (r < f * .62) {
+      if (q < birchy * .92) { t = g < .4 ? 'birchA' : g < .72 ? 'birchB' : 'birchC'; s = .72 + .5 * hash(i, j, 10); top = 14; }
+      else { t = g < .34 ? 'firA' : g < .66 ? 'firB' : g < .86 ? 'firC' : 'sapA'; s = (t === 'sapA' ? .8 : .78) + .5 * hash(i, j, 10); top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
+      if (hash(i, j, 11) < .016) { t = 'snag'; }
+    } else if (r < f * .62 + ss(.03, .4, f) * (1 - .55 * f) * .22) { // understorey and forest edge
+      t = q < birchy * .7 ? 'birchS' : g < .55 ? 'sapB' : 'sapA'; s = .4 + .55 * hash(i, j, 10); top = 5;
+    } else if (h < 24 && v < .3 && r > .987 - .30 * wet * ss(.7, 1.3, h) * ss(-.12, .4, B.noise(x / 27 + 50, z / 27))) { t = g < .6 ? 'sallowA' : 'sallowB'; s = .8 + .55 * hash(i, j, 10); top = 2.8; }
+    else if (r > .9955 && v < .2 && h < 130) { t = g < .55 ? 'birchB' : g < .8 ? 'birchA' : 'firB'; s = .8 + .4 * hash(i, j, 10); top = 14; } // lone trees
+    if (!t || (v > .12 && (t[0] === 'f' || hash(i, j, 12) > .35)) || v > .42) continue; if (!B.sight(x, z, h, top * s) || B.open(x, z, top > 6 ? 1.6 : .6)) continue;
+    const k = key(x, z); if (occupied.has(k)) continue; occupied.set(k, 1); put(trees, t, x, z, s, i, j, .06 + sl * .22);
+  }
+  // Rocks: strewn on slopes, crags and stream banks; clustered by noise.
+  const RC = 7.3, rn = Math.floor(2 * H / RC);
+  for (let j = 0; j < rn; j++) for (let i = 0; i < rn; i++) {
+    const x = -H + (i + hash(i, j, 21)) * RC, z = -H + (j + hash(i, j, 22)) * RC, h = heightAt(x, z); if (h < -.6 || roadAt(x, z) > .02 || villageAt(x, z) > .25) continue;
+    const sl = slopeAt(x, z), c = B.fbm(x / 38 + 77, z / 38), hi = ss(70, 190, h), d = .012 + .10 * ss(.35, .85, sl) + .11 * hi + .16 * ss(.12, .45, c) * (.25 + ss(4, 40, h)) + .05 * waterAt(x, z), r = hash(i, j, 23); if (r > d) continue;
+    const g = hash(i, j, 24), m = Math.pow(hash(i, j, 25), 2.6); let t, s;
+    if (sl > .75 && h > 40 && g < .34) { t = g < .17 ? 'faceA' : 'faceB'; s = 1.1 + 2.6 * m + hi * .9; } else if (g < .52) { t = 'stone' + Math.floor(hash(i, j, 26) * 6); s = .35 + 1.5 * m; } else if (g < .9) { t = 'slab' + Math.floor(hash(i, j, 26) * 7); s = .5 + 1.9 * m; } else { t = 'boulder'; s = .7 + 1.5 * m; }
+    if (!B.sight(x, z, h, s * 1.2) || (B.open(x, z, 1) && s > .5)) continue; put(rocks, t, x, z, s, i, j, s * (.16 + sl * .35), sl > .5 ? .5 : .25);
+    if (s > .9) for (let k = 0; k < 3; k++) { const a = hash(i, j, 30 + k) * 6.28, q = s * (1.1 + hash(i, j, 40 + k)); const X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (roadAt(X, Z) < .02) put(rocks, 'slab' + Math.floor(hash(i, j, 50 + k) * 7), X, Z, s * (.22 + .2 * hash(i, j, 60 + k)), i * 3 + k, j, s * .08, .4); }
+  }
+  // Fallen timber and stumps under trees.
+  const LC = 13, ln = Math.floor(2 * H / LC);
+  for (let j = 0; j < ln; j++) for (let i = 0; i < ln; i++) {
+    const x = -H + (i + hash(i, j, 71)) * LC, z = -H + (j + hash(i, j, 72)) * LC, h = heightAt(x, z); if (h < .8 || roadAt(x, z) > .01 || villageAt(x, z) > .05 || slopeAt(x, z) > .5) continue; const f = B.forest(x, z, h); if (hash(i, j, 73) > f * .34) continue;
+    const g = hash(i, j, 74), t = g < .3 ? 'logA' : g < .55 ? 'logB' : g < .8 ? 'stumpA' : 'stumpB'; if (!B.sight(x, z, h, .5) || B.open(x, z, 1.5)) continue; put(rocks, t, x, z, t[0] === 'l' ? 1 + .7 * hash(i, j, 75) : .55 + .35 * hash(i, j, 75), i, j, .06, 1);
+  }
+  return { trees, rocks };
+}

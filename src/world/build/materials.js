@@ -1,0 +1,99 @@
+// Shared settlement materials. Vertex data: r = AO, g = arris coordinate or sway weight, b = damp/moss, a = per-part random.
+import * as THREE from 'three';
+export const uniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(.8, 0, .6) }, uGlow: { value: 0 } };
+const HEAD_V = /* glsl */`
+attribute vec4 aData; varying vec4 vData; varying vec3 vWP; varying vec3 vWN; uniform float uTime; uniform vec3 uWind;
+`;
+const SWAY = {
+  bell: `{ vec3 o = twM[3].xyz; float ph = dot(o, vec3(1.7, .3, 2.3)), a = (.05 + .16 * uWind.y) * (.6 + .4 * sin(uTime * .37 + ph)); float s1 = a * sin(uTime * 2.1 + ph), s2 = a * .6 * sin(uTime * 2.6 + ph * 1.7);
+    transformed.yz = mat2(cos(s1), sin(s1), -sin(s1), cos(s1)) * transformed.yz; transformed.xy = mat2(cos(s2), sin(s2), -sin(s2), cos(s2)) * transformed.xy; }`,
+  heavy: `{ float s = .025 * sin(uTime * 1.1); transformed.yz = mat2(cos(s), sin(s), -sin(s), cos(s)) * transformed.yz; }`,
+  cloth: `{ vec3 o = (twM * vec4(transformed, 1.)).xyz; float w = aData.g; float gust = .55 + .45 * sin(uTime * .9 + o.x * .23 + o.z * .31); vec3 d = vec3(uWind.x, 0., uWind.z) * uWind.y * gust * w * w * 2.6;
+    d += vec3(uWind.z, .25, -uWind.x) * w * .14 * uWind.y * sin(uTime * 4.2 + o.x * 3.1 + o.y * 2.3 + o.z * 2.7); mat3 m = mat3(twM); transformed += (d * m) / max(1e-4, dot(m[0], m[0])); }`,
+};
+const HEAD_F = /* glsl */`
+varying vec4 vData; varying vec3 vWP; varying vec3 vWN; uniform sampler2D uMoss; uniform float uGlow; uniform float uTime;
+float bH(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float bN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(bH(i), bH(i + vec3(1,0,0)), f.x), mix(bH(i + vec3(0,1,0)), bH(i + vec3(1,1,0)), f.x), f.y), mix(mix(bH(i + vec3(0,0,1)), bH(i + vec3(1,0,1)), f.x), mix(bH(i + vec3(0,1,1)), bH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+`;
+const COMMON = /* glsl */`
+vec3 bCol = diffuseColor.rgb; float bL = dot(bCol, vec3(.3, .55, .15)), bE = pow(abs(vData.g * 2. - 1.), 7.), bR = vData.a, bD = vData.b, bRough = 1., bMetal = 0., bAO = vData.r;
+float n1 = bN(vWP * 1.7), n2 = bN(vWP * 6.3), nn = n1 * .65 + n2 * .35;
+`;
+const MOSS = /* glsl */`
+{ float up = clamp(normalize(vWN).y, -1., 1.); float m = smoothstep(.86, 1.12, bD * uMossK + up * .24 + nn * .62 + (1. - bAO) * .1 - bE * .12); vec3 mt = texture2D(uMoss, vWP.xz * .9 + vWP.y * .7).rgb; float ml = dot(mt, vec3(.33));
+  vec3 mc = mix(vec3(.034, .042, .014), vec3(.105, .112, .04), n2) * (.55 + ml * 5.); bCol = mix(bCol, mc, m * .8); bRough = mix(bRough, 1.25, m); bMetal *= 1. - m; }
+`;
+// Each body edits bCol (linear albedo), bRough (multiplier) and bMetal.
+const BODY = {
+  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.034, .025, .018) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .55 + .6 * bN(vWP * .45);
+    bCol = mix(tarC, grey, wear * .8); bRough = mix(.95, 1.2, wear); if (bR > .925) { bCol = bL * vec3(2.5, 1.85, 1.25) + .02; bRough = 1.05; }
+    else if (bR > .85) { float c = bH(floor(twOrig * .5 + .5)); vec3 dye = c < .4 ? vec3(.125, .036, .022) : c < .72 ? vec3(.05, .078, .085) : vec3(.165, .092, .03); bCol = mix(dye * (.35 + bL * 5.5), grey, smoothstep(.4, .8, nn * .85 + bE * .6 + bD * .2)); }
+    bCol *= mix(1., .62, bD);`,
+  wood: `bCol = bCol * mix(vec3(.62, .52, .42), vec3(1.02, .92, .8), bR) * (.75 + .5 * n1); bCol = mix(bCol, bCol * 1.7, bE * .5); bCol *= mix(1., .55, bD * .8);`,
+  pale: `bCol = pow(max(bCol, 0.), vec3(.82)) * vec3(1.16, 1.05, .88) * (.68 + .5 * nn) * (.88 + .24 * bR); bCol = mix(bCol, vec3(.62, .57, .47), bE * .35 * n2); bCol *= mix(1., .5, bD * .85);`,
+  stone: `bCol = bCol * mix(vec3(.72, .74, .76), vec3(1.12, 1.05, .95), bR) * (.8 + .35 * n1); bCol = mix(bCol, bCol * 1.6 + .02, bE * .45 * (.4 + n2)); float li = smoothstep(.66, .78, bN(vWP * 9.) * .6 + bN(vWP * 2.9 + 7.) * .5); bCol = mix(bCol, vec3(.36, .36, .28) * (.6 + bL * 1.6), li * .5); bCol *= mix(1., .55, clamp(bD * 1.1 - .1, 0., 1.)); bRough = mix(1., .8, bD);`,
+  lichen: `bCol = bCol * vec3(1., .96, .92) * (.75 + .4 * n1); bCol = mix(bCol, bCol * 1.5, bE * .3); bCol *= mix(1., .6, bD * .7);`,
+  turf: `bCol = mix(vec3(bL), bCol, .7) * vec3(1.15, 1.5, 1.05) * (.55 + .8 * n1); bCol = mix(bCol, vec3(.125, .105, .055) * (.5 + bL * 5.), smoothstep(.5, .75, bN(vWP * .8 + 3.)) * .55); bRough = 1.2;`,
+  soil: `bCol *= .8 + .4 * n1; bRough = 1.1;`,
+  peat: `bCol = bCol * vec3(.62, .48, .38) * (.6 + .8 * bR) + bE * .02; bRough = 1.2;`,
+  iron: `bCol = mix(bCol * .35, vec3(.09, .088, .085), .55 + .3 * n1); bCol = mix(bCol, vec3(.32), bE * .4); bMetal = .75; bRough = .8;`,
+  bronze: `float pat = smoothstep(.38, .7, nn * .8 + bD * .45 + (1. - bAO) * .35 - bE * .45); bL = mix(bL, .1, .75); float bp = bN(vWP * vec3(2.6, 3.1, 2.6) + 4.); pat = clamp(pat * .6 + smoothstep(.35, .75, bp + bD * .3 - bE * .4) * .55, 0., 1.); vec3 br = vec3(.36, .225, .1) * (.55 + bL * 3.2) * (.7 + .5 * bp), vg = mix(vec3(.075, .17, .135), vec3(.19, .31, .25), n2) * (.6 + bL * 2.5);
+    bCol = mix(br, vg, pat * .82); float st = smoothstep(.6, .85, bN(vec3(vWP.x * 7., vWP.y * .8, vWP.z * 7.))); bCol *= 1. - st * .35; bMetal = mix(1., .15, pat); bRough = mix(.42 - bE * .12, .95, pat);`,
+  linen: ``,
+  carved: `bCol = bCol * vec3(1., .97, .94) * (.75 + .4 * n1); bCol = mix(bCol, bCol * 1.5, bE * .3); bCol *= mix(1., .6, bD * .7); { float c = tCarve(vLP, vLN); bCol *= mix(1., .34, c); bRough = mix(1., 1.2, c); }`,
+  cloth: `vec3 dye = bR < .3 ? vec3(.36, .19, .05) : bR < .6 ? vec3(.085, .13, .17) : vec3(.27, .07, .045); bCol = dye * (.35 + bL * 1.1) * (.75 + .5 * n1); bCol *= mix(1., .7, smoothstep(.3, .5, vData.g)); bRough = 1.2;`,
+  rope: `bCol = bCol * vec3(.85, .74, .56) * (.6 + .5 * n2) * (.75 + .35 * sin(vMapUv.y * 260. + vMapUv.x * 40.)); bRough = 1.2;`,
+  eel: `bCol = mix(vec3(.028, .026, .02), vec3(.14, .115, .07), bL * 1.4 + bR * .15); bRough = .42;`,
+  net: `vec2 q = vec2(vMapUv.x + vMapUv.y, vMapUv.x - vMapUv.y) * 4.6; vec2 g = abs(fract(q) - .5); vec2 fw = fwidth(q); float ln = max(smoothstep(.5 - .05 - fw.x, .5 - .05, g.x), smoothstep(.5 - .05 - fw.y, .5 - .05, g.y)); ln = mix(ln, .3, clamp(max(fw.x, fw.y) * 1.6 - .3, 0., 1.)); diffuseColor.a = ln; bCol = vec3(.16, .125, .08) * (.7 + .5 * n1); bRough = 1.;`,
+  glass: `bCol = vec3(.05, .04, .025); bRough = .35;`,
+  dark: `bCol = vec3(.006); bRough = 1.;`,
+  ground: ``,
+};
+const CARVE = /* glsl */`varying vec3 vLP; varying vec3 vLN;
+float tCarve(vec3 p, vec3 n) { if (n.z < .15) return 0.; vec2 q = p.xy - vec2(0., 2.25); float r = length(q), w = .03, d = 1e3; for (int i = 1; i < 4; i++) d = min(d, abs(r - .15 * float(i)) + (q.y > .0 && abs(q.x) < .05 ? .06 : 0.)); d = min(d, r - .035);
+  vec2 k = q - vec2(0., -.62); if (k.y < .1 && k.y > -.95) for (int i = 0; i < 4; i++) { float o = float(i) * .24; d = min(d, abs(length(vec2(k.x, k.y + o + .42)) - .42) + smoothstep(.0, -.25, k.y + o) * .1); }
+  return smoothstep(w, w * .35, d + (bN(p * 11.) - .5) * .02); }
+`;
+const TEX = { carved: 'lichen', tar: 'tar', wood: 'wood', pale: 'wood', stone: 'stone', lichen: 'lichen', turf: 'turf', soil: 'soil', peat: 'soil', iron: 'metal', bronze: 'metal', cloth: 'linen', rope: 'hessian', eel: 'metal' };
+const NS = { carved: 1.6, tar: 1.1, wood: 1.2, pale: 1.1, stone: 1.5, lichen: 1.6, turf: 1.4, soil: 1.5, iron: .5, bronze: .35, cloth: .8, rope: .6, eel: .3, peat: 1.6 };
+const MOSSK = { carved: .7, tar: .75, wood: .8, pale: .62, stone: .95, lichen: .8, turf: 0, bronze: .5, soil: .3 };
+export async function createMaterials(ctx) {
+  const low = ctx.quality === 'low', dir = `./assets/build/${low ? 'tex1k' : 'tex'}/`, loader = new THREE.TextureLoader(), cache = {};
+  const load = async (n, srgb) => { const t = await loader.loadAsync(dir + n + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const names = [...new Set(Object.values(TEX)), 'ground']; await Promise.all(names.map(async n => { const [c, nm, r] = await Promise.all([load(n + '_c', true), load(n + '_n'), low ? null : load(n + '_r')]); cache[n] = { c, n: nm, r }; }));
+  const made = new Map();
+  function patch(m, name, sway) {
+    const key = name + '|' + (sway ?? ''), body = BODY[name], moss = MOSSK[name];
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, uniforms, { uMoss: { value: cache.turf.c } });
+      s.vertexShader = HEAD_V + (body.includes('twOrig') ? 'flat varying vec3 twO;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        mat4 twM = modelMatrix;
+        #ifdef USE_BATCHING
+          twM = modelMatrix * getBatchingMatrix(getIndirectIndex(gl_DrawID));
+        #elif defined(USE_INSTANCING)
+          twM = modelMatrix * instanceMatrix;
+        #endif
+        vData = aData; ${sway ? SWAY[sway] : ''} vWP = (twM * vec4(transformed, 1.)).xyz; vWN = mat3(twM) * normal; ${body.includes('twOrig') ? 'twO = twM[3].xyz;' : ''} ${name === 'carved' ? 'vLP = position; vLN = normal;' : ''}`);
+      if (name === 'carved') s.vertexShader = 'varying vec3 vLP; varying vec3 vLN;\n' + s.vertexShader;
+      if (m.isMeshStandardMaterial) s.fragmentShader = HEAD_F + (name === 'carved' ? CARVE : '') + (body.includes('twOrig') ? 'flat varying vec3 twO;\n' : '') + s.fragmentShader
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + body.replaceAll('twOrig', 'twO') + (moss ? MOSS.replace('uMossK', moss.toFixed(2)) : '') + 'diffuseColor.rgb = bCol * mix(.72, 1., bAO);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * bRough, .05, 1.);')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
+        .replace('#include <emissivemap_fragment>', name === 'glass' ? `{ vec2 g = vMapUv; float c = bH(floor(vWP * .7)); float pane = .55 + .45 * bN(vec3(g * 3., c * 9.)); float v = 1. - .55 * length((g - vec2(.5, .35)) * vec2(1.1, 1.)); float fl = .92 + .08 * sin(uTime * (5. + c * 3.) + c * 40.); totalEmissiveRadiance += vec3(1., .43, .12) * pane * v * fl * uGlow * 5.5 * step(.18, c); }` : '#include <emissivemap_fragment>')
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= bAO; reflectedLight.indirectSpecular *= bAO * bAO; reflectedLight.directDiffuse *= mix(.65, 1., smoothstep(0., .45, bAO));');
+      if (name === 'carved') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { float e = .008, c0 = tCarve(vLP, vLN); vec3 dx = vec3(e, 0., 0.), dy = vec3(0., e, 0.); vec2 g = vec2(tCarve(vLP + dx, vLN) - c0, tCarve(vLP + dy, vLN) - c0) * .9; vec3 px = normalize(dFdx(vLP) + 1e-6), wx = normalize(dFdx(-vViewPosition)), tx = normalize(cross(vec3(0., 1., 0.), normal) + 1e-5); normal = normalize(normal + (viewMatrix * vec4(0., 1., 0., 0.)).xyz * g.y + normalize(cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal)) * g.x); }`);
+      if (name === 'net') s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '');
+    };
+    m.customProgramCacheKey = () => 'tw-build-' + key + (m.isMeshStandardMaterial ? '' : '-depth'); return m;
+  }
+  function get(name, sway) {
+    const key = name + '|' + (sway ?? ''); if (made.has(key)) return made.get(key);
+    const t = cache[TEX[name]], m = new THREE.MeshStandardMaterial({ map: t?.c ?? cache.metal.c, normalMap: t?.n ?? null, roughnessMap: t?.r ?? null, roughness: t?.r ? 1 : .88, metalness: 1 });
+    if (t) m.normalScale.setScalar(NS[name] ?? 1); if (name === 'cloth' || name === 'net') m.side = THREE.DoubleSide; if (name === 'net') { m.transparent = true; m.depthWrite = false; m.alphaTest = .03; } if (name === 'rope' || name === 'eel') m.normalMap = null;
+    m.name = 'build-' + name; patch(m, name, sway); if (sway) { m.userData.depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }), 'dark', sway); m.userData.depth.name = name; }
+    made.set(key, m); return m;
+  }
+  return { get, cache, dispose() { for (const m of made.values()) { m.dispose(); m.userData.depth?.dispose(); } for (const t of Object.values(cache)) { t.c.dispose(); t.n.dispose(); t.r?.dispose(); } } };
+}

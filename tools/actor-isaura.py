@@ -1,0 +1,285 @@
+"""Isaura Venn, bell-warden. Usage: actor-isaura.py  ->  isaura.glb, isaura_low.glb"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from actor_dress import *
+from mathutils.kdtree import KDTree
+rng = np.random.default_rng(11); clear()
+OCHRE, OCHRE2, SLATE, SLATE2, DARK, TAN, IRON, BRASS = 0x94651f, 0x6f4519, 0x4b5964, 0x37424c, 0x3a281b, 0x6e4a2c, 0x9a9c9e, 0xb98a45
+COPPER = np.array([.255, .052, .017])
+b = Body(sex=0.06, age=0.60, muscle=0.66, weight=0.47, height=0.56, race=(.34, .10, .56), proportions=.72, detail={
+  'nose/nose-hump-incr': .38, 'nose/nose-scale-vert-incr': .28, 'nose/nose-point-width-decr': .25, 'nose/nose-flaring-incr': .15, 'cheek/?-cheek-bones-incr': .75, 'cheek/?-cheek-volume-decr': .55, 'cheek/?-cheek-inner-decr': .3,
+  'chin/chin-width-incr': .22, 'chin/chin-prominent-incr': .35, 'chin/chin-bones-incr': .5, 'chin/chin-cleft-incr': .2, 'mouth/mouth-scale-horiz-incr': .28, 'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-upperlip-volume-incr': .15, 'mouth/mouth-laugh-lines-in': .45,
+  'mouth/mouth-angles-down': .16, 'eyes/?-eye-eyefold-down': .3, 'eyes/?-eye-bag-incr': .35, 'eyes/?-eye-scale-incr': .12, 'eyes/?-eye-height2-decr': .22, 'eyebrows/eyebrows-trans-down': .3, 'eyebrows/eyebrows-angle-up': .2, 'forehead/forehead-temple-decr': .25,
+  'neck/neck-scale-horiz-decr': .1, 'breast/breast-volume-vert-up': .1} if True else {})
+J = b.joint; print('height', J['headtop'][1]); waist = J['spine1'][1] + .035; hipy = J['thigh.L'][1]; knee = J['calf.L'][1]; cz = J['spine1'][2]
+arm = lambda W: W[:, B('forearm.L', 'forearm.R', 'twist.L', 'twist.R', 'hand.L', 'hand.R')].sum(1)
+def along(v, s, a='forearm', c='hand'): p, q = J[f'{a}.{s}'], J[f'{c}.{s}']; d = q - p; return ((v - p) @ d) / (d @ d)
+def fore(v, s): return along(v, s)
+hands = [i for i in range(len(BONES)) if BONES[i][:4] == 'hand' or BONES[i][0] == 'f' and BONES[i][1].isdigit()]
+parts, skinparts = [], []
+
+# ---------- coat ----------
+def keep_coat(v, W):
+    t = np.maximum(fore(v, 'L') * (v[:, 0] > 0), fore(v, 'R') * (v[:, 0] < 0)); far = arm(W) > .5
+    return (W[:, B('head', 'jaw', 'lidU.L', 'lidU.R', 'lidD.L', 'lidD.R', 'eye.L', 'eye.R')].sum(1) < .1) & (W[:, B('neck')[0]] < .55) & (v[:, 1] > hipy - .01) & ~(far & (t > .9)) & (W[:, hands].sum(1) < .2)
+v, f = shell(b, keep_coat, .013, 16); v = bridge(b, v, f, waist, J['upperarm.L'][1] - .05, .014); uv = torso_uv(b, v, f); v, f, uv = subdivide(v, f, uv)
+Wc = b.weights(v); a_ = Wc[:, B('upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'twist.L', 'twist.R')].sum(1); t = np.where(v[:, 0] > 0, fore(v, 'L'), fore(v, 'R'))
+pin = np.clip(1 - a_ * 1.4, 0, 1) * .5; pin = np.maximum(pin, np.clip((t - .72) / .12, 0, 1) * (a_ > .5)); pin = np.maximum(pin, (v[:, 1] < waist + .05) * 1.0 * (a_ < .5)); pin = np.maximum(pin, np.clip(1 - np.linalg.norm(v - J['neck'], axis=1) / .13, 0, 1) > .1)
+bodycol = (b.v, b.body)
+v = drape(v, f, uv, pin, [bodycol], 24, .055, .4, 22, 3.0); coat_v, coat_f = v, f
+coat = cloth(b, v, f, uv, .014, .006); mat(coat, 'quilt', SLATE); parts.append(coat)
+Wt = b.weights(v); torso_ok = Wt[:, B('upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'twist.L', 'twist.R')].sum(1) < .5; tf = [q for q in f if torso_ok[q].all()]
+
+# ---------- trousers, boots ----------
+v, f = shell(b, lambda v, W: (v[:, 1] < hipy + .09) & (v[:, 1] > J['foot.L'][1] + .06) & (W[:, hands].sum(1) < .01) & (W[:, B('forearm.L', 'forearm.R')].sum(1) < .01), .009, 8)
+uv = [np.stack([np.arctan2(v[q][:, 2] - v[q][:, 2].mean(), 1) * .1 + v[q][:, 0] * np.sign(v[q][:, 2].mean() - cz), v[q][:, 1]], 1) for q in f]; v, f, uv = subdivide(v, f, uv)
+pin = np.clip((v[:, 1] - hipy + .02) / .04, 0, 1); pin = np.maximum(pin, v[:, 1] < J['calf.L'][1] - .14); v = drape(v, f, uv, pin, [bodycol], 20, .06, .35, 18, 1.5); tr = cloth(b, v, f, uv, .0); mat(tr, 'wool', 0x2a2723); tr.mat[:, 3] = .5 * np.clip((tr.p[:, 1] - knee) / .05, 0, 1); parts.append(tr); trous = (v, f)  # extra .5: drawn behind the skirt
+legs_torso = [q for q in b.body if b.w[q][:, [i for i in range(len(BONES)) if 'arm' in BONES[i] or BONES[i][:5] == 'twist' or i in hands]].sum(1).max() < .3]
+# ---------- coat skirt ----------
+def skirt(top, bottom, a0, a1, off, flare, n=112, m=26, grow=.05, cols=None, pinrows=3, base=None, hemwave=.0, frames=30, bend=2.0):
+    ang = np.linspace(np.radians(a0), np.radians(a1), n); ys = np.linspace(top, bottom, m); bv = BVHTree.FromPolygons([Vector(p) for p in (base[0] if base else b.v)], base[1] if base else b.body); P = []; prev = 0
+    for i, y in enumerate(ys):
+        aa, r = outline(BVHTree.FromPolygons([Vector(p) for p in b.v], legs_torso) if y < waist - .1 else bv, y, 96, (0, cz), conv=30); r = np.maximum(np.interp(ang % (2 * np.pi), np.r_[aa, 2 * np.pi], np.r_[r, r[0]]), 0) + off; r = np.maximum(r, prev) if y > hipy - .02 else np.maximum(r, prev + flare * (ys[i - 1] - y)); prev = r; P.append(np.stack([np.sin(ang) * r, np.full(n, y), np.cos(ang) * r + cz], 1))
+    P = np.array(P); P[1:, :, 1] += (np.sin(ang * 9) * hemwave)[None] * np.linspace(0, 1, m - 1)[:, None]; v = P.reshape(-1, 3); f, uv = [], []
+    for i in range(m - 1):
+        for j in range(n - 1): f.append([i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1]); uv.append(np.array([[ang[j] * .17, ys[i]], [ang[j] * .17, ys[i + 1]], [ang[j + 1] * .17, ys[i + 1]], [ang[j + 1] * .17, ys[i]]]))
+    pin = np.zeros((m, n)); pin[:pinrows] = 1; v = drape(v, f, uv, pin.reshape(-1), cols or [bodycol, trous], frames, grow, .5, 14, bend, gap=.008); v = push(v, BVHTree.FromPolygons([Vector(p) for p in trous[0]], trous[1]), .008)
+    k = np.clip((waist - v[:, 1] - .10) / (waist - bottom - .06), 0, 1) ** .8 * .82; sx = np.clip(v[:, 0] / .16 * .5 + .5, 0, 1); sx = sx * sx * (3 - 2 * sx); W = np.zeros((len(v), len(BONES))); W[:, B('hips')[0]] = 1 - k; W[:, B('thigh.L')[0]] = k * sx; W[:, B('thigh.R')[0]] = k * (1 - sx)
+    top_w = np.clip((v[:, 1] - waist + .04) / .06, 0, 1)[:, None]; return v, f, uv, W * (1 - top_w) + b.weights(v) * top_w
+sv, sf, suv, sw = skirt(waist + .035, knee + .035, -4, 364, .016, .22, base=(coat_v, tf)); sk = cloth(b, sv, sf, suv, .02, .006, sw); mat(sk, 'quilt', SLATE); parts.append(sk)
+
+# ---------- boots ----------
+def boots(path, tint, ratio, layer='leather', tex=1.0):
+    v, vt, f, ft, w, _ = b.fit(path); ob = obj_from(v, f, [vt[t] for t in ft]); m = extract(ob); bpy.data.objects.remove(ob); A = lambda p, t: np.linalg.norm(np.cross(np.c_[p[t[:, 1]] - p[t[:, 0]], np.zeros((len(t), 3 - p.shape[1]))], np.c_[p[t[:, 2]] - p[t[:, 0]], np.zeros((len(t), 3 - p.shape[1]))]), axis=1).sum()
+    m.uv *= math.sqrt(A(m.p, m.tri) / max(A(m.uv, m.tri), 1e-9)); m.w = b.weights(m.p); toe = B('toe.L', 'toe.R'); mat(m, layer, tint); m.p[:, 1] -= m.p[:, 1].min(); return decimate(m, ratio) if ratio < 1 else m
+parts.append(boots(PACK + 'x_shoes01/clothes/culturalibre_male_boots/culturalibre_male_boots.mhclo', 0x4a3120, .2))
+
+# ---------- bracers ----------
+def tube_shell(lo, hi, off, tint, layer, grow=None):
+    out = []
+    v, f = shell(b, lambda v, W: (arm(W) > .5) & (np.where(v[:, 0] > 0, fore(v, 'L'), fore(v, 'R')) > lo) & (np.where(v[:, 0] > 0, fore(v, 'L'), fore(v, 'R')) < hi), off, 10); uv = torso_uv(b, v, f); v, f, uv = subdivide(v, f, uv); m = cloth(b, v, f, uv, .01, .005); mat(m, layer, tint); return m
+parts.append(tube_shell(.34, .97, .021, TAN, 'leather'))
+def limb_strap(s, t, r_off, width, layer, tint, a='forearm', c='hand', thick=.003):
+    p, q = J[f'{a}.{s}'], J[f'{c}.{s}']; d = q - p; d /= np.linalg.norm(d); o = p + (q - p) * t; x = np.cross(d, [0, 0, 1.]); x /= np.linalg.norm(x); y = np.cross(d, x); P, N = [], []
+    for k in np.linspace(0, 2 * np.pi, 25)[:-1]:
+        n = x * math.cos(k) + y * math.sin(k); h = b.bvh.ray_cast(Vector(o + n * .2), Vector(-n), .2); r = .2 - (h[3] if h[0] else .16); P.append(o + n * (r + r_off)); N.append(n)
+    P, N = np.array(P), np.array(N); P = P * .6 + (np.roll(P, 1, 0) + np.roll(P, -1, 0)) * .2; m = strap(np.vstack([P, P[:1]]), np.vstack([N, N[:1]]), width, thick); m.w = b.weights(m.p); mat(m, layer, tint); return m, P, N
+for s in 'LR':
+    for t in (.44, .62, .82):
+        m, P, N = limb_strap(s, t, .027, .016, 'hide', DARK); parts.append(m); i = int(np.argmax(N[:, 2])); q = place(buckle(.018, .02, .0016), P[i] + N[i] * .004, N[i], J[f'hand.{s}'] - J[f'forearm.{s}']); q.w = b.weights(q.p); parts.append(mat(q, 'brass', BRASS))
+
+# ---------- belts and kit ----------
+wbv = BVHTree.FromPolygons([Vector(p) for p in np.vstack([coat_v, sv])], tf + [[i + len(coat_v) for i in q] for q in sf])
+def rig_hip(m, ang): m.w = np.zeros((len(m.p), len(BONES))); m.w[:, B('hips')[0]] = .8; m.w[:, B('spine1')[0]] = .2; return m
+b1, at1 = belt(b, wbv, waist + .005, .052, .005, .001); parts.append(mat(b1, 'leather', DARK, .3))
+b2, at2 = belt(b, wbv, waist - .035, .034, .005, .008, tilt=-.035, roll=-.012); parts.append(mat(b2, 'hide', TAN, .3))
+p, o = at1(0.0); parts.append(rig_hip(mat(place(buckle(.055, .062, .0034), p + o * .009, o), 'brass', BRASS), 0)); p, o = at2(.35); parts.append(rig_hip(mat(place(buckle(.036, .042, .0026), p + o * .009, o), 'iron', IRON), 0))
+for ang in np.linspace(.5, 5.8, 22):
+    p, o = at1(ang); s_ = lathe([(0, .0025), (.0035, .002), (.0045, 0)], 8); s_.p = s_.p[:, [0, 2, 1]]; s_.n = s_.n[:, [0, 2, 1]]; s_.tri = s_.tri[:, ::-1]; parts.append(rig_hip(mat(place(s_, p + o * .0055, o), 'brass', BRASS), 0))
+for ang, w, h, d, dy in ((1.05, .085, .10, .042, -.055), (1.62, .07, .085, .04, -.045), (4.35, .07, .12, .04, -.06)):
+    p, o = at1(ang); bd, fl, st = pouch(w, h, d); pos = p + o * (d / 2 + .012) + [0, dy, 0]
+    for m, l, c in ((bd, 'leather', 0x54361f), (fl, 'leather', 0x452b19), (st, 'brass', BRASS)): parts.append(rig_hip(mat(place(m, pos, o), l, c, .4), 0))
+# belt tongue hanging from the main buckle
+p, o = at1(.10); P = np.array([p + o * (.012 + .012 * math.sin(k * 2)) + np.array([.012 * k, -.17 * k, 0]) for k in np.linspace(0, 1, 9)]); m = strap(P, np.tile(o, (9, 1)), .036, .004); parts.append(rig_hip(mat(m, 'leather', DARK, .3), 0))
+# baldric from right shoulder to left hip
+tb = BVHTree.FromPolygons([Vector(p) for p in coat_v], tf)
+n = 84; aa = np.arange(n) * 2 * np.pi / n; mid = (waist + .02 + J['upperarm.L'][1] + .015) / 2; half = (J['upperarm.L'][1] + .03 - waist) / 2 
+C = np.array([.0, mid, J['chest'][2] * .5 + cz * .5]); ax = np.array([.115, -half, 0]); ln = np.linalg.norm(ax); ax /= ln; P, N = [], []
+for k in aa:
+    d = ax * math.cos(k) + np.array([0, 0, 1.]) * math.sin(k); h = tb.ray_cast(Vector(C + d * .6), Vector(-d), .6); P.append(C + d * (.6 - (h[3] if h[0] else .47))); N.append(d if h[0] is None else np.array(h[1]))
+P, N = np.array(P), np.array(N); R = np.linalg.norm(P - C, axis=1)
+for _ in range(16): R = np.maximum(R, (np.roll(R, 1) + np.roll(R, -1)) / 2 * .9995)
+P = C + (P - C) / np.linalg.norm(P - C, axis=1, keepdims=True) * (R + .003)[:, None]; N = (P - C) / np.linalg.norm(P - C, axis=1, keepdims=True); bal = strap(np.vstack([P, P[:1]]), np.vstack([N, N[:1]]), .042, .005); bal.w = b.weights(bal.p); parts.append(mat(bal, 'leather', 0x4a3020, .3)); i = int(.17 * n); q = place(buckle(.045, .05, .003), P[i] + N[i] * .009, N[i], np.cross(N[i], P[i + 1] - P[i])); q.w = b.weights(q.p); parts.append(mat(q, 'brass', BRASS))
+
+# ---------- standing collar ----------
+ny = J['neck'][1]; nb = BVHTree.FromPolygons([Vector(p) for p in b.v], [q for q in b.body if (b.w[q][:, B('neck', 'head', 'chest')].sum(1) > .8).all()]); rows = []
+for i, (dy, off) in enumerate(((-.012, .022), (.012, .015), (.034, .013), (.05, .016))):
+    a, r = outline(nb, ny + .012 + dy, 48, (0, J['neck'][2] + .01), .3, 6); r = np.minimum(r, .105); yy = ny + dy + .012 + .022 * (1 - np.cos(a)) * .5; rows.append(np.stack([np.sin(a) * (r + off), yy, np.cos(a) * (r + off) + J['neck'][2] + .01], 1))
+rows = np.array(rows)[:, np.r_[0:48, 0]]; P = rows.reshape(-1, 3); f, uv = [], []
+for i in range(3):
+    for j in range(48): f.append([i * 49 + j, i * 49 + j + 1, (i + 1) * 49 + j + 1, (i + 1) * 49 + j]); uv.append(np.array([[j, i * 2.8], [j + 1, i * 2.8], [j + 1, i * 2.8 + 2.8], [j, i * 2.8 + 2.8]]) * .0085)
+v, f, uv = subdivide(P, f, uv); W = b.weights(v); W = W * .5; W[:, B('neck')[0]] += .3; W[:, B('chest')[0]] += .2; parts.append(mat(cloth(b, v, f, uv, .012, .006, W), 'quilt', SLATE2))
+
+# ---------- cloak ----------
+NU, NV = 11, 8  # simulated points across and down
+def capsule(a, c, r, seg=14): m_ = tube(spline([a, (np.array(a) + c) / 2, c], 8), r, seg); return m_.p, m_.tri.tolist()
+noarm = b.w[:, [i for i, x in enumerate(BONES) if x[:7] == 'forearm' or x[:5] == 'twist' or i in hands]].sum(1); upper = np.maximum(along(b.v, 'L', 'upperarm', 'forearm') * (b.w[:, B('upperarm.L')[0]] > .4), along(b.v, 'R', 'upperarm', 'forearm') * (b.w[:, B('upperarm.R')[0]] > .4))
+torsocol = (b.v, [q for q in b.body if noarm[q].max() < .05 and upper[q].max() < .32]); ct_w = b.weights(coat_v); cu = np.maximum(along(coat_v, 'L', 'upperarm', 'forearm') * (ct_w[:, B('upperarm.L')[0]] > .4), along(coat_v, 'R', 'upperarm', 'forearm') * (ct_w[:, B('upperarm.R')[0]] > .4)); cn = ct_w[:, [i for i, x in enumerate(BONES) if x[:7] == 'forearm' or x[:5] == 'twist' or i in hands]].sum(1)
+coatcol = (coat_v, [q for q in coat_f if cn[q].max() < .05 and cu[q].max() < .32]); armcol = [capsule(J[f'upperarm.{s_}'], J[f'upperarm.{s_}'] + [.05 * k_, -.30, -.01], .062) for s_, k_ in (('L', 1), ('R', -1))]
+kit = join([x for x in parts if x.w[:, B('hips')[0]].min() > .3 or x is b1 or x is b2]); dressed = [torsocol, coatcol, (sv, sf), (kit.p, kit.tri.tolist())] + armcol
+# A smooth form bridging the gap between arm and ribs, so the cloth hangs over the arms instead of being sucked behind them.
+fa = np.linspace(0, 2 * np.pi, 49)[:-1]; fy = np.linspace(J['upperarm.L'][1] - .02, .50, 30); fk = (fy[0] - fy) / (fy[0] - fy[-1]); frx = np.interp(fk, [0, .12, .5, 1], [.205, .245, .275, .27]); frz = np.interp(fk, [0, .12, .5, 1], [.085, .115, .150, .165]); form = np.stack([np.stack([np.sin(fa) * x, np.full(48, y_), np.cos(fa) * z + J['upperarm.L'][2] + .012], 1) for x, z, y_ in zip(frx, frz, fy)]).reshape(-1, 3)
+dressed.append((form, [[i * 48 + j, (i + 1) * 48 + j, (i + 1) * 48 + (j + 1) % 48, i * 48 + (j + 1) % 48] for i in range(29) for j in range(48)]))
+sh = J['upperarm.L'][1]; top = ny + .005; n, m = 97, 72; u = np.linspace(-1, 1, n); s = np.linspace(0, 1, m); LEN = top - .30; P = np.zeros((m, n, 3))
+for i, q in enumerate(s):
+    d = q * LEN; a = np.pi + u * np.radians(118 + 6 * q); r = .085 + d * .92 if d < .27 else .333 + (d - .27) * .08; y = top + .03 - (d * .30 if d < .27 else .081 + (d - .27) * .99); P[i] = np.stack([np.sin(a) * r * 1.05, np.full(n, y), np.cos(a) * r * (.86 if d > .05 else 1) + J['neck'][2] - .005], 1)
+v = P.reshape(-1, 3); f, uv = [], []
+for i in range(m - 1):
+    for j in range(n - 1): f.append([i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1]); uv.append(np.array([[u[j] * .62, -s[i] * LEN], [u[j] * .62, -s[i + 1] * LEN], [u[j + 1] * .62, -s[i + 1] * LEN], [u[j + 1] * .62, -s[i] * LEN]]))
+pin = np.zeros((m, n)); pin[:3] = 1; v = drape(v, f, uv, pin.reshape(-1), dressed, 46, .045, .45, 14, 2.2, gap=.007); G = v.reshape(m, n, 3); clo_v, clo_f = v, f
+gi = np.round(np.linspace(0, m - 1, NV)).astype(int); gj = np.round(np.linspace(0, n - 1, NU)).astype(int); extra = {}; par = {}
+for a, i in enumerate(gi):
+    for c, j in enumerate(gj): extra[f'cloak{a}_{c}'] = G[i, j].copy(); par[f'cloak{a}_{c}'] = 'chest'
+# ---------- lantern, axe, braid joints ----------
+lp, lo = at2(5.05); extra['lantern'] = lp + lo * .055 + [0, -.03, 0]; par['lantern'] = 'hips'
+sc = Scalp(b); gather = sc.hit(sc.dir(176, -26), .018)
+br = spline([gather, gather + [.03, -.035, -.012], [J['neck'][0] + .075, ny + .035, J['neck'][2] - .035], [.112, ny - .005, J['neck'][2] + .035], [.115, ny - .07, J['chest'][2] + .105], [.108, ny - .17, J['chest'][2] + .15], [.10, ny - .27, J['chest'][2] + .155], [.095, ny - .37, J['chest'][2] + .135], [.092, ny - .45, J['chest'][2] + .118]], 120)
+# keep the braid resting on the coat and collar
+cb = tree([x for x in parts if x is coat or x is parts[-1] or x is bal])
+for it in range(60):
+    if it < 48:
+        for i in range(10, len(br)):
+            h = cb.ray_cast(Vector([br[i][0], br[i][1], .6]), Vector([0, 0, -1]), .7)
+            if h[0] is not None and i > 34: br[i, 2] = max(br[i, 2], h[0][2] + .022)
+            elif h[0] is not None:
+                l, nn, _, d = cb.find_nearest(Vector(br[i]), .1)
+                if l is not None and (Vector(br[i]) - l).dot(nn) < .022: br[i] = l + nn * .022
+    for _ in range(4): br[1:-1] = br[1:-1] * .5 + (br[2:] + br[:-2]) * .25
+br = spline(br[::6], 120)
+NB = 9; bi = np.round(np.linspace(0, len(br) - 1, NB + 1)).astype(int)
+for k in range(NB): extra[f'braid{k}'] = br[bi[k]].copy(); par[f'braid{k}'] = 'head' if k == 0 else f'braid{k-1}'
+ALL = BONES + list(extra); PAR = PARENT | par; JT = {k: J[k] for k in BONES} | extra; ix = ALL.index
+def pad(m): m.w = np.hstack([m.w, np.zeros((len(m.p), len(ALL) - m.w.shape[1]))]) if m.w.shape[1] < len(ALL) else m.w; return m
+def cloak_weights(ii, jj):
+    W = np.zeros((len(ii), len(ALL))); y = np.interp(ii, gi, np.arange(NV)); x = np.interp(jj, gj, np.arange(NU)); y0 = np.minimum(y.astype(int), NV - 2); x0 = np.minimum(x.astype(int), NU - 2); fy, fx = y - y0, x - x0; r = np.arange(len(ii))
+    for dy, wy in ((0, 1 - fy), (1, fy)):
+        for dx, wx in ((0, 1 - fx), (1, fx)):
+            for q in range(len(ii)): W[r[q], ix(f'cloak{y0[q]+dy}_{x0[q]+dx}')] += wy[q] * wx[q]
+    return W
+ii, jj = np.meshgrid(np.arange(m), np.arange(n), indexing='ij'); Wk = cloak_weights(ii.reshape(-1).astype(float), jj.reshape(-1).astype(float))
+def cloth_all(v, f, uv, W, hem, thick):  # same turned hem, full bone set
+    global b; keepw = b.weights; r = cloth(b, v, f, uv, hem, thick, W, 0); return r
+ck = cloth_all(v, f, uv, Wk, .03, .006); d = -ck.p[:, 1] + top; mat(ck, 'waxed', OCHRE); ck.mat[:, 2] = np.clip((LEN - .22 - d) / -.25, 0, 1) * .95; ck.tint *= (1 - .18 * np.clip((d - LEN * .5) / LEN, 0, 1))[:, None]
+# ---------- hood, worn down ----------
+nphi, ns = 120, 44; phi = np.linspace(0, 2 * np.pi, nphi + 1)[:-1]; back = ((1 - np.cos(phi)) / 2) ** 1.3; H = np.zeros((ns, nphi, 3)); cN = np.array([0, ny + .012, J['neck'][2] + .010]); bag = np.exp(-((phi - np.pi) / .62) ** 2); wide = np.exp(-((phi - np.pi) / 1.25) ** 2)
+# A thick roll round the neck that opens behind into the emptied hood: mouth on top, point hanging between the shoulder blades.
+for i, q in enumerate(np.linspace(0, 1, ns)):
+    kp = [0, .16, .32, .46, .62, .80, 1]; out_ = np.interp(q, kp, [.004, .010, .032, .046, .044, .036, .022]) + wide * np.interp(q, kp, [.020, .045, .085, .110, .105, .078, .030]) ; up_ = np.interp(q, kp, [-.012, .026, .040, .024, -.010, -.034, -.046]) + wide * np.interp(q, kp, [.0, .012, .020, -.010, -.060, -.105, -.110]) + bag * np.interp(q, kp, [0, 0, .004, -.012, -.055, -.115, -.150])
+    fold = np.sin(phi * 9 + 4 * np.sin(q * 5) + 1) * .0045 * np.sin(q * np.pi) ** .7 + np.sin(phi * 17 + q * 9) * .002 * np.sin(q * np.pi) - .010 * np.exp(-((q - .40 - .05 * np.sin(phi * 3)) / .05) ** 2) * wide; R0 = .079 + .006 * back; rr = R0 + out_ + fold
+    H[i] = np.stack([np.sin(phi) * rr * (1.10 + .10 * wide), cN[1] + up_ - .030 * (1 - back) + fold * .5 * np.cos(phi * 5), np.cos(phi) * rr + cN[2]], 1)
+v = H.reshape(-1, 3); f, uv = [], []
+for i in range(ns - 1):
+    for j in range(nphi): k = (j + 1) % nphi; f.append([i * nphi + j, i * nphi + k, (i + 1) * nphi + k, (i + 1) * nphi + j]); uv.append(np.array([[j, i], [j + 1, i], [j + 1, i + 1], [j, i + 1]]) * [.0066, .007])
+f = [q[::-1] for q in f]; uv = [q[::-1] for q in uv]; pin = np.zeros((ns, nphi)); pin[:6] = 1; pin[6:] = np.linspace(.5, .10, ns - 6)[:, None]; hb = tree([ck, coat]); e_ = edges_of(f)
+for _ in range(6): v = push(smooth(v, e_, 1, .3, pin.reshape(-1)), hb, .007)
+W = b.weights(v) * .25; W[:, B('chest')[0]] += .6; W[:, B('neck')[0]] += .15
+hood = cloth(b, v, f, uv, .012, .006, W); mat(hood, 'waxed', OCHRE); hood_v, hood_f = v, f
+# brooch strap closing the cloak
+p0, p1 = G[2, 2], G[2, n - 3]; print('cloak corners', p0, p1); mid = (p0 + p1) / 2; fr = tree([coat, hood, bal]); P = []
+for k in np.linspace(0, 1, 15):
+    q = p0 * (1 - k) + p1 * k; h = fr.ray_cast(Vector([q[0], q[1] - .035, .5]), Vector([0, 0, -1]), .6); P.append([q[0], q[1] - .035 - .03 * math.sin(k * np.pi), (h[0][2] + .006 if h[0] else q[2])])
+P = spline(np.array(P), 24); chain = strap(P, np.tile([0, .3, 1.], (24, 1)), .022, .004); chain.w = b.weights(chain.p) * .2; chain.w[:, B('chest')[0]] += .8; parts.append(mat(chain, 'leather', DARK, .4))
+for q in (0, -1): r = place(lathe([(0, .010), (.012, .008), (.016, .004), (.022, .005), (.024, 0)], 20), [0, 0, 0], [0, 1, 0], (0, 0, 1)); r.p = r.p[:, [0, 2, 1]] if False else r.p; M = P[q]; r = lathe([(0, .008), (.010, .0065), (.013, .003), (.019, .005), (.022, 0)], 20); r.p = np.c_[r.p[:, 0], -r.p[:, 2], r.p[:, 1]]; r.n = np.c_[r.n[:, 0], -r.n[:, 2], r.n[:, 1]]; place(r, M + [0, 0, .004], [P[q][0] * 2, .15, 1]); r.w = np.zeros((len(r.p), len(BONES))); r.w[:, B('chest')[0]] = 1; parts.append(mat(r, 'brass', BRASS))
+
+# ---------- hair ----------
+def hairline_el(y): return np.interp(abs(y), [0, 18, 36, 48, 58, 70, 84, 104, 125, 150, 180], [47, 48, 43, 27, 9, -3, 4, -10, -24, -33, -36])
+hp = []; gd = sc.dir(178, -24); gdL = (gather - sc.c) / np.linalg.norm(gather - sc.c)
+def strand_tint(): return COPPER * rng.uniform(.62, 1.35) * np.array([1, rng.uniform(.88, 1.18), rng.uniform(.8, 1.2)])
+def add_card(c, N, w0, w1, col, v0=0., v1=1., opaque=0.0, bone='head'):
+    m = card(c, N, w0, w1, col, v0, v1); m.tint[:] = np.clip(strand_tint(), 0, 1); m.mat[:, 3] = opaque; m.rigid(bone, ALL); hp.append(m)
+for layer, (cnt, lift, dy, wd) in enumerate(((58, .0035, 0, .030), (52, .0065, 9, .027), (46, .0095, 22, .024), (34, .012, 38, .022))):
+    for k in range(cnt):
+        y = (k + .5) / cnt * 340 - 170 + rng.normal(0, 1.5); el = hairline_el(y) + rng.normal(0, 1.8 if abs(y) < 90 else 1) - (1.0 if layer == 0 else 0); el2 = el + dy * (1 if abs(y) < 95 else .4); top_ = 88
+        a = sc.dir(y, min(el2, top_)); via = None
+        if abs(y) < 60: via = sc.dir(math.copysign(max(abs(y), 6) * .9 + 62 + abs(y) * .5, y), 62 - abs(y) * .3) if abs(y) > 20 else sc.dir(y * 2, 88)
+        c, N = sc.arc(a, gdL, 14, lift * .25 + (.0006 if layer == 0 else 0), lift + .007, via); c += np.sin(np.linspace(0, np.pi, 14))[:, None] * N * rng.uniform(0, .004); add_card(c, N, wd * rng.uniform(.8, 1.2), .011, 0 if layer < 2 else rng.integers(0, 2), 0 if layer == 0 else rng.uniform(0, .06), .97)
+for k in range(46):  # short fine hairs breaking the hairline
+    y = rng.uniform(-100, 100); a = sc.dir(y, hairline_el(y) - rng.uniform(0, 3)); e = sc.dir(y * 1.15, min(hairline_el(y) + rng.uniform(12, 24), 86)); c, N = sc.arc(a, e, 6, .0012, .007); add_card(c, N, .014, .008, 3, 0, .9)
+for y0, el0, pts, w in ((46, 40, [(.014, -.03, .012), (.027, -.075, .012), (.026, -.125, .006), (.032, -.165, .0)], .009), (56, 31, [(.010, -.03, .010), (.012, -.07, .006), (.004, -.11, .006)], .007), (-50, 37, [(-.014, -.035, .012), (-.022, -.085, .010), (-.013, -.14, .004)], .008), (-62, 27, [(-.008, -.03, .008), (-.004, -.075, .008)], .006)):
+    o = sc.hit(sc.dir(y0, el0), .004); c = spline(np.vstack([[o], o + np.array(pts)]), 12); N = c - sc.c; add_card(c, N / np.linalg.norm(N, axis=1, keepdims=True), w * 1.4, w * .6, 2, .0, 1.)
+# braid: three locks weaving, each a soft tube wrapped with strand cards
+T, NN, BB = frames(br, (0, 0, -1)); sL = np.r_[0, np.cumsum(np.linalg.norm(np.diff(br, axis=0), axis=1))]; total = sL[-1]; turns = 2 * np.pi * total / .098
+def braid_w(m):
+    s_ = np.array([sL[i] for i in np.argmin(((m.p[:, None] - br[None]) ** 2).sum(-1), 1)]) / total * NB; W = np.zeros((len(m.p), len(ALL))); i = np.clip(s_ - .5, 0, NB - 1); i0 = i.astype(int); fr_ = i - i0
+    for q in range(len(m.p)): W[q, ix(f'braid{i0[q]}')] += 1 - fr_[q]; W[q, ix(f'braid{min(i0[q]+1, NB-1)}')] += fr_[q]
+    root = np.clip(1 - s_ * 1.4, 0, 1); W *= (1 - root)[:, None]; W[:, ix('head')] += root; m.w = W; return m
+env = np.interp(sL / total, [0, .08, .5, .9, 1], [.8, 1.0, .92, .66, .5])
+# frames(): lateral across the chest and normal off it
+Nr = np.array([np.array(cb.find_nearest(Vector(p))[1]) for p in br]); Nr[:14] = (br[:14] - sc.c); Nr = smooth(Nr, np.array([[i, i + 1] for i in range(len(br) - 1)]), 30); Nr -= T * (Nr * T).sum(1, keepdims=True); Nr /= np.linalg.norm(Nr, axis=1, keepdims=True); La = np.cross(T, Nr)
+for k in range(3):
+    th = turns * sL / total + k * 2 * np.pi / 3; c = br + La * (np.sin(th) * .0135 * env)[:, None] + Nr * (np.sin(2 * th) * .0062 * env + .004)[:, None]; tb_ = tube(c, .0118 * env, 10, squash=.82, cap=False)
+    g = tb_.uv.copy(); tb_.uv = np.stack([.01 + (g[:, 0] / max(g[:, 0].max(), 1e-6)) * .23, .08 + (np.abs((g[:, 1] / .16) % 2 - 1)) * .5], 1); tb_.tint[:] = np.clip(COPPER * (.82 + .16 * k), 0, 1); tb_.mat[:, 3] = 1; hp.append(braid_w(tb_))
+    for r in range(7):
+        o = rng.uniform(0, 2 * np.pi); s0 = rng.integers(0, 60); e0 = min(s0 + 60, len(br)); q = slice(s0, e0, 4); t_, n_, b_ = frames(c); d = n_ * math.cos(o) + b_ * math.sin(o); add_card(c[q] + d[q] * (.0118 * env[q])[:, None], d[q], .011, .008, 2 + (r > 4), 0, 1); braid_w(hp[-1])
+for r in range(26):  # stray hairs lifting out of the plait
+    s0 = rng.integers(4, len(br) - 16); o = rng.uniform(-1, 1); d = La[s0] * o + Nr[s0] * abs(rng.normal(.6, .3)); q = br[s0] + d * .012; c = spline([q, q + d * .012 + T[s0] * .02, q + d * .014 + T[s0] * .05], 6); add_card(c, np.tile(Nr[s0], (6, 1)), .006, .004, 3, 0, 1); braid_w(hp[-1])
+e = br[-1]; te = T[-1]
+for r in range(16): d = La[-1] * rng.normal(0, .6) + Nr[-1] * rng.normal(0, .5); c = spline([e - te * .012 + d * .004, e + te * .035 + d * .012, e + te * .085 + d * .010], 7); add_card(c, np.tile(Nr[-1] + d * .5, (7, 1)), .014, .008, rng.integers(1, 3), 0, 1); braid_w(hp[-1])
+for s_ in (.10, .95): i = int(s_ * (len(br) - 1)); w_ = tube(br[max(i - 3, 0):i + 4], .0225 * env[i], 14, squash=.72); w_ = braid_w(w_); parts.append(mat(w_, 'hide', DARK)); r_ = tube(br[i:i + 2], .024 * env[i], 14, squash=.72); parts.append(mat(braid_w(r_), 'brass', BRASS))
+
+# ---------- lantern (rune-lantern, always lit) ----------
+o = extra['lantern']; hx = lambda y, r, n=6: np.array([[math.sin(k * 2 * np.pi / n) * r, y, math.cos(k * 2 * np.pi / n) * r] for k in range(n)]); LN = []
+def lan(m, l, t, wear=0, extra_=0): m.p += o; LN.append(mat(m, l, t, wear, extra_).rigid('lantern', ALL))
+lan(lathe([(0, -.046), (.012, -.046), (.030, -.058), (.036, -.066), (.037, -.072), (.031, -.075), (.0, -.075)], 6), 'iron', 0x55504a); lan(lathe([(0, -.152), (.033, -.152), (.038, -.156), (.038, -.166), (.028, -.172), (.0, -.172)], 6), 'iron', 0x55504a)
+for a, c in zip(hx(-.074, .033), hx(-.154, .034)): lan(tube(np.array([a, (a + c) / 2 * [1.04, 1, 1.04], c]), .0026, 6), 'brass', BRASS)
+for y in (-.100, -.128): h = hx(y, .0345); lan(tube(np.vstack([h, h[:1]]), .0014, 5, cap=False), 'brass', BRASS)
+lan(tube(np.array([[math.sin(t) * .013, -.034 + math.cos(t) * .013, 0] for t in np.linspace(0, 2 * np.pi, 17)]), .0022, 6, cap=False), 'iron', 0x55504a); lan(tube(np.array([[0, .012, 0], [0, -.022, 0]]), .003, 6), 'hide', DARK)
+core = lathe([(0, -.148), (.012, -.146), (.020, -.128), (.022, -.112), (.016, -.092), (.007, -.080), (0, -.078)], 12); lan(core, 'bone', 0xffffff, 0, 1.0)  # extra 1 on a non-hair layer means emissive
+
+# ---------- axe and shield ----------
+def hand_frame(s):
+    a, c = J[f'f21.{s}'], J[f'f51.{s}']; ax = a - c; ax /= np.linalg.norm(ax); palm = (J[f'f31.{s}'] * .55 + J[f'hand.{s}'] * .45); fd = J[f'f31.{s}'] - J[f'hand.{s}']; fd /= np.linalg.norm(fd); nrm = np.cross(ax, fd) * (1 if s == 'L' else -1); nrm /= np.linalg.norm(nrm)
+    th = J[f'f12.{s}'] - palm
+    if nrm @ (J[f'f33.{s}'] - J[f'f31.{s}'] - fd * ((J[f'f33.{s}'] - J[f'f31.{s}']) @ fd)) < 0: nrm = -nrm
+    return palm, ax, fd, nrm
+palm, ax, fd, nr = hand_frame('R'); grip = palm + nr * .030 + fd * .012; print('grip', grip, ax, nr)
+AX = []
+hd = spline([[0, -.17, .004], [0, -.05, 0], [0, .15, .004], [0, .36, .002], [0, .50, -.002]], 26); rad = np.interp(np.linspace(0, 1, 26), [0, .04, .12, .3, .7, .93, 1], [.017, .0185, .0145, .0135, .0135, .0125, .012]); AX.append(mat(tube(hd, rad, 12, squash=.74), 'wood', 0x7a5632, .5))
+w_ = [[math.cos(k * 1.9) * .0152 * .8, -.085 + k * .0043, math.sin(k * 1.9) * .0152] for k in range(46)]; AX.append(mat(tube(np.array(w_), .0024, 5), 'hide', 0x3a2618, .5))
+def blade():
+    # outline runs from the eye (s=0) to the bit (s=1); +Z is the cutting side, +Y toward the head
+    n, k = 26, 18; V = np.zeros((2, n, k, 3))
+    for i, s_ in enumerate(np.linspace(0, 1, n)):
+        z = -.006 + s_ * .148; up = .455 + .012 * s_ + .034 * s_ ** 2.6; lo = .405 - .010 * s_ - .125 * np.clip((s_ - .30) / .70, 0, 1) ** 1.35; 
+        th = np.interp(s_, [0, .12, .22, .78, .86, 1], [.0165, .0125, .0062, .0040, .0034, .0002])
+        for j, t_ in enumerate(np.linspace(0, 1, k)): bow = .018 * (1 - (2 * t_ - 1) ** 2) * s_ ** 2; e_ = 1 - .35 * abs(2 * t_ - 1) ** 6; V[0, i, j] = [th * e_, lo + (up - lo) * t_, z + bow]; V[1, i, j] = [-th * e_, lo + (up - lo) * t_, z + bow]
+    vv = V.reshape(-1, 3); f, uv = [], []; I = lambda q, i, j: q * n * k + i * k + j
+    for q in (0, 1):
+        for i in range(n - 1):
+            for j in range(k - 1): a = [I(q, i, j), I(q, i + 1, j), I(q, i + 1, j + 1), I(q, i, j + 1)]; a = a[::-1] if q == 0 else a; f.append(a); uv.append(vv[a][:, 1:])
+    for j, fl in ((0, 0), (k - 1, 1)):
+        for i in range(n - 1): a = [I(0, i, j), I(0, i + 1, j), I(1, i + 1, j), I(1, i, j)]; a = a[::-1] if fl else a; f.append(a); uv.append(vv[a][:, [0, 2]])
+    for j in range(k - 1): a = [I(0, 0, j), I(0, 0, j + 1), I(1, 0, j + 1), I(1, 0, j)]; f.append(a[::-1]); uv.append(vv[a[::-1]][:, :2])
+    m = solid(vv, f, uv, angle=.5); m = mat(m, 'iron', 0xa9adb0); edge = np.clip((m.p[:, 2] - .112) / .03, 0, 1); m.tint *= (1 + .5 * edge)[:, None]; m.mat[:, 2] = (1 - edge) * .55
+    # fuller lines cut into the cheek
+    return m
+AX.append(blade()); AX.append(mat(lathe([(.0205, .398), (.0225, .404), (.0225, .458), (.0205, .464), (.012, .466)], 16, .92), 'iron', 0x8d9092, .5)); bk = box(.026, .040, .030, .004); bk.p += [0, .431, -.026]; AX.append(mat(bk, 'iron', 0x8d9092, .5)); AX.append(mat(lathe([(0, -.186), (.012, -.186), (.019, -.178), (.0195, -.160), (.016, -.155)], 14, .8), 'brass', BRASS, .5)); wd = box(.018, .012, .02, .003); wd.p += [0, .468, 0]; AX.append(mat(wd, 'brass', BRASS))
+M = np.eye(4); yv = ax; zv = fd * .94 + nr * -.34; zv -= yv * (zv @ yv); zv /= np.linalg.norm(zv); xv = np.cross(yv, zv); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = xv, yv, zv, grip
+axe = join(AX).move(M).rigid('hand.R', ALL); tip = M @ [0, .43, .15, 1]; heel = M @ [0, .30, .14, 1]
+SH = []; R = .30; seg = 72; rings = 20; V, f, uv = [], [], []; dome = lambda r: .052 * (1 - (r / R) ** 2)
+for q in (0, 1):
+    for i in range(rings + 1):
+        r = R * i / rings
+        for j in range(seg): a = j / seg * 2 * np.pi; V.append([math.sin(a) * r, math.cos(a) * r, dome(r) + (0 if q == 0 else -.011)])
+V = np.array(V); I = lambda q, i, j: q * (rings + 1) * seg + i * seg + j % seg
+for q in (0, 1):
+    for i in range(rings):
+        for j in range(seg): a = [I(q, i, j), I(q, i + 1, j), I(q, i + 1, j + 1), I(q, i, j + 1)]; a = a if q == 1 else a[::-1]; f.append(a); uv.append(V[a][:, [1, 0]])
+bd = solid(V, f, uv, angle=1.0); front = bd.n[:, 2] > 0
+if (bd.n[front & (bd.p[:, 2] > .02)][:, 2]).mean() < 0: bd.n = -bd.n; bd.tri = bd.tri[:, ::-1]
+bk_ = bd.n[:, 2] < 0; mat(bd, 'shield', 0xffffff); bd.uv = np.stack([.5 + bd.p[:, 0] / R * .5, .5 - bd.p[:, 1] / R * .5], 1); bd.mat[bk_, 0] = L['wood']; bd.uv[bk_] = bd.p[bk_][:, [1, 0]] * REP['wood']; bd.tint[bk_] = lin(0x6a5138); SH.append(bd)
+a = np.linspace(0, 2 * np.pi, 73); SH.append(mat(tube(np.stack([np.sin(a) * R, np.cos(a) * R, np.full(73, -.005)], 1), .0095, 10, cap=False), 'hide', 0x6b4b30, .5))
+bs = lathe([(0, .092), (.018, .090), (.040, .078), (.055, .058), (.060, .045), (.078, .043), (.080, .038)], 32); bs.p = np.c_[bs.p[:, 0], -bs.p[:, 2], bs.p[:, 1]]; bs.n = np.c_[bs.n[:, 0], -bs.n[:, 2], bs.n[:, 1]]; SH.append(mat(bs, 'iron', 0x8b8f92, .5))
+for k in range(8): r_ = lathe([(0, .004), (.004, .0032), (.006, 0)], 8); r_.p = np.c_[r_.p[:, 0], -r_.p[:, 2], r_.p[:, 1]]; r_.n = np.c_[r_.n[:, 0], -r_.n[:, 2], r_.n[:, 1]]; t_ = k * np.pi / 4; r_.p += [math.sin(t_) * .070, math.cos(t_) * .070, .044]; SH.append(mat(r_, 'iron', 0xa0a4a6))
+for k in range(20): t_ = k * np.pi / 10; r_ = lathe([(0, .005), (.004, .004), (.0065, 0)], 7); r_.p = np.c_[r_.p[:, 0], -r_.p[:, 2], r_.p[:, 1]]; r_.n = np.c_[r_.n[:, 0], -r_.n[:, 2], r_.n[:, 1]]; r_.p += [math.sin(t_) * .284, math.cos(t_) * .284, dome(.284) + .001]; SH.append(mat(r_, 'brass', BRASS))
+for y in (-.075, .06): P = np.array([[t_, y, -.012 - .05 * math.cos(t_ / .075 * np.pi / 2)] for t_ in np.linspace(-.075, .075, 11)]); SH.append(mat(strap(P, np.tile([0, 0, -1.], (11, 1)), .03, .004), 'leather', DARK, .3))
+fa, ha = J['forearm.L'], J['hand.L']; d = (ha - fa) / np.linalg.norm(ha - fa); out = np.cross([0, 0, 1.], d); out /= np.linalg.norm(out); out = out if out[1] > 0 else -out; out = out * .96 + np.array([0, 0, .28]); out -= d * (out @ d); out /= np.linalg.norm(out); M2 = np.eye(4); M2[:3, 2] = out; M2[:3, 1] = d; M2[:3, 0] = np.cross(d, out); M2[:3, 3] = fa + (ha - fa) * .62 + out * .062; shield = join(SH).move(M2).rigid('twist.L', ALL)
+
+# ---------- skin, eyes, features ----------
+sk_ = skin(b, lambda v, W: (W[:, B('head', 'jaw', 'neck', 'lidU.L', 'lidU.R', 'lidD.L', 'lidD.R')].sum(1) > .3) & (v[:, 1] > ny - .06) | (W[:, hands].sum(1) > .02), hairline=lambda p: np.array([np.clip((math.degrees(math.asin(np.clip(d[1], -1, 1))) - hairline_el(math.degrees(math.atan2(d[0], d[2]))) + 3) / 9, 0, 1) ** 1.5 if y > ny + .05 else 0 for d, y in zip((p - sc.c) / np.linalg.norm(p - sc.c, axis=1, keepdims=True), p[:, 1])]), hair=COPPER * .28 / .35)
+# ears are not hair
+ear = np.zeros(len(sk_.p)); 
+ey = eyes(b); ft = features(b, 4, 1); ft.tint[:] = np.where((ft.uv[:, 0] < .7)[:, None], COPPER * .42, .012)
+outfit = join([pad(x) for x in parts] + [pad(hood)] + LN); cloak = ck; hair = join([pad(ft)] + hp); gear = join([axe, shield]); sk_, ey = pad(sk_), pad(ey)
+print('occlusion'); T_ = tree([sk_, outfit, cloak, hair])
+for m_, r_ in ((sk_, 48), (outfit, 28), (cloak, 24), (hair, 16)): ao(m_, T_, r_, .16)
+hair.mat[:, 1] = .35 + .65 * hair.mat[:, 1]; ao(gear, tree([gear]), 24, .06)
+meta = dict(cloak=[NV, NU], braid=NB, axeTip=tip[:3].tolist(), axeHeel=heel[:3].tolist(), grip=grip.tolist(), gripAxis=ax.tolist(), shield=M2[:3, 3].tolist(), shieldOut=out.tolist(), height=float(J['headtop'][1]))
+meshes = dict(skin=sk_, eyes=ey, hair=hair, outfit=outfit, cloak=cloak, gear=gear); write_glb(OUT + 'isaura.glb', JT, PAR, meshes, ALL, meta)
+def thin(m, k):  # fewer, wider, shorter-sampled cards for the phone tier
+    n = len(m.p) // 3; r = np.unique(np.round(np.linspace(0, n - 1, max(3, n // 2 if n < 12 else n // 3))).astype(int)); i = (r[:, None] * 3 + np.arange(3)).reshape(-1); P = m.p[i].reshape(-1, 3, 3); c_ = P[:, 1:2].copy(); P = c_ + (P - c_) * k; q = [[a, a + 1, a + 4] if t == 0 else [a, a + 4, a + 3] for j in range(len(r) - 1) for a in (j * 3, j * 3 + 1) for t in (0, 1)]
+    return Mesh(P.reshape(-1, 3), m.n[i], m.uv[i], q, m.w[i], m.tint[i], m.mat[i])
+cards = [x for x in hp if x.mat[:, 3].max() < .9]; tubes = [x for x in hp if x.mat[:, 3].max() >= .9]
+hlow = join([decimate(pad(ft), .5)] + [thin(x, 1.75) for q, x in enumerate(cards) if q % 5 in (0, 2)] + [decimate(x, .22) for x in tubes]); kd_ = tree([hair]); ao(hlow, T_, 12, .16); hlow.mat[:, 1] = .35 + .65 * hlow.mat[:, 1]
+low = dict(skin=decimate(sk_, .20), eyes=decimate(ey, .3), hair=hlow, outfit=decimate(outfit, .12), cloak=decimate(cloak, .17), gear=decimate(gear, .17))
+
+tot = sum(len(m_.tri) for m_ in low.values()); print('low total', tot); write_glb(OUT + 'isaura_low.glb', JT, PAR, low, ALL, meta)

@@ -1,0 +1,91 @@
+// Meadow grass. Tiles of blades follow the camera; every blade reads ground height, slope, roads and cover in the vertex shader.
+import * as THREE from 'three';
+import { GRID, HALF, CELL } from '../heightfield.js';
+import { U, WIND, TRANS } from './shader.js';
+import { ss } from './biome.js';
+const sphere = new THREE.Sphere();
+export function groundTextures(ground, B) {
+  const h = new THREE.DataTexture(ground.height, GRID, GRID, THREE.RedFormat, THREE.FloatType); h.needsUpdate = true;
+  const m = new THREE.DataTexture(ground.mask, GRID, GRID); m.magFilter = m.minFilter = THREE.LinearFilter; m.needsUpdate = true;
+  // r: grass cover, g: forest shade, b: length, a: dryness. 4 m cells.
+  const n = 513, d = new Uint8Array(n * n * 4); for (let j = 0, p = 0; j < n; j++) for (let i = 0; i < n; i++, p += 4) { const x = i * 4 - HALF, z = j * 4 - HALF, y = ground.heightAt(x, z), f = B.forest(x, z, y), hi = ss(100, 190, y), v = B.villageAt(x, z), wet = B.wetAt(x, z); let rd = B.roadAt(x, z); for (let k = 0; k < 6; k++) rd = Math.max(rd, B.roadAt(x + 3.6 * Math.cos(k * 1.047), z + 3.6 * Math.sin(k * 1.047)) * .8); const a = B.noise(x / 23, z / 23), b = B.noise(x / 57 + 9, z / 57);
+    d[p] = 255 * (1 - .45 * f) * (1 - .55 * hi * (.6 + .4 * a)) * (1 - ss(185, 245, y)) * (1 - .12 * ss(.4, .9, v)); d[p + 1] = 255 * f; d[p + 2] = 255 * Math.min(1, Math.max(.12, (.60 + .24 * b + .16 * a) * (1 - .5 * hi) * (1 - .30 * f) * (1 - .55 * ss(.05, .7, rd)) * (1 - .52 * ss(.15, .7, v)) * (1 + .25 * wet))); d[p + 3] = 255 * Math.min(1, Math.max(0, .34 + .42 * b + .2 * a + .45 * hi - .35 * wet - .2 * f)); }
+  const c = new THREE.DataTexture(d, n, n); c.magFilter = c.minFilter = THREE.LinearFilter; c.needsUpdate = true; return { h, m, c };
+}
+const rnd = s => () => { s = Math.imul(s ^ (s >>> 15), 1 | s); s = (s + Math.imul(s ^ (s >>> 7), 61 | s)) ^ s; return ((s ^ (s >>> 14)) >>> 0) / 4294967296; };
+function tileGeometry(blades, segs, seed) {
+  let q = seed; const r = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }, vp = segs * 2 + 1, pos = new Float32Array(blades * vp * 3), bl = new Float32Array(blades * vp * 4), idx = [];
+  const g0 = Math.ceil(Math.sqrt(blades)); const order = Array.from({ length: blades }, (_, i) => i); for (let i = blades - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  for (let b = 0; b < blades; b++) { const ox = ((b % g0) + r()) / g0, oz = (Math.floor(b / g0) + r()) / Math.ceil(blades / g0), r1 = (order[b] + r()) / blades, r2 = r(), base = order[b] * vp, k0 = base;
+    for (let i = 0, k = k0; i < vp; i++, k++) { const tip = i === vp - 1, t = tip ? 1 : (i >> 1) / segs; pos.set([tip ? 0 : i % 2 ? 1 : -1, t, 0], k * 3); bl.set([ox, oz, r1, r2], k * 4); }
+  }
+  for (let b = 0; b < blades; b++) for (let s = 0; s < segs; s++) { const a = b * vp + s * 2; if (s === segs - 1) idx.push(a, a + 1, a + 2); else idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aB', new THREE.BufferAttribute(bl, 4)); g.setIndex(blades * vp < 65536 ? new THREE.BufferAttribute(new Uint16Array(idx), 1) : new THREE.BufferAttribute(new Uint32Array(idx), 1)); return g;
+}
+const VP = /* glsl */`
+${WIND}
+attribute vec4 aB; attribute vec3 iT; uniform vec4 uRing, uBlade; uniform highp sampler2D tH; uniform sampler2D tM, tC, tGN, tClear; varying vec4 vB; varying vec4 vG; varying vec4 vH; varying vec3 vUp;
+float h1( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+vec2 h2( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
+float gH( ivec2 p ) { return texelFetch( tH, clamp( p, ivec2( 0 ), ivec2( ${GRID - 1} ) ), 0 ).r; }
+vec3 gGround( vec2 w ) { vec2 f = ( w + ${HALF}.0 ) / ${CELL.toFixed(1)}; ivec2 i = ivec2( floor( f ) ); f -= vec2( i ); float a = gH( i ), b = gH( i + ivec2( 1, 0 ) ), c = gH( i + ivec2( 0, 1 ) ), d = gH( i + ivec2( 1, 1 ) );
+	return f.x + f.y <= 1.0 ? vec3( a + ( b - a ) * f.x + ( c - a ) * f.y, b - a, c - a ) : vec3( d + ( c - d ) * ( 1.0 - f.x ) + ( b - d ) * ( 1.0 - f.y ), d - c, d - b ); }
+`;
+const VM = /* glsl */`
+	vec3 transformed = vec3( 0.0, -1e5, 0.0 ), objectNormal = vec3( 0.0, 1.0, 0.0 ); vG = vec4( 0.0 ); vH = vec4( 0.0 ); vUp = vec3( 0.0, 1.0, 0.0 ); vB = vec4( 0.0 );
+	{ vec2 th = h2( iT.xy * 7.13 + 3.0 ), o = fract( aB.xy + th ); if ( th.x > 0.5 ) o = o.yx; vec2 w = ( iT.xy + o ) * uRing.x;
+	// Blades gather into clumps that share lean, height and colour.
+	float cs = 0.42; vec2 ci = floor( w / cs ), ch = h2( ci + 0.5 ), cc = ( ci + 0.2 + 0.6 * ch ) * cs; float ck = h1( ci + 17.0 ); w = mix( w, cc, ( 0.05 + 0.22 * ck ) * uBlade.w );
+	float dist = distance( w, uEye.xz ), r1 = aB.z, r2 = aB.w; vec2 mu = ( w + ${HALF}.0 ) / ${CELL.toFixed(1)}; vec4 mk = textureLod( tM, ( mu + 0.5 ) / ${GRID}.0, 0.0 ), cv = textureLod( tC, ( ( w + ${HALF}.0 ) / 4.0 + 0.5 ) / 513.0, 0.0 ); vec3 g = gGround( w );
+	float slope = length( g.yz ) * 0.5, n1 = textureLod( tWind, w * 0.013, 0.0 ).r, n2 = textureLod( tWind, w * 0.047 + 0.5, 0.0 ).g;
+	float road = smoothstep( 0.62, 0.04, mk.r + ( r2 - 0.5 ) * 0.25 + ( n2 - 0.5 ) * 0.5 ), dens = cv.r * road * smoothstep( 0.62, 1.05, g.x + r2 * 0.25 ) * ( 1.0 - smoothstep( 0.18, 0.42, mk.g ) ) * ( 1.0 - smoothstep( 0.62, 1.05, slope + ( n2 - 0.5 ) * 0.5 ) );
+	float clr = textureLod( tClear, ( w + ${HALF}.0 ) / ${HALF * 2}.0, 0.0 ).r; dens *= 1.0 - smoothstep( 0.45, 0.95, clr + ( r2 - 0.5 ) * 0.3 );
+	dens *= mix( 1.0, smoothstep( 0.2, 0.5, n2 * 0.6 + ck * 0.5 ), 0.35 ); float edge = smoothstep( uRing.y, uRing.y + uRing.w, dist ) * ( 1.0 - smoothstep( uRing.z - uRing.w, uRing.z, dist ) );
+	if ( r1 < dens * edge ) {
+		float low = step( 0.52, fract( r2 * 5.3 ) ); float L = cv.b * mix( 0.62, 1.22, ck ) * mix( mix( 0.72, 1.15, r2 ), mix( 0.30, 0.55, r2 ), low ) * mix( 0.72, 1.22, n1 ) * mix( 0.22, 1.0, road ) * ( 1.0 - 0.78 * clr ) * uBlade.y; float tall = step( 0.955, fract( r2 * 17.0 ) ); L *= 1.0 + tall * 0.55;
+		float t = position.y, side = position.x; float lean = 0.30 + 0.55 * fract( r1 * 91.7 / max( dens, 0.05 ) ) + 0.25 * ck; vec2 out2 = w - cc; float ang = r2 * 6.2832; vec2 face = normalize( vec2( cos( ang ), sin( ang ) ) * 0.75 + normalize( out2 + 1e-4 ) * 0.8 + ( ch - 0.5 ) * 0.9 );
+		vec2 gu = vegGust( w ); float wd = uWind.z, push = ( 0.12 + 0.95 * gu.x ) * wd + 0.10 * wd * sin( uTime * ( 2.6 + r2 ) + r1 * 60.0 + dot( w, uWind.xy ) * 1.4 );
+		vec2 bend = face * lean + uWind.xy * push * 1.15 + uWind.yx * vec2( -1.0, 1.0 ) * gu.y * 0.16 * wd;
+		vec2 pd = w - uPlayer.xz; float pl = length( pd ), pk = ( 1.0 - smoothstep( 0.2, 0.95, pl ) ) * step( abs( g.x - uPlayer.y ), 1.2 ); bend = mix( bend, pd / max( pl, 0.05 ) * 2.4, pk ); L *= 1.0 - 0.35 * pk;
+		// Quadratic arc of constant length.
+		float bl = min( length( bend ), 2.2 ), th2 = bl * 0.85; vec2 bd = bend / max( bl, 1e-3 ); float a = th2 * t * 1.25, up = cos( a * 0.62 ), ou = sin( a * 0.62 ); vec3 p = vec3( bd.x * ou, up, bd.y * ou ) * L * t;
+		vec3 tan3 = normalize( vec3( bd.x * sin( a ), cos( a ), bd.y * sin( a ) ) ); vec2 sd = normalize( vec2( -face.y, face.x ) + 0.35 * vec2( -bd.y, bd.x ) ); vec3 view = uEye - vec3( w.x, g.x, w.y );
+		// Keep thin blades from vanishing edge-on, and widen with distance to hold cover.
+		vec2 vr = normalize( vec2( -view.z, view.x ) ); float eo = abs( dot( sd, vr ) ); sd = normalize( mix( vr * sign( dot( sd, vr ) + 1e-4 ), sd, smoothstep( 0.0, 0.55, eo ) ) );
+		float wi = uBlade.x * mix( 0.7, 1.3, fract( r1 * 57.0 ) ) * ( 1.0 + dist * uBlade.z ) * mix( 1.0, 0.45, tall ) * mix( 0.40, 1.0, smoothstep( 0.06, 0.42, L ) ); float pr = t < 0.99 ? mix( 0.72, 1.0, smoothstep( 0.0, 0.3, t ) ) * ( 1.0 - 0.45 * t * t ) : 0.0;
+		p.xz += sd * side * wi * pr; vec3 nn = normalize( cross( vec3( sd.x, 0.0, sd.y ), tan3 ) ); if ( dot( nn, view ) < 0.0 ) nn = - nn; vUp = normalize( vec3( - g.y, 2.0, - g.z ) );
+		objectNormal = normalize( mix( nn + vec3( sd.x, 0.0, sd.y ) * side * 0.45, vUp, 0.45 + 0.4 * smoothstep( 8.0, 45.0, dist ) ) ); transformed = vec3( w.x, g.x - 0.02, w.y ) + p;
+		vG = vec4( t, side, ck, r2 ); // The same macro colour the terrain paints, so meadow and ground agree at every distance.
+		vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ), gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vB = vec4( vec3( 0.0543, 0.0614, 0.0198 ) * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), gs ) * ( 0.72 + 0.56 * gn ), max( smoothstep( 12.0, 75.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) );
+		vH = vec4( cv.a * 0.45 + gs * 0.45 + ( n1 - 0.5 ) * 0.6, cv.g, gu.x * wd, tall );
+	} }
+`;
+export function createGrass(ctx, tex, Q, clears) {
+  const group = new THREE.Group(), rings = [];
+  for (const [i, c] of Q.grass.entries()) {
+    const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (i ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tClear: { value: clears.tex }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!i) own.uRing.value.y = -99;
+    mat.onBeforeCompile = s => {
+      Object.assign(s.uniforms, U, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VP).replace('#include <beginnormal_vertex>', VM).replace('#include <begin_vertex>', '');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vG, vH, vB; varying vec3 vUp; vec3 vegAlb; float vegAo;').replace('#include <map_fragment>', /* glsl */`
+	{ float t = vG.x, dry = saturate( vH.x + ( vG.w - 0.5 ) * 0.35 + ( vG.z - 0.5 ) * 0.4 ), straw = step( 0.90, fract( vG.w * 7.7 ) ) * 0.85 + vH.w * 0.7;
+	vec3 lush = mix( vec3( 0.052, 0.088, 0.014 ), vec3( 0.150, 0.205, 0.038 ), t ), mid = mix( vec3( 0.075, 0.092, 0.019 ), vec3( 0.235, 0.235, 0.062 ), t ), hay = mix( vec3( 0.13, 0.105, 0.04 ), vec3( 0.42, 0.335, 0.155 ), t );
+	vegAlb = mix( lush, mid, smoothstep( 0.2, 0.8, dry ) ); vegAlb = mix( vegAlb, hay, saturate( straw + smoothstep( 0.72, 1.15, dry ) * 0.7 ) ); vegAlb = mix( vegAlb, vegAlb * vec3( 0.72, 0.86, 0.7 ), vH.y );
+	vegAlb = mix( vegAlb, hay * 0.9, smoothstep( 0.72, 1.0, t ) * ( 0.25 + 0.5 * step( 0.6, fract( vG.w * 13.0 ) ) ) ); float rib = abs( vG.y ); vegAlb *= mix( 1.16, 0.94, smoothstep( 0.0, 0.35, rib ) ) * mix( 0.86, 1.12, vG.z );
+	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * 0.85 ); vegAo = mix( mix( 0.25, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.45, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
+        .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * 0.35; reflectedLight.directSpecular *= vegAo * 0.55;');
+    }; mat.customProgramCacheKey = () => 'veggrass';
+    const blades = Math.round(c.tile * c.tile * c.density), base = tileGeometry(blades, c.segs, 77 + i), per = (c.segs * 2 - 1) * 3, cap = Math.ceil((2 * c.r1 / c.tile + 3) ** 2 * .8);
+    for (const part of Q.low ? [.5, 1] : [.22, .5, 1]) { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setDrawRange(0, Math.ceil(blades * part) * per); const it = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', it); g.instanceCount = 0;
+      const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; group.add(m); rings.push({ c, part, prev: part === (Q.low ? .5 : .22) ? .015 : part === 1 ? .5 : .22, g, it, cap, m }); }
+  }
+  const { ground } = ctx, cd = tex.c.image.data, memo = new Map();
+  // Highest blade density anywhere in a tile, as the shader will compute it (road and slope left out).
+  const cover = (x, z, T) => { const k = Math.round(x * 2) * 8192 + Math.round(z * 2); let v = memo.get(k); if (v !== undefined) return v; v = 0; const h = T / 2 + 2; for (let a = -h; a <= h; a += 2) for (let b = -h; b <= h; b += 2) { const i = Math.round((x + a + HALF) / 4), j = Math.round((z + b + HALF) / 4), d = cd[(Math.min(512, Math.max(0, j)) * 513 + Math.min(512, Math.max(0, i))) * 4] / 255; if (d > v && clears.at(x + a, z + b) < .95 && ground.heightAt(x + a, z + b) > .35 && ground.waterAt(x + a, z + b) < .45) v = d; } if (memo.size > 6000) memo.clear(); memo.set(k, v); return v; };
+  return { group, recleared() { memo.clear(); }, refresh(eye, fr) {
+    for (const { c, part, prev, g, it, cap, m } of rings) { const T = c.tile, n = Math.ceil((c.r1 + T) / T), ei = Math.floor(eye.x / T), ej = Math.floor(eye.z / T); let k = 0;
+      for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = (ei + i + .5) * T, z = (ej + j + .5) * T, D = Math.hypot(x - eye.x, z - eye.z), hd = T * .71; if (D - hd > c.r1 || D + hd < c.r0 - c.fade || Math.abs(x) > HALF - T || Math.abs(z) > HALF - T) continue; const y = ground.heightAt(x, z); if (y < -1.5 || y > 250 || ground.waterAt(x, z) > .98) continue;
+        sphere.center.set(x, y + .3, z); sphere.radius = hd + .9 + T * ground.slopeAt(x, z) * .5; if (D > hd + 1 && !fr.intersectsSphere(sphere)) continue; const cv = cover(x, z, T); if (cv <= prev || (cv > part && part < 1)) continue; if (k < cap) { it.array[k * 3] = ei + i; it.array[k * 3 + 1] = ej + j; it.array[k * 3 + 2] = 0; k++; } }
+      it.clearUpdateRanges(); if (k) { it.addUpdateRange(0, k * 3); it.needsUpdate = true; } g.instanceCount = k; m.visible = k > 0; }
+  } };
+}

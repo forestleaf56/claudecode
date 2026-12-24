@@ -1,0 +1,37 @@
+// The score: "What the Water Keeps", in D with a flattened second that arrives when things go wrong.
+// Written as motifs over a slow chord walk; three layers share one clock, so a fight starts on the beat.
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+// Bell theme, two four-bar answers: [beat, midi, length].
+const THEME = [[[0, 62, 1.5], [1.5, 65, 0.5], [2, 69, 2], [4, 67, 1], [5, 65, 1], [6, 64, 2], [8, 62, 1.5], [9.5, 60, 0.5], [10, 57, 3]], [[0, 69, 1.5], [1.5, 72, 0.5], [2, 74, 2], [4, 72, 1], [5, 69, 1], [6, 67, 1], [7, 65, 1], [8, 64, 1.5], [9.5, 65, 0.5], [10, 62, 4]], [[0, 57, 3], [3, 60, 1], [4, 62, 3], [8, 65, 1], [9, 64, 1], [10, 60, 3]], [[2, 74, 1], [3, 72, 1], [4, 69, 3], [8, 67, 1.5], [9.5, 69, 0.5], [10, 62, 4]]];
+const WALK = [[38, 57, 62, 65], [36, 55, 60, 64], [34, 53, 58, 65], [33, 52, 57, 64], [38, 57, 62, 69], [31, 55, 58, 62], [34, 53, 58, 62], [33, 52, 57, 61]];
+const DARK = [[38, 50, 57], [39, 51, 58], [38, 50, 56], [36, 48, 55]];
+export function makeScore(A, bus, verb, noise) {
+  const G = v => { const g = A.createGain(); g.gain.value = v; return g; }, layer = { explore: G(0), tension: G(0), combat: G(0) }; const send = G(0.5); send.connect(verb); for (const g of Object.values(layer)) { g.connect(bus); g.connect(send); }
+  let mood = 'title', next = 0, beat = 0, bpm = 66, phrase = 0, night = false, boss = false; const R = Math.random, plucks = new Map();
+  // Plucked gut string: Karplus-Strong rendered once per note.
+  function pluck(m, t, v, o) { let b = plucks.get(m); if (!b) { const n = Math.round(A.sampleRate / hz(m)), len = Math.floor(A.sampleRate * 3), d = new Float32Array(len), r = new Float32Array(n); let lp = 0; for (let i = 0; i < n; i++) { lp += ((R() * 2 - 1) - lp) * 0.42; r[i] = lp; } for (let i = 0, k = 0, prev = 0; i < len; i++) { const s = r[k]; d[i] = s * Math.min(1, (len - i) / 6000); r[k] = (s * 0.52 + prev * 0.48) * 0.9968; prev = s; k = (k + 1) % n; } b = A.createBuffer(1, len, A.sampleRate); b.copyToChannel(d, 0); plucks.set(m, b); } const s = A.createBufferSource(), g = G(v); s.buffer = b; s.connect(g).connect(o); s.start(t); }
+  function bow(m, t, len, v, o, { a = 0.6, cut = 900, type = 'sawtooth' } = {}) { const f = A.createBiquadFilter(), g = G(0); f.type = 'lowpass'; f.frequency.setValueAtTime(cut * 0.5, t); f.frequency.linearRampToValueAtTime(cut, t + a); f.frequency.linearRampToValueAtTime(cut * 0.55, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + Math.max(a, len - a)); g.gain.linearRampToValueAtTime(0, t + len + a * 0.6); f.connect(g).connect(o); for (const c of [-6, 5]) { const s = A.createOscillator(), vib = A.createOscillator(), vg = G(hz(m) * 0.0035); s.type = type; s.frequency.value = hz(m); s.detune.value = c + (R() - 0.5) * 3; vib.frequency.value = 4.6 + R(); vib.connect(vg).connect(s.frequency); s.connect(f); s.start(t); vib.start(t); s.stop(t + len + a); vib.stop(t + len + a); } }
+  function drum(t, f, v, d, o, skin = 0.3) { const s = A.createOscillator(), g = G(0); s.frequency.setValueAtTime(f * 1.9, t); s.frequency.exponentialRampToValueAtTime(f, t + 0.05); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(g).connect(o); s.start(t); s.stop(t + d + 0.05); const n = A.createBufferSource(), nf = A.createBiquadFilter(), ng = G(0); n.buffer = noise; nf.type = 'bandpass'; nf.frequency.value = f * 9; nf.Q.value = 0.7; ng.gain.setValueAtTime(v * skin, t); ng.gain.exponentialRampToValueAtTime(0.0008, t + 0.07); n.connect(nf).connect(ng).connect(o); n.start(t, R() * 2); n.stop(t + 0.1); }
+  const chime = (m, t, v, o) => { for (const [r, a, d] of [[1, 1, 3], [2.01, 0.5, 2], [2.76, 0.35, 1.3], [5.4, 0.12, 0.5]]) { const s = A.createOscillator(), g = G(0); s.frequency.value = hz(m) * r; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0002, t + d); s.connect(g).connect(o); s.start(t); s.stop(t + d + 0.05); } };
+  function play(b, t, spb) { // one eighth-note step
+    const e = layer.explore, n = layer.tension, c = layer.combat, bar = Math.floor(b / 8);
+    if (mood === 'title' || mood === 'explore') {
+      if (b % 16 === 0) { const w = WALK[(b / 16) % 8], L = spb * 16; bow(w[0], t, L, 0.055, e, { a: 2.2, cut: 420 }); bow(w[1], t, L, 0.02, e, { a: 2.8, cut: 760 }); bow(w[2 + (bar >> 1) % 2], t + spb, L - spb, 0.013, e, { a: 3, cut: 1100 }); }
+      const S = b % 64; if (S === 0) phrase = mood === 'title' ? (phrase + 1) % 2 : Math.floor(R() * 4); const rest = mood !== 'title' && Math.floor(b / 64) % 3 === 2; // every third pass the tune is left out, and the country is heard instead
+      if (!rest) { for (const [q, m, l] of THEME[phrase]) if (Math.abs(q * 2 - S) < 0.5) { night ? chime(m + 12, t, 0.026, e) : pluck(m, t, 0.3, e); if (mood === 'title') bow(m + 12, t, l * spb * 2, 0.016, e, { a: 0.35, cut: 1700 }); } if (S >= 32 && S % 4 === 2) pluck(WALK[Math.floor(b / 16) % 8][1 + (S / 4 | 0) % 3], t + R() * 0.02, 0.1, e); }
+      if (S === 56 && R() < 0.6) chime(74, t, 0.02, e);
+    } else if (mood === 'tension') {
+      const w = DARK[(bar >> 1) % 4]; if (b % 16 === 0) { bow(w[0] - 12 + 12, t, spb * 16, 0.07, n, { a: 1.6, cut: 300 }); bow(w[2] + 12, t, spb * 16, 0.012, n, { a: 3, cut: 1500 }); bow(w[2] + 13, t + spb * 6, spb * 8, 0.009, n, { a: 2.4, cut: 1500 }); } if (b % 8 === 0 || b % 8 === 3) drum(t, 46, b % 8 ? 0.14 : 0.24, 0.6, n, 0.1); if (b % 8 === 5 && R() < 0.5) pluck(w[1] - 12, t, 0.22, n);
+    } else if (mood === 'combat') { // seven beats, grouped 2 2 3
+      const k = b % 7, m = Math.floor(b / 7), w = DARK[(m >> 2) % 4], hit = k === 0 || k === 2 || k === 4; drum(t, k === 0 ? 52 : 68, hit ? 0.42 : 0.12, hit ? 0.42 : 0.16, c, 0.4); if (k === 6 || (k === 5 && m % 4 === 3)) drum(t + spb * 0.5, 98, 0.22, 0.18, c, 0.7);
+      bow([w[0], w[0], w[0] + 12, w[0], w[2] - 12, w[0] + 12, w[0] + 1][k], t, spb * 0.72, 0.075, c, { a: 0.025, cut: hit ? 1500 : 850 }); if (k === 0 && m % 2 === 0) { bow(w[1] + 12, t, spb * 13, 0.024, c, { a: 0.2, cut: 1900 }); bow(w[2] + 12, t, spb * 13, 0.02, c, { a: 0.2, cut: 1900 }); } if (m % 8 >= 4 && hit) bow([74, 72, 69][k >> 1] + (m % 2 ? 1 : 0), t, spb * 1.5, 0.026, c, { a: 0.05, cut: 2300 });
+      if (boss) { if (k === 0) { drum(t, 38, 0.5, 0.9, c, 0.2); if (m % 4 === 0) chime(50, t, 0.1, c); } if (k === 4) bow(26, t, spb * 3, 0.09, c, { a: 0.03, cut: 500 }); }
+    }
+  }
+  return { layer, get mood() { return mood; }, update(m, nt, river, wet, bs) {
+    night = nt; boss = bs; const t = A.currentTime; if (next < t - 0.5) next = t + 0.1;
+    if (m !== mood) { const was = mood; mood = m; const fast = m === 'combat'; bpm = fast ? 148 : m === 'tension' ? 72 : 66; const to = { explore: m === 'explore' || m === 'title' ? 1 : 0, tension: m === 'tension' ? 1 : 0, combat: fast ? 0.85 : 0 }; for (const k in layer) layer[k].gain.setTargetAtTime(to[k], t, to[k] ? (fast ? 0.08 : 1.4) : was === 'combat' ? 1.6 : fast ? 0.4 : 2); if (fast) { next = Math.min(next, t + 0.08); beat = 0; drum(t + 0.02, 40, 0.6, 1.2, layer.combat, 0.3); } else if (was !== 'title' || m !== 'explore') beat = 0; }
+    else if (layer.explore.gain.value === 0 && mood === 'title') layer.explore.gain.setTargetAtTime(1, t, 1.2);
+    const spb = 30 / bpm; while (next < t + 0.25) { if (mood !== 'silent') play(beat, next, spb); beat++; next += spb; }
+  } };
+}
