@@ -1,0 +1,30 @@
+# THORNWAKE: build contract
+
+An original third-person open-world dark-fantasy RPG in Three.js (WebGL2).
+
+## Identity (binding on every module)
+- Hero: Isaura Venn, a bell-warden. Woman in her late thirties, weathered brown skin, long copper-red
+  braid, waxed ochre hooded cloak over a slate-blue quilted coat, one bearded axe, a round shield, and a
+  rune-lantern on the hip.
+- Magic is bell tones: Toll (shockwave), Ember (fire), Stillness (slow field).
+- World: the Sallow Reach, a drowned fen rising through birch and fir to highland crags. Villages use
+  turf roofs, tarred planks, whalebone-like arched ridge beams and bell-posts.
+- Enemies: mire-stag (antlered bog giant), husks (reed-bound drowned), gale-hounds.
+- Everything is ours: names, story, characters, HUD layout, icons, music. Do not imitate any existing
+  game's characters, props, places, HUD, quests or text. Reference screenshots measure rendering quality only.
+
+## Rules
+- Units are metres, Y up. Sun, wind, time and quality come from `ctx`; never create your own.
+- A module exports `async function createX(ctx)` returning `{ update(dt, t), dispose? }`.
+- Modules talk through `ctx` and `ctx.events`. Edit only the files you own; ask the lead for contract changes.
+- `src/world/heightfield.js` is the only source of ground height, slope, roads, water and biome masks.
+- Assets are CC0 or authored here. Record each in `public/assets/CREDITS.md`. Textures are webp, 2K at most.
+  Total assets stay under 150 MB. Heavy downloads go to `.cache/`, which git ignores.
+- Instancing and LOD for anything repeated. Target 60 fps at 1080p on a mid-range GPU:
+  under 1500 draw calls and under 4M triangles per frame.
+- No per-frame allocation in update loops.
+
+## Verification
+- `node tools/shot.mjs --view <name> --out .shots/x.png` renders a named view.
+- This container has software rendering only, so never claim a frame rate measured here.
+- A builder does not grade its own work. A separate critic looks at the image.

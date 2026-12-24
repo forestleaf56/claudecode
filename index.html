@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thornwake</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0c0f10;color:#d9cfb8;font-family:Georgia,serif}
+#app canvas{display:block}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:18px;background:#0c0f10;letter-spacing:.35em;font-size:34px;transition:opacity 1s;z-index:9;text-align:center}
+#load::after{content:"";height:2px;background:linear-gradient(90deg,#c57b32 calc(var(--p,0)*100%),#2a2f30 0)}
+.ready #load{opacity:0;pointer-events:none}
+</style>
+</head>
+<body><div id="app"></div><div id="load">THORNWAKE</div><script type="module" src="/src/main.js"></script></body>
+</html>
