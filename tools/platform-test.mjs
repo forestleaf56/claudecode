@@ -1,5 +1,7 @@
+import { renderSlot } from './slot.mjs';
 import { createServer } from 'vite'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process';
 const { chromium, devices } = createRequire(execSync('npm root -g').toString().trim() + '/x.js')('playwright');
+await renderSlot();
 const s = await createServer({ logLevel: 'error', server: { port: 0, hmr: false } }); await s.listen(); const u = `http://127.0.0.1:${s.httpServer.address().port}/?only=sky`;
 const b = await chromium.launch();
 // Both devices run at once; exits non-zero unless fullscreen, autosave and device detection all behave.

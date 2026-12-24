@@ -10,11 +10,11 @@ const { sin, cos, exp, hypot, max, min, abs, atan2, PI } = Math, WALK = 1.65, RU
 // How far she is carried by each clip and when: [metres, start, end].
 const LUNGE = { light1: [.75, .16, .46], light2: [.70, .16, .46], light3: [.95, .22, .52], heavy: [1.35, .30, .60], parry: [.18, 0, .3], hurt: [-.35, 0, .4], cast: [.10, .2, .5] };
 // Standing easy: weight on the left leg, right knee loose, shoulders dropped, axe hanging by her side.
-const EASE = [['px', .050], ['py', -.012], ['prol', -5.5], ['srol', 8], ['hrol', -4], ['pyaw', -7], ['syaw', 6], ['spit', 1.5], ['hpit', 2], ['rclav', -5], ['lclav', -4], ['rx', -.07], ['ry', -.02], ['rz', -.08], ['rsx', -.34], ['rsy', -.42], ['rsz', -.12], ['lx', .03], ['ly', -.15], ['lz', -.20]].map(([k, x]) => [P[k], x]);
+const EASE = [['px', .050], ['py', -.012], ['prol', -5.5], ['srol', 8], ['hrol', -4], ['pyaw', -7], ['syaw', 6], ['spit', 1.5], ['hpit', 2], ['rclav', -5], ['lclav', -4], ['rx', -.15], ['ry', -.03], ['rz', -.15], ['rsx', -.34], ['rsy', -.42], ['rsz', -.12], ['lx', .03], ['ly', -.15], ['lz', -.20]].map(([k, x]) => [P[k], x]);
 export async function createPlayer(ctx) {
   const low = ctx.quality === 'low', A = await actorAssets(ctx), scene = await loadActor(low ? 'isaura_low' : 'isaura'), rig = new Rig(scene, { share: false }), M = rig.meshes, phys = makePhysics(ctx);
   const [skin, skinN, eye] = await Promise.all([A.tex('skin_isaura', true), A.tex('skinn_isaura', false), A.tex('eye_brownlight', true)]);
-  M.skin.material = skinMaterial(A, skin, skinN, { tint: 0xbda48c, scatter: .55, oil: .8 }); M.eyes.material = eyeMaterial(A, eye); M.hair.material = hairMaterial(A); M.hair.customDepthMaterial = hairDepth(A);
+  M.skin.material = skinMaterial(A, skin, skinN, { tint: 0x928a84, scatter: .26, oil: .7 }); M.eyes.material = eyeMaterial(A, eye); M.hair.material = hairMaterial(A, { tint: 0xb4c4d2, gloss: .7 }); M.hair.customDepthMaterial = hairDepth(A);
   M.outfit.material = outfitMaterial(A, { side: THREE.DoubleSide }); M.gear.material = outfitMaterial(A, { mud: 0 }); M.cloak.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.15 }); M.eyes.castShadow = false;
   const mats = [M.skin, M.hair, M.outfit, M.gear, M.cloak].map(m => m.material.userData.u);
   const group = new THREE.Group(); group.name = 'isaura'; group.add(rig.root); ctx.scene.add(group);
@@ -100,7 +100,7 @@ export async function createPlayer(ctx) {
     const dx = t.x - pos.x, dz = t.z - pos.z, d = hypot(dx, dz); L.w = w0; L.yaw = wrap(atan2(dx, dz) - player.yaw) * 57.3; L.pitch = -atan2((t.y ?? pos.y) + 1.2 - pos.y - 1.6, d) * 57.3; if (abs(L.yaw) > 100) L.w = 0;
   }
   function camera(dt, lock) {
-    if (ctx.view) { group.visible = hypot(ctx.camera.position.x - pos.x, ctx.camera.position.z - pos.z) > .9; return; } const C = ctx.camera, k = r => cam.snap ? 1 : 1 - exp(-dt * r), sp = player.speed;
+    if (ctx.view) { group.visible = hypot(ctx.camera.position.x - pos.x, ctx.camera.position.z - pos.z) > .3; return; } const C = ctx.camera, k = r => cam.snap ? 1 : 1 - exp(-dt * r), sp = player.speed;
     if (lock) { const y = atan2(lock.position.x - pos.x, lock.position.z - pos.z); cam.yaw = wrap(cam.yaw + wrap(y - cam.yaw) * k(5)); cam.pitch += (.20 - cam.pitch) * k(3); }
     else if (ctx.input?.device !== 'keyboard' && sp > 2 && abs(ctx.input?.look.x ?? 0) < 1e-4) cam.yaw = wrap(cam.yaw + clamp(wrap(player.yaw - cam.yaw), -1.2, 1.2) * dt * .55); // thumbs get a gentle follow
     const shoulder = 1.48 + motion.pose[P.py] * .5; v.set(pos.x, pos.y + shoulder, pos.z); if (cam.snap) cam.focus.copy(v); else { cam.focus.x += (v.x - cam.focus.x) * k(18); cam.focus.z += (v.z - cam.focus.z) * k(18); cam.focus.y += (v.y - cam.focus.y) * k(9); }

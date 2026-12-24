@@ -5,7 +5,7 @@ import { WATER_LEVEL } from '../heightfield.js';
 import { loadKit, Site } from './batch.js';
 import { createRoofGrass, createSmoke, createDirt } from './effects.js';
 import { createProps } from './props.js';
-const SWAY = { bell_s: 'bell', windbell: 'bell', bell_t: 'heavy', eels: 'cloth', net: 'cloth', cloth: 'cloth', strand: 'cloth' };
+const SWAY = { bell_s: 'bell', windbell: 'bell', bell_t: 'heavy', eels: 'cloth', net: 'cloth', cloth: 'cloth', strand: 'cloth', bunting: 'cloth' };
 const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), PV = new THREE.Vector3(), S = new THREE.Vector3();
 export const mat = (x, y, z, yaw = 0, s = 1, pitch = 0, roll = 0) => new THREE.Matrix4().compose(PV.set(x, y, z), Q.setFromEuler(E.set(pitch, yaw, roll)), typeof s === 'number' ? S.setScalar(s) : S.fromArray(s));
 export const local = (m, p) => new THREE.Vector3(...p).applyMatrix4(m);

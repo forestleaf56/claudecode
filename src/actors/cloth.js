@@ -22,12 +22,21 @@ export class Dangles {
   update(dt, speed) {
     const M = this.motion, { p, o, NU, n } = this; qy.setFromAxisAngle(UP, M.yaw); this.t += dt;
     for (const k of this.caps) { k.a.copy(M.pos[k.x]).applyQuaternion(qy).add(M.root); k.d.copy(M.pos[k.y]).applyQuaternion(qy).add(M.root).sub(k.a); k.l2 = k.d.lengthSq() || 1; }
+    if (this.rig.meta.shield) this.board();
     a.fromArray(p, 0); if (this.fresh || a.distanceToSquared(M.root) > 16) { this.reset(); for (let i = 0; i < 90; i++) this.step(1 / 60, .5); this.fresh = false; }
     this.acc = Math.min(this.acc + dt, .05); while (this.acc >= 1 / 72) { this.step(1 / 60 * (60 / 72), 1); this.acc -= 1 / 72; } this.write();
   }
   reset() {
     for (let i = 0; i < this.n; i++) { this.toWorld(v, a.fromArray(this.rest, i * 3), 'chest'); v.toArray(this.p, i * 3); v.toArray(this.o, i * 3); }
     for (const k of this.bp) { this.toWorld(k.p, k.rest, 'chest'); k.o.copy(k.p); } this.toWorld(this.lan.p, v.copy(this.lan.rest).setY(this.lan.rest.y - .12), 'hips'); this.lan.o.copy(this.lan.p);
+  }
+  /** Shield face for this frame: cloth stays on the arm side of the boards. */
+  board() {
+    const s = this.sh ??= { c: new THREE.Vector3(), n: new THREE.Vector3(), rest: new THREE.Vector3().fromArray(this.rig.meta.shield), out: new THREE.Vector3().fromArray(this.rig.meta.shieldOut) }; this.toWorld(s.c, s.rest, 'forearmL'); s.n.copy(s.out).applyQuaternion(this.motion.world.forearmL).applyQuaternion(qy); s.on = this.rig.meshes.gear?.visible !== false;
+  }
+  behind(k) {
+    const { c: o, n } = this.sh, p = this.p, dx = p[k] - o.x, dy = p[k + 1] - o.y, dz = p[k + 2] - o.z, d = dx * n.x + dy * n.y + dz * n.z; if (d < -.05 || d > .22 || dx * dx + dy * dy + dz * dz - d * d > .52 * .52) return;
+    const e = (d + .05) * .7; p[k] -= n.x * e; p[k + 1] -= n.y * e; p[k + 2] -= n.z * e;
   }
   push(x, y, z, pad, out) {
     for (const k of this.caps) { const dx = x - k.a.x, dy = y - k.a.y, dz = z - k.a.z, t = Math.max(0, Math.min(1, (dx * k.d.x + dy * k.d.y + dz * k.d.z) / k.l2)), ex = dx - k.d.x * t, ey = dy - k.d.y * t, ez = dz - k.d.z * t, r = k.r + (k.s - k.r) * t + pad, d2 = ex * ex + ey * ey + ez * ez; if (d2 < r * r && d2 > 1e-9) { const f = r / Math.sqrt(d2) - 1; x += ex * f; y += ey * f; z += ez * f; } }
@@ -44,7 +53,7 @@ export class Dangles {
     for (let i = 0; i < NU * 2; i++) { this.toWorld(v, a.fromArray(this.rest, i * 3), 'chest'); const f = i < NU ? 1 : .55; for (let k = 0; k < 3; k++) { const e = i * 3 + k; p[e] += (v.getComponent(k) - p[e]) * f; } }
     for (let it = 0; it < 5; it++) {
       for (const [x, y, len, s] of links) { const i = x * 3, j = y * 3, dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2], d = Math.hypot(dx, dy, dz) || 1e-5, wi = x < NU ? 0 : 1, wj = y < NU ? 0 : 1; if (!(wi + wj)) continue; const e = (d - len) / d * s / (wi + wj); p[i] += dx * e * wi; p[i + 1] += dy * e * wi; p[i + 2] += dz * e * wi; p[j] -= dx * e * wj; p[j + 1] -= dy * e * wj; p[j + 2] -= dz * e * wj; }
-      if (it % 2 === 0) for (let i = NU; i < n; i++) { const k = i * 3; this.push(p[k], p[k + 1], p[k + 2], .022, v); p[k] = v.x; p[k + 1] = v.y; p[k + 2] = v.z; }
+      if (it % 2 === 0) for (let i = NU; i < n; i++) { const k = i * 3; this.push(p[k], p[k + 1], p[k + 2], .022, v); p[k] = v.x; p[k + 1] = v.y; p[k + 2] = v.z; if (this.sh?.on && i >= NU * 4) this.behind(k); }
     }
     // A waxed cloak is heavy: no row may rise past the line of a sheet flying at full stretch behind her.
     { const topY = p[(NU >> 1) * 3 + 1]; for (let i = NU * 2; i < n; i++) { const k = i * 3, drop = this.rest[(NU >> 1) * 3 + 1] - this.rest[k + 1], lim = topY - drop * .30; if (p[k + 1] > lim) { p[k + 1] = lim; o[k + 1] = Math.max(o[k + 1], lim); } } }

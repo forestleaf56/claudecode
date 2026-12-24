@@ -12,3 +12,5 @@ Read docs/CONTRACT.md, src/main.js, src/world/heightfield.js and src/core/views.
 - Final report: under 200 words, listing what exists, the ctx API you expose, what is weak, and paths of your best screenshots.
 - Keep checks quick, since the cores are shared: use `--w 640 --h 360` when you only need to know that a view loads without errors,
   and 1280x720 only for judging the picture. Run independent checks side by side, at most two renders at once.
+- Every tool that opens a browser must `import { renderSlot } from './slot.mjs'` and `await renderSlot()` before launching it. It allows two
+  renders at a time on this machine: more than that ran out of memory. Waiting in the queue is normal, so allow for it in timeouts.

@@ -1,8 +1,10 @@
 // Usage: node tools/shot.mjs --view village[,vista] --out .shots/x.png [--only sky,terrain] [--w 1280 --h 720] [--js "expr"]
+import { renderSlot } from './slot.mjs';
 import { createServer } from 'vite'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const { chromium } = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright');
 const list = arg('view', 'village').split(','), out = arg('out', '.shots/shot.png'); fs.mkdirSync(path.dirname(out), { recursive: true });
+await renderSlot();
 const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false } }); await server.listen();
 const browser = await chromium.launch(); let bad = 0;
 for (const v of list) {

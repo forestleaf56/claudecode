@@ -41,11 +41,11 @@ void planar( vec2 p, vec2 dx, vec2 dy, int l, float lod, out vec4 c, out vec2 n,
 }
 vec4 ns( vec2 p ) { return texture2D( tNoise, p ); }
 #ifndef TERRAIN_FAR
-// Road relief in metres: wheel tracks pressed 8 to 15 cm into the bed with squeezed-up shoulders, wandering and fading along the way.
+// Road relief in metres: wheel tracks pressed 6 to 10 cm into the bed with worn shoulders, wandering and fading along the way.
 float relief( vec2 q, out float level ) {
-	vec2 m = ( q + 1025.0 ) / 2050.0, ax = texture2D( tAux, m ).rg; vec4 a = ns( q / 41.0 ), f = ns( q / 2.7 ); float x = abs( ( ax.x - 0.50196 ) * 16.0 + ( a.a - 0.5 ) * 0.7 ), on = smoothstep( 2.6, 1.6, ax.y * 16.0 ), deep = on * ( 0.55 + 0.45 * smoothstep( 0.3, 0.65, a.g ) );
-	float t = ( x - 0.80 ) / 0.23, o = ( x - 1.24 ) / 0.17, i = ( x - 0.38 ) / 0.16; level = -0.150 + 0.085 * smoothstep( 0.35, 0.75, ns( q / 29.0 + 0.2 ).b );
-	return deep * ( -0.150 * exp( - t * t ) + 0.045 * exp( - o * o ) + 0.035 * exp( - i * i ) ) + on * ( f.r * 0.6 + f.b * 0.4 - 0.5 ) * 0.055;
+	vec2 m = ( q + 1025.0 ) / 2050.0, ax = texture2D( tAux, m ).rg; vec4 a = ns( q / 41.0 ), f = ns( q / 2.7 ); float x = abs( ( ax.x - 0.50196 ) * 16.0 + ( a.a - 0.5 ) * 0.7 ), on = smoothstep( 2.6, 1.6, ax.y * 16.0 ), deep = on * smoothstep( 0.24, 0.62, a.g * 0.75 + ns( q / 17.0 + 0.6 ).b * 0.25 ); // firm ground carries almost no track
+	float t = ( x - 0.80 ) / 0.30, o = ( x - 1.36 ) / 0.26, i = ( x - 0.30 ) / 0.20; level = -0.140 + 0.078 * smoothstep( 0.60, 0.76, ns( q / 23.0 + 0.2 ).b * 0.45 + ns( q / 8.7 ).r * 0.55 );
+	return deep * ( -0.092 * exp( - t * t ) + 0.018 * exp( - o * o ) + 0.014 * exp( - i * i ) ) + on * ( f.r * 0.6 + f.b * 0.4 - 0.5 ) * 0.040;
 }
 #endif
 void terrainSurface() {
@@ -54,7 +54,7 @@ void terrainSurface() {
 		{ float dist = distance( cameraPosition, p ), ad = texture2D( tAux, ( p.xz + 1025.0 ) / 2050.0 ).g * 16.0; relOn = smoothstep( 2.7, 2.2, ad ) * smoothstep( 70.0, 40.0, dist );
 		if ( relOn > 0.0 ) {
 			#if TERRAIN_LAYERS > 2
-				vec3 v = normalize( p - cameraPosition ); if ( dist < 26.0 && v.y < -0.02 ) { vec2 s = v.xz / max( 0.10, - v.y ); float top = 0.065, bot = -0.17, h0 = top, prev = 0.0; vec2 q0 = p.xz - s * top; float l;
+				vec3 v = normalize( p - cameraPosition ); if ( dist < 26.0 && v.y < -0.02 ) { vec2 s = v.xz / max( 0.10, - v.y ); float top = 0.045, bot = -0.125, h0 = top, prev = 0.0; vec2 q0 = p.xz - s * top; float l;
 					for ( int i = 1; i <= 10; i ++ ) { float y = mix( top, bot, float( i ) / 10.0 ); vec2 q = q0 + s * ( top - y ); float hh = max( relief( q, l ), l ), d = hh - y; if ( d > 0.0 ) { float w = d / max( 1e-4, d + prev ); p.xz = mix( p.xz, q - s * w * ( top - bot ) / 10.0, smoothstep( 26.0, 18.0, dist ) ); break; } prev = - d; } }
 			#endif
 			float l; rel = relief( p.xz, relLevel ); vec2 e = vec2( 0.07 + dist * 0.004, 0.0 ); relN = vec2( relief( p.xz + e, l ) - rel, relief( p.xz + e.yx, l ) - rel ) / e.x * relOn;
@@ -83,7 +83,7 @@ void terrainSurface() {
 	#endif
 	float cover = woods; woods = smoothstep( 0.25, 0.75, woods + ( n1 - 0.5 ) * 0.7 );
 	float w[8]; w[4] = wC; w[5] = wS; float rest = ( 1.0 - wC ) * ( 1.0 - wS );
-	float mud = clamp( smoothstep( 0.55, 1.0, wet + ( n1 - 0.5 ) * 0.7 ) + mask.b * smoothstep( 0.60, 0.80, n1 + 0.10 * mask.b ) * 0.8, 0.0, 1.0 ) * smoothstep( 1.3, 0.5, tn );
+	float mud = clamp( smoothstep( 0.55, 1.0, wet + ( n1 - 0.5 ) * 0.7 ) + mask.b * smoothstep( 0.62, 0.86, n1 - 0.10 + 0.30 * smoothstep( 8.0, 2.5, da ) + 0.25 * wet ) * 0.85, 0.0, 1.0 ) * smoothstep( 1.3, 0.5, tn );
 	w[2] = rest * mud; w[1] = rest * ( 1.0 - mud ) * woods; w[0] = rest * ( 1.0 - mud ) * ( 1.0 - woods ); w[7] = 0.0; w[3] = 0.0; w[6] = 0.0;
 	float bed = mask.g * max( up, 0.35 * smoothstep( 0.4, 0.7, n1 ) ); for ( int i = 0; i < 6; i ++ ) w[ i ] *= 1.0 - bed; w[7] = bed;
 	// Roads: two worn wheel tracks with a grassy crown between them, broken up along the way.
@@ -110,8 +110,8 @@ void terrainSurface() {
 	for ( int s = 0; s < TERRAIN_LAYERS; s ++ ) {
 		float v = max( W[ s ] - 0.45 * top, 0.0 ); if ( v <= 0.0 ) continue; int m = id[ s ]; vec3 q = C[ s ].rgb;
 		// Macro colour: straw against green on the grass, iron staining and lichen on rock.
-		if ( m == 0 ) q *= mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), straw ) * ( 0.72 + 0.56 * n2 ); else if ( m == 4 || m == 5 ) { q *= mix( vec3( 1.10, 0.99, 0.88 ), vec3( 0.86, 0.93, 1.0 ), smoothstep( 0.35, 0.65, c.g * 0.4 + b.a * 0.6 ) ) * ( 0.62 + 0.76 * n2 ); q = mix( q, q * vec3( 0.72, 0.86, 0.48 ), smoothstep( 0.5, 0.75, a.b ) * smoothstep( 1.6, 0.7, tn ) * ( 1.0 - high ) ); } else if ( m == 1 ) q = mix( q, q * vec3( 0.96, 1.30, 0.70 ), smoothstep( 0.42, 0.66, f.r * 0.5 + a.g * 0.5 ) ) * ( 0.75 + 0.5 * n1 ); else if ( m == 2 ) q *= vec3( 1.55, 1.32, 1.12 ) * ( 0.75 + 0.5 * n1 ); else if ( m != 6 ) q *= 0.75 + 0.5 * n1;
-		if ( m != 6 ) q *= mix( vec3( 1.0 ), mix( vec3( 1.22, 0.94, 0.66 ), vec3( 0.62, 0.74, 0.62 ), smoothstep( 0.42, 0.58, broad.r ) ), smoothstep( 0.12, 0.34, abs( broad.r - 0.5 ) ) ) * ( 0.78 + 0.44 * broad.b );
+		if ( m == 0 ) q *= mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), straw ) * ( 0.72 + 0.56 * n2 ); else if ( m == 4 || m == 5 ) { q *= mix( vec3( 1.10, 0.99, 0.88 ), vec3( 0.86, 0.93, 1.0 ), smoothstep( 0.35, 0.65, c.g * 0.4 + b.a * 0.6 ) ) * ( 0.62 + 0.76 * n2 ); q = mix( q, q * vec3( 0.72, 0.86, 0.48 ), smoothstep( 0.5, 0.75, a.b ) * smoothstep( 1.6, 0.7, tn ) * ( 1.0 - high ) ); } else if ( m == 1 ) q = mix( q, q * vec3( 0.96, 1.30, 0.70 ), smoothstep( 0.42, 0.66, f.r * 0.5 + a.g * 0.5 ) ) * ( 0.75 + 0.5 * n1 ); else if ( m == 2 ) q *= vec3( 1.12, 1.08, 1.02 ) * ( 0.75 + 0.5 * n1 ); else if ( m != 6 ) q *= 0.75 + 0.5 * n1;
+		if ( m != 6 && m != 2 && m != 3 ) q *= mix( vec3( 1.0 ), mix( vec3( 1.12, 0.96, 0.76 ), vec3( 0.62, 0.74, 0.62 ), smoothstep( 0.42, 0.58, broad.r ) ), smoothstep( 0.12, 0.34, abs( broad.r - 0.5 ) ) ) * ( 0.78 + 0.44 * broad.b );
 		alb += q * v; d += D[ s ] * v * ( m == 4 ? 1.25 : m == 6 ? 0.5 : 1.0 ); rough += R[ s ] * v; hgt += C[ s ].a * v; sum += v;
 	}
 	alb /= sum; d /= sum; rough /= sum; hgt /= sum;

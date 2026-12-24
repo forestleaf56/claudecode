@@ -17,7 +17,7 @@ export async function createVillage(ctx) {
   // One place loads at a time so that arriving somewhere never stalls more than a frame or two.
   function stream() { let busy = all.some(p => p.state === 'loading'); for (const [d, p] of near(cam)) { if (p.state === 'live' && d > p.range + 90) p.unload(); else if (p.state === 'idle' && d < p.range && !busy) { busy = true; p.load().then(() => last.set(1e9, 0, 0)); } } }
   const settle = async (v = cam) => { for (const [d, p] of near(v)) if (d < p.range) await p.load(); };
-  ctx.village = { doors: get('doors'), npcSpots: get('spots'), lights: lm.lights.map(o => o.l), lamps, moot: places.harrowmere?.moot, decks: get('decks'), places, settle };
+  ctx.village = { doors: get('doors'), npcSpots: places.harrowmere?.spots ?? [], lights: lm.lights.map(o => o.l), lamps, moot: places.harrowmere?.moot, decks: get('decks'), places, settle };
   await settle(ctx.view ? { x: ctx.view.pos[0], z: ctx.view.pos[2] } : ctx.ground.layout.spawn);
   return { places, update(dt_, t) {
     uniforms.uTime.value = t; uniforms.uWind.value.set(ctx.wind.dir.x, ctx.wind.strength, ctx.wind.dir.y); const h = ctx.time.hour; uniforms.uGlow.value = Math.max(THREE.MathUtils.smoothstep(h, 16.6, 18.4), 1 - THREE.MathUtils.smoothstep(h, 6.2, 7.6));

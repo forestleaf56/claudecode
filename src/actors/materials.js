@@ -99,20 +99,20 @@ export function eyeMaterial(assets, map) {
   return patch(m, assets, {}, s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n float actorAO = vMat.y * vMat.y; diffuseColor.rgb *= vec3(0.80, 0.74, 0.70) * mix(0.35, 1.0, actorAO);`); swap(s, 'aomap_fragment', AO); }, 'actor-eye');
 }
 /** Hair cards: two shifted anisotropic lobes along the strand, coverage sharpened so cut edges stay thin at any distance. */
-export function hairMaterial(assets, { gloss = 1 } = {}) {
-  const u = { uGloss: { value: gloss }, uHair: { value: assets.hair }, uFlash: { value: 0 } }, m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6, metalness: 0 }); m.userData.u = u;
+export function hairMaterial(assets, { gloss = 1, tint = 0xffffff } = {}) {
+  const u = { uGloss: { value: gloss }, uHair: { value: assets.hair }, uFlash: { value: 0 } }, m = new THREE.MeshStandardMaterial({ color: tint, side: THREE.DoubleSide, roughness: 0.6, metalness: 0 }); m.userData.u = u;
   return patch(m, assets, u, s => {
-    s.fragmentShader = `uniform float uGloss, uFlash; uniform sampler2D uHair; vec3 hairT; float hairShift; vec3 hairTint;\n` + s.fragmentShader;
+    s.fragmentShader = `uniform float uGloss, uFlash; uniform sampler2D uHair; vec3 hairT; float hairShift, hairRoot; vec3 hairTint;\n` + s.fragmentShader;
     swap(s, 'map_fragment', /* glsl */`vec4 hs = texture2D(uHair, vU); float solid = step(0.9, vMat.w); float cover = max(hs.a, solid);
       cover = (cover - 0.42) / max(fwidth(cover), 0.02) + 0.5; if (cover < 0.5) discard;
-      float strand = mix(hs.r, 0.62, step(0.4, vMat.w) * (1.0 - solid)); diffuseColor.rgb = vTint * mix(0.32, 1.5, strand * strand) * (0.82 + 0.36 * hs.g); hairShift = (hs.g - 0.5) * 0.22; hairTint = vTint; float actorAO = vMat.y * mix(0.62, 1.0, hs.b);`);
+      float strand = mix(hs.r, 0.62, step(0.4, vMat.w) * (1.0 - solid)); diffuseColor.rgb = vTint * diffuse * mix(0.32, 1.5, strand * strand) * (0.82 + 0.36 * hs.g); hairShift = (hs.g - 0.5) * 0.22; hairTint = vTint * diffuse; hairRoot = solid > 0.5 ? 1.0 : smoothstep(0.0, 0.26, vU.y); if (solid < 0.5 && vU.y < hs.g * 0.055) discard; diffuseColor.rgb *= mix(0.45, 1.0, hairRoot); float actorAO = vMat.y * mix(0.62, 1.0, hs.b);`);
     swap(s, 'roughnessmap_fragment', 'float roughnessFactor = 0.62;');
     swap(s, 'normal_fragment_maps', /* glsl */`{ mat3 F = actorFrame(-vViewPosition, normal, vU); hairT = normalize(F[1]); normal = normalize(normal + F[0] * (hs.g - 0.5) * 0.5); }`);
     swap(s, 'lights_physical_pars_fragment', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;', /* glsl */`
       { vec3 H = normalize(directLight.direction + geometryViewDir); float g = saturate(dotNL * 1.4 + 0.15); vec3 T1 = normalize(hairT + geometryNormal * (hairShift - 0.10)), T2 = normalize(hairT + geometryNormal * (hairShift + 0.14));
         float a = dot(T1, H), b = dot(T2, H); float s1 = pow(sqrt(max(0.0, 1.0 - a * a)), 120.0), s2 = pow(sqrt(max(0.0, 1.0 - b * b)), 26.0);
         float through = pow(saturate(dot(geometryViewDir, -directLight.direction)), 6.0);
-        reflectedLight.directSpecular += directLight.color * g * uGloss * (vec3(0.045) * s1 + hairTint * 0.42 * s2); reflectedLight.directDiffuse += directLight.color * hairTint * through * 0.35; }`)
+        reflectedLight.directSpecular += directLight.color * g * uGloss * mix(0.25, 0.8, hairRoot) * (vec3(0.030) * s1 + hairTint * 0.34 * s2); reflectedLight.directDiffuse += directLight.color * hairTint * through * 0.35 * hairRoot; }`)
       .replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + 0.3 ) / 1.69 );'));
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.5, 0.3) * uFlash * 0.2;');
     swap(s, 'aomap_fragment', AO);

@@ -42,7 +42,7 @@ def four(name):
             for _ in range(n_): o = V(rng.normal(0, .009), .835, .655 + rng.normal(0, .014)); c = card(spline([o, o + [0, -.05, .004], o + [rng.normal(0, .006), -.10, -.004]], 4), np.tile(V(rng.normal(0, .5), 0, 1.), (4, 1)), .022, .007, 2); c.tint[:] = a_ * 1.2; h_.append(c.rigid('head', B_))
     save(name, J, PAR, dict(outfit=decimate(out, 7000 / len(out.tri)), hair=join(h1)), dict(outfit=decimate(out, 1500 / len(out.tri)), hair=join(h2)), dict(kind=name, height=hd[1] + .08))
 def bird(name):
-    clear(); rng = np.random.default_rng(3); C_ = name == 'crow'; J = {'root': (0, 0, 0), 'neck': (0, .19, .055) if C_ else (0, .60, .09), 'head': (0, .235, .085) if C_ else (0, .88, .13), 'tail': (0, .10, -.08) if C_ else (0, .46, -.15)}; PAR = {'root': None, 'neck': 'root', 'head': 'neck', 'tail': 'root'}  # four joints: glTF wants four weights a vertex; B_ = list(J)
+    clear(); rng = np.random.default_rng(3); C_ = name == 'crow'; J = {'root': (0, 0, 0), 'neck': (0, .19, .055) if C_ else (0, .60, .09), 'head': (0, .235, .085) if C_ else (0, .88, .13), 'tail': (0, .10, -.08) if C_ else (0, .46, -.15)}; PAR = {'root': None, 'neck': 'root', 'head': 'neck', 'tail': 'root'}; B_ = list(J)  # four joints: glTF wants four weights a vertex; B_ = list(J)
     def f(p):
         q = p.copy(); q[:, 0] = np.abs(q[:, 0]); C = lambda a, b, r0, r1, sq=None: cone(q, a, b, r0, r1, sq)
         if C_: d = ell(q, (0, .145, 0), (.050, .055, .098), .55); d = smin(d, C((0, .19, .045), (0, .232, .080), .038, .030), .03); d = smin(d, ell(q, (0, .238, .088), (.027, .027, .034)), .012); d = smin(d, C((0, .10, -.08), (0, .062, -.20), .026, .010, 1.7), .03); return smin(d, C((.018, .11, .01), (.022, .062, .012), .020, .008), .015)

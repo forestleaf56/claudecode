@@ -26,7 +26,7 @@ def fbm(p, o=4):
     s, a = 0, .5
     for k in range(o): s = s + a * noise(np.asarray(p) * 2 ** k + k * 17.3); a *= .5
     return s
-TILE = dict(tar=1.5, wood=1.15, pale=1.15, stone=2.2, lichen=2.6, carved=2.6, turf=2.0, soil=1.3, iron=1.6, bronze=1.6, linen=.8, cloth=.8, rope=.25, glass=1, dark=2, net=1, eel=.5, peat=1.0, ground=2.2)
+TILE = dict(tar=1.5, wood=1.15, pale=1.15, stone=2.2, lichen=2.6, carved=2.6, turf=2.0, soil=1.3, iron=1.6, bronze=1.6, linen=.8, cloth=.8, rope=.25, glass=1, dark=2, net=1, eel=.5, peat=1.0, ground=2.2, salt=1.9, brush=1.1, sail=.9, obsid=1.6, clay=1.4)
 class Kit:
     def __init__(s, detail=0): s.d = detail; s.m = {}; s.T = [np.eye(4)]; s.meta = {}
     def push(s, M): s.T.append(s.T[-1] @ M)
@@ -143,7 +143,7 @@ def tr(x=0, y=0, z=0, yaw=0, s=1, tilt=0, tiltz=0):
     c, n = np.cos(yaw), np.sin(yaw); M = np.eye(4); M[:3, :3] = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]]) * s
     cx, sx = np.cos(tilt), np.sin(tilt); cz, sz = np.cos(tiltz), np.sin(tiltz)
     M[:3, :3] = M[:3, :3] @ np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]]) @ np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]); M[:3, 3] = (x, y, z); return M
-def bake_ao(o, rays=20, dist=1.6, ground=0., skip=('net', 'cloth')):
+def bake_ao(o, rays=20, dist=1.6, ground=0., skip=('net', 'cloth', 'sail')):
     P, I, b = [], [], 0
     for m, q in o.items():
         if m in skip: continue

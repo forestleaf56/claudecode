@@ -47,7 +47,7 @@ export function placeAll(ground, B) {
     const north = ss(120, -240, z), birchy = ss(.08, -.08, B.noise(x / 62 + 3, z / 62) + (north - .5) * .45 + (B.shadeAt(x, z) - .5) * .5 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
     let t = null, s = 1, top = 17;
     const size = Math.min(1.6, Math.max(.5, (.46 + 1.2 * hash(i, j, 10) ** 1.7) * (.80 + .34 * f))); if (r < f * .80) {
-      if (q < .04 + birchy * .88) { t = g < .28 ? 'birchA' : g < .52 ? 'birchB' : g < .74 ? 'birchC' : 'birchD'; s = size; top = 14; }
+      if (q < .06 + birchy * .74) { t = g < .28 ? 'birchA' : g < .52 ? 'birchB' : g < .74 ? 'birchC' : 'birchD'; s = size; top = 14; }
       else { t = g < .26 ? 'firA' : g < .50 ? 'firB' : g < .70 ? 'firC' : g < .84 ? 'firD' : g < .93 ? 'sapA' : 'sapB'; s = t[0] === 's' ? .7 + .8 * hash(i, j, 10) : size; top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
       if (hash(i, j, 11) < .045) { t = 'snag'; s = Math.min(s, 1.15); }
     } else if (r < f * .80 + ss(.03, .4, f) * (1 - .55 * f) * .30) { // understorey and forest edge

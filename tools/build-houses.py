@@ -110,7 +110,7 @@ def body(k, b, meta):
         ex = L2 + b.prow; x = np.linspace(-ex, ex, 33 if lod == 0 else 13 if lod == 1 else 7); y = b.F + b.H + b.sag * (np.minimum(1, (2 * np.clip(x, -L2, L2) / b.L - b.lop) ** 2) - .35) + .1 + np.clip(np.abs(x) - L2 + .4, 0, 9) ** 1.7 * .42; r = np.interp(np.abs(x), [0, L2, ex], [.3, .27, .1])
         k.beam(np.stack([x, y, x * 0], 1), V(0, 1, 0), r, r * .95, 'pale', c=.05, damp=.25, rnd=.4)
         if lod < 2:
-            for e in (-1, 1): k.coil((e * (L2 + .28), y[-1] - .33, 0), V(1, .3 * e, 0), .19, 4, .016)
+            for e in (-1, 1): k.coil((e * (L2 + .28), float(np.interp(e * (L2 + .28), x, y)), 0), V(1, .3 * e, 0), .24, 4, .016)
     # ribs
     n = max(2, int(round((b.L - .5) / b.rib)) + 1); rx = np.linspace(-L2 + .12, L2 - .12, n); meta['ribs'] = meta.get('ribs') or [float(q) for q in rx]
     for i, x in enumerate(rx):
