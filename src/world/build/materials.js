@@ -26,7 +26,7 @@ const MOSS = /* glsl */`
 `;
 // Each body edits bCol (linear albedo), bRough (multiplier) and bMetal.
 const BODY = {
-  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.034, .025, .018) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .55 + .6 * bN(vWP * .45);
+  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.05, .037, .026) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .55 + .6 * bN(vWP * .45);
     bCol = mix(tarC, grey, wear * .8); bRough = mix(.95, 1.2, wear); if (bR > .925) { bCol = bL * vec3(2.5, 1.85, 1.25) + .02; bRough = 1.05; }
     else if (bR > .85) { float c = bH(floor(twOrig * .5 + .5)); vec3 dye = c < .4 ? vec3(.125, .036, .022) : c < .72 ? vec3(.05, .078, .085) : vec3(.165, .092, .03); bCol = mix(dye * (.35 + bL * 5.5), grey, smoothstep(.4, .8, nn * .85 + bE * .6 + bD * .2)); }
     bCol *= mix(1., .62, bD);`,
@@ -59,7 +59,7 @@ const TEX = { carved: 'lichen', tar: 'tar', wood: 'wood', pale: 'wood', stone: '
 const NS = { carved: 1.6, tar: 1.1, wood: 1.2, pale: 1.1, stone: 1.5, lichen: 1.6, turf: 1.4, soil: 1.5, iron: .5, bronze: .35, cloth: .8, rope: .6, eel: .3, peat: 1.6 };
 const MOSSK = { carved: .7, tar: .75, wood: .8, pale: .62, stone: .95, lichen: .8, turf: 0, bronze: .5, soil: .3 };
 export async function createMaterials(ctx) {
-  const low = ctx.quality === 'low', dir = `./assets/build/${low ? 'tex1k' : 'tex'}/`, loader = new THREE.TextureLoader(), cache = {};
+  const low = ctx.quality === 'low', dir = `./assets/build/${low ? 'low' : 'tex'}/`, loader = new THREE.TextureLoader(), cache = {};
   const load = async (n, srgb) => { const t = await loader.loadAsync(dir + n + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const names = [...new Set(Object.values(TEX)), 'ground']; await Promise.all(names.map(async n => { const [c, nm, r] = await Promise.all([load(n + '_c', true), load(n + '_n'), low ? null : load(n + '_r')]); cache[n] = { c, n: nm, r }; }));
   const made = new Map();
@@ -81,7 +81,8 @@ export async function createMaterials(ctx) {
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * bRough, .05, 1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
         .replace('#include <emissivemap_fragment>', name === 'glass' ? `{ vec2 g = vMapUv; float c = bH(floor(vWP * .7)); float pane = .55 + .45 * bN(vec3(g * 3., c * 9.)); float v = 1. - .55 * length((g - vec2(.5, .35)) * vec2(1.1, 1.)); float fl = .92 + .08 * sin(uTime * (5. + c * 3.) + c * 40.); totalEmissiveRadiance += vec3(1., .43, .12) * pane * v * fl * uGlow * 5.5 * step(.18, c); }` : '#include <emissivemap_fragment>')
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= bAO; reflectedLight.indirectSpecular *= bAO * bAO; reflectedLight.directDiffuse *= mix(.65, 1., smoothstep(0., .45, bAO));');
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+reflectedLight.indirectDiffuse *= bAO; reflectedLight.indirectSpecular *= bAO * bAO * ${name === 'tar' ? '.3' : name === 'stone' || name === 'wood' ? '.6' : '1.'}; reflectedLight.directDiffuse *= mix(.65, 1., smoothstep(0., .45, bAO));`);
       if (name === 'carved') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float e = .008, c0 = tCarve(vLP, vLN); vec3 dx = vec3(e, 0., 0.), dy = vec3(0., e, 0.); vec2 g = vec2(tCarve(vLP + dx, vLN) - c0, tCarve(vLP + dy, vLN) - c0) * .9; vec3 px = normalize(dFdx(vLP) + 1e-6), wx = normalize(dFdx(-vViewPosition)), tx = normalize(cross(vec3(0., 1., 0.), normal) + 1e-5); normal = normalize(normal + (viewMatrix * vec4(0., 1., 0., 0.)).xyz * g.y + normalize(cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal)) * g.x); }`);
       if (name === 'net') s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '');

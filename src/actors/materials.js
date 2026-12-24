@@ -60,12 +60,14 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
       float metalMask = isMetal * sTex.b; float rusty = isMetal * step(layer, 6.5) * (1.0 - sTex.b) * vMat.z * 1.4; rusty = saturate(rusty);
       base = mix(base, rust, rusty); metalMask = isMetal * (1.0 - rusty);
       // Old mud climbs from the hem and gathers in the weave.
-      float mudLine = smoothstep(0.62, 0.02, vRest.y + (grime - 1.0) * 0.32) * uMud; mudLine = saturate(mudLine * (0.55 + 0.9 * (1.0 - sTex.g)) + vMat.z * (1.0 - isMetal) * 0.45 * smoothstep(0.7, 1.4, grime));
+      float mudLine = smoothstep(0.78, 0.06, vRest.y + (grime - 1.0) * 0.38) * uMud; mudLine = saturate(mudLine * (0.55 + 0.9 * (1.0 - sTex.g)) + vMat.z * (1.0 - isMetal) * 0.45 * smoothstep(0.7, 1.4, grime));
       base = mix(base, vec3(0.088, 0.066, 0.045) * mix(0.7, 1.2, sTex.g), mudLine * 0.8);
       float wet = smoothstep(0.10, -0.03, vRest.y - uWet - (grime - 1.0) * 0.1); base *= mix(1.0, 0.45, wet * (1.0 - isMetal));
+      float isWax = step(11.5, layer) * step(layer, 12.5); vec3 worn = texture(uSrf, vec3(vU * 0.41 + 0.13, 12.0)).xyz; float crease = smoothstep(0.55, 0.85, worn.g) * isWax, stain = smoothstep(0.52, 0.25, big.g) * isWax;
+      base = mix(base, base * 1.45 + vec3(0.012, 0.010, 0.007), crease * 0.55); base *= 1.0 - stain * 0.5;
       if (layer > 15.5) { base = pow(sTex, vec3(2.2)); metalMask = 0.0; mudLine = 0.0; }
       diffuseColor.rgb = base; float actorAO = vMat.y * mix(1.0, nTex.b, 0.9);`);
-    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5 ? 0.62 : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);`);
+    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5 ? 0.62 : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);`);
     swap(s, 'metalnessmap_fragment', 'float metalnessFactor = metalMask;');
     swap(s, 'normal_fragment_maps', /* glsl */`{ vec2 xy = (nTex.xy * 2.0 - 1.0) * vec2(1.0, 1.0); float z = sqrt(max(0.0, 1.0 - dot(xy, xy))); normal = normalize(actorFrame(-vViewPosition, normal, vU) * vec3(xy, z)); }
       { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0); diffuseColor.rgb *= 1.0 + rim * 1.1 * isSoft * (1.0 - wet); }`);

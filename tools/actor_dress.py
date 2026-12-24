@@ -196,5 +196,5 @@ def skin(b, keep, sub_face=True, hairline=None, hair=(0.3, 0.08, 0.03)):
         if flag and sub_face: apply(ob, ('SUBSURF', dict(levels=1, uv_smooth='PRESERVE_BOUNDARIES')))
         m = extract(ob, BONES, 6); bpy.data.objects.remove(ob); parts.append(m)
     m = join(parts)
-    if hairline is not None: h = hairline(m.p); m.tint = np.ones((len(m.p), 3)); m.tint = m.tint * (1 - h[:, None]) + np.array(hair) * h[:, None]; m.mat[:, 3] = h
+    if hairline is not None: h = hairline(m.p); m.tint = np.tile(np.array(hair, float), (len(m.p), 1)); m.mat[:, 3] = h  # the shader blends by the mask; a pre-mixed tint left a pale rim
     return m

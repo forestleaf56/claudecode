@@ -6,7 +6,7 @@ import { createServer } from 'vite'; import { createRequire } from 'node:module'
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const { chromium } = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright');
 const parts = arg('part', 'story,combat,save,touch,pad').split(','), dir = arg('shots', ''), only = process.argv.includes('--stand-ins') ? 'terrain,input,combat,quests,hud,audio' : arg('only', ''); if (dir) fs.mkdirSync(dir, { recursive: true });
-const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false } }); await server.listen();
+const server = await createServer({ logLevel: 'error', cacheDir: '.cache/vite-playtest', optimizeDeps: { entries: ['index.html', 'src/**/*.js'] }, server: { port: 0, hmr: false } }); await server.listen();
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), problems = []; let checks = 0;
 const ok = (c, what) => { checks++; if (!c) { problems.push(what); console.log('  FAIL', what); } else console.log('  ok  ', what); };
 async function play(name, opts = {}) {

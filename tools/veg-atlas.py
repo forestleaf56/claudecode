@@ -123,7 +123,7 @@ if __name__ == '__main__':
         t = f'{L.PH}/fir_tree_01/textures/fir_tree_01_twig_'; a = load(t + 'alpha_2k.png', 'L'); d = load(t + 'diff_2k.png'); n = load(t + 'nor_gl_2k.png'); m = load(t + 'mask_2k.png', 'L')
         save('fir_d', d, a); n[..., 2] = m; save('fir_n', n)
         b = f'{L.PH}/fir_tree_01/textures/fir_tree_01_'
-        for k in ('bark', 'trunk_a', 'trunk_b', 'trunk_c'):
+        for k in ('bark',):
             save(f'{k}_d', load(f'{b}{k}_diff_2k.png', size=2048 if k != 'bark' else 1024), q=84); n = load(f'{b}{k}_nor_gl_2k.png', size=1024); n[..., 2] = load(f'{b}{k}_rough_2k.png', 'L', 1024); save(f'{k}_n', n, q=84)
     if 'bark' in what:
         W, H = 1024, 2048; r = np.random.default_rng(5); src = load(f'{L.PH}/japanese_sycamore/Diffuse.jpg')

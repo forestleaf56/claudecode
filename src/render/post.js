@@ -63,7 +63,7 @@ ${DEPTH}uniform sampler2D tScene, tAO, tShaft; uniform vec2 uShaftPx; uniform fl
 void main() {
 	vec4 c = textureLod( tScene, uv, 0.0 ); float d = textureLod( tDepth, uv, 0.0 ).r, z = lin( min( d, 0.9999999 ) );
 	#ifdef USE_AO
-	if ( d < 1.0 ) { vec2 a = textureLod( tAO, uv, 0.0 ).rg; float ao = mix( 1.0, pow( a.x, 1.25 ), uAO ), am = saturate( c.a ); vec3 mb = max( vec3( ao ), ( ( ao * 0.66 - 0.87 ) * ao + 1.21 ) * ao * vec3( 1.02, 1.0, 0.96 ) ); c.rgb *= mb * am + ( 1.0 - am ) * mix( 0.12, 1.0, a.y ) * mix( 1.0, ao, 0.34 ); }
+	if ( d < 1.0 ) { vec2 a = textureLod( tAO, uv, 0.0 ).rg; float ao = mix( 1.0, pow( a.x, 1.55 ), uAO ), am = saturate( c.a ); vec3 mb = max( vec3( ao ), ( ( ao * 0.66 - 0.87 ) * ao + 1.21 ) * ao * vec3( 1.02, 1.0, 0.96 ) ); c.rgb *= mb * am + ( 1.0 - am ) * mix( 0.12, 1.0, a.y ) * mix( 1.0, ao, 0.55 ); }
 	#endif
 	#ifdef USE_SHAFT
 	vec3 s = vec3( 0.0 ); float w = 0.0; for ( int j = -1; j <= 1; j ++ ) for ( int i = -1; i <= 1; i ++ ) { vec2 p = uv + vec2( i, j ) * uShaftPx; float k = exp( - abs( lin( min( textureLod( tDepth, p, 0.0 ).r, 0.9999999 ) ) - z ) / ( 0.06 * z + 0.05 ) ) * ( i == 0 || j == 0 ? 1.0 : 0.6 ); s += textureLod( tShaft, p, 0.0 ).rgb * k; w += k; } c.rgb += s / max( w, 1e-3 );
@@ -167,7 +167,7 @@ export async function createPost(ctx) {
     M.up = pass(UP, { t: V(null), tBase: V(null), uPx: V2(), uW: V(.6) });
     M.comp = pass(COMP, { ...D, tScene: V(null), tAO: V(null), tShaft: V(null), uShaftPx: V2(), uAO: V(1) }, { defines: { ...(useAO ? { USE_AO: 1 } : {}), ...(useShaft ? { USE_SHAFT: 1 } : {}) } });
     M.taa = pass(TAA, { tCur: V(null), tHist: V(null), tDepth: D.tDepth, uRes: res, uJit: V2(), uRep: rep, uBlend: V(1), uClip: V(1.25), uExp: V(1) });
-    if (useAO) { M.ao = pass(AO, { ...D, uRes: aoRes, uFull: res, uL: V(new THREE.Vector3()), uRadius: V(1.7) }, { defines: { SLICES: tier.aoSlices, STEPS: tier.aoSteps } }); M.aoBlur = pass(AOBLUR, { ...D, tAO: V(null), uRes: aoRes }); }
+    if (useAO) { M.ao = pass(AO, { ...D, uRes: aoRes, uFull: res, uL: V(new THREE.Vector3()), uRadius: V(2.1) }, { defines: { SLICES: tier.aoSlices, STEPS: tier.aoSteps } }); M.aoBlur = pass(AOBLUR, { ...D, tAO: V(null), uRes: aoRes }); }
     if (useShaft) M.shaft = pass(SHAFT, { ...D, tShadow: V(null), tFar: V(null), uSM: V(ctx.sun.shadow._mats), uSC: V(ctx.sun.shadow._cascadeData), uCam: V(camera.matrixWorld), uEye: V(camera.position), uDust: V(.0011) }, { defines: { CASC: casc, SSTEPS: tier.shafts } });
   }
   const post = ctx.post = { scale: 1, exposure: 1, bias: 1, motionBlur: false, grain: M.out.uniforms.uGrain.value, frameMs: 0, dynamic: !still, reset() { frames = 0; } };

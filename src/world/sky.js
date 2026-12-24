@@ -29,11 +29,13 @@ const PRESETS = {
   mist:     { cover: .62, dens: .03,  strat: .3,  cirrus: .5,  over: .55, sun: .42,  haze: 2.2, fog: .0075,  mist: 3,   rain: 0, wind: .4 },
   storm:    { cover: 1,   dens: .06,  strat: .5,  cirrus: 0,   over: .97, sun: .04,  haze: 3,   fog: .0030,  mist: .6,  rain: 1, wind: 4 },
 };
+const START = [23400, 1950]; // cloud field offset in metres
 const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-// Sun path at 52 degrees north in late spring: rises about 5:25, sets about 19:25. +x is east, -z is north.
+// Sun path at 52 degrees north in late spring: rises about 5:25, sets about 19:25. +x is east, -z is north. The azimuth is widened
+// as on a far northern coast, so morning and evening light crosses the scene at an angle instead of running along the horizon.
 function celestial(hour, decl, out) {
   const H = (hour - 12.4) / 24 * Math.PI * 2, sl = Math.sin(LAT), cl = Math.cos(LAT), sd = Math.sin(decl), cd = Math.cos(decl);
-  return out.set(-cd * Math.sin(H), sl * sd + cl * cd * Math.cos(H), -(cl * sd - sl * cd * Math.cos(H))).normalize();
+  const y = sl * sd + cl * cd * Math.cos(H), a = Math.atan2(-cd * Math.sin(H), -(cl * sd - sl * cd * Math.cos(H))), b = a + .52 * Math.sin(a), c = Math.sqrt(1 - y * y); return out.set(Math.sin(b) * c, y, Math.cos(b) * c);
 }
 export async function createSky(ctx) {
   const { scene, renderer, camera } = ctx, tier = tierOf(ctx), hdr = hdrSupport(renderer), still = ctx.headless;
@@ -73,7 +75,7 @@ export async function createSky(ctx) {
     for (let m = 0; m < 2; m++) { if (!active[m]) continue; const o = m * SKY_W * SKY_H * 4; let W = 0, R = 0, G = 0, B = 0;
       for (let j = Math.ceil(SKY_H / 3); j < SKY_H; j += 2) { const e = rowElev(j / (SKY_H - 1)), de = Math.sqrt(Math.max(e, .001)), wr = Math.sin(e) * Math.cos(e) * de; for (let i = 1; i < SKY_W; i += 4) { const wt = wr * i, p = o + (j * SKY_W + i) * 4; W += wt; R += table[p] * wt; G += table[p + 1] * wt; B += table[p + 2] * wt; } } r += R / W; g += G / W; b += B / W; }
     skyE.r += r; skyE.g += g; skyE.b += b;
-    transmittance(0, Math.max(0, sunDir.y), t3); const su = SUN_E * 1.12 * smooth(-.012, .012, sunDir.y); sunG.setRGB(t3[0] * su, t3[1] * su, t3[2] * su);
+    transmittance(0, Math.max(0, sunDir.y), t3); const su = SUN_E * 1.28 * smooth(-.012, .012, sunDir.y); sunG.setRGB(t3[0] * su, t3[1] * su, t3[2] * su);
     // Real reddening at the horizon clips to a single hue on a display; ease it a little
     const l = sunG.r * .35 + sunG.g * .5 + sunG.b * .15; sunG.lerp(tmp.setRGB(l * 1.12, l, l * .86), .38);
     transmittance(0, Math.max(0, moonDir.y), t3); const mo = MOON_E * smooth(0, .15, moonDir.y) * smooth(-.03, -.12, sunDir.y); moonG.setRGB(t3[0] * mo * .82, t3[1] * mo * .96, t3[2] * mo * 1.28);
@@ -102,7 +104,7 @@ export async function createSky(ctx) {
     M.uSunE.value.multiplyScalar(1 - .75 * P.over); M.uAmbTop.value.copy(skyE).multiplyScalar(.95); M.uAmbBot.value.copy(skyE).multiplyScalar(.42).add(tmp.copy(sunG).multiplyScalar(Math.max(0, sunDir.y) * .026)); M.uFlash.value = flash * .5;
     D.uStars.value = smooth(-.05, -.2, sunDir.y) * (1 - P.over); D.uTime.value = t; D.uPixel.value = Math.tan(camera.fov * DEG / 2) * 2 / Math.min(1080, renderer.domElement.height || 720); const disc = SUN_E * 26; transmittance(0, sunDir.y, t3); D.uSunDisc.value.setRGB(t3[0] * disc + sunG.r * 3, t3[1] * disc + sunG.g * 2, t3[2] * disc + sunG.b * 2); D.uMoonLit.value.setRGB(.62, .60, .55).multiplyScalar(.35 + 1.2 * (1 - sky.night));
     const a = .115 * (1 - .35 * sky.wetness), gl = Math.max(0, dir.y) * .55 / Math.PI; D.uGround.value.setRGB((c.r * gl + sky.skyColor.r) * a * 1.05, (c.g * gl + sky.skyColor.g) * a, (c.b * gl + sky.skyColor.b) * a * .72);
-    scene.environmentIntensity = .66 + .34 * P.over;
+    scene.environmentIntensity = .52 + .48 * P.over;
     rain.mesh.visible = P.rain > .02; rain.u.uTime.value = t % 600; rain.u.uAmount.value = P.rain; rain.u.uWind.value.set(ctx.wind.dir.x, ctx.wind.dir.y).multiplyScalar(1.1 * P.wind); rain.u.uColor.value.copy(sky.skyColor).multiplyScalar(1.5);
     if (hemi) { hemi.color.copy(sky.skyColor); hemi.groundColor.copy(D.uGround.value); hemi.intensity = Math.PI; }
   }
@@ -113,6 +115,7 @@ export async function createSky(ctx) {
   }
   const place = () => { celestial(ctx.time.hour, DECL, sunDir); celestial((ctx.time.hour + 12.9) % 24, 9 * DEG, moonDir); active[0] = sunDir.y > -.3; active[1] = moonDir.y > 0 && sunDir.y < .09; };
   function rebuildAll(t) { place(); for (let r = 0; r < H2; r++) rowInto(r); publish(); derive(); apply(t); ubo.upload(); bakeEnv(); clouds.renderFar(); lastHour = ctx.time.hour; row = 0; }
+  clouds.shared.uWind.value.set(START[0], START[1]);
   const keys = ['cover', 'dens', 'strat', 'cirrus', 'over', 'sun', 'haze', 'fog', 'mist', 'rain', 'wind'];
   // Closed meshes cast from their lit faces: casting from the back, three's default, leaks light where things touch the ground
   const side = m => { if (m.shadowSide === null && m.side === THREE.FrontSide) m.shadowSide = THREE.FrontSide; };

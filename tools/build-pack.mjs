@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, '..'), out = `${root}/public/asse
 await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
 import { Logger } from '@gltf-transform/core'; const quiet = new Logger(Logger.Verbosity.ERROR);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
-fs.mkdirSync(`${out}/tex`, { recursive: true }); fs.mkdirSync(`${out}/tex1k`, { recursive: true }); fs.mkdirSync(`${out}/props`, { recursive: true });
+fs.mkdirSync(`${out}/tex`, { recursive: true }); fs.mkdirSync(`${out}/low`, { recursive: true }); fs.mkdirSync(`${out}/props`, { recursive: true });
 if (want('kit')) {
   const metas = {}, files = fs.readdirSync(`${C}/kit`).filter(f => f.endsWith('.json')), only = what.filter(w => files.includes(w + '.json'));
   for (const f of files) {
@@ -31,8 +31,8 @@ if (want('kit')) {
 }
 if (want('tex')) {
   // name: [source, 2K-tier size, colour treatment]
-  const T = { wood: ['rough_wood', 2048], tar: ['wood_planks_grey', 2048], lichen: ['mossy_rock', 2048], stone: ['rock_face_03', 2048, i => i.modulate({ saturation: 0.32, brightness: 1.02 })], turf: ['sparse_grass', 1024], soil: ['brown_mud_03', 1024], ground: ['forest_ground_04', 1024], linen: ['rough_linen', 1024, i => i.modulate({ saturation: 0.05, brightness: 1.05 })], metal: ['rust_coarse_01', 1024], hessian: ['hessian_230', 512] };
-  for (const [n, [src, size, fx = i => i]] of Object.entries(T)) for (const [k, sfx, q] of [['Diffuse', 'c', 84], ['nor_gl', 'n', 88], ['arm', 'r', 78]]) for (const [dir, s] of [['tex', size], ['tex1k', Math.min(1024, size) / (n === 'soil' || n === 'ground' || n === 'linen' || n === 'metal' ? 2 : 1)]]) {
+  const T = { wood: ['rough_wood', 1024], tar: ['wood_planks_grey', 1024], lichen: ['mossy_rock', 1536], stone: ['rock_face_03', 1024, i => i.modulate({ saturation: 0.32, brightness: 1.02 })], turf: ['sparse_grass', 1024], soil: ['brown_mud_03', 1024], ground: ['forest_ground_04', 1024], linen: ['rough_linen', 1024, i => i.modulate({ saturation: 0.05, brightness: 1.05 })], metal: ['rust_coarse_01', 1024], hessian: ['hessian_230', 512] };
+  for (const [n, [src, size, fx = i => i]] of Object.entries(T)) for (const [k, sfx, q] of [['Diffuse', 'c', 84], ['nor_gl', 'n', 88], ['arm', 'r', 78]]) for (const [dir, s] of [['tex', size], ['low', Math.min(512, size / 2)]]) {
     let im = sharp(`${C}/tex/${src}/${k}.jpg`).resize(k === 'arm' ? s / 2 : s); if (k === 'Diffuse') im = fx(im);
     await im.webp({ quality: q, effort: 5 }).toFile(`${out}/${dir}/${n}_${sfx}.webp`);
   }
@@ -50,7 +50,7 @@ if (want('props')) {
     const low = new Set();
     for (const nd of doc.getRoot().listNodes().filter(x => x.getMesh())) { const m = nd.getMesh().clone().setName(nd.getMesh().getName() + '_lod1'); m.listPrimitives().forEach(p => { m.removePrimitive(p); const q = p.clone(); q.setIndices(p.getIndices().clone()); for (const s of q.listSemantics()) q.setAttribute(s, p.getAttribute(s).clone()); m.addPrimitive(q); low.add(q); }); const c = doc.createNode(nd.getName() + '_lod1').setMesh(m).setMatrix(nd.getWorldMatrix()); scene.addChild(c); }
     const { simplifyPrimitive } = await import('@gltf-transform/functions'); for (const q of low) simplifyPrimitive(q, { simplifier: MeshoptSimplifier, ratio: 0.18, error: 0.08 });
-    for (const t of doc.getRoot().listTextures()) { const big = /rock|pit|stump/.test(n) ? 1024 : 512, img = await sharp(t.getImage()).resize(big, big, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer(); t.setImage(img).setMimeType('image/webp'); }
+    for (const t of doc.getRoot().listTextures()) { const big = /rock/.test(n) ? 1024 : 512, img = await sharp(t.getImage()).resize(big, big, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer(); t.setImage(img).setMimeType('image/webp'); }
     const { EXTTextureWebP } = await import('@gltf-transform/extensions'); doc.createExtension(EXTTextureWebP).setRequired(true);
     await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); await io.write(`${out}/props/${n}.glb`, doc);
     console.log(n, t0 | 0, '->', tris() | 0, (fs.statSync(`${out}/props/${n}.glb`).size / 1024 | 0) + 'K', doc.getRoot().listNodes().filter(x => x.getMesh()).length, 'nodes');

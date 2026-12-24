@@ -39,13 +39,15 @@ export function placeAll(ground, B) {
     if (near > .1) continue;
     const north = ss(120, -240, z), birchy = ss(.12, -.12, B.noise(x / 85 + 3, z / 85) + (north - .5) * .55 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
     let t = null, s = 1, top = 17;
-    if (r < f * .62) {
-      if (q < birchy * .92) { t = g < .4 ? 'birchA' : g < .72 ? 'birchB' : 'birchC'; s = .72 + .5 * hash(i, j, 10); top = 14; }
-      else { t = g < .34 ? 'firA' : g < .66 ? 'firB' : g < .86 ? 'firC' : 'sapA'; s = (t === 'sapA' ? .8 : .78) + .5 * hash(i, j, 10); top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
+    const stand = .42 + .78 * ss(-.45, .4, B.noise(x / 17 + 8, z / 17 - 21)); if (r < f * .62 * stand) {
+      if (q < birchy * .8) { t = g < .4 ? 'birchA' : g < .72 ? 'birchB' : 'birchC'; s = .5 + .82 * hash(i, j, 10) ** 1.25; top = 14; }
+      else { t = g < .34 ? 'firA' : g < .66 ? 'firB' : g < .86 ? 'firC' : 'sapA'; s = (t === 'sapA' ? .8 : .62) + .7 * hash(i, j, 10); top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
       if (hash(i, j, 11) < .016) { t = 'snag'; }
-    } else if (r < f * .62 + ss(.03, .4, f) * (1 - .55 * f) * .22) { // understorey and forest edge
-      t = q < birchy * .7 ? 'birchS' : g < .55 ? 'sapB' : 'sapA'; s = .4 + .55 * hash(i, j, 10); top = 5;
+    } else if (r < f * .62 + ss(.03, .4, f) * (1 - .55 * f) * .30) { // understorey and forest edge
+      t = q < birchy * .75 ? (g < .5 ? 'birchS' : g < .78 ? 'sallowA' : 'sallowB') : g < .55 ? 'sapB' : 'sapA'; s = .4 + .7 * hash(i, j, 10); top = 5;
     } else if (h < 24 && v < .3 && r > .987 - .30 * wet * ss(.7, 1.3, h) * ss(-.12, .4, B.noise(x / 27 + 50, z / 27))) { t = g < .6 ? 'sallowA' : 'sallowB'; s = .8 + .55 * hash(i, j, 10); top = 2.8; }
+    else if (h < 140 && v < .2 && r < .24 && r < .24 * ss(.08, .5, Math.max(B.forest(x + 8, z), B.forest(x - 8, z), B.forest(x, z + 8), B.forest(x, z - 8)))) { // scrub in front of the treeline
+      t = g < .3 ? 'sallowB' : g < .5 ? 'sallowA' : g < .74 ? 'birchS' : 'sapB'; s = .35 + .7 * hash(i, j, 10); top = 4; }
     else if (r > .9955 && v < .2 && h < 130) { t = g < .55 ? 'birchB' : g < .8 ? 'birchA' : 'firB'; s = .8 + .4 * hash(i, j, 10); top = 14; } // lone trees
     if (!t || (v > .12 && (t[0] === 'f' || hash(i, j, 12) > .35)) || v > .42) continue; if (!B.sight(x, z, h, top * s) || B.open(x, z, top > 6 ? 1.6 : .6)) continue;
     const k = key(x, z); if (occupied.has(k)) continue; occupied.set(k, 1); put(trees, t, x, z, s, i, j, .06 + sl * .22);

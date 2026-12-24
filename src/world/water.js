@@ -70,7 +70,7 @@ const LIGHT = /* glsl */`
 }`;
 const FINISH = /* glsl */`
 	// Light through the water column. Peat eats blue first; the mountain reach is far clearer than the fen.
-	float clear = smoothstep( 2.0, 14.0, vWP.y ), sinV = max( 0.30, sqrt( 1.0 - ( 1.0 - pow( normalize( cameraPosition - vWP ).y, 2.0 ) ) * 0.565 ) );
+	float clear = smoothstep( 2.0, 14.0, vWP.y ) * step( -0.5, vFall.x ), sinV = max( 0.30, sqrt( 1.0 - ( 1.0 - pow( normalize( cameraPosition - vWP ).y, 2.0 ) ) * 0.565 ) );
 	vec3 sigma = mix( vec3( 1.25, 1.65, 3.0 ), vec3( 0.55, 0.36, 0.42 ), clear ); float path = wDepth / sinV; vec3 spec = reflectedLight.directSpecular * wEdge * ( 1.0 - wFoam ) + wSpec, outgoingLight;
 	vec3 body = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
 	#ifdef WATER_GRAB
@@ -106,7 +106,8 @@ export async function createWater(ctx) {
     }
   }
   const tFlow = new THREE.DataTexture(flow, FS, FS, THREE.RGBAFormat); tFlow.magFilter = tFlow.minFilter = THREE.LinearFilter; tFlow.needsUpdate = true;
-  const levelAt = (x, z) => { if (z >= CUT || Math.max(Math.abs(x), Math.abs(z)) >= HALF) return WATER_LEVEL; const fx = Math.min(FS - 1.001, Math.max(0, (x + HALF) / fc - 0.5)), fz = Math.min(FS - 1.001, Math.max(0, (z + HALF) / fc - 0.5)), i = fx | 0, j = fz | 0, q = j * FS + i; if (best[q] > 24) return -1e3; const u = fx - i, v = fz - j; return (level[q] * (1 - u) + level[q + 1] * u) * (1 - v) + (level[q + FS] * (1 - u) + level[q + FS + 1] * u) * v; };
+  const tarns = (ground.layout.lakes ?? []).filter(l => l.level > WATER_LEVEL + 0.01).map(l => ({ ...l, r2: (l.radius * 1.65) ** 2 }));
+  const levelAt = (x, z) => { for (const l of tarns) if ((x - l.x) ** 2 + (z - l.z) ** 2 < l.r2) return l.level; if (z >= CUT || Math.max(Math.abs(x), Math.abs(z)) >= HALF) return WATER_LEVEL; const fx = Math.min(FS - 1.001, Math.max(0, (x + HALF) / fc - 0.5)), fz = Math.min(FS - 1.001, Math.max(0, (z + HALF) / fc - 0.5)), i = fx | 0, j = fz | 0, q = j * FS + i; if (best[q] > 24) return -1e3; const u = fx - i, v = fz - j; return (level[q] * (1 - u) + level[q + 1] * u) * (1 - v) + (level[q + FS] * (1 - u) + level[q + FS + 1] * u) * v; };
   ctx.waterHeightAt = (x, z) => { const l = levelAt(x, z); return l > ground.heightAt(x, z) + 0.01 ? l : null; };
   // River ribbon down to the cut, then the fen sheet. The two share the edge at z = CUT.
   const pos = [], fallA = [], idx = [], W = [-26, -17, -12, -7, 0, 7, 12, 17, 26], reach = course.filter(p => p[1] < CUT + 12); let row = 0;
@@ -117,6 +118,7 @@ export async function createWater(ctx) {
   }
   const sheet = (x0, x1, z0, z1, n) => { const s = pos.length / 3; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { pos.push(x0 + (x1 - x0) * i / n, WATER_LEVEL, z0 + (z1 - z0) * j / n); fallA.push(0, 0); } for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = s + j * (n + 1) + i, q = p + n + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); } };
   sheet(-5120, 5120, CUT, 5120, 24);
+  for (const l of tarns) { const s = pos.length / 3, n = 24, R = l.radius * 1.6; pos.push(l.x, l.level, l.z); fallA.push(-1, 0); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; pos.push(l.x + Math.cos(a) * R, l.level, l.z + Math.sin(a) * R); fallA.push(-1, 0); if (i) idx.push(s, s + i + 1, s + i); } } // aFall.x = -1 marks still, peaty water at any height
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aFall', new THREE.Float32BufferAttribute(fallA, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 1)), 3)); geo.setIndex(idx);
   const T = ctx.terrain, far = T?.farHeightTexture, u = {
     tH: { value: T?.heightTexture }, tHF: { value: far }, tFlow: { value: tFlow }, tWave: { value: waveTexture(THREE, low ? 256 : 512) }, tNoise: { value: T?.noise }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSkyC: { value: new THREE.Color(0.5, 0.6, 0.75) }, uSunC: { value: new THREE.Color(3, 2.8, 2.4) }, uRain: { value: 0 },
@@ -132,7 +134,7 @@ export async function createWater(ctx) {
       const f = s.fragmentShader, a = f.indexOf('vec3 totalDiffuse ='), b = f.indexOf('#include <opaque_fragment>'); if (a < 0 || b < 0) throw new Error('water: standard shader changed');
       s.fragmentShader = (f.slice(0, a) + FINISH + f.slice(b)).replace('void main() {', `${FRAG}\nvoid main() {\n\tvec3 wSpec = vec3( 0.0 );`)
         // Body colour is what the suspended peat scatters back; foam replaces it.
-        .replace('#include <map_fragment>', 'waterSurface(); diffuseColor.rgb = mix( mix( vec3( 0.030, 0.027, 0.012 ), vec3( 0.030, 0.050, 0.044 ), smoothstep( 2.0, 14.0, vWP.y ) ), vec3( 0.62, 0.63, 0.60 ), wFoam );')
+        .replace('#include <map_fragment>', 'waterSurface(); diffuseColor.rgb = mix( mix( vec3( 0.030, 0.027, 0.012 ), vec3( 0.030, 0.050, 0.044 ), smoothstep( 2.0, 14.0, vWP.y ) * step( -0.5, vFall.x ) ), vec3( 0.62, 0.63, 0.60 ), wFoam );')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( 0.07 + 0.13 * smoothstep( 10.0, 500.0, length( vViewPosition ) ), 0.8, wFoam );')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz ); vec3 nonPerturbedNormal = normal;')
         .replace('#include <lights_fragment_maps>', LIGHT);

@@ -85,7 +85,7 @@ def make(name):
             gd = .0
         elif name == 'eelrack':
             for x in (-1.9, 0, 1.9):
-                for sg in (-1, 1): k.beam([(x, -.3, sg * .78), (x, 1.1, sg * .36), (x + .04 * sg, 2.25, -sg * .1)], V(1, 0, 0), .1, .1, 'pale', c=.02, damp=lambda P: .5 - P[:, 1] * .4)
+                for sg in (-1, 1): k.beam([(x, -.9, sg * 1.05), (x, 1.1, sg * .36), (x + .04 * sg, 2.25, -sg * .1)], V(1, 0, 0), .1, .1, 'pale', c=.02, damp=lambda P: .5 - P[:, 1] * .4)
                 k.coil((x, 2.06, 0), V(1, 0, 0), .11, 4, .013); k.board((x, .75, -.46), (x, .75, .46), V(1, 0, 0), .06, .06, 'wood')
             for y, z in ((2.14, 0), (1.45, .3), (1.45, -.3)): k.tube([(-2.35, y, z), (0, y - .05, z), (2.35, y + .02, z)], [.05, .045, .035], 'wood', 9)
         elif name == 'eels':

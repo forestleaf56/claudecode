@@ -48,7 +48,8 @@ float cloudDensity( vec3 p, float h, bool fine ) {
 	d = saturate( d * 1.9 );
 	if ( fine ) {
 		float e = textureLod( tShape, q.zxy / 1730.0, 0.0 ).r * 0.45 + textureLod( tDetail, q / 610.0, 0.0 ).r * 0.33 + textureLod( tDetail, q.yzx / 233.0, 0.0 ).r * 0.22;
-		e = mix( 1.0 - e, e, saturate( f * 6.0 ) ); e = saturate( ( 1.0 - e ) * 1.75 - 0.2 ) * 0.9; d = saturate( ( d - e ) / ( 1.0 - e ) ); d *= mix( 0.35, 1.0, smoothstep( 0.0, 0.5, d ) );
+		e = mix( 1.0 - e, e, saturate( f * 6.0 ) ); // Small clouds are mostly edge: they erode harder and stay thin
+		e = saturate( ( 1.0 - e ) * 1.75 - 0.2 ) * mix( 1.0, 0.86, c ); d *= mix( 0.62, 1.0, c ); d = saturate( ( d - e ) / ( 1.0 - e ) ); d *= mix( 0.35, 1.0, smoothstep( 0.0, 0.5, d ) );
 	}
 	return d * uCloud.y * mix( 0.45, 1.0, saturate( f * 2.5 ) );
 }
@@ -77,10 +78,10 @@ void main() {
 			if ( d > 0.0 ) d = cloudDensity( p, h, true );
 			d *= smoothstep( tEnd, tEnd - 9000.0, t ); float st = dt * sub;
 			if ( d > 0.0005 ) {
-				float od = 0.0, s = 38.0, q = 0.0;
-				for ( int k = 0; k < LSTEPS; k ++ ) { q += s; vec3 lp = p + uLight * q; od += cloudDensity( lp, ( lp.y - uLayer.x ) / uLayer.y, k < 2 ) * s; q += s * 0.35; s *= 1.85; }
+				float od = 0.0, s = 24.0, q = 0.0;
+				for ( int k = 0; k < LSTEPS; k ++ ) { q += s; vec3 lp = p + uLight * q; od += cloudDensity( lp, ( lp.y - uLayer.x ) / uLayer.y, k < 2 ) * s; q += s * 0.35; s *= 2.0; }
 				float pow_ = mix( 1.0, 1.0 - exp( - ( od + d * 60.0 ) * 1.6 ), 0.55 * saturate( 0.6 - c * 0.6 ) );
-				vec3 S = uSunE * ( ph0 * exp( - od ) + 1.1 * ph1 * exp( - od * 0.40 ) + 1.0 * ph2 * exp( - od * 0.11 ) ) * 1.7 * pow_;
+				vec3 S = uSunE * ( ph0 * exp( - od ) + 1.2 * ph1 * exp( - od * 0.42 ) + 1.15 * ph2 * exp( - od * 0.17 ) ) * 1.75 * pow_;
 				S += mix( uAmbBot, uAmbTop, saturate( h * 1.5 ) ) * ( 0.42 + 0.58 * saturate( h * 1.6 ) ) * exp( - d * 14.0 );
 				S += vec3( 0.75, 0.82, 1.0 ) * uFlash * exp( - od * 0.2 );
 				float a_ = 1.0 - exp( - d * st ); L += S * a_ * T; tw += t * a_ * T; ts += a_ * T; T *= 1.0 - a_;
@@ -110,14 +111,14 @@ void main() {
 	vec2 p = ( uv * 2.0 - 1.0 ) * uHalf, dir = uLight.xz; float len = max( 1e-3, length( dir ) ), te = uLight.y / len, t = 14.0, best = -999.0, soft = 2.0; dir /= len;
 	for ( int i = 0; i < 56; i ++ ) { vec2 q = p + dir * t; if ( max( abs( q.x ), abs( q.y ) ) > uHalf ) break; float h = textureLod( tHeight, q / ( 2.0 * uHalf ) + 0.5, 0.0 ).r - t * te; if ( h > best ) { best = h; soft = 1.5 + t * 0.018; } t *= 1.09; t += 1.0; }
 	float od = 0.0; if ( uCloudShade > 0.0 ) for ( int i = 0; i < 5; i ++ ) { float h = ( float( i ) + 0.5 ) * 0.2; vec3 q = vec3( p.x, 0.0, p.y ) + uLight * ( ( uLayer.x + h * uLayer.y ) / max( 0.08, uLight.y ) ); od += cloudDensity( vec3( q.x, uLayer.x + h * uLayer.y, q.z ), h, false ); }
-	o = vec4( best, mix( 1.0, exp( - od * 26.0 ), uCloudShade ), soft, 1.0 );
+	o = vec4( best, mix( 1.0, exp( - od * 34.0 ), uCloudShade ), soft, 1.0 );
 }`;
 const DOME_V = 'out vec3 vRay; void main() { vec4 p = vec4( position.xy, 1.0, 1.0 ); vec3 r = vec3( ( p.x + projectionMatrix[2][0] ) / projectionMatrix[0][0], ( p.y + projectionMatrix[2][1] ) / projectionMatrix[1][1], -1.0 ); vRay = ( vec4( r, 0.0 ) * viewMatrix ).xyz; gl_Position = p; }';
 const DOME_F = /* glsl */`
 precision highp sampler3D;
 #define saturate( a ) clamp( a, 0.0, 1.0 )
 ${UBO}${FOG}${SKYVIEW}
-in vec3 vRay; uniform sampler2D tPanoA, tPanoB, tPanoE; uniform sampler3D tShape; uniform float uMix, uEnv, uStars, uTime, uBaseH, uPixel; uniform vec4 uPano; uniform vec3 uSunDisc, uMoonLit, uGround; uniform vec2 uDriftA, uDriftB;
+in vec3 vRay; uniform sampler2D tPanoA, tPanoB, tPanoE; uniform sampler3D tShape; uniform vec2 tWind; uniform float uMix, uEnv, uStars, uTime, uBaseH, uPixel; uniform vec4 uPano; uniform vec3 uSunDisc, uMoonLit, uGround; uniform vec2 uDriftA, uDriftB;
 vec4 pano( sampler2D t, vec3 v, vec2 drift ) {
 	vec3 q = v; q.xz += drift * v.y / uBaseH; q = normalize( q );
 	vec2 p = vec2( atan( q.z, q.x ) / 6.2831853, sqrt( max( 0.0, asin( clamp( q.y, 0.0, 1.0 ) ) ) / 1.5707963 ) ); vec4 c = textureLod( t, vec2( fract( p.x ), p.y ), 0.0 ); c.rgb = PDEC( c.rgb );
@@ -148,7 +149,14 @@ void main() {
 	}
 	float sd = acos( clamp( dot( v, uSunDir.xyz ), -1.0, 1.0 ) ) / 0.0062;
 	if ( sd < 1.2 ) body += uSunDisc * ( 1.0 - smoothstep( 0.92, 1.08, sd ) ) * ( 0.45 + 0.55 * sqrt( max( 0.0, 1.0 - sd * sd ) ) );
+	#ifdef SOFT
+	// The panorama is coarser than the screen: fray the cloud edges with noise fixed to the cloud plane
+	vec3 fp = vec3( u.x, 1.0, u.z ) / max( u.y, 0.04 ) * uBaseH + vec3( tWind.x, 0.0, tWind.y ); float w1 = textureLod( tShape, fp / 1500.0, 0.0 ).r - 0.5, w2 = textureLod( tShape, fp.zxy / 640.0 + 0.3, 0.0 ).r - 0.5; vec3 u0 = u; u = normalize( u + ( vec3( w1, w2 * 0.6, -w1 ) + vec3( w2, w1 * 0.5, w2 ) * 0.6 ) * 0.0052 );
+	#endif
 	vec4 k = pano( tPanoB, u, uDriftB ); if ( uMix < 1.0 ) k = mix( pano( tPanoA, u, uDriftA ), k, uMix );
+	#ifdef SOFT
+	{ float ed = 4.0 * k.a * ( 1.0 - k.a ), na = saturate( k.a + ed * ( w1 * 0.55 + w2 * 0.7 ) ); k.rgb *= ( 1.0 - na ) / max( 1e-3, 1.0 - k.a ); k.a = na; u = u0; }
+	#endif
 	c = ( c + body * ( 1.0 - uOver.a ) ) * k.a + k.rgb;
 	// Low fog reaches to the horizon; the haze itself is already in the sky table
 	vec3 add, tr; twFogSegment( cameraPosition, u * 5000.0, 0.0, add, tr ); vec3 fogged = c * tr + add;
@@ -178,8 +186,8 @@ export async function createClouds(ctx, { width, height, steps, lsteps, tilePixe
   // Terrain height for long shadows
   const N = Math.round(Math.sqrt(ctx.ground.height.length)), hh = new Uint16Array(N * N); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(ctx.ground.height[i]);
   const tHeight = new THREE.DataTexture(hh, N, N, THREE.RedFormat, H); tHeight.magFilter = tHeight.minFilter = THREE.LinearFilter; tHeight.needsUpdate = true;
-  const farRT = rt(hdr ? farSize : 1, hdr ? farSize : 1), farMat = pass(FAR, { ...shared, tHeight: { value: tHeight }, uLight: mu.uLight, uHalf: { value: 1024 }, uCloudShade: { value: .7 } });
-  const du = { ...shared, tPanoA: { value: A.texture }, tPanoB: { value: B.texture }, tPanoE: { value: E.texture }, uMix: { value: 1 }, uEnv: { value: 0 }, uStars: { value: 0 }, uTime: { value: 0 }, uBaseH: { value: 1800 }, uPixel: { value: .001 }, uPano: { value: new THREE.Vector4() },
+  const farRT = rt(hdr ? farSize : 1, hdr ? farSize : 1), farMat = pass(FAR, { ...shared, tHeight: { value: tHeight }, uLight: mu.uLight, uHalf: { value: 1024 }, uCloudShade: { value: .85 } });
+  const du = { ...shared, tPanoA: { value: A.texture }, tPanoB: { value: B.texture }, tPanoE: { value: E.texture }, tWind: shared.uWind, uMix: { value: 1 }, uEnv: { value: 0 }, uStars: { value: 0 }, uTime: { value: 0 }, uBaseH: { value: 1800 }, uPixel: { value: .001 }, uPano: { value: new THREE.Vector4() },
     uSunDisc: { value: new THREE.Color() }, uMoonLit: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uDriftA: { value: new THREE.Vector2() }, uDriftB: { value: new THREE.Vector2() } };
   const domeMat = u => new THREE.ShaderMaterial({ uniforms: u, defines: hdr && width > 1600 ? { ...defines, SOFT: 1 } : defines, vertexShader: DOME_V, fragmentShader: DOME_F, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, toneMapped: false, fog: false });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));

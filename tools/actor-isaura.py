@@ -3,8 +3,8 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from actor_dress import *
 from mathutils.kdtree import KDTree
 rng = np.random.default_rng(11); clear()
-OCHRE, OCHRE2, SLATE, SLATE2, DARK, TAN, IRON, BRASS = 0x94651f, 0x6f4519, 0x4b5964, 0x37424c, 0x3a281b, 0x6e4a2c, 0x9a9c9e, 0xb98a45
-COPPER = np.array([.255, .052, .017])
+OCHRE, OCHRE2, SLATE, SLATE2, DARK, TAN, IRON, BRASS = 0x6b5230, 0x4d3a22, 0x464e54, 0x37424c, 0x3a281b, 0x6e4a2c, 0x9a9c9e, 0xb98a45
+COPPER = np.array([.092, .034, .018])
 b = Body(sex=0.06, age=0.60, muscle=0.66, weight=0.47, height=0.56, race=(.34, .10, .56), proportions=.72, detail={
   'nose/nose-hump-incr': .38, 'nose/nose-scale-vert-incr': .28, 'nose/nose-point-width-decr': .25, 'nose/nose-flaring-incr': .15, 'cheek/?-cheek-bones-incr': .75, 'cheek/?-cheek-volume-decr': .55, 'cheek/?-cheek-inner-decr': .3,
   'chin/chin-width-incr': .22, 'chin/chin-prominent-incr': .35, 'chin/chin-bones-incr': .5, 'chin/chin-cleft-incr': .2, 'mouth/mouth-scale-horiz-incr': .28, 'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-upperlip-volume-incr': .15, 'mouth/mouth-laugh-lines-in': .45,
@@ -120,7 +120,7 @@ gi = np.round(np.linspace(0, m - 1, NV)).astype(int); gj = np.round(np.linspace(
 for a, i in enumerate(gi):
     for c, j in enumerate(gj): extra[f'cloak{a}_{c}'] = G[i, j].copy(); par[f'cloak{a}_{c}'] = 'chest'
 # ---------- lantern, axe, braid joints ----------
-lp, lo = at2(5.05); extra['lantern'] = lp + lo * .055 + [0, -.03, 0]; par['lantern'] = 'hips'
+lp, lo = at2(5.55); extra['lantern'] = lp + lo * .055 + [0, -.03, 0]; par['lantern'] = 'hips'
 sc = Scalp(b); gather = sc.hit(sc.dir(176, -26), .018)
 br = spline([gather, gather + [.03, -.035, -.012], [J['neck'][0] + .075, ny + .035, J['neck'][2] - .035], [.112, ny - .005, J['neck'][2] + .035], [.115, ny - .07, J['chest'][2] + .105], [.108, ny - .17, J['chest'][2] + .15], [.10, ny - .27, J['chest'][2] + .155], [.095, ny - .37, J['chest'][2] + .135], [.092, ny - .45, J['chest'][2] + .118]], 120)
 # keep the braid resting on the coat and collar
@@ -173,7 +173,7 @@ for q in (0, -1): r = place(lathe([(0, .010), (.012, .008), (.016, .004), (.022,
 # ---------- hair ----------
 def hairline_el(y): return np.interp(abs(y), [0, 18, 36, 48, 58, 70, 84, 104, 125, 150, 180], [47, 48, 43, 27, 9, -3, 4, -10, -24, -33, -36])
 hp = []; gd = sc.dir(178, -24); gdL = (gather - sc.c) / np.linalg.norm(gather - sc.c)
-def strand_tint(): return COPPER * rng.uniform(.62, 1.35) * np.array([1, rng.uniform(.88, 1.18), rng.uniform(.8, 1.2)])
+def strand_tint(): return COPPER * rng.choice([.5, .72, .95, 1.2, 1.5], p=[.18, .27, .30, .18, .07]) * rng.uniform(.85, 1.15) * np.array([1, rng.uniform(.9, 1.15), rng.uniform(.85, 1.2)])
 def add_card(c, N, w0, w1, col, v0=0., v1=1., opaque=0.0, bone='head'):
     m = card(c, N, w0, w1, col, v0, v1); m.tint[:] = np.clip(strand_tint(), 0, 1); m.mat[:, 3] = opaque; m.rigid(bone, ALL); hp.append(m)
 for layer, (cnt, lift, dy, wd) in enumerate(((58, .0035, 0, .030), (52, .0065, 9, .027), (46, .0095, 22, .024), (34, .012, 38, .022))):
@@ -182,8 +182,8 @@ for layer, (cnt, lift, dy, wd) in enumerate(((58, .0035, 0, .030), (52, .0065, 9
         a = sc.dir(y, min(el2, top_)); via = None
         if abs(y) < 60: via = sc.dir(math.copysign(max(abs(y), 6) * .9 + 62 + abs(y) * .5, y), 62 - abs(y) * .3) if abs(y) > 20 else sc.dir(y * 2, 88)
         c, N = sc.arc(a, gdL, 14, lift * .25 + (.0006 if layer == 0 else 0), lift + .007, via); c += np.sin(np.linspace(0, np.pi, 14))[:, None] * N * rng.uniform(0, .004); add_card(c, N, wd * rng.uniform(.8, 1.2), .011, 0 if layer < 2 else rng.integers(0, 2), 0 if layer == 0 else rng.uniform(0, .06), .97)
-for k in range(46):  # short fine hairs breaking the hairline
-    y = rng.uniform(-100, 100); a = sc.dir(y, hairline_el(y) - rng.uniform(0, 3)); e = sc.dir(y * 1.15, min(hairline_el(y) + rng.uniform(12, 24), 86)); c, N = sc.arc(a, e, 6, .0012, .007); add_card(c, N, .014, .008, 3, 0, .9)
+for k in range(150):  # short fine hairs breaking the hairline
+    y = rng.uniform(-100, 100); a = sc.dir(y, hairline_el(y) - rng.uniform(-3, 4.5)); e = sc.dir(y * rng.uniform(1.05, 1.3), min(hairline_el(y) + rng.uniform(9, 26), 86)); c, N = sc.arc(a, e, 6, .0012, .007); add_card(c, N, .014, .008, 3, 0, .9)
 for y0, el0, pts, w in ((46, 40, [(.014, -.03, .012), (.027, -.075, .012), (.026, -.125, .006), (.032, -.165, .0)], .009), (56, 31, [(.010, -.03, .010), (.012, -.07, .006), (.004, -.11, .006)], .007), (-50, 37, [(-.014, -.035, .012), (-.022, -.085, .010), (-.013, -.14, .004)], .008), (-62, 27, [(-.008, -.03, .008), (-.004, -.075, .008)], .006)):
     o = sc.hit(sc.dir(y0, el0), .004); c = spline(np.vstack([[o], o + np.array(pts)]), 12); N = c - sc.c; add_card(c, N / np.linalg.norm(N, axis=1, keepdims=True), w * 1.4, w * .6, 2, .0, 1.)
 # braid: three locks weaving, each a soft tube wrapped with strand cards
@@ -265,7 +265,7 @@ for y in (-.075, .06): P = np.array([[t_, y, -.012 - .05 * math.cos(t_ / .075 * 
 fa, ha = J['forearm.L'], J['hand.L']; d = (ha - fa) / np.linalg.norm(ha - fa); out = np.cross([0, 0, 1.], d); out /= np.linalg.norm(out); out = out if out[1] > 0 else -out; out = out * .96 + np.array([0, 0, .28]); out -= d * (out @ d); out /= np.linalg.norm(out); M2 = np.eye(4); M2[:3, 2] = out; M2[:3, 1] = d; M2[:3, 0] = np.cross(d, out); M2[:3, 3] = fa + (ha - fa) * .62 + out * .062; shield = join(SH).move(M2).rigid('twist.L', ALL)
 
 # ---------- skin, eyes, features ----------
-sk_ = skin(b, lambda v, W: (W[:, B('head', 'jaw', 'neck', 'lidU.L', 'lidU.R', 'lidD.L', 'lidD.R')].sum(1) > .3) & (v[:, 1] > ny - .06) | (W[:, hands].sum(1) > .02), hairline=lambda p: np.array([np.clip((math.degrees(math.asin(np.clip(d[1], -1, 1))) - hairline_el(math.degrees(math.atan2(d[0], d[2]))) + 3) / 9, 0, 1) ** 1.5 if y > ny + .05 else 0 for d, y in zip((p - sc.c) / np.linalg.norm(p - sc.c, axis=1, keepdims=True), p[:, 1])]), hair=COPPER * .28 / .35)
+sk_ = skin(b, lambda v, W: (W[:, B('head', 'jaw', 'neck', 'lidU.L', 'lidU.R', 'lidD.L', 'lidD.R')].sum(1) > .3) & (v[:, 1] > ny - .06) | (W[:, hands].sum(1) > .02), hairline=lambda p: np.array([np.clip((math.degrees(math.asin(np.clip(d[1], -1, 1))) - hairline_el(math.degrees(math.atan2(d[0], d[2]))) + 3) / 9, 0, 1) ** 1.5 if y > ny + .05 else 0 for d, y in zip((p - sc.c) / np.linalg.norm(p - sc.c, axis=1, keepdims=True), p[:, 1])]), hair=COPPER * .55)
 # ears are not hair
 ear = np.zeros(len(sk_.p)); 
 ey = eyes(b); ft = features(b, 4, 1); ft.tint[:] = np.where((ft.uv[:, 0] < .7)[:, None], COPPER * .42, .012)

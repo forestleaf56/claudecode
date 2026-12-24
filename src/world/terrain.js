@@ -66,7 +66,7 @@ void terrainSurface() {
 	float bed = mask.g * max( up, 0.35 * smoothstep( 0.4, 0.7, n1 ) ); for ( int i = 0; i < 6; i ++ ) w[ i ] *= 1.0 - bed; w[7] = bed;
 	// Roads: two worn wheel tracks with a grassy crown between them, broken up along the way.
 	float road = mask.r * ( 1.0 - bed ), rut = 0.0; float wob = ds + ( a.a - 0.5 ) * 0.7;
-	if ( road > 0.004 ) { float edge = smoothstep( 3.0, 1.5, da + ( n1 - 0.5 ) * 2.6 ); road = min( 1.0, road * 2.0 ) * edge; float q = ( abs( wob ) - 0.80 ) / 0.26; rut = exp( - q * q ) * road * ( 0.45 + 0.55 * smoothstep( 0.3, 0.6, a.g ) ); float crown = smoothstep( 0.5, 0.15, abs( wob ) ) * smoothstep( 0.42, 0.62, b.a * 0.4 + a.b * 0.6 ) * ( 1.0 - mask.b * 0.8 ); road *= 1.0 - 0.85 * crown; }
+	if ( road > 0.004 ) { float edge = max( smoothstep( 3.0, 1.5, da + ( n1 - 0.5 ) * 2.6 ), smoothstep( 4.0, 5.5, da ) * smoothstep( 0.05, 0.5, mask.r + ( n1 - 0.5 ) * 0.7 ) ); road = min( 1.0, road * 2.0 ) * edge; float q = ( abs( wob ) - 0.80 ) / 0.26; rut = exp( - q * q ) * road * ( 0.45 + 0.55 * smoothstep( 0.3, 0.6, a.g ) ); float crown = smoothstep( 0.5, 0.15, abs( wob ) ) * smoothstep( 0.42, 0.62, b.a * 0.4 + a.b * 0.6 ) * ( 1.0 - mask.b * 0.8 ); road *= 1.0 - 0.85 * crown; }
 	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - road; float muddy = clamp( rut * 0.8 + wet * 0.5, 0.0, 0.85 ); w[3] = road * ( 1.0 - muddy ); w[2] += road * muddy;
 	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - snowy; w[6] = snowy;
 	// Heaviest layers only, blended by scanned height so stones stand out of mud and grass creeps over gravel.
@@ -112,7 +112,7 @@ void terrainSurface() {
 	gN = normalize( N + d * 0.95 ); gAO = g0.z * mix( 0.62, 1.0, smoothstep( 0.0, 0.55, hgt ) ); gRough = clamp( max( rough, 0.46 * ( 1.0 - pud ) ), 0.05, 1.0 ); gAlb = alb;
 	#ifndef TERRAIN_FAR
 		// Light falls off through the water column before it reaches the bed.
-		float depth = max( 0.0, under ) * mask.g; gSub = smoothstep( 0.0, 0.08, depth ); gAlb *= exp( - depth * vec3( 0.55, 0.42, 0.62 ) );
+		float depth = max( 0.0, under ) * mask.g; gSub = smoothstep( 0.3, 1.0, mask.g ); gAlb *= exp( - depth * vec3( 0.55, 0.42, 0.62 ) );
 	#endif
 }`;
 

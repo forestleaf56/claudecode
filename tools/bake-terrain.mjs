@@ -160,20 +160,47 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   r = Math.hypot(x - belfry.x, z - belfry.z); if (r < 120) { r += 5 * noise(x / 18, z / 18) * sm(20, 32, r); const br = sm(0.15, 0.75, Math.cos(Math.atan2(z - belfry.z, x - belfry.x) - 2.6 + 0.5 * noise(x / 25, z / 25))); y = mix(y, mix(-1, mix(2.8, 0.15, br), sm(30, 55, r)) + 0.3 * fbm(x / 12, z / 12, 3), sm(105, 58, r)); }
   h[id] = y;
 }
+// Outlying sites: worn pads that ease into the land, then each place's own ground.
+const outer = layout.sites.filter(s => !['harrowmere', 'sunken-belfry', 'crag-shrine'].includes(s.id)), lakeD = (l, x, z) => { const a = Math.atan2(z - l.z, x - l.x), c = Math.cos(a), t = Math.sin(a); return Math.hypot(x - l.x, z - l.z) - l.radius * (1 + 0.34 * noise(c * 1.2 + l.x, t * 1.2 + 5) + 0.12 * noise(c * 3.1, t * 3.1 + l.z)); };
+for (const s of outer) for (let j = Math.max(0, (s.z + H) / 2 - 90 | 0); j < Math.min(N, (s.z + H) / 2 + 90); j++) for (let i = Math.max(0, (s.x + H) / 2 - 90 | 0); i < Math.min(N, (s.x + H) / 2 + 90); i++) {
+  const x = i * 2 - H, z = j * 2 - H, id = j * N + i, dx = x - s.x, dz = z - s.z, r0 = Math.hypot(dx, dz), r = r0 + 9 * noise(x / 27, z / 27) * sm(8, 30, r0), pad = s.radius * 0.8, l = Math.max(0, r - pad), bump = 0.16 * fbm(x / 11, z / 11, 3) * sm(4, 12, r0); let y = h[id];
+  if (l > 95) continue;
+  const flat = s.y + bump, eased = Math.min(s.y + l * 0.5 + bump, Math.max(s.y - l * 0.42 - bump, y)); y = mix(mix(y, eased, sm(95, 50, l)), flat, sm(16, 0, l));
+  if (s.id === 'parish' && r0 < 105) { // drowned lanes: raised crossings and garden plots between sunken streets
+    const lane = Math.min(Math.abs(dx * 0.94 + dz * 0.34 + 5 * noise(z / 26, 3)), Math.abs(dz * 0.94 - dx * 0.34 + 5 * noise(x / 26, 9))), plot = noise(x / 23, z / 23) + 0.35 * noise(x / 9, z / 9), wetY = mix(-0.75, 1.05, sm(-0.16, 0.30, plot)), keep = Math.max(sm(17, 11, r0), sm(4.5, 2.2, lane)); y = mix(y, mix(wetY, 0.95, keep), sm(100, 62, r0)); }
+  if (s.id === 'oxbow' && r0 < 105) { const pool = sm(-0.02, 0.4, noise(x / 24 + 4, z / 24)) * sm(18, 27, r0) * sm(100, 70, r0); y = mix(y, Math.min(y, -0.35), pool); }
+  if (s.id === 'windstair' && r0 < 60) { const wall = Math.abs(dx * 0.8 + dz * 0.6); if (dx * 0.6 - dz * 0.8 > 0) y = Math.max(y, mix(y, s.y + 9 + 5 * ridged(x / 16, z / 16, 3), sm(21, 26, r0) * sm(48, 34, r0) * sm(6, 14, wall))); } // rock shoulders either side of the gap
+  h[id] = y;
+}
+{ // Glass quarry: two benches cut into the hill on its north side, with a clean vertical face
+  const s = site('glassquarry'); for (let j = (s.z + H) / 2 - 60 | 0; j < (s.z + H) / 2 + 10; j++) for (let i = (s.x + H) / 2 - 45 | 0; i < (s.x + H) / 2 + 45; i++) {
+    const x = i * 2 - H, z = j * 2 - H, id = j * N + i, dx = x - s.x, back = s.z - z; if (Math.abs(dx) > 88) continue;
+    const hill = h[id] + 13 * Math.exp(-((dx / 52) ** 2 + ((back - 62) / 30) ** 2)), arc = back - 30 + dx * dx * 0.007 + 2.2 * noise(x / 9, 4) + 1.2 * noise(x / 3.7, z / 9);
+    // Only ever quarried away: where the hill runs out at the sides the benches die into the slope.
+    if (arc >= 0) h[id] = Math.min(hill, s.y + 9 * sm(0, 2.4, arc) + 8 * sm(9, 11.6, arc) + Math.max(0, arc - 18) * 1.1 + 0.6 * noise(x / 5, z / 5)); } }
+for (const l of layout.lakes) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { // basins, with a bank so that no tarn spills
+  const x = i * 2 - H, z = j * 2 - H; if (Math.hypot(x - l.x, z - l.z) > l.radius * 2.6) continue; const id = j * N + i, d = lakeD(l, x, z), bed = l.level - l.depth * (1 - Math.exp(d / (l.radius * 0.35))) - 0.12;
+  let y = h[id]; if (d < 0) y = bed; else { const rim = l.level + 0.1 + d * 0.11 + 0.3 * fbm(x / 10, z / 10, 3) * sm(0, 6, d); y = mix(Math.max(rim, Math.min(y, l.level + 0.3 + d * 0.55)), y, sm(l.radius * 0.35, l.radius * 1.1, d)); const s = site(l.id); y = mix(y, h[id], sm(s.radius, s.radius * 0.6, Math.hypot(x - s.x, z - s.z))); }
+  h[id] = y;
+}
 // Roads: solve a graded profile along each route, then cut and fill to it with natural side slopes.
-const roads = layout.roads.map(r => curve(r, 2)).map(p => {
-  const v = p.map(([x, z]) => hAt(x, z)), near = p.map(([x, z]) => river.d[Math.round((z + H) / 2) * N + Math.round((x + H) / 2)]);
-  for (let k = 0; k < v.length; k++) { if (near[k] < 26) v[k] = Math.min(v[k], WL + 1.5 + 0.08 * near[k]); v[k] = Math.max(v[k], WL + 0.75); }
-  const hold = v.map((_, k) => near[k] < 26 || Math.hypot(p[k][0] - shrine.x, p[k][1] - shrine.z) < 22 || Math.hypot(p[k][0] - village.x, p[k][1] - village.z) < 60);
-  for (let q = 0; q < 36; q++) { const c = v.slice(); for (let k = 1; k < v.length - 1; k++) if (!hold[k]) v[k] = (c[k - 1] + c[k + 1]) / 2; }
-  for (let q = 0; q < 60; q++) { for (let k = 1; k < v.length; k++) if (!hold[k]) v[k] = Math.min(v[k - 1] + 0.42, Math.max(v[k - 1] - 0.42, v[k])); for (let k = v.length - 2; k >= 0; k--) if (!hold[k]) v[k] = Math.min(v[k + 1] + 0.42, Math.max(v[k + 1] - 0.42, v[k])); }
+const solve = (list, sweep, grade, lift) => list.map(r => curve(r, 2)).map(p => {
+  const v = p.map(([x, z]) => hAt(x, z)), near = p.map(([x, z]) => river.d[Math.round((z + H) / 2) * N + Math.round((x + H) / 2)]), within = ([x, z]) => outer.find(s => Math.hypot(x - s.x, z - s.z) < s.radius * 0.7);
+  for (let k = 0; k < v.length; k++) { if (near[k] < 26) v[k] = Math.min(v[k], WL + 1.5 + 0.08 * near[k]); v[k] = Math.max(v[k], WL + lift); const s = within(p[k]); if (s) v[k] = s.y; }
+  const hold = v.map((_, k) => near[k] < 26 || !!within(p[k]) || Math.hypot(p[k][0] - shrine.x, p[k][1] - shrine.z) < 22 || Math.hypot(p[k][0] - village.x, p[k][1] - village.z) < 60);
+  for (let q = 0; q < sweep; q++) { const c = v.slice(); for (let k = 1; k < v.length - 1; k++) if (!hold[k]) v[k] = (c[k - 1] + c[k + 1]) / 2; }
+  for (let q = 0; q < 60; q++) { for (let k = 1; k < v.length; k++) if (!hold[k]) v[k] = Math.min(v[k - 1] + grade, Math.max(v[k - 1] - grade, v[k])); for (let k = v.length - 2; k >= 0; k--) if (!hold[k]) v[k] = Math.min(v[k + 1] + grade, Math.max(v[k + 1] - grade, v[k])); }
   return { p, v };
 });
+const roads = solve(layout.roads, 36, 0.42, 0.75);
 const road = field(roads, N, H, 46);
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const id = j * N + i, d = road.d[id]; if (d > 46) continue; const x = i * 2 - H, z = j * 2 - H, g = Math.max(0, d - 3.4), s = 0.6 + 0.12 * noise(x / 55, z / 55);
   h[id] = mix(h[id], Math.min(road.val[id] + g * s * 1.25, Math.max(road.val[id] - g * s, h[id])), sm(46, 34, d));
 }
+// Footpaths follow the ground more closely and only need a narrow bench.
+const paths = solve(layout.paths, 12, 0.72, 0.35), path = field(paths, N, H, 26);
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const id = j * N + i, d = path.d[id]; if (d > 26 || road.d[id] < 6) continue; const g = Math.max(0, d - 1.8); h[id] = mix(h[id], Math.min(path.val[id] + g * 0.85, Math.max(path.val[id] - g * 0.7, h[id])), sm(26, 14, d) * sm(6, 12, road.d[id])); }
 // River: only ever carves. Mountain reaches are shallow and stony, the fen reach is slow and deep.
 const mask = new Uint8Array(N * N * 4), aux = Buffer.alloc(N * N * 3), b8 = v => Math.round(255 * sat(v));
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -186,9 +213,9 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const ford = sm(9, 4, road.d[id]), bed = lvl - mix(mix(2.2, 0.75 + 0.5 * noise(x / 7, z / 7), up), 0.65, ford) + (1 - ford) * 0.45 * noise(x / 14, z / 14);
     y = mix(y, Math.min(y, bed), sm(17, 5, wd));
   }
-  h[id] = y; const wet = rd < 24 ? lvl : WL;
-  mask[id * 4] = b8(sm(4.2, 1.6, road.d[id] + 0.8 * noise(x / 5, z / 5))); mask[id * 4 + 1] = b8(sm(-0.02, 0.22, wet - y)); mask[id * 4 + 2] = b8(sm(136, 56, Math.hypot(x - village.x, z - village.z)));
-  mask[id * 4 + 3] = b8(Math.max(sm(34, 11, wd) * 0.9, sm(WL + 2.4, WL + 0.35, y + 0.8 * fbm(x / 20, z / 20, 3)), 0.8 * sm(5e3, 9e4, drain[id]) * sm(0.7, 0.3, mountain(x, z))));
+  h[id] = y; let wet = rd < 24 ? lvl : WL, camp = 0; for (const l of layout.lakes) if (Math.hypot(x - l.x, z - l.z) < l.radius * 1.7) wet = l.level; for (const s of outer) camp = Math.max(camp, (s.id === 'saltmarket' ? 0.75 : 0.55) * sm(s.radius * 1.3, s.radius * 0.8, Math.hypot(x - s.x, z - s.z)));
+  mask[id * 4] = b8(Math.max(sm(4.2, 1.6, road.d[id] + 0.8 * noise(x / 5, z / 5)), 0.8 * sm(2.6, 0.9, path.d[id] + 0.5 * noise(x / 6, z / 6)))); mask[id * 4 + 1] = b8(sm(-0.02, 0.22, wet - y)); mask[id * 4 + 2] = b8(Math.max(camp, sm(136, 56, Math.hypot(x - village.x, z - village.z))));
+  mask[id * 4 + 3] = b8(Math.max(sm(34, 11, wd) * 0.9, sm(1.3, 0.1, y - wet), sm(WL + 2.4, WL + 0.35, y + 0.8 * fbm(x / 20, z / 20, 3)), 0.8 * sm(5e3, 9e4, drain[id]) * sm(0.7, 0.3, mountain(x, z))));
   aux[id * 3] = b8(0.5 + road.sd[id] / 16); aux[id * 3 + 1] = b8(road.d[id] / 16); aux[id * 3 + 2] = b8(Math.max(scree[id] / 9, 0.8 * sm(7e2, 3e4, drain[id])));
 }
 // Far grid takes the finished play area so both meshes meet at the border.
@@ -216,13 +243,8 @@ for (const y of h) if (!(y >= -8 && y <= 401)) throw new Error(`height ${y} does
 fs.writeFileSync(F('height.u16'), Buffer.from(Uint16Array.from(h, v => Math.round((v + 8) * 160)).buffer)); fs.writeFileSync(F('far.u16'), Buffer.from(u16.buffer));
 fs.writeFileSync(F('water.json'), JSON.stringify({ course: course.map(([x, z], k) => [+x.toFixed(1), +z.toFixed(1), +clevel[k].toFixed(2)]).filter((p, k) => k % 3 === 0 && Math.abs(p[1]) < 1300) }));
 let lo = 1e9, hi = -1e9; for (const y of h) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
-log('baked play area', lo.toFixed(1), hi.toFixed(1), 'steepest road grade', Math.max(...roads.map(r => Math.max(...r.v.slice(1).map((y, k) => Math.abs(y - r.v[k]) / 2)))).toFixed(2));
+log('baked play area', lo.toFixed(1), hi.toFixed(1), 'steepest road grade', Math.max(...[...roads, ...paths].map(r => Math.max(...r.v.slice(1).map((y, k) => Math.abs(y - r.v[k]) / 2)))).toFixed(2));
 if (process.argv[2]) {
-  // Least-cost route to the shrine, printed so that layout.json roads can follow the land.
-  const gs = 8, gn = 257, D = new Float64Array(gn * gn).fill(1e18), from = new Int32Array(gn * gn), key = (x, z) => Math.round((z + H) / gs) * gn + Math.round((x + H) / gs), q = [[0, key(190, -120)]]; D[q[0][1]] = 0; const goal = key(shrine.x, shrine.z + 24);
-  while (q.length) { let b = 0; for (let k = 1; k < q.length; k++) if (q[k][0] < q[b][0]) b = k; const [c, id] = q[b]; q[b] = q.at(-1); q.pop(); if (c > D[id]) continue; if (id === goal) break; const i = id % gn, j = id / gn | 0;
-    for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]]) { const x = i + a, z = j + e; if (x < 1 || z < 1 || x > gn - 2 || z > gn - 2) continue; const L = Math.hypot(a, e) * gs, o = z * gn + x, y0 = hAt(i * gs - H, j * gs - H), y1 = hAt(x * gs - H, z * gs - H), gr = Math.abs(y1 - y0) / L, cr = Math.abs(hAt(x * gs - H + 6, z * gs - H) - hAt(x * gs - H - 6, z * gs - H)) / 12, w = c + L * (1 + (gr / 0.13) ** 3 + cr * 0.8) + (river.d[Math.min(N * N - 1, 4 * z * N + 4 * x)] < 40 ? 400 : 0); if (w < D[o]) { D[o] = w; from[o] = id; q.push([w, o]); } } }
-  const path = []; for (let id = goal; id !== key(190, -120); id = from[id]) path.unshift([(id % gn) * gs - H, (id / gn | 0) * gs - H]); console.log("route", JSON.stringify(path.filter((_, k) => k % 4 === 0).map(([x, z]) => [x, z, Math.round(hAt(x, z))]))); // Hillshade previews
   const shade = async (a, n, cell, f) => {
     const px = Buffer.alloc(n * n * 3);
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const id = j * n + i, dx = (a[id - 1] - a[id + 1]) / 2 / cell, dz = (a[id - n] - a[id + n]) / 2 / cell, l = Math.max(0.05, (dx * -0.6 + 0.6 + dz * -0.5) / Math.hypot(dx, 1, dz)), t = sat(a[id] / (n === N ? 420 : 1100)), w = a[id] < 0.4, c = w ? [0.2, 0.5, 1.2] : [0.75 + 0.5 * t, 0.95 + 0.3 * t, 0.55 + 0.7 * t]; for (let q = 0; q < 3; q++) px[id * 3 + q] = Math.min(255, 255 * l * c[q]); }

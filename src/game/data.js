@@ -40,8 +40,10 @@ export const recipes = [
   { id: 'marrowaxe', needs: { tine: 1, ironscrap: 4 }, smith: true },
 ];
 export const shops = {
-  maud: { sells: ['bogbean', 'sallowbark', 'kindlecap', 'stillmoss', 'redthread', 'longwind', 'lampglass'], markup: 1.4 },
-  joss: { sells: ['ironscrap', 'callowaxe', 'scalecoat', 'coldedge'], markup: 1.2, smith: true },
+  maud: { title: 'Maud Ferrow, herbs and sundries', people: 'harrowmere', sells: ['bogbean', 'sallowbark', 'kindlecap', 'stillmoss', 'redthread', 'longwind', 'lampglass'], markup: 1.4 },
+  joss: { title: 'Joss Callow, smith', people: 'harrowmere', sells: ['ironscrap', 'callowaxe', 'scalecoat', 'coldedge'], markup: 1.2, smith: true },
+  ines: { title: 'Ines Marl, healer', people: 'unlisted', sells: ['bogbean', 'sallowbark', 'stillmoss', 'redthread', 'longwind'], markup: 1.25 },
+  gudra: { title: 'Gudra Sedge, eels and tackle', people: 'harrowmere', sells: ['reedcord', 'bogbean', 'longwind', 'whistletooth'], markup: 1.3 },
 };
 // Each branch: a root, a fork (choose one, the other closes), a third step, and a final fork.
 export const branches = [
@@ -78,5 +80,9 @@ export const foes = {
   hound: { name: 'Gale-hound', xp: 28, loot: [['houndtooth', 0.8], ['reedcord', 0.2]], coin: [0, 0] },
   stag: { name: 'Mire-stag', xp: 260, loot: [['tine', 1], ['kindlecap', 1]], coin: [0, 0] },
 };
+// Standing: what the three peoples of the Reach think of a warden, from -100 to 100.
+export const REP = { harrowmere: { name: 'Harrowmere', seat: 'harrowmere' }, saltmarket: { name: 'Saltmarket', seat: 'saltmarket' }, unlisted: { name: 'The Unlisted', seat: 'rookery' } };
+export const REPS = [{ id: 'hated', name: 'Shut out', from: -100, price: 1.5 }, { id: 'cold', name: 'Watched', from: -40, price: 1.2 }, { id: 'known', name: 'Known', from: -10, price: 1 }, { id: 'liked', name: 'Welcome', from: 20, price: 0.92 }, { id: 'trusted', name: 'Trusted', from: 50, price: 0.82 }, { id: 'kin', name: 'One of ours', from: 80, price: 0.72 }];
+export const repOf = v => REPS.findLast(r => v >= r.from) ?? REPS[0];
 export const xpFor = level => 60 + (level - 1) * 55; // to leave this level
 export const MAX_LEVEL = 12;

@@ -56,6 +56,9 @@ export function makeProps(ctx) {
     for (const x of [east + 1.6, west - 1.6]) g.add(cyl(0.13, 0.17, 2.6, M.wood, x, top(x) + 0.7, z - 1.4, 0, (x > west ? -1 : 1) * 0.06, 9)); const ay = top(east + 1.6) + 1.7, by = top(west - 1.6) + 1.7;
     for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(new THREE.Vector3(east + 1.6 + (west - east - 3.2) * t, Math.max(0.55, ay + (by - ay) * t - 5 * t * (1 - t)), z - 1.4)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.028, 5), M.rope)); fold(g); g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g;
   }
+  function planks(len) { // three barge boards somebody laid across the break in the causeway. Local +X is along the walk
+    const g = new THREE.Group(), r = rnd(9); for (let i = 0; i < 3; i++) g.add(box(len + r() * 0.5, 0.07, 0.3 + r() * 0.05, M.wood, (r() - 0.5) * 0.3, -0.035 + i * 0.006, (i - 1) * 0.36, 0, (r() - 0.5) * 0.05, (r() - 0.5) * 0.02)); for (const x of [-len * 0.36, len * 0.33]) g.add(box(0.12, 0.09, 1.15, M.wood, x, -0.11, 0)); return g;
+  }
   function doorframe() { // Oxbow Farm: a door with no door, drowned footings, and roof ribs still trying to meet
     const g = new THREE.Group(), r = rnd(41), rib = (z, sx, k, a = 0.13) => { const p = []; for (let i = 0; i <= 8; i++) { const t = i / 8 * k; p.push(new THREE.Vector3(sx * (3.1 * Math.cos(t * 1.5) + 0.12 * Math.sin(i * 2.1 + z)), 4.3 * Math.sin(t * 1.5) - 0.25, z + 0.35 * t * Math.sin(z * 3 + sx))); } const c = new THREE.CatmullRomCurve3(p), t = new THREE.TubeGeometry(c, 22, a, 7), q = t.attributes.position; for (let i = 0; i < q.count; i++) { const s = 1 - 0.45 * Math.floor(i / 8) / 22, o = c.getPointAt(Math.min(1, Math.floor(i / 8) / 22)); q.setXYZ(i, o.x + (q.getX(i) - o.x) * s, o.y + (q.getY(i) - o.y) * s, o.z + (q.getZ(i) - o.z) * s); } t.computeVertexNormals(); return new THREE.Mesh(t, M.wood); };
     for (const [z, a, b] of [[0, 1, 0.96], [-1.9, 0.98, 0.55], [-3.8, 0.4, 0.9], [-5.7, 0.86, 0.3]]) g.add(rib(z, -1, a), rib(z, 1, b)); g.add(cyl(0.09, 0.11, 2.6, M.wood, 0.05, 3.95, -1.1, Math.PI / 2 + 0.05, 0, 8));
@@ -102,5 +105,5 @@ export function makeProps(ctx) {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     return { list, show(h, on) { if (h.gone === !on) return; h.gone = !on; h.mesh.setMatrixAt(h.i, on ? h.m : zero); h.mesh.instanceMatrix.needsUpdate = true; } };
   }
-  return { M, bell, frame, lamp, cart, ferry, doorframe, waypost, person, herbs, place };
+  return { M, bell, frame, lamp, cart, ferry, planks, doorframe, waypost, person, herbs, place };
 }

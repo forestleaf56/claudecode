@@ -71,6 +71,11 @@ export async function createQuests(ctx) {
   spot(V(farBank[0], farBank[1]), 4, () => stage('main') && stage('main') !== 'reeve' ? 'Ring for the ferry' : '', () => g.ferry('east'));
   props.place(props.waypost(), farBank[0] - 1.5, farBank[1] + 1.5, 0);
   { const z = farBank[1]; let e = places.landing[0]; while (e > farBank[0] && ground.heightAt(e, z) > 0.5) e -= 0.5; let w = farBank[0]; while (w < e && ground.heightAt(w, z) > 0.5) w += 0.5; ctx.scene.add(props.ferry(e, w, z)); }
+  if (tower && ctx.decks) { // the break in the belfry causeway: boards to cross by, and a way back up for whoever misses them
+    const ux = -0.907, uz = -0.421, along = q => [-246.6 + ux * q, 424.8 + uz * q], [x, z] = along(29.6), yaw = Math.atan2(-uz, ux), top = q => { const [a, b] = along(q); let y = -9; for (const d of ctx.decks) if (Math.hypot(d.x - a, d.z - b) < 3.9) y = Math.max(y, (d.y0 + d.y1) / 2); return y > -9 ? y : 1.46; }, y0 = top(25), y1 = top(34);
+    const m = props.place(props.planks(5), x, z, yaw); m.position.y = (y0 + y1) / 2 + 0.05; m.rotation.set(0, yaw, Math.atan2(y1 - y0, 7), 'YXZ'); ctx.decks.push({ x, z, hx: 2.5, hz: 0.55, yaw, y0: m.position.y - (y1 - y0) * 0.36 + 0.02, y1: m.position.y + (y1 - y0) * 0.36 + 0.02 });
+    const climb = new THREE.Vector3(); spot(() => { const p = P().position, q = Math.min(50, Math.max(3, (p.x + 246.6) * ux + (p.z - 424.8) * uz)), [a, b] = along(q); return climb.set(a, 1.5, b); }, 4, () => P().swimming ? 'Climb onto the stones' : '', () => { S.teleport(climb.x, climb.z, Math.atan2(ux, uz)); sfx('gather', climb); });
+  }
   const herbSpot = { r: 1.9, label: () => herbSpot.h ? `Gather ${items[herbSpot.h.kind].name}` : '', pos: () => herbSpot.h, act() { const h = herbSpot.h, n = 1 + (Math.random() < 0.4 ? 1 : 0); S.give(h.kind, n); S.data.taken[h.id] = Math.round(S.data.played); herbs.show(h, false); ctx.fx?.pickup(h); sfx('gather', h); herbSpot.h = null; } };
   const drops = [];
   events.on('kill', ({ kind, position }) => {
@@ -114,7 +119,10 @@ export async function createQuests(ctx) {
       const u = Math.min(1, cine.t / 30); a.set(-281.6 - u * 1.2, 2.5, 412.4); b.set(-296.5, 6.6 + u * 1.4, 402.6); cam.position.copy(a); cam.lookAt(b); return;
     }
     const n = cast[T.id] ? posOf(T.id) : near0.pos ?? p, hN = cast[T.id] ? folk[T.id].height * 0.92 : 1.3; side.set(n.z - p.z, 0, p.x - n.x).normalize();
-    if (cast[T.id] && T.who === 'isaura') { a.copy(n).addScaledVector(side, 0.55); a.x += (n.x - p.x) * 0.38; a.z += (n.z - p.z) * 0.38; a.y = n.y + hN + 0.12; b.set(p.x, p.y + 1.48, p.z); }
+    if (cast[T.id]) { // a clean single of whoever has the line, from just past the other's shoulder
+      const me = T.who === 'isaura', f = me ? p : n, o = me ? n : p, h = me ? 1.5 : hN - 0.04, dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 1, far = Math.max(1.45, Math.min(1.95, d)), s = me ? 0.5 : -0.5;
+      a.set(f.x + dx / d * far, f.y + h + 0.05, f.z + dz / d * far).addScaledVector(side, s * 1.5); b.set(f.x, f.y + h - 0.1, f.z).addScaledVector(side, s * -0.55);
+    }
     else { a.copy(p).addScaledVector(side, -0.62); a.x -= (n.x - p.x) * 0.3; a.z -= (n.z - p.z) * 0.3; a.y = p.y + (cast[T.id] ? 1.62 : 2); b.set(n.x, n.y + hN - 0.06, n.z); 
       if (!cast[T.id]) { const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz) || 1; a.set(p.x - dx / d * 1.9, p.y + 1.85, p.z - dz / d * 1.9).addScaledVector(side, -1.75); b.set(p.x + dx * 0.75, p.y + 1.15, p.z + dz * 0.75).addScaledVector(side, -0.35); } }
     a.y = Math.max(a.y, ground.heightAt(a.x, a.z) + 0.5); cam.position.copy(a); cam.lookAt(b);

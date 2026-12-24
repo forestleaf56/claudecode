@@ -1,12 +1,22 @@
 // The save file and every rule that reads or writes it. No rendering here.
-import { items, recipes, shops, skillById, tones, xpFor, MAX_LEVEL } from './data.js';
-export const SAVE_KEY = 'thornwake.save', AUTO_KEY = 'thornwake.auto', SETTINGS_KEY = 'thornwake.settings', VERSION = 1;
+import { items, recipes, shops, skillById, tones, xpFor, repOf, MAX_LEVEL } from './data.js';
+export const SAVE_KEY = 'thornwake.save', AUTO_KEY = 'thornwake.auto', SETTINGS_KEY = 'thornwake.settings', VERSION = 2;
 const fresh = () => ({
   v: VERSION, level: 1, xp: 0, points: 0, coin: 12, skills: [],
   items: { redthread: 2, wardenaxe: 1, quiltcoat: 1 }, equip: { axe: 'wardenaxe', coat: 'quiltcoat', charm: null },
   tones: ['toll'], quests: {}, tracked: 'main', flags: {}, taken: {}, found: ['harrowmere'], kills: {}, ending: null, played: 0,
+  rep: { harrowmere: 0, saltmarket: 0, unlisted: 0 }, trust: {}, finale: null,
   at: null, health: null, hour: null,
 });
+// Saves from older versions gain what they lack and lose nothing.
+const migrations = {
+  1: d => { // lamps kept their state in flags only; quests now remember what was touched and which stages were passed
+    const q = d.quests?.lamps; if (q?.stage === 'see') q.marks = [0, 1, 2].filter(i => d.flags?.['lamp' + i] != null);
+    if (d.ending) { const m = d.quests.main ??= {}; m.stage = 'after'; m.done = true; m.how = d.ending; }
+    for (const [id, k] of [['salt', 'perrin'], ['tally', 'wick'], ['lamps', 'lamps']]) if (d.quests?.[id]?.done && d.flags?.[k]) d.quests[id].how = d.flags[k];
+  },
+};
+export function migrate(d) { for (let v = d.v; v < VERSION; v++) migrations[v]?.(d); d.v = VERSION; return d; }
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 export function makeState(ctx) {
   const { events } = ctx, say = (text, kind = 'note') => events.emit('notice', { text, kind });
@@ -62,7 +72,7 @@ export function makeState(ctx) {
       else if (it.use === 'tones') events.emit('tones:reset'); else S.buffs[it.use] = it.time;
       S.take(id); events.emit('sfx', { name: 'drink' }); events.emit('used', id); return true;
     },
-    price: (shop, id, buying) => Math.max(1, Math.round(items[id].value * (buying ? shops[shop].markup : 0.5))),
+    price: (shop, id, buying) => { const k = repOf(S.data.rep[shops[shop].people] ?? 0).price; return Math.max(1, Math.round(items[id].value * (buying ? shops[shop].markup * k : 0.5 / Math.sqrt(k)))); },
     buy(shop, id) { const c = S.price(shop, id, true); if (S.data.coin < c || !shops[shop].sells.includes(id)) return false; S.data.coin -= c; S.give(id, 1, true); events.emit('sfx', { name: 'coin' }); return true; },
     sell(shop, id) { if (!items[id].value || !S.count(id) || Object.values(S.data.equip).includes(id)) return false; S.data.coin += S.price(shop, id, false); S.take(id); events.emit('sfx', { name: 'coin' }); return true; },
     // Two slots: the player's own save and the autosave. Each is written beside itself first, read back, then moved over.
@@ -75,7 +85,7 @@ export function makeState(ctx) {
     newest() { const a = S.read(SAVE_KEY), b = S.read(AUTO_KEY); return !a ? b : !b ? a : (a.time ?? 0) >= (b.time ?? 0) ? a : b; },
     hasSave: () => !!S.newest(),
     save() { const ok = S.write(SAVE_KEY, S.snapshot()); say(ok ? 'Saved.' : 'This browser would not store the save.', 'save'); return ok; },
-    load(key) { const d = key ? S.read(key) : S.newest(); if (!d) return false; S.data = { ...fresh(), ...d }; S.apply(); return true; },
+    load(key) { const d = key ? S.read(key) : S.newest(); if (!d) return false; S.data = { ...fresh(), ...migrate(d) }; S.apply(); return true; },
     reset() { S.data = fresh(); S.apply(); },
     teleport(x, z, yaw) { const p = ctx.player; if (p.teleport) p.teleport(x, z, yaw); else { p.position.set(x, ctx.ground.heightAt(x, z), z); if (yaw != null) p.yaw = yaw; } },
     apply() {
