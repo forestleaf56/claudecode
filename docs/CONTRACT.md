@@ -43,3 +43,9 @@ An original third-person open-world dark-fantasy RPG in Three.js (WebGL2).
 - `ctx.combat.damagePlayer(amount, attackerPosition)` returns 'dodged' | 'parried' | 'blocked' | 'hit'. Creatures call it and never lower player health themselves.
 - `ctx.spawnCreature(kind, x, z)`, kind 'husk' | 'hound' | 'stag', returns the object also held in `ctx.creatures`.
 - `src/game/cast.js` exports the named NPCs (id, name, position, look) for actors/npcs.
+
+## World interfaces (binding)
+- `ctx.vegetation.clear(x, z, r)` removes grass, plants, trees and rocks, with their colliders, inside r metres. Vegetation loads before
+  the village, which calls it up to about 900 times at load, so calls only record circles and the rebuild happens once.
+- `ctx.decks = [{ x, z, hx, hz, yaw, y0, y1 }]` are walkable tops (boardwalks, causeway). Height runs y0 to y1 along local +X.
+  Standing height is the higher of ground and deck, unless the walker is clearly below the deck.
