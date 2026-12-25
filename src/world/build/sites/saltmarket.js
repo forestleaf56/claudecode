@@ -14,7 +14,7 @@ export default function (P) {
   // Moot under sail, with the clerk's board before it
   const hall = mat(738, Y(738, 186), 186, .06); P.house('sailhall', 738, 186, .06, { grass: false, bell: false, lamp: false, clutter: false, nettles: false, label: 'The Sail Moot' }); for (const h of meta.sailhall.hooks) P.lantern(local(hall, h), .3, 1.3); P.trodden(738, 193, 733, 207, 2.2);
   P.put('noticeboard', 731.6, 194.6, .55); P.collide({ x: 731.6, z: 194.6, hx: 1.3, hz: .3, yaw: .55 }); P.worn(733, 197, 4, 3.4);
-  const box = (k, x, z, yaw, s = 1) => { const m = P.put(k, x, z, yaw, s), c = Math.cos(yaw), q = Math.sin(yaw); for (const [bx, bz, hx, hz] of meta[k].box) P.collide({ x: x + (bx * c + bz * q) * s, z: z + (bz * c - bx * q) * s, hx: hx * s, hz: hz * s, yaw }); for (const p of meta[k].smoke ?? []) P.smoke.push(local(m, p).toArray()); P.worn(x, z, 3.6, 3.2, yaw, .9); P.clear(x, z, 2.6); return m; };
+  const box = (k, x, z, yaw, s = 1) => P.set(k, x, z, yaw, { s });
   for (const [k, x, z, yaw] of [['stall_c', 721.4, 198.6, -.5], ['stall_a', 711.4, 191.4, -.5], ['stall_a', 708.4, 204.6, 2.62], ['stall_c', 717.2, 209.2, 2.62], ['stall_b', 711.2, 216.4, 1.3], ['stall_a', 745.6, 201.6, -2.3], ['stall_c', 741.8, 224.4, 3.5], ['stall_b', 729.6, 224.6, 3.0]]) { const m = box(k, x, z, yaw); P.lantern(local(m, [1.4, 1.02, .8]), yaw); for (const h of meta[k].hooks ?? []) { const q = local(m, h); P.add('bell_s', mat(q.x, q.y, q.z, yaw, rnd(.8, 1.35))); } }
   // Stores, pans and heaps
   for (const [x, z] of [[755.5, 229.5], [746.6, 236.6], [761.4, 219.4], [703.2, 215.4]]) P.house('salthouse', x, z, face(x, z), { grass: false, nettles: false, label: 'Salt store', bell: x < 750 });

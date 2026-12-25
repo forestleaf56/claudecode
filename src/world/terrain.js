@@ -22,7 +22,7 @@ vec3 patchPos() {
 const FRAG = /* glsl */`
 uniform highp sampler2DArray tC; uniform highp sampler2DArray tN; uniform sampler2D tSurf; uniform sampler2D tMask; uniform sampler2D tAux; uniform sampler2D tNoise; uniform sampler2D tWoods; uniform float uWet; uniform vec2 uSurf;
 varying highp vec3 vWP;
-float gSub = 0.0, gShade = 1.0, gPud, gAO, gRough; vec3 gN, gAlb;
+float gSub = 0.0, gShade = 1.0, gDry = 0.0, gPud, gAO, gRough; vec3 gN, gAlb;
 const float TILE[8] = float[8]( 2.6, 2.4, 1.9, 1.7, 6.8, 3.0, 5.0, 2.9 );
 const float LATE[8] = float[8]( 0.35, 0.6, 0.0, 0.9, 0.0, 0.8, 0.0, 0.9 ); // scans with recognisable leaves and stones keep true scale for longer
 const mat2 ROT = mat2( 0.7986, 0.6018, -0.6018, 0.7986 );
@@ -84,6 +84,7 @@ void terrainSurface() {
 	float cover = woods; woods = smoothstep( 0.25, 0.75, woods + ( n1 - 0.5 ) * 0.7 );
 	float w[8]; w[4] = wC; w[5] = wS; float rest = ( 1.0 - wC ) * ( 1.0 - wS );
 	float mud = clamp( smoothstep( 0.55, 1.0, wet + ( n1 - 0.5 ) * 0.7 ) + mask.b * smoothstep( 0.62, 0.86, n1 - 0.10 + 0.30 * smoothstep( 8.0, 2.5, da ) + 0.25 * wet ) * 0.85, 0.0, 1.0 ) * smoothstep( 1.3, 0.5, tn );
+	mud = max( mud, smoothstep( 0.26, 0.50, tn + ( n1 - 0.5 ) * 0.25 ) * smoothstep( 3.4, 1.6, p.y - WLEVEL + ( n1 - 0.5 ) * 1.2 ) ); // raw earth where the bank has been cut
 	w[2] = rest * mud; w[1] = rest * ( 1.0 - mud ) * woods; w[0] = rest * ( 1.0 - mud ) * ( 1.0 - woods ); w[7] = 0.0; w[3] = 0.0; w[6] = 0.0;
 	float bed = mask.g * max( up, 0.35 * smoothstep( 0.4, 0.7, n1 ) ); for ( int i = 0; i < 6; i ++ ) w[ i ] *= 1.0 - bed; w[7] = bed;
 	// Roads: two worn wheel tracks with a grassy crown between them, broken up along the way.
@@ -125,16 +126,18 @@ void terrainSurface() {
 		if ( cz > 0.0 ) { vec4 t1 = ns( p.xz / 97.0 ), t2 = ns( p.xz / 97.0 + vec2( 0.012, 0.0 ) ), t3 = ns( p.xz / 97.0 + vec2( 0.0, 0.012 ) ); float lump = t1.a; alb = mix( alb, mix( vec3( 0.010, 0.016, 0.008 ), vec3( 0.036, 0.047, 0.018 ), lump ) * ( 0.8 + 0.5 * n2 ), cz ); d = mix( d, vec3( t1.a - t2.a, 0.0, t1.a - t3.a ) * 3.2, cz ); rough = mix( rough, 0.95, cz ); }
 	#endif
 	float tide = mask.a * smoothstep( 0.45, 0.05, abs( under + 0.18 ) ); alb *= 1.0 - 0.42 * tide; rough = mix( rough, 0.5, tide * 0.6 );
-	float w2 = clamp( max( wet, rut * 0.45 ) + uWet * 0.7, 0.0, 1.0 ), soak = w2 * smoothstep( 1.1, 0.3, tn ); alb *= mix( 1.0, 0.52, soak ); rough = mix( rough, rough * 0.80, soak );
+	float w2 = clamp( max( wet, rut * 0.45 ) + uWet * 0.7, 0.0, 1.0 ), soak = w2 * smoothstep( 1.1, 0.3, tn ); alb *= mix( 1.0, 0.52, soak ); 
+	// Turf, litter and dry soil scatter light in every direction; only the mud band, puddles and rain give a sheen.
+	float gloss = max( max( tide, uWet * 0.8 ), smoothstep( 0.0, 0.3, snowy ) ); gDry = ( 1.0 - gloss ) * ( 1.0 - 0.6 * clamp( wC + wS, 0.0, 1.0 ) ); rough = mix( rough, max( rough, 0.94 ), gDry ); rough = mix( rough, rough * 0.72, tide * soak );
 	// Standing water where wheels and hooves have pressed the ground down.
 	// It lies only where the ground is lower than the local water table, so its edge follows ruts, hoofmarks and stones.
 	float fine = f.r * 0.45 + ns( p.xz / 1.9 ).g * 0.55, spot = ( smoothstep( 0.55, 0.9, w2 ) * smoothstep( 0.62, 0.74, a.g ) * smoothstep( 0.10, 0.02, tn ) * ( 0.35 + uWet ) + mask.b * 0.6 * smoothstep( 0.68, 0.78, a.r ) * road ) - hgt * 0.42 - ( fine - 0.5 ) * 0.95 - 0.04;
 	if ( relOn > 0.0 ) spot = max( spot, mix( -1.0, ( relLevel + uWet * 0.05 - rel ) * 14.0 + 0.25 - hgt * 0.22, relOn ) );
 	float margin = smoothstep( -0.55, 0.15, spot ), pud = smoothstep( 0.20, 0.30, spot );
-	alb *= mix( 1.0, 0.48, margin ); rough = mix( rough, 0.42, margin * 0.8 ); alb = mix( alb, vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); rough = mix( rough, 0.05, pud ); d *= 1.0 - 0.93 * pud; gPud = pud; gShade = relShade;
+	alb *= mix( 1.0, 0.48, margin ); rough = mix( rough, 0.55, margin * margin * 0.8 ); alb = mix( alb, vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); rough = mix( rough, 0.05, pud ); d *= 1.0 - 0.93 * pud; gPud = pud; gShade = relShade;
 	d.xz -= relN * 0.95 * ( 1.0 - pud );
 	d *= smoothstep( 3500.0, 900.0, dist ) * 0.6 + 0.4;
-	gN = normalize( N + d * 0.95 ); gAO = g0.z * mix( 0.62, 1.0, smoothstep( 0.0, 0.55, hgt ) ); gRough = clamp( max( rough, 0.46 * ( 1.0 - pud ) ), 0.05, 1.0 ); gAlb = alb;
+	gN = normalize( N + d * 0.95 ); gAO = g0.z * mix( 0.62, 1.0, smoothstep( 0.0, 0.55, hgt ) ); gRough = clamp( max( rough, 0.46 * ( 1.0 - pud ) ), 0.05, 1.0 ); gDry *= 1.0 - pud; gAlb = alb;
 	#ifndef TERRAIN_FAR
 		// Light falls off through the water column before it reaches the bed.
 		float depth = max( 0.0, under ) * mask.g; gSub = smoothstep( 0.3, 1.0, mask.g ); gAlb *= exp( - depth * vec3( 0.55, 0.42, 0.62 ) );
@@ -168,7 +171,7 @@ function createStones(ctx, shared, low) {
     const i0 = Math.floor(cx / C), j0 = Math.floor(cz / C); if (i0 === ci && j0 === cj) return; ci = i0; cj = j0; let n = 0;
     for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) for (let k = 0; k < PER && n < CAP; k++) {
       const x = (i + rnd(i, j, k * 5)) * C, z = (j + rnd(i, j, k * 5 + 1)) * C, r = rnd(i, j, k * 5 + 2), y = ground.heightAt(x, z), road = ground.roadAt(x, z), lvl = ctx.waterHeightAt?.(x, z) ?? null, near = lvl ?? (ground.wetAt(x, z) > 0.5 && y < WATER_LEVEL + 0.7 ? WATER_LEVEL : null); let s = 0;
-      if (road > 0.08 && lvl === null) s = r < (road < 0.8 ? 0.75 : 0.22) ? 0.022 + 0.085 * rnd(i, j, k * 5 + 3) ** 3 : 0; else if (near !== null && Math.abs(y - near) < 0.6 && r < 0.6) s = 0.05 + 0.34 * rnd(i, j, k * 5 + 3) ** 4; if (!s) continue;
+      if (road > 0.08 && lvl === null) s = r < (road < 0.8 ? 0.75 : 0.22) ? 0.022 + 0.085 * rnd(i, j, k * 5 + 3) ** 3 : 0; else if (near !== null && Math.abs(y - near) < 0.6 && r < 0.85) s = 0.06 + 0.52 * rnd(i, j, k * 5 + 3) ** 4; if (!s) continue;
       q.setFromEuler(e.set(0.35 * (r - 0.5), r * 40, 0.3 * (rnd(i, j, k + 900) - 0.5))); mesh.setMatrixAt(n, M.compose(v.set(x, y + s * 0.12, z), q, sc.set(s * (0.8 + 0.6 * rnd(i, j, k + 700)), s, s))); wet.array[n++] = near ?? -99; }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = wet.needsUpdate = true;
   };
@@ -213,7 +216,7 @@ export async function createTerrain(ctx) {
         .replace('#include <map_fragment>', 'terrainSurface(); diffuseColor.rgb = gAlb;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( ( viewMatrix * vec4( gN, 0.0 ) ).xyz ); vec3 nonPerturbedNormal = normalize( vNormal );')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.directSpecular *= ( 1.0 - gSub ) * gShade; reflectedLight.directDiffuse *= gShade; reflectedLight.indirectSpecular *= ( 1.0 - gSub ) * gAO * mix( 1.0, 0.62, gPud );');
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.directSpecular *= ( 1.0 - gSub ) * gShade * ( 1.0 - 0.8 * gDry ); reflectedLight.directDiffuse *= gShade; reflectedLight.indirectSpecular *= ( 1.0 - gSub ) * ( 1.0 - 0.6 * gDry ) * gAO * mix( 1.0, 0.62, gPud );');
     };
     m.customProgramCacheKey = () => `terrain-${kind}-${tier.layers}`;
     const depth = new THREE.MeshDepthMaterial(); depth.onBeforeCompile = s => { Object.assign(s.uniforms, { tH: u.tH, uGridInfo: u.uGridInfo, uCam }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <begin_vertex>', 'vec3 transformed = patchPos();'); }; depth.customProgramCacheKey = () => 'terrain-depth';

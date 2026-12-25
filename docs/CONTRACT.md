@@ -19,7 +19,8 @@ An original third-person open-world dark-fantasy RPG in Three.js (WebGL2).
 - Modules talk through `ctx` and `ctx.events`. Edit only the files you own; ask the lead for contract changes.
 - `src/world/heightfield.js` is the only source of ground height, slope, roads, water and biome masks.
 - Assets are CC0 or authored here. Record each in `public/assets/CREDITS.md`. Textures are webp, 2K at most.
-  Total assets stay under 150 MB. Heavy downloads go to `.cache/`, which git ignores.
+  Total assets stay under 200 MB, and distant places stream in.
+  What loads before play starts stays under 100 MB on high and 45 MB on low. Heavy downloads go to `.cache/`, which git ignores.
 - Instancing and LOD for anything repeated. Target 60 fps at 1080p on a mid-range GPU:
   under 1500 draw calls and under 4M triangles per frame.
 - No per-frame allocation in update loops.

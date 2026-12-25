@@ -1,10 +1,11 @@
 // Actor contact sheets. node tools/actor-shot.mjs --out x.png --view hero --only sky,terrain,input,player --cams face,front,... [--js expr] [--w 640 --h 640]
-import { createServer } from 'vite'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs'; import sharp from 'sharp';
+import { renderSlot } from './slot.mjs'; import { createServer } from 'vite'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs'; import sharp from 'sharp';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const { chromium } = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright');
 // Cameras are [distance, yaw offset from her front in degrees, camera height, look height, fov], relative to window.__subject or the player.
 const C = { face: [0.75, 18, 1.62, 1.57, 28], faceL: [0.75, -55, 1.62, 1.57, 28], profile: [0.8, 90, 1.6, 1.56, 30], front: [3.2, 0, 1.3, 0.92, 36], q: [3.2, 38, 1.35, 0.92, 36], side: [3.2, 90, 1.2, 0.92, 36], back: [3.2, 180, 1.4, 0.92, 36], ql: [3.2, -45, 1.35, 0.92, 36], bust: [1.5, 30, 1.6, 1.38, 32], bustB: [1.5, 200, 1.6, 1.38, 32], waist: [1.3, 20, 1.15, 0.98, 32], legs: [1.6, 25, 0.6, 0.35, 32], hands: [1.0, -70, 1.0, 0.85, 32], game: [3.6, 180, 2.0, 1.4, 55] };
 const w = +arg('w', 560), h = +arg('h', 640), cams = arg('cams', 'front,q,side,back').split(','), out = arg('out', '.shots/actor.png'); fs.mkdirSync(path.dirname(out), { recursive: true });
+await renderSlot(); // the queue is shared by every builder
 const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false } }); await server.listen(); const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: w, height: h } }); let bad = 0, t0 = Date.now();
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') { if (m.type() === 'error') bad++; console.log(m.type(), m.text().slice(0, 1800)); } }); page.on('pageerror', e => { bad++; console.log('PAGEERR', e.message, e.stack?.slice(0, 600)); });
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?view=${arg('view', 'hero')}&only=${arg('only', 'input,player')}${arg('q') ? '&q=' + arg('q') : ''}`); await page.waitForFunction('window.__ready', null, { timeout: 400000 });

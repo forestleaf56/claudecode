@@ -16,9 +16,9 @@ def brushface(k, P00, P10, P01, P11, out, dens=26, rough=.13):
     a, b = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij'); f = lambda a, b: P00 * ((1 - a) * (1 - b))[..., None] + P10 * (a * (1 - b))[..., None] + P01 * ((1 - a) * b)[..., None] + P11 * (a * b)[..., None]
     S = f(a, b); ed = np.minimum(1, 8 * np.minimum(np.minimum(a, 1 - a), np.minimum(b, 1 - b))); S = S + out * ((fbm(S * 1.4 + 7, 4) * rough * 1.6 + fbm(S * V(2, 9, 2), 2) * rough * .8) * ed)[..., None]; k.grid(S, 'brush', damp=.2, flip=out, rnd=R(.3, .7))
     if k.d == 2: return
-    n = int(w * h * dens * (1 if k.d == 0 else .22)); u, v = R(0, 1, n), R(0, 1, n); T = nrm(P10 - P00); O = f(u, v)
+    n = int(w * h * dens * (1.35 if k.d == 0 else .5)); u, v = R(0, 1, n), R(0, 1, n); T = nrm(P10 - P00); O = f(u, v)
     for i in range(n):
-        d = nrm(T * R(-1, 1) * 1.1 + out * R(.35, 1.) + UP * R(-.75, .15)); l = R(.18, .48); p = O[i] - out * .04; k.tube([p, p + d * l * .55 + UP * .01, p + d * l - UP * R(0, .06)], np.array([.012, .009, .004]) * (1 if k.d == 0 else 2.1), 'brush', 4, rnd=R())
+        d = nrm(T * R(-1, 1) * 1.1 + out * R(.35, 1.) + UP * R(-.75, .15)); l = R(.18, .48); p = O[i] - out * .04; k.tube([p, p + d * l * .55 + UP * .01, p + d * l - UP * R(0, .06)], np.array([.012, .009, .004]) * (1.15 if k.d == 0 else 1.9), 'brush', 4, rnd=R())
 def saltdrip(k, a, b, n):
     if k.d: return
     for t in R(0, 1, n): p = V(*a) + (V(*b) - V(*a)) * t; l = R(.1, .42); k.tube([p, p - UP * l * .5, p - UP * l], [.035, .022, .005], 'salt', 6)

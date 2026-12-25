@@ -26,7 +26,7 @@ def fbm(p, o=4):
     s, a = 0, .5
     for k in range(o): s = s + a * noise(np.asarray(p) * 2 ** k + k * 17.3); a *= .5
     return s
-TILE = dict(tar=1.5, wood=1.15, pale=1.15, stone=2.2, lichen=2.6, carved=2.6, turf=2.0, soil=1.3, iron=1.6, bronze=1.6, linen=.8, cloth=.8, rope=.25, glass=1, dark=2, net=1, eel=.5, peat=1.0, ground=2.2, salt=1.9, brush=1.1, sail=.9, obsid=1.6, clay=1.4)
+TILE = dict(tar=1.5, wood=1.15, pale=1.15, stone=2.2, lichen=2.6, carved=2.6, turf=2.0, soil=1.3, iron=1.6, bronze=1.6, linen=.8, cloth=.8, rope=.25, glass=1, dark=2, net=1, eel=.5, peat=1.0, ground=2.2, salt=1.9, brush=1.1, sail=.9, obsid=1.6, clay=1.4, bone=1.6, hay=.35)
 class Kit:
     def __init__(s, detail=0): s.d = detail; s.m = {}; s.T = [np.eye(4)]; s.meta = {}
     def push(s, M): s.T.append(s.T[-1] @ M)

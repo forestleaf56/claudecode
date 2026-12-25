@@ -198,3 +198,48 @@ def skin(b, keep, sub_face=True, hairline=None, hair=(0.3, 0.08, 0.03)):
     m = join(parts)
     if hairline is not None: h = hairline(m.p); m.tint = np.tile(np.array(hair, float), (len(m.p), 1)); m.mat[:, 3] = h  # the shader blends by the mask; a pre-mixed tint left a pale rim
     return m
+
+# ---------- boots ----------
+def boots(b, tint, tris=5000, top=.80, cuff=.055, sole=0x17110c, straps=True, seed=1, cell=.0045):
+    """Turned-shoe field boots, sculpted here as a distance field round this body's own leg. top: height as a share of the knee."""
+    import importlib.util as iu
+    s_ = iu.spec_from_file_location('beast_sdf', os.path.dirname(os.path.abspath(__file__)) + '/actor-beasts.py'); K = iu.module_from_spec(s_); s_.loader.exec_module(K); smin, ell = K.smin, K.ell
+    V = lambda *a: np.array(a, float); u = b.v[b.used]; w = b.w[b.used]; knee, ank = b.joint['calf.L'], b.joint['foot.L']
+    ft = u[(w[:, B('foot.L', 'toe.L')].sum(1) > .5) & (u[:, 1] < ank[1] * .8)]; heel = ft[ft[:, 2] < ft[:, 2].min() + .02].mean(0); tip = ft[ft[:, 2] > ft[:, 2].max() - .02].mean(0)
+    z = V(tip[0] - heel[0], 0, tip[2] - heel[2]); z /= np.linalg.norm(z); x = V(z[2], 0, -z[0]); o = V(heel[0], 0, heel[2]); loc = lambda p: np.stack([(p - o) @ x, p[:, 1], (p - o) @ z], 1); q = loc(ft); z0 = q[:, 2].min() - .008; ln = q[:, 2].max() + .014 - z0; k = ln / .27
+    def half(t):  # centre and half width of the foot at share t of its length
+        s = q[np.abs((q[:, 2] - z0) / ln - t) < .07]; return (s[:, 0].min() + s[:, 0].max()) / 2, (s[:, 0].max() - s[:, 0].min()) / 2 + .007
+    (hx, hw), (mx, mw), (bx, bw), (tx, tw) = half(.13), half(.42), half(.68), half(.88); Z = lambda t: z0 + ln * t
+    # The leg, measured by rays from its own axis so the shaft clears the calf at every height.
+    ys = np.linspace(ank[1] + .01, knee[1] * top, 9); C, R = [], []
+    for y in ys:
+        t = (y - ank[1]) / (knee[1] - ank[1]); c = ank + (knee - ank) * t; P = []
+        for a in np.linspace(0, 2 * np.pi, 24, endpoint=False):
+            h = b.bvh.ray_cast(Vector(c), Vector((math.sin(a), 0, math.cos(a))), .14)
+            if h[0] is not None: P.append(np.array(h[0]))
+        P = np.array(P); m = (P.min(0) + P.max(0)) / 2; C.append(m); R.append(np.abs(P - m)[:, [0, 2]].max(0) + .013)
+    C, R = np.array(C), np.array(R); R = np.maximum(R, V(.040, .046)); R[-3:] += V(.002, .004, .006)[:, None]; hi = ys[-1]
+    def leg(p, grow=0.):
+        y = np.clip(p[:, 1], ys[0], hi); cx, cz, rx, rz = (np.interp(y, ys, a) for a in (C[:, 0], C[:, 2], R[:, 0], R[:, 1])); a = np.hypot((p[:, 0] - cx) / (rx + grow), (p[:, 2] - cz) / (rz + grow)); return (a - 1) * (np.minimum(rx, rz) + grow)
+    def plan(l, g=0.):  # sole outline seen from above
+        d = 9.
+        for (c0, r0, a0), (c1, r1, a1) in (((hx, hw, .13), (mx, mw * .86, .42)), ((mx, mw * .86, .42), (bx, bw, .68)), ((bx, bw, .68), (tx, tw * .92, .86))):
+            A, D = V(c0, Z(a0)), V(c1 - c0, Z(a1) - Z(a0)); s = l[:, [0, 2]] - A; t = np.clip(s @ D / (D @ D), 0, 1); e = np.linalg.norm(s - t[:, None] * D, axis=1) - (r0 + (r1 - r0) * t); d = smin(d, e, .02) if isinstance(d, np.ndarray) else e
+        return d - g
+    def f(p):
+        l = loc(p); C3 = lambda a, c, r0, r1, sq=None: K.cone(l, a, c, r0, r1, sq); d = ell(l, (hx, .050, Z(.15)), (hw, .056, .044 * k)); d = smin(d, C3((hx, .055, Z(.18)), (bx, .040, Z(.66)), .038 * k, .034 * k, max(1., bw / (.036 * k))), .03); d = smin(d, ell(l, (tx, .034, Z(.80)), (tw * 1.02, .034 * k, ln * .20)), .025); A = loc(C[:1])[0]
+        d = smin(d, C3((A[0], ys[0] + .012, A[2]), (bx * .6, .058, Z(.56)), .045 * k, .030 * k), .035); up = np.maximum(np.abs(p[:, 1] - (ys[0] + hi) / 2) - (hi - ys[0]) / 2, leg(p)); d = smin(d, up, .030)
+        # creases where the ankle bends, slack in the shaft, a rolled cuff with a cut edge
+        fr = np.exp(-((p[:, 1] - ank[1] - .035) / .045) ** 2); d = d + (.0030 * np.sin(p[:, 1] * 210 + 26 * l[:, 0] + 14 * l[:, 2]) * fr + .0016 * K.noise(p, 38, seed)) * (l[:, 1] > .03); toe = np.exp(-((l[:, 2] - Z(.62)) / .02) ** 2) * (l[:, 1] > .04); d = d + .0022 * np.sin(l[:, 2] * 330) * toe
+        if cuff: d = np.minimum(d, np.maximum(np.abs(p[:, 1] - (hi - cuff / 2) - .006 * np.sin(np.arctan2(p[:, 0] - C[-1, 0], p[:, 2] - C[-1, 2]) * 3 + seed)) - cuff / 2, np.abs(leg(p, .004)) - .0042) - .0014)
+        d = np.maximum(d, .012 - p[:, 1]); pl = plan(l); heelb = np.maximum(pl - .001, np.abs(p[:, 1] - .004) - .010); d = np.minimum(d, np.maximum(pl - .0045, np.abs(p[:, 1] - .011) - .0055) - .001); d = np.minimum(d, np.maximum(heelb, l[:, 2] - Z(.27)))
+        return np.maximum(d, -np.maximum(leg(p, -.0065), ank[1] + .10 - p[:, 1]))  # hollow, so the breeches tuck in
+    e = np.concatenate([ft, C + np.c_[R[:, 0], R[:, 0] * 0, R[:, 1]], C - np.c_[R[:, 0], R[:, 0] * 0, R[:, 1]]]); lo, up_ = e.min(0) - .03, e.max(0) + .03; lo[1], up_[1] = -.012, hi + .02
+    P, F = K.nets(f, lo, up_, cell); l = loc(P); uv = K.box_uv(P, F); ob = obj_from(P, F.tolist(), uv); m = extract(ob); bpy.data.objects.remove(ob); l = loc(m.p); mat(m, 'leather', tint, .35)
+    so = np.clip((.0185 - m.p[:, 1]) / .003, 0, 1); mud = np.clip((.075 - m.p[:, 1]) / .06, 0, 1); toe = np.exp(-((l[:, 2] - Z(.95)) / .035) ** 2) + np.exp(-((l[:, 2] - Z(.02)) / .02) ** 2); m.mat[:, 2] = np.clip(.30 + .55 * toe + .4 * mud + .2 * K.noise(m.p, 30, seed), 0, 1); m.tint = m.tint * (1 - so[:, None]) + lin(sole) * so[:, None]; m.tint *= (1 - .30 * mud * (.6 + .4 * K.noise(m.p, 45, 3)))[:, None]
+    n0 = 2 * len(m.tri); m = decimate(m, min(1, (tris / 2 - (560 if straps else 0)) / len(m.tri))); out = [m]
+    if straps:
+        for y, wd in ((ank[1] + .055, .016), (hi - cuff - .030, .014)):
+            c = np.array([np.interp(y, ys, C[:, i]) for i in (0, 1, 2)]); r = np.array([np.interp(y, ys, R[:, i]) for i in (0, 1)]) + .0025; a = np.linspace(0, 2 * np.pi, 25); N = np.stack([np.sin(a), a * 0, np.cos(a)], 1); st = strap(np.stack([c[0] + np.sin(a) * r[0], y + .004 * np.sin(a), c[2] + np.cos(a) * r[1]], 1), N, wd, .003); mat(st, 'leather', 0x2c1c11, .5); out.append(st if len(st.tri) < 420 else decimate(st, 420 / len(st.tri)))
+            no = V(.93, 0, .37); bk = buckle(.017, wd + .009, .0016); bk = decimate(bk, .34); out.append(mat(place(bk, V(c[0], y, c[2]) + no * V(r[0], 0, r[1]) + no * .004, no), 'brass', 0x8a7347, .5))
+    a = join(out); c = a.copy(); c.move(np.diag([-1., 1, 1, 1])); both = join([a, c]); both.w = b.weights(both.p); return both

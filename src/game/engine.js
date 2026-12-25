@@ -1,8 +1,8 @@
 // The story engine: quest stages, conversation and consequences. No rendering and no THREE, so tools/content-test.mjs can run every branch.
 //
 // Quest file (src/game/quests/*.js, default export):
-//   { id, title, kind: 'main' | 'side', act?, giver, first, stages, talk?, outcomes?, close? }
-// Stage: { line, log, at, foes?: { kind, n, at, r, name? }, clear?, touch?: { label, talk }, touches?: [{ id, at, label, talk, prop? }], then?,
+//   { id, title, kind: 'main' | 'side', act?, after?: quest that starts this one when it ends, giver, first, stages, talk?, outcomes?, close? }
+// Stage: { line, log, at, foes?: { kind, n, at, r, name?, hp?, scale?, traits?, stand?: [kind, n] while kind has no body yet }, clear?, touch?: { label, talk }, touches?: [{ id, at, label, talk, prop? }], then?,
 //          reach?: metres, tones?: [names], hours?: [from, to], on?(g) }
 //   clear: next stage once foes fall. then: next stage once every touch is marked, the place is reached, or the tones are sounded.
 // Tree: { start(g) -> node id or null, topics?: [{ t, to, if? }], nodes }. In a quest, start returning null leaves the person to somebody else.
@@ -16,7 +16,7 @@ export const nameOf = id => id?.[0] === '@' ? id.slice(1) : id === 'isaura' ? HE
 export const isPerson = id => id in cast || id in people;
 export async function makeEngine(ctx, hooks = {}) {
   const { events } = ctx, S = ctx.game, sfx = (name, position, gain = 1) => events.emit('sfx', { name, position, gain });
-  const quests = {}; for (const [id, load] of Object.entries(questFiles)) { const q = (await load()).default; if (q.id !== id) throw new Error(`quest file ${id} holds ${q.id}`); quests[id] = q; }
+  let api; const quests = {}; for (const [id, load] of Object.entries(questFiles)) { const q = (await load()).default; if (q.id !== id) throw new Error(`quest file ${id} holds ${q.id}`); quests[id] = q; }
   const rec = id => S.data.quests[id], stage = id => rec(id)?.stage ?? null, done = id => !!rec(id)?.done, spec = id => quests[id]?.stages[stage(id)];
   const must = id => quests[id] ?? (() => { throw new Error(`no quest ${id}`); })();
   const g = {
@@ -27,7 +27,10 @@ export async function makeEngine(ctx, hooks = {}) {
     befriend(k, n = 1) { S.data.trust[k] = Math.max(0, Math.min(5, g.trust(k) + n)); events.emit('trust', { id: k, name: nameOf(k), by: n }); },
     start(id) { if (rec(id)) return; must(id); S.data.quests[id] = { stage: quests[id].first }; S.data.tracked = id; quests[id].stages[quests[id].first].on?.(g); events.emit('quest', { id, stage: stage(id), kind: 'new' }); if (quests[id].kind !== 'main') sfx('quest'); },
     to(id, s) { if (!must(id).stages[s]) throw new Error(`no stage ${id}.${s}`); if (!rec(id)) g.start(id); if (stage(id) === s) return; const r = rec(id); r.stage = s; (r.past ??= [quests[id].first]).push(s); delete r.marks; S.data.tracked = id; S.xp(quests[id].kind === 'main' ? 25 : 10); quests[id].stages[s].on?.(g); events.emit('quest', { id, stage: s, kind: 'step' }); sfx('quest'); },
-    finish(id, how) { const r = rec(id); if (!r || r.done) return; r.done = true; if (how) r.how = how; S.xp(quests[id].xp ?? (quests[id].kind === 'main' ? 300 : 90)); if (S.data.tracked === id) S.data.tracked = Object.keys(S.data.quests).find(k => quests[k]?.kind === 'main' && !done(k)) ?? 'main'; events.emit('quest', { id, kind: 'done' }); sfx('done'); },
+    finish(id, how) { const r = rec(id); if (!r || r.done) return; r.done = true; if (how) r.how = how; S.xp(quests[id].xp ?? (quests[id].kind === 'main' ? 300 : 90)); if (S.data.tracked === id) S.data.tracked = Object.keys(S.data.quests).find(k => quests[k]?.kind === 'main' && !done(k)) ?? 'main'; events.emit('quest', { id, kind: 'done' }); sfx('done'); g.follow(); },
+    /** Starts whatever comes after a finished quest. Also run on load, so that old saves reach new acts. */
+    follow() { for (const q of Object.values(quests)) if (q.after && done(q.after) && !rec(q.id)) g.start(q.id); }, closing: () => api.closing(),
+    finale(kind) { S.data.finale = kind; if (hooks.finale) hooks.finale(kind); else { g.to('thornwake', 'after'); g.finish('thornwake', kind); } },
     how: id => rec(id)?.how ?? null,
     // Marks the thing being touched as dealt with; the stage moves on once all of them are.
     mark(id = T.touch) { const q = T.owner; if (!q || id == null) return; const r = rec(q), s = spec(q); if (!s?.touches || r.marks?.includes(id)) return; (r.marks ??= []).push(id); if (s.then && s.touches.every(t => r.marks.includes(t.id))) g.to(q, s.then); },
@@ -71,7 +74,7 @@ export async function makeEngine(ctx, hooks = {}) {
   // For the simulator: where the conversation stands, as plain data, and back again.
   const freeze = () => ({ open: T.open, id: T.id, owner: T.owner, touch: T.touch, own: tree && tree === own(T.id), node: node?.id, line, did: node?.did });
   function thaw(f) { Object.assign(T, { open: f.open, id: f.id, owner: f.owner, touch: f.touch, picks: null }); if (!f.open) return; tree = f.own ? own(f.id) : quests[f.owner].talk[f.id]; const src = tree.nodes[f.node]; node = { id: f.node, ...src, did: true }; node.say = typeof src.say === 'function' ? src.say(g) : src.say; line = f.line; show(); }
-  const api = {
+  api = {
     g, T, quests, begin, tell, close, freeze, thaw,
     /** Places and people the current stages ask for. */
     wants() { const out = []; for (const id in S.data.quests) { if (!quests[id] || done(id)) continue; const s = spec(id); if (!s) continue; if (s.touch) out.push({ quest: id, id: null, at: s.touch.at ?? s.at, r: s.touch.r ?? 3.2, label: s.touch.label, talk: s.touch.talk, hours: s.hours, tones: s.tones }); for (const t of s.touches ?? []) if (!g.marked(id, t.id)) out.push({ quest: id, r: 2.8, hours: s.hours, ...t }); } return out; },

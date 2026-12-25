@@ -214,7 +214,7 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const plain = sm(205, 250, z) * sm(72, 118, Math.hypot(x - village.x, z - village.z)) * sm(8, 24, road.d[id]); // open floodplain below the village
     if (plain) y = mix(y, Math.min(y, lvl + 0.35 + Math.max(0, wd - 13) * 0.045 + Math.max(0, rd - 46) ** 1.3 * 0.07 + 0.3 * fbm(x / 9, z / 9, 3)), plain * sm(120, 70, rd));
     // The current undercuts its banks: a broken step above the waterline, lower where the bank has slumped
-    const cutBank = (0.55 + 1.15 * sm(-0.25, 0.45, noise(x / 38 + 3, z / 38))) * sm(14.5, 17.5, wd + 1.4 * noise(x / 6, z / 6)) * sm(34, 24, wd); if (cutBank > 0) y = mix(y, Math.max(y, lvl + 0.12 + cutBank), 0.85 * sm(8, 16, road.d[id]));
+    const cutBank = (0.7 + 1.7 * sm(-0.25, 0.4, noise(x / 38 + 3, z / 38)) + 0.35 * noise(x / 7, z / 7)) * sm(14.5, 17.5, wd + 1.4 * noise(x / 6, z / 6)) * sm(44, 26, wd); if (cutBank > 0) y = mix(y, Math.max(y, lvl + 0.12 + cutBank), 0.85 * sm(8, 16, road.d[id]));
     const ford = sm(9, 4, road.d[id]), bed = lvl - mix(mix(2.2, 0.75 + 0.5 * noise(x / 7, z / 7), up), 0.65, ford) + (1 - ford) * 0.45 * noise(x / 14, z / 14);
     y = mix(y, Math.min(y, bed), sm(17, 5, wd));
   }

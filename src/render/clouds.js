@@ -118,7 +118,7 @@ const DOME_F = /* glsl */`
 precision highp sampler3D;
 #define saturate( a ) clamp( a, 0.0, 1.0 )
 ${UBO}${FOG}${SKYVIEW}
-in vec3 vRay; uniform sampler2D tPanoA, tPanoB, tPanoE; uniform sampler3D tShape; uniform vec2 tWind; uniform float uMix, uEnv, uStars, uTime, uBaseH, uPixel; uniform vec4 uPano; uniform vec3 uSunDisc, uMoonLit, uGround; uniform vec2 uDriftA, uDriftB;
+in vec3 vRay; uniform sampler2D tPanoA, tPanoB, tPanoE; uniform sampler3D tShape; uniform vec2 tWind, uGain; uniform float uMix, uEnv, uStars, uTime, uBaseH, uPixel; uniform vec4 uPano; uniform vec3 uSunDisc, uMoonLit, uGround; uniform vec2 uDriftA, uDriftB;
 vec4 pano( sampler2D t, vec3 v, vec2 drift ) {
 	vec3 q = v; q.xz += drift * v.y / uBaseH; q = normalize( q );
 	vec2 p = vec2( atan( q.z, q.x ) / 6.2831853, sqrt( max( 0.0, asin( clamp( q.y, 0.0, 1.0 ) ) ) / 1.5707963 ) ); vec4 c = textureLod( t, vec2( fract( p.x ), p.y ), 0.0 ); c.rgb = PDEC( c.rgb );
@@ -154,7 +154,7 @@ void main() {
 	// The panorama is coarser than the screen: fray the cloud edges with noise fixed to the cloud plane
 	vec3 fp = vec3( u.x, 1.0, u.z ) / max( u.y, 0.04 ) * uBaseH + vec3( tWind.x, 0.0, tWind.y ); float w1 = textureLod( tShape, fp / 1500.0, 0.0 ).r - 0.5, w2 = textureLod( tShape, fp.zxy / 640.0 + 0.3, 0.0 ).r - 0.5; vec3 u0 = u; u = normalize( u + ( vec3( w1, w2 * 0.6, -w1 ) + vec3( w2, w1 * 0.5, w2 ) * 0.6 ) * 0.0052 );
 	#endif
-	vec4 k = pano( tPanoB, u, uDriftB ); if ( uMix < 1.0 ) k = mix( pano( tPanoA, u, uDriftA ), k, uMix );
+	vec4 k = pano( tPanoB, u, uDriftB ); k.rgb *= uGain.y; if ( uMix < 1.0 ) { vec4 ka = pano( tPanoA, u, uDriftA ); ka.rgb *= uGain.x; k = mix( ka, k, uMix ); }
 	#ifdef SOFT
 	{ float ed = 4.0 * k.a * ( 1.0 - k.a ), na = saturate( k.a + ed * ( w1 * 0.55 + w2 * 0.7 ) ); k.rgb *= ( 1.0 - na ) / max( 1e-3, 1.0 - k.a ); k.a = na; u = u0; }
 	#endif
@@ -169,34 +169,40 @@ void main() {
 }`;
 const bin = async f => { const r = await fetch(`./assets/sky/${f}`); if (!r.ok) throw new Error(`sky ${f}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
 export async function createClouds(ctx, { width, height, steps, lsteps, tilePixels, hdr, farSize, envWidth }) {
-  const { renderer } = ctx, H = THREE.HalfFloatType, type = hdr ? H : THREE.UnsignedByteType;
+  const { renderer, headless: still } = ctx, H = THREE.HalfFloatType, type = hdr ? H : THREE.UnsignedByteType;
   const [sh, de, we, ci] = await Promise.all(['shape.r8', 'detail.r8', 'weather.rg8', 'cirrus.r8'].map(bin));
   const set = (t, fmt, mips) => { t.format = fmt; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (t.isData3DTexture) t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = !!mips; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   const tShape = set(new THREE.Data3DTexture(sh, 128, 128, 128), THREE.RedFormat), tDetail = set(new THREE.Data3DTexture(de, 32, 32, 32), THREE.RedFormat);
   const tWeather = set(new THREE.DataTexture(we, 512, 512), THREE.RGFormat), tCirrus = set(new THREE.DataTexture(ci, 1024, 1024), THREE.RedFormat, true);
   const skyData = new Uint16Array(SKY_W * SKY_H * 2 * 4), tSky = new THREE.DataTexture(skyData, SKY_W, SKY_H * 2, THREE.RGBAFormat, H); tSky.magFilter = tSky.minFilter = THREE.LinearFilter;
   const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
-  const mk = () => { const t = rt(width, height, { wrapS: THREE.RepeatWrapping }); t.drift = new THREE.Vector2(); return t; };
-  let A = mk(), B = mk(), C = mk(); const E = rt(envWidth, envWidth / 4, { wrapS: THREE.RepeatWrapping });
+  const mk = () => { const t = rt(width, height, { wrapS: THREE.RepeatWrapping }); t.drift = new THREE.Vector2(); t.light = 1; return t; };
+  let A = mk(), B = mk(), C = mk(); const E = rt(envWidth, envWidth / 4, { wrapS: THREE.RepeatWrapping }), Q = still ? null : rt(width / 4, height / 4, { wrapS: THREE.RepeatWrapping });
   const defines = hdr ? {} : { ENCODE: 1 };
   const shared = { tSky: { value: tSky }, uSunDir: { value: new THREE.Vector4() }, uMoonDir: { value: new THREE.Vector4() }, uOver: { value: new THREE.Vector4() }, tShape: { value: tShape }, tDetail: { value: tDetail }, tWeather: { value: tWeather },
     uCloud: { value: new THREE.Vector4() }, uLayer: { value: new THREE.Vector4(1350, 1900, 0, 0) }, uWind: { value: new THREE.Vector2() } };
   const mu = { ...shared, tCirrus: { value: tCirrus }, uLight: { value: new THREE.Vector3() }, uSunE: { value: new THREE.Color() }, uSunHi: { value: new THREE.Color() }, uAmbTop: { value: new THREE.Color() }, uAmbBot: { value: new THREE.Color() }, uTile: { value: new THREE.Vector4(0, 0, 1, 1) }, uFlash: { value: 0 } };
   const march = pass(MARCH, mu, { defines: { ...defines, STEPS: steps, LSTEPS: lsteps } }), marchE = pass(MARCH, mu, { defines: { ...defines, STEPS: 28, LSTEPS: 3 } });
   const copyMat = pass('uniform sampler2D t; void main() { o = texture( t, uv ); }', { t: { value: E.texture } });
+  // Cubic B-spline in four bilinear taps: a quarter-size panorama stretches into soft clouds, not squares
+  const primeMat = pass(`uniform sampler2D t; void main() { vec2 s = vec2( textureSize( t, 0 ) ), p = uv * s - 0.5, f = fract( p ), i = floor( p ), g = 1.0 - f;
+	vec2 w0 = g * g * g / 6.0, w1 = ( 4.0 - 6.0 * f * f + 3.0 * f * f * f ) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3, x = ( i - 0.5 + w1 / a ) / s, y = ( i + 1.5 + w3 / b ) / s;
+	o = ( textureLod( t, x, 0.0 ) * a.x + textureLod( t, vec2( y.x, x.y ), 0.0 ) * b.x ) * a.y + ( textureLod( t, vec2( x.x, y.y ), 0.0 ) * a.x + textureLod( t, y, 0.0 ) * b.x ) * b.y; }`, { t: { value: Q?.texture } });
   // Terrain height for long shadows
   const N = Math.round(Math.sqrt(ctx.ground.height.length)), hh = new Uint16Array(N * N); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(ctx.ground.height[i]);
   const tHeight = new THREE.DataTexture(hh, N, N, THREE.RedFormat, H); tHeight.magFilter = tHeight.minFilter = THREE.LinearFilter; tHeight.needsUpdate = true;
   const farRT = rt(hdr ? farSize : 1, hdr ? farSize : 1), farMat = pass(FAR, { ...shared, tHeight: { value: tHeight }, uLight: mu.uLight, uHalf: { value: 1024 }, uCloudShade: { value: .85 } });
-  const du = { ...shared, tPanoA: { value: A.texture }, tPanoB: { value: B.texture }, tPanoE: { value: E.texture }, tWind: shared.uWind, uMix: { value: 1 }, uEnv: { value: 0 }, uStars: { value: 0 }, uTime: { value: 0 }, uBaseH: { value: 1800 }, uPixel: { value: .001 }, uPano: { value: new THREE.Vector4() },
+  const du = { ...shared, tPanoA: { value: A.texture }, tPanoB: { value: B.texture }, tPanoE: { value: E.texture }, tWind: shared.uWind, uGain: { value: new THREE.Vector2(1, 1) }, uMix: { value: 1 }, uEnv: { value: 0 }, uStars: { value: 0 }, uTime: { value: 0 }, uBaseH: { value: 1800 }, uPixel: { value: .001 }, uPano: { value: new THREE.Vector4() },
     uSunDisc: { value: new THREE.Color() }, uMoonLit: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uDriftA: { value: new THREE.Vector2() }, uDriftB: { value: new THREE.Vector2() } };
   const domeMat = u => new THREE.ShaderMaterial({ uniforms: u, defines: hdr && width > 1600 ? { ...defines, SOFT: 1 } : defines, vertexShader: DOME_V, fragmentShader: DOME_F, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, toneMapped: false, fog: false });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const mkDome = m => { const d = new THREE.Mesh(geo, m); d.frustumCulled = false; d.renderOrder = 1000; d.name = 'sky'; d.raycast = () => {}; return d; };
   const dome = mkDome(domeMat(du)), envScene = new THREE.Scene(), envDome = mkDome(domeMat({ ...du, uEnv: { value: 1 } })); envDome.material.side = dome.material.side = THREE.DoubleSide; envScene.add(envDome);
-  let tile = 0, order = null, primed = false; const size = Math.max(32, Math.round(Math.sqrt(tilePixels) / 32) * 32), cols = Math.ceil(width / size), rows = Math.ceil(height / size);
+  let tile = 0, order = null, primed = false, eager = false; const size = Math.max(32, Math.round(Math.sqrt(tilePixels) / 32) * 32), cols = Math.ceil(width / size), rows = Math.ceil(height / size);
   const drawTile = (t, x, y, w, h, m = march) => { t.viewport.set(x, y, w, h); t.scissor.set(x, y, w, h); t.scissorTest = true; mu.uTile.value.set(x / t.width, y / t.height, w / t.width, h / t.height); drawPass(renderer, m, t); };
   const wind = shared.uWind.value;
+  // How bright clouds are under the present light; finished panoramas are rescaled by it, so a storm or dusk never shows old sunlit clouds
+  const lum = c => c.r * .3 + c.g * .5 + c.b * .2, light = () => { const O = shared.uOver.value; return Math.max(1e-6, (lum(mu.uSunE.value) * .16 + lum(mu.uAmbTop.value)) * (1 - O.w) + (O.x * .3 + O.y * .5 + O.z * .2) * O.w); }, gain = t => Math.min(4, Math.max(.05, light() / t.light));
   const api = {
     dome, envScene, shared, mu, du, farRT, farMat, skyData, tSky, E,
     renderEnv() { drawTile(E, 0, 0, E.width, E.height, marchE); },
@@ -206,19 +212,22 @@ export async function createClouds(ctx, { width, height, steps, lsteps, tilePixe
       B.scissorTest = false; B.viewport.set(0, 0, width, height); drawPass(renderer, copyMat, B); const v = new THREE.Vector3(), seen = new Set(), n = 48;
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { v.set(i / n * 2.04 - 1.02, j / n * 2.04 - 1.02, .5).unproject(cam).sub(cam.position).normalize(); const p = Math.sqrt(Math.abs(Math.asin(v.y)) / (Math.PI / 2)), a = ((Math.atan2(v.z, v.x) / (2 * Math.PI)) % 1 + 1) % 1; if (v.y > -.35) seen.add(Math.min(cols - 1, a * width / size | 0) + cols * Math.min(rows - 1, p * height / size | 0)); }
       for (const k of seen) { const x = k % cols * size, y = (k / cols | 0) * size; drawTile(B, x, y, Math.min(size, width - x), Math.min(size, height - y)); }
-      B.drift.copy(wind); du.tPanoB.value = B.texture; du.uMix.value = 1; primed = true; api.drift();
+      B.drift.copy(wind); B.light = light(); du.tPanoB.value = B.texture; du.uMix.value = 1; primed = true; api.drift();
     },
-    drift() { du.uDriftA.value.copy(wind).sub(A.drift); du.uDriftB.value.copy(wind).sub(B.drift); },
+    drift() { du.uDriftA.value.copy(wind).sub(A.drift); du.uDriftB.value.copy(wind).sub(B.drift); du.uGain.value.set(gain(A), gain(B)); },
     // Live: a few tiles per frame, horizon-first order does not matter because a panorama is only shown once complete
     updateLive() {
-      if (!primed) { primed = true; for (const t of [A, B]) { t.scissorTest = false; t.viewport.set(0, 0, width, height); drawPass(renderer, copyMat, t); t.drift.copy(wind); } C.drift.copy(wind); tile = 0; }
-      if (tile === 0) { C.drift.copy(wind); order = { x: wind.x, y: wind.y }; }
-      const kx = wind.x, ky = wind.y; wind.set(order.x, order.y); const x = tile % cols * size, y = (tile / cols | 0) * size; drawTile(C, x, y, Math.min(size, width - x), Math.min(size, height - y)); wind.set(kx, ky);
-      if (++tile >= cols * rows) { tile = 0; const a = A; A = B; B = C; C = a; du.tPanoA.value = A.texture; du.tPanoB.value = B.texture; }
+      if (!primed) { primed = eager = true; drawTile(Q, 0, 0, Q.width, Q.height); for (const t of [A, B]) { t.scissorTest = false; t.viewport.set(0, 0, width, height); drawPass(renderer, primeMat, t); t.drift.copy(wind); t.light = light(); } tile = 0; }
+      for (let n = eager ? 4 : 1; n--;) api.tile();
       du.uMix.value = Math.min(1, tile / (cols * rows - 1)); api.drift();
     },
+    tile() {
+      if (tile === 0) { C.drift.copy(wind); C.light = light(); order = { x: wind.x, y: wind.y }; }
+      const kx = wind.x, ky = wind.y; wind.set(order.x, order.y); const x = tile % cols * size, y = (tile / cols | 0) * size; drawTile(C, x, y, Math.min(size, width - x), Math.min(size, height - y)); wind.set(kx, ky);
+      if (++tile >= cols * rows) { tile = 0; const a = A; A = B; B = C; C = a; eager = false; du.tPanoA.value = A.texture; du.tPanoB.value = B.texture; }
+    },
     invalidate() { primed = false; tile = 0; },
-    dispose() { for (const t of [A, B, C, E, farRT]) t.dispose(); for (const t of [tShape, tDetail, tWeather, tCirrus, tSky, tHeight]) t.dispose(); for (const m of [march, marchE, copyMat, farMat, dome.material, envDome.material]) m.dispose(); geo.dispose(); },
+    dispose() { for (const t of [A, B, C, E, Q, farRT]) t?.dispose(); for (const t of [tShape, tDetail, tWeather, tCirrus, tSky, tHeight]) t.dispose(); for (const m of [march, marchE, copyMat, primeMat, farMat, dome.material, envDome.material]) m.dispose(); geo.dispose(); },
   };
   return api;
 }

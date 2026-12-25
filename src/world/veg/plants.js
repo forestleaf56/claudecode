@@ -21,8 +21,8 @@ export async function createPlants(ctx, parts, tex, B, Q, clears) {
       else if (h < .55 || wat > .3) continue;
       else {
         const f = B.forest(x, z, h), p1 = B.noise(x / 9 + 11, z / 9), p2 = B.noise(x / 14 - 40, z / 14), p3 = B.noise(x / 21 + 90, z / 21), verge = ss(.02, .0, road) * ss(5, 1.6, 6 * (1 - Math.max(B.roadAt(x + 2.5, z), B.roadAt(x - 2.5, z), B.roadAt(x, z + 2.5), B.roadAt(x, z - 2.5)))), vk = 1 - ss(.45, .9, v) * .55, hi = ss(95, 150, h);
-        const d = (.27 + .30 * f + .34 * verge + .12 * ss(.05, .4, v) + .2 * ss(.2, .6, p1)) * vk * (1 - .6 * hi); if (r > d) continue;
-        if (f > .3) t = pick(g, ['fernA', 1.6 * ss(-.45, .3, p1) * f, 'fernB', 1.2 * ss(-.45, .3, p1) * f, 'nettle', .25 * ss(0, .5, p2), 'shrubB', .10, 'shrubC', .06, 'tussock', .4, 'seed', .3 * (1 - f), 'celandine', .3 * ss(0, .5, p3)]);
+        const d = (.27 + .48 * f + .34 * verge + .12 * ss(.05, .4, v) + .2 * ss(.2, .6, p1)) * vk * (1 - .6 * hi); if (r > d) continue;
+        if (f > .3) t = pick(g, ['fernA', 2.4 * ss(-.6, .2, p1) * f, 'fernB', 1.2 * ss(-.45, .3, p1) * f, 'nettle', .25 * ss(0, .5, p2), 'shrubB', .10, 'shrubC', .06, 'tussock', .4, 'seed', .3 * (1 - f), 'celandine', .3 * ss(0, .5, p3)]);
         else if (hi > .5) t = pick(g, ['tussock', 1.4, 'shrubC', .5, 'seed', .5, 'bluet', .2]);
         else t = pick(g, ['seed', 1.0 + ss(0, .5, p3), 'tussock', .55 + wet, 'daisy', 3.4 * ss(.08, .45, p1), 'dandelion', .5 * ss(-.1, .4, -p1), 'bluet', 1.1 * ss(.12, .5, p2), 'nettle', .5 * ss(.15, .5, -p2) + 1.0 * verge * ss(0, .3, p3), 'dock', .3 + .5 * verge, 'shrubC', .04 + .10 * verge, 'spike', .7 * ss(.2, .55, p3), 'celandine', .4 * wet, 'shrubB', .16, 'fernA', .10]);
       }

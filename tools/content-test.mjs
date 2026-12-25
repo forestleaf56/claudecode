@@ -17,7 +17,7 @@ function checkTree(where, person, tree, extraStarts = []) {
   [...starts, ...extraStarts].forEach(go); if (/ending|finale/.test(src)) ids.filter(i => ['ring', 'break'].includes(i)).forEach(go); for (const id of ids) if (!reach.has(id)) bad(`${where}: node ${id} cannot be reached`);
   for (const id of ids) {
     const n = tree.nodes[id]; let say; try { say = typeof n.say === 'function' ? n.say(g) : n.say; } catch (e) { bad(`${where}.${id}: ${e.message}`); continue; } if (!say?.length) { bad(`${where}.${id}: nothing said`); continue; }
-    for (const [who, text] of say) { lines++; words += text.split(/\s+/).length; if (who && who !== 'isaura' && !isPerson(who)) bad(`${where}.${id}: no speaker ${who}`); if (!text || text.length > 330) bad(`${where}.${id}: line of ${text?.length} characters`); if (/[\u{1F000}-\u{1FAFF}]|\s\s|—/u.test(text)) bad(`${where}.${id}: stray characters in "${text.slice(0, 40)}"`); }
+    for (const [who, text] of say) { lines++; words += text.split(/\s+/).length; if (who && who !== 'isaura' && who[0] !== '@' && !isPerson(who)) bad(`${where}.${id}: no speaker ${who}`); if (!text || text.length > 330) bad(`${where}.${id}: line of ${text?.length} characters`); if (/[\u{1F000}-\u{1FAFF}]|\s\s|—/u.test(text)) bad(`${where}.${id}: stray characters in "${text.slice(0, 40)}"`); }
     for (const p of n.pick ?? []) { words += p.t.split(/\s+/).length; if (p.t.length > 90) bad(`${where}.${id}: choice too long to read on a phone, "${p.t}"`); } if (n.pick && !n.pick.some(p => !p.if)) bad(`${where}.${id}: every choice is conditional`); if (n.pick && n.to) bad(`${where}.${id}: has both pick and to`);
   }
 }
@@ -26,7 +26,7 @@ for (const q of Object.values(quests)) {
   const w = q.id; if (!q.stages[q.first]) bad(`${w}: no first stage`); if (!q.title || !q.outcomes) bad(`${w}: needs a title and outcomes`); if (q.giver && !isPerson(q.giver)) bad(`${w}: no giver ${q.giver}`);
   for (const [k, s] of Object.entries(q.stages)) {
     const where = `${w}.${k}`; if (!s.log) bad(`${where}: no journal text`); else words += s.log.split(/\s+/).length; if (s.line && s.at == null) bad(`${where}: a task without a place`); if (s.at != null) placeOk(s.at, where); if (s.line?.length > 70) bad(`${where}: caption too long`);
-    if (s.foes) { placeOk(s.foes.at, where); if (!D.foes[s.foes.kind]) bad(`${where}: no creature ${s.foes.kind}`); if (!q.stages[s.clear]) bad(`${where}: clear leads nowhere`); }
+    if (s.foes) { placeOk(s.foes.at, where); for (const k of [s.foes.kind, s.foes.stand?.[0] ?? 'husk']) if (!D.foes[k]) bad(`${where}: no creature ${k}`); if (!['husk', 'hound', 'stag'].includes(s.foes.kind) && !s.foes.stand) bad(`${where}: ${s.foes.kind} needs a stand-in`); if (!q.stages[s.clear]) bad(`${where}: clear leads nowhere`); }
     for (const t of [s.touch, ...(s.touches ?? [])].filter(Boolean)) { if (!q.talk?.[t.talk]) bad(`${where}: no conversation ${t.talk}`); if (t.at) placeOk(t.at, where); if (!t.label) bad(`${where}: nothing to press`); }
     if ((s.reach || s.tones || s.then) && !q.stages[s.then]) bad(`${where}: then leads nowhere`); for (const n of s.tones ?? []) if (!D.tones[n]) bad(`${where}: no tone ${n}`);
   }
@@ -42,7 +42,7 @@ const strip = t => { const [d, f] = JSON.parse(t); for (const k of ['xp', 'level
 /** Does what a player would do next for one quest. Returns the list of states that can follow. */
 function moves(id) {
   if (E.T.open) { if (!E.T.picks) return [() => E.T.next()]; return E.T.picks.map((_, i) => () => E.T.choose(i)); }
-  const s = g.spec(id); if (!g.started(id)) { const q = quests[id]; return (q.start0 ?? [() => E.begin(q.giver) || bad(`${id}: ${q.giver} has nothing to say`)]); }
+  const s = g.spec(id); if (!g.started(id)) { const q = quests[id]; if (q.after) return [() => { S.data.quests[q.after] ??= { stage: Object.keys(quests[q.after].stages).at(-1) }; S.data.quests[q.after].done = true; g.start(id); }]; return (q.start0 ?? [() => E.begin(q.giver) || bad(`${id}: ${q.giver} has nothing to say`)]); }
   if (g.done(id)) return null; const out = []; if (s.foes) out.push(() => g.to(id, s.clear)); if ((s.reach || s.tones) && s.then) out.push(() => g.to(id, s.then));
   for (const w of E.wants()) if (w.quest === id) { out.push(() => E.begin(w.talk, { owner: id, touch: w.id })); break; } if (!out.length && isPerson(s.at)) out.push(() => { if (!E.begin(s.at)) bad(`${id}.${g.stage(id)}: ${s.at} has nothing to say`); }); if (s.end) out.push(() => s.end(g)); return out;
 }

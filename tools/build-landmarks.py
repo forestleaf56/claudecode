@@ -145,14 +145,20 @@ def make(name):
         elif name == 'clothline':
             for x in (-2, 2): k.beam([(x, -.4, 0), (x * 1.01, 1., 0), (x * 1.03, 2.05, 0)], V(0, 0, 1), .1, .1, 'pale', c=.02, damp=lambda P: .5 - P[:, 1] * .5)
             k.rope((-2.05, 1.95, 0), (2.05, 1.95, 0), .1, .014, 15)
-        elif name == 'punt':
-            n = 25 if d == 0 else 9; u = np.linspace(-1, 1, n); w = .62 * (1 - np.abs(u) ** 3.2) + .05; y0 = -.12 + .42 * np.abs(u) ** 3; yt = .3 + .32 * np.abs(u) ** 2.4; X = u * 2.7
-            sec = np.linspace(-1, 1, 13 if d == 0 else 7)
-            for o, f in ((0, -1), (.045, 1)): k.grid(np.stack([np.stack([X, y0 + o + (yt - y0) * np.abs(s_) ** 3.5, (w - o) * np.sign(s_) * np.abs(s_) ** .7], -1) for s_ in sec], 1), 'tar', damp=.4, flip=V(0, f, 0), rnd=.4)
-            for sg in (-1, 1): k.beam(np.stack([X, yt, sg * w], 1), UP, .07, .06, 'pale', damp=.2)
-            for x in (-1.3, .2, 1.5): k.beam([(x, .2, -.55), (x, .2, .55)], UP, .24, .04, 'wood')
-            for e in (-1, 1): k.tube(smooth([(e * 2.5, .3, 0), (e * 2.85, .7, 0), (e * 2.95, 1.1, 0), (e * 2.8, 1.35, 0)], 9), np.linspace(.07, .03, 9), 'pale', 8)
-            k.tube([(-2.2, .36, .2), (2.6, .42, -.15)], .025, 'wood', 7); gd = None
+        elif name == 'punt':   # fen punt: flat floor, slab sides, blunt raked ends, and a small bell-post stepped at the bow (+X)
+            n = 13 if d == 0 else 7 if d == 1 else 4; u = np.linspace(-1, 1, n); X = u * 2.75; w = np.interp(u, [-1, -.5, .3, 1], [.5, .64, .66, .4]); y0 = -.1 + .3 * np.clip((np.abs(u) - .62) / .38, 0, 1) ** 1.6; yt = y0 * .25 + .33 + .06 * u ** 2
+            if d < 2: [k.beam(np.stack([X, y0 + .0 * X, w * q], 1), UP, .27, .045, 'tar', c=.008, damp=.5, rnd=R(0, .8)) for q in (-.78, -.39, 0, .39, .78)]
+            else: k.grid(np.stack([np.stack([X, y0, -w], 1), np.stack([X, y0, w], 1)], 1), 'tar', flip=UP)
+            for sg in (-1, 1):
+                for lo, hi, o in ((0, .56, .0), (.48, 1.02, .03)):
+                    a = y0 + (yt - y0) * lo; b = y0 + (yt - y0) * hi; k.beam(np.stack([X, (a + b) / 2, sg * (w + o + .06 * (lo + hi) / 2)], 1), nrm(np.stack([X * 0, X * 0 + 1, X * 0 + sg * .22], 1)), .035, b - a, 'tar', c=.008, damp=lambda P: .75 - P[:, 1] * 1.2, rnd=R(0, .8))
+                k.beam(np.stack([X, yt + .02, sg * (w + .1)], 1), UP, .1, .055, 'pale', c=.012, damp=.25)
+            for e in (-1, 1): q = 0 if e < 0 else -1; k.beam([(e * 2.75, (y0[q] + yt[q]) / 2, -w[q] - .06), (e * 2.75, (y0[q] + yt[q]) / 2, w[q] + .06)], UP, .06, yt[q] - y0[q] + .12, 'pale', c=.015, damp=.4); k.beam([(e * 2.45, yt[q] + .02, -w[q] - .08), (e * 2.45, yt[q] + .02, w[q] + .08)], UP, .55, .045, 'wood', c=.01, damp=.3)
+            for x in (-1.15, .7): k.beam([(x, .24, -.62), (x, .24, .62)], UP, .26, .045, 'wood', c=.01)
+            for x in np.arange(-1.9, 2., .62) if d < 2 else (): k.beam([(x, -.045, -.6), (x, -.045, .6)], UP, .07, .06, 'wood', c=.01)
+            P = smooth([(2.35, .1, 0), (2.35, .8, 0), (2.38, 1.32, 0), (2.56, 1.52, 0), (2.78, 1.47, 0)], 14 if d == 0 else 6); k.beam(P, nrm(np.cross(np.gradient(P, axis=0), V(0, 0, 1))), np.linspace(.12, .05, len(P)), np.linspace(.12, .05, len(P)), 'pale', c=.015, damp=.2); k.push(tr(2.74, 1.42, 0)); bell(k, .11, 16, -.03); k.pop()
+            H.tally(k, (2.42, .5, .0), (2.42, 1.15, .0), V(1, 0, 0), 9, .07) if d == 0 else None
+            k.tube([(-2.5, .42, .3), (2.3, .47, -.22)], .024, 'wood', 7); k.coil((-1.95, .32, -.1), UP, .17, 4, .018) if d < 2 else None; k.stone((-.2, .02, .1), (.5, .12, .4), 'net' if False else 'rope', n=5, k=3) if d < 2 else None; gd = None
         elif name == 'ferry':
             for z in np.linspace(-1.7, 1.7, 7): k.tube([(-3.4, -.12, z), (0, -.14, z), (3.4, -.12, z)], .27, 'wood', 12, damp=.8)
             x = -3.2

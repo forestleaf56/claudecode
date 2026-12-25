@@ -36,6 +36,13 @@ export const items = {
   twoknot: { name: 'Two-knot', kind: 'charm', value: 280, perk: 'freeswing', note: 'After a kill, the next three swings cost nothing.' },
   choirstone: { name: 'Choir stone', kind: 'charm', value: 320, perk: 'longstill', note: 'Stillness holds for four seconds longer.' },
   antlerbit: { name: 'Antler-bit', kind: 'axe', value: 480, damage: 38, perk: 'punish', note: 'Deals 30% more to anything staggered.' },
+  waybill: { name: 'Scorched waybill', kind: 'quest', value: 0, note: 'One bell, Thornwake, out of Nether Sallow. The ninth of the reed month.' },
+  register: { name: 'Register of Nether Sallow', kind: 'quest', value: 0, note: 'Every name has a line through it. The ink is very good.' },
+  seal: { name: 'The wardens\' seal', kind: 'quest', value: 0, note: 'A lantern and a thorn. It has been used once too often.' },
+  thornwake: { name: 'Thornwake', kind: 'quest', value: 0, note: 'GET UP, LOVE, GET UP. It is lighter than it ought to be.' },
+  sawaxe: { name: 'Wing and Thorn', kind: 'axe', value: 260, damage: 27, perk: 'freeswing', note: 'Forged from a saw. After a kill, the next three swings cost nothing.' },
+  ferrytoken: { name: 'Netta\'s thole-pin', kind: 'charm', value: 90, stamina: 18, note: '+18 stamina. Worn smooth by somebody who knew how.' },
+  falsepaper: { name: 'Kate Ashby\'s paper', kind: 'quest', value: 0, note: 'A perfectly good name.' },
   childlabel: { name: 'A child\'s label', kind: 'charm', value: 0, health: 12, stamina: 8, note: '+12 health, +8 stamina. The name has been ruled through, and written in again above.' },
   // quest
   clapper: { name: "Marrow's clapper", kind: 'quest', value: 0, note: 'Sawn through at the shank. Not rusted. Sawn.' },
@@ -93,6 +100,13 @@ export const tones = {
 export const foes = {
   husk: { name: 'Husk', text: 'What the flood kept of somebody. It walks where they walked, and it is slow until it is close. Its long rake can be parried. Ember dries it out.', xp: 22, loot: [['reedcord', 0.7], ['bogbean', 0.35], ['ironscrap', 0.3]], coin: [2, 6] },
   hound: { name: 'Gale-hound', text: 'It hunts by the sound the wind makes in it. It circles, then comes in a straight line. Stillness takes the wind away.', xp: 28, loot: [['houndtooth', 0.8], ['reedcord', 0.2]], coin: [0, 0] },
+  widow: { name: 'Reed-widow', text: 'She weaves. What she weaves is generally the shape of somebody. Fire undoes it.', xp: 60, loot: [['reedcord', 1], ['stillmoss', 0.5]], coin: [0, 0] },
+  wight: { name: 'Kiln-wight', text: 'A cold fire in the shape of a guest. It mends itself in ash. Stillness starves it.', xp: 70, loot: [['kindlecap', 0.9], ['ironscrap', 0.6]], coin: [0, 0] },
+  ram: { name: 'Slate-ram', text: 'Grown in rings, like the hill. Blades skid off it until something heavy breaks its stance.', xp: 90, loot: [['ironscrap', 1]], coin: [0, 0] },
+  eel: { name: 'Lantern-eel', text: 'It carries a light the way a thief does. Do not follow it.', xp: 55, loot: [['belldrops', 0.3], ['reedcord', 0.4]], coin: [0, 0] },
+  unrung: { name: 'The Unrung', text: 'Wardens who were never relieved. They keep a drill, and it can be learned. Toll shakes the coat empty.', xp: 85, loot: [['ironscrap', 0.8], ['redthread', 0.3]], coin: [3, 9] },
+  tarn: { name: 'The Tarn Mother', text: 'She was given something to mind, and she minded it.', xp: 900, loot: [['belldrops', 1]], coin: [0, 0] },
+  ringer: { name: 'The Fourth Ringer', text: 'Orla Venn, warden. She did not leave her post.', xp: 1500, loot: [], coin: [0, 0] },
   stag: { name: 'Mire-stag', text: 'Peat, antler and temper. It cannot turn in a charge. Stand near something it will regret hitting.', xp: 260, loot: [['tine', 1], ['kindlecap', 1]], coin: [0, 0] },
 };
 // Standing: what the three peoples of the Reach think of a warden, from -100 to 100.

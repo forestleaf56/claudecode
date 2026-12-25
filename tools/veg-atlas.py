@@ -59,16 +59,16 @@ def spray(seed, kind):
             q = t * (len(pts) - 1); k = min(int(q), len(pts) - 2); at = pts[k] + (pts[k + 1] - pts[k]) * (q - k); ax = L.norm(pts[k + 1] - pts[k]); sd = np.cross(ax, [0, 0, 1.]) * (1 if i % 2 else -1)
             last = i == n - 1; d = ax * (1 if last else r.uniform(.25, .8)) + sd * (0 if last else r.uniform(.5, 1.1)) + np.array([0, -.25, r.normal() * .35])
             src = (SALLOW if kind == 'sallow' else (BIRCH if r.random() < .6 else BIRCH2))[r.integers(4 if kind == 'sallow' else 6)]
-            z = size * r.uniform(.68, 1.1) * (1 - .25 * t); st = at + L.norm(d) * z * .18; s.stem(np.stack([at, (at + st) / 2, st]), .0022, .0014) if kind != 'sallow' else 0
+            z = size * r.uniform(.68, 1.1) * (1 - .25 * t); st = at + L.norm(d) * z * .18; s.stem(np.stack([at, (at + st) / 2, st]), .0013, .0009) if kind != 'sallow' else 0
             s.leaf(src, at + L.norm(d) * z * (.12 if kind != 'sallow' else 0), d, z, r.uniform(0, .45), tint())
     # Unit cell: x in -.5..5, y from .5 (attachment) down to -.5 (tip).
-    main = curve(r, (0, .485, 0), (r.normal() * .06, -.36, 0), r.normal() * .05); s.stem(main, .0065, .0018)
-    size = .125 if kind == 'birch' else .2 if kind == 'sallow' else .125; leaves(main, 15 if kind != 'sallow' else 16, size)
-    ns = {'birch': 9, 'sallow': 5}[kind]
+    main = curve(r, (0, .485, 0), (r.normal() * .06, -.36, 0), r.normal() * .05); s.stem(main, .0048, .0013)
+    size = .068 if kind == 'birch' else .13; leaves(main, 24, size)
+    ns = {'birch': 13, 'sallow': 9}[kind]
     for i in range(ns):
-        t = .06 + .72 * i / ns; k = int(t * 13); a = main[k]; sg = 1 if i % 2 else -1; ln = (.40 - .2 * t) * r.uniform(.75, 1.1); an = r.uniform(.5, .95)
+        t = .06 + .72 * i / ns; k = int(t * 13); a = main[k]; sg = 1 if i % 2 else -1; ln = (.44 - .2 * t) * r.uniform(.6, 1.15); an = r.uniform(.35, .95)
         b = a + np.array([sg * math.sin(an) * ln, -math.cos(an) * ln, r.normal() * .05]); b[0] = np.clip(b[0], -.41, .41); b[1] = max(b[1], -.42)
-        c = curve(r, a, b, -sg * .03); c[0] = a; s.stem(c, .0035, .0013); leaves(c, int(5 + ln * 17), size * .95, .16)
+        c = curve(r, a, b, -sg * .03); c[0] = a; s.stem(c, .0023, .0009); leaves(c, int(5 + ln * (30 if kind == 'birch' else 24)), size * .95, .12)
     return s
 
 def render(sp, out):
@@ -108,7 +108,7 @@ def save(name, rgb, a=None, q=88):
         i = im.resize((im.width // k, im.height // k), Image.BOX) if k > 1 else im
         if k > 1 and a is not None: # keep colour out of transparent texels
             c = Image.fromarray((np.clip(rgb, 0, 1) * 255 + .5).astype('u1')).resize(i.size, Image.BOX); i = Image.merge('RGBA', (*c.split(), i.split()[3]))
-        i.save(f'{L.OUT}/{name}{tag}.webp', quality=q, method=6, exact=True, alpha_quality=92)
+        i.save(f'{L.TMP}/{name}{tag}.webp', quality=q, method=6, exact=True, alpha_quality=92); os.replace(f'{L.TMP}/{name}{tag}.webp', f'{L.OUT}/{name}{tag}.webp')
     print('tex', name, im.size, os.path.getsize(f'{L.OUT}/{name}.webp') // 1024, 'KB')
 
 if __name__ == '__main__':

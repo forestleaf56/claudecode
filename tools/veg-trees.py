@@ -119,17 +119,17 @@ def birch(name, H, lean, crown, nb, budgets, stems=1, r0=.17):
         trunks.append(L.tube(tr, rad, 12, 1, .42, rng.random())); n = int(nb * (1 - .25 * sidx))
         for i in range(n):
             t = .24 + .74 * ((i + rng.random() * .8) / n) ** .92; a, ax = at(tr, t)
-            if rng.random() < .13: continue
+            if rng.random() < .2: continue
             yw = i * 2.4 + rng.normal() * .3; u = (t - .24) / .76
             ln = crown * (np.interp(u, [0, .15, .4, .7, .9, 1], [.62, .9, 1.0, .78, .46, .22])) * rng.uniform(.55, 1.28); el = .35 + u * .8 + rng.normal() * .14
-            b = bend(a, [math.cos(yw) * math.cos(el), math.sin(yw) * math.cos(el), math.sin(el)], ln, 7, .34, .07); rb = r0 * .22 * (1 - .6 * u) * (ln / crown) + .006
+            b = bend(a, [math.cos(yw) * math.cos(el), math.sin(yw) * math.cos(el), math.sin(el)], ln, 7, .34, .07); rb = r0 * .27 * (1 - .6 * u) * (ln / crown) + .006
             wood.append(L.tube(b, np.linspace(rb, .004, 8), 5, .25, .5)); m = max(4, int(ln * 5.2))
             for j in range(m):
                 q = .22 + .78 * (j + rng.random() * .5) / m; p, bx = at(b, min(q, .99)); sd = L.norm(np.cross(bx, [0, 0, 1])) * (1 if j % 2 else -1); sl = rng.uniform(.45, .95) * (1.15 - .4 * q) * min(1.2, ln / 1.7)
-                c = bend(p, bx * .7 + sd * .9 + [0, 0, .1], sl, 4, .62, .10)
+                c = bend(p, bx * .7 + sd * .9 + [0, 0, .2], sl, 4, .5, .12)
                 if sl > .5: wood.append(L.tube(c, np.linspace(.0085, .003, 5), 3, .1, .5))
                 for g in range(4 if sl > .5 else 2):
-                    pp, cx = at(c, [.98, .55, .2, .8][g]); dr = L.norm(cx * .55 + [0, 0, -1.0] + rng.normal(size=3) * .22 + sd * .2); fc = L.norm(np.r_[rng.normal(size=2), .25]); cards.append(spraycard(pp, dr, fc, rng.uniform(.55, .98), rng.integers(3), rng.uniform(-.05, .2)))
+                    pp, cx = at(c, [.98, .55, .2, .8][g]); dr = L.norm(cx * .95 + [0, 0, -.62] + rng.normal(size=3) * .22 + sd * .2); fc = L.norm(np.r_[rng.normal(size=2), .25]); cards.append(spraycard(pp, dr, fc, rng.uniform(.5, .92), rng.integers(3), rng.uniform(-.05, .2)))
             p, bx = at(b, .97); cards.append(spraycard(p, bx * .8 + [0, 0, -.6], L.norm(np.r_[rng.normal(size=2), .3]), .8, rng.integers(3), .15))
     tr = M.join(trunks); tr.c[:, 3] = 0; ctr = np.array([0, 0, H * .58]); ax = lambda q: (q - ctr) / np.array([crown, crown, H * .42]) + [0, 0, .25]
     lods(name, cards, wood, tr, ax, ('birch', 'leaf'), crown, budgets, None)

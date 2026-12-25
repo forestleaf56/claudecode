@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T = ROOT + '
 SK = ROOT + '/.cache/actors/packs/x_makehuman_system_assets_cc0/'
 N = 1024; rng = np.random.default_rng(7)
 def img(p, mode='RGB', n=N): return np.asarray(Image.open(p).convert(mode).resize((n, n), Image.LANCZOS), np.float32) / 255
-def save(a, name, q=90): Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(O + name + '.webp', quality=q, method=5, **({'exact': True} if a.shape[-1] == 4 else {}))
+def save(a, name, q=90): Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(O + name + '.part', 'WEBP', quality=q, method=5, **({'exact': True} if a.shape[-1] == 4 else {})); os.replace(O + name + '.part', O + name + '.webp')
 def tolin(c): return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 def tos(c): c = np.maximum(c, 0); return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
 def blur(a, r):

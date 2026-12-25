@@ -70,9 +70,9 @@ export function placeAll(ground, B) {
     if (s > .9) for (let k = 0; k < 3; k++) { const a = hash(i, j, 30 + k) * 6.28, q = s * (1.1 + hash(i, j, 40 + k)); const X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (roadAt(X, Z) < .02) put(rocks, 'slab' + Math.floor(hash(i, j, 50 + k) * 7), X, Z, s * (.22 + .2 * hash(i, j, 60 + k)), i * 3 + k, j, s * .08, .4); }
   }
   // Fallen timber and stumps under trees.
-  const LC = 13, ln = Math.floor(2 * H / LC);
+  const LC = 11, ln = Math.floor(2 * H / LC);
   for (let j = 0; j < ln; j++) for (let i = 0; i < ln; i++) {
-    const x = -H + (i + hash(i, j, 71)) * LC, z = -H + (j + hash(i, j, 72)) * LC, h = heightAt(x, z); if (h < .8 || roadAt(x, z) > .01 || villageAt(x, z) > .05 || slopeAt(x, z) > .5) continue; const f = B.forest(x, z, h); if (hash(i, j, 73) > f * .34) continue;
+    const x = -H + (i + hash(i, j, 71)) * LC, z = -H + (j + hash(i, j, 72)) * LC, h = heightAt(x, z); if (h < .8 || roadAt(x, z) > .01 || villageAt(x, z) > .05 || slopeAt(x, z) > .5) continue; const f = B.forest(x, z, h); if (hash(i, j, 73) > f * .62) continue;
     const g = hash(i, j, 74), t = g < .3 ? 'logA' : g < .55 ? 'logB' : g < .8 ? 'stumpA' : 'stumpB'; if (!B.sight(x, z, h, .5) || B.open(x, z, 1.5)) continue; put(rocks, t, x, z, t[0] === 'l' ? 1 + .7 * hash(i, j, 75) : .55 + .35 * hash(i, j, 75), i, j, .06, 1);
   }
   return { trees, rocks };

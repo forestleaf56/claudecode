@@ -296,5 +296,7 @@ def write_glb(path, joints, parents, meshes, bones=BONES, extras=None):
     while len(buf) % 4: buf.append(0)
     doc = {'asset': {'version': '2.0', 'generator': 'Thornwake actor tools'}, 'scene': 0, 'scenes': [{'nodes': roots, 'extras': extras or {}}], 'nodes': nodes, 'meshes': gm, 'skins': [{'joints': list(range(len(bones))), 'inverseBindMatrices': ib}], 'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': len(buf)}]}
     j = json.dumps(doc, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
-    with open(path, 'wb') as f: f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(buf)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + bytes(buf))
+    assert len(bones) >= 4, 'glTF needs four weights a vertex: give the rig four joints'
+    with open(path + '.part', 'wb') as f: f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(buf)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + bytes(buf))
+    os.replace(path + '.part', path)  # nobody ever loads half a file
     print(path, os.path.getsize(path) // 1024, 'KB')

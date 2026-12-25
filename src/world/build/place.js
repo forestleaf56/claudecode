@@ -12,12 +12,23 @@ export const local = (m, p) => new THREE.Vector3(...p).applyMatrix4(m);
 const RAISED = /^(stilt|boat|perch|lamphouse|weirhut)/, frame = () => new Promise(r => setTimeout(r, 0));
 export class Place {
   constructor(ctx, meta, mats, id, x, z, radius) {
-    Object.assign(this, { ctx, meta, mats, id, x, z, radius, ground: ctx.ground, low: ctx.quality === 'low', items: [], doors: [], lamps: [], smoke: [], dirt: [], props: [], roofs: [], clears: [], spots: [], decks: [], colliders: [], hub: null, state: 'idle' });
+    Object.assign(this, { ctx, meta, mats, id, x, z, radius, ground: ctx.ground, low: ctx.quality === 'low', items: [], doors: [], lamps: [], smoke: [], dirt: [], props: [], roofs: [], clears: [], spots: [], decks: [], colliders: [], hub: null, rooms: {}, state: 'idle' });
     let rs = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) & 0xffffff, 7) + 5; this.rnd = (a = 0, b = 1) => { rs = (rs * 16807) % 2147483647; return a + (b - a) * rs / 2147483647; };
     this.Y = (px, pz) => ctx.ground.heightAt(px, pz); this.top = (px, pz) => Math.max(this.Y(px, pz), WATER_LEVEL + .12);
   }
   add(kind, m) { if (!this.meta[kind]) throw new Error('kit ' + kind); this.items.push([kind, m.clone()]); return m; }
   put(kind, x, z, yaw = 0, s = 1, lift = 0, pitch = 0, roll = 0) { return this.add(kind, mat(x, this.Y(x, z) + lift, z, yaw, s, pitch, roll)); }
+  // A yard piece with its colliders, smoke, worn ground and clearing.
+  set(kind, x, z, yaw = 0, o = {}) {
+    const s = o.s ?? 1, m = this.add(kind, mat(x, o.y ?? this.Y(x, z) + (o.lift ?? 0), z, yaw, s, o.pitch ?? 0, o.roll ?? 0)), M = this.meta[kind], c = Math.cos(yaw), q = Math.sin(yaw); let r = 1;
+    for (const [bx, bz, hx, hz] of M.box ?? []) { this.collide({ x: x + (bx * c + bz * q) * s, z: z + (bz * c - bx * q) * s, hx: hx * s, hz: hz * s, yaw }); r = Math.max(r, Math.hypot(Math.abs(bx) + hx, Math.abs(bz) + hz) * s); }
+    for (const p of M.smoke ?? []) this.smoke.push(local(m, p).toArray()); if (o.worn !== false) this.worn(x, z, r + 1.4, r + 1.1, yaw, .9); this.clear(x, z, o.clear ?? r + .5);
+    for (const p of o.doors === false ? [] : M.doors ?? []) { const l = local(m, p), a = yaw + p[3], out = M.out ?? 2; this.doors.push({ x: l.x + Math.sin(a) * out, y: l.y, z: l.z + Math.cos(a) * out, yaw: a, house: kind, label: o.label ?? null, site: this.id }); } return m;
+  }
+  hang(m, p, kind = 'bell_s', s = 1) { const q = local(m, p); this.add(kind, mat(q.x, q.y, q.z, this.rnd(0, 6), s)); return q; }
+  // Everything placed by fn belongs to one state of one room, e.g. ('forge', false) for the ruin and ('forge', true) once restored.
+  when(room, on, fn) { this.rooms[room] ??= false; const lists = ['items', 'smoke', 'dirt', 'props', 'roofs', 'lamps', 'colliders', 'doors'], n = lists.map(k => this[k].length); fn(); lists.forEach((k, i) => { for (const e of this[k].slice(n[i])) e.when = [room, on]; }); }
+  shown(e) { return !e.when || this.rooms[e.when[0]] === e.when[1]; }
   collide(c) { this.colliders.push(c); }
   clear(x, z, r) { this.clears.push([x, z, r]); }
   prop(name, x, z, yaw = 0, s = 1, lift = 0, part, big) { this.props.push({ name, part, big, matrix: mat(x, this.Y(x, z) + lift, z, yaw, s) }); }
@@ -71,14 +82,20 @@ export class Place {
   boulders(list, n = 4) { const { rnd } = this; for (const [x, z, s] of list) for (let i = 0; i < n; i++) this.prop(i % 2 ? 'rock_moss_set_01' : 'rock_moss_set_02', x + rnd(-1.3, 1.3), z + rnd(-1.3, 1.3), rnd(0, 6), s * rnd(.35, .8), -.12, Math.floor(rnd(0, 7)), 2); }
   litter(list) { for (const [n, x, z, yaw = 0, s = 1.1, lift = 0] of list) { this.prop(n, x, z, yaw, s, lift); if (/barrel|crate|table|stump|pit/.test(n) && !lift) this.collide({ x, z, r: .45 * s }); if (!/nettle|rock/.test(n)) this.clear(x, z, .55); } }
   people(list) { for (const [x, z, yaw, activity, id] of list) this.spots.push({ x, z, yaw, activity, site: this.id, ...(id && { id }) }); }
-  register() { const { ctx } = this; (ctx.colliders ??= []).push(...this.colliders); (ctx.decks ??= []).push(...this.decks); for (const d of this.dirt) this.clear(d.x, d.z, Math.min(d.rx, d.rz) * .62); const c = ctx.vegetation?.clear; if (c) for (const q of this.clears) c(...q); }
+  register() { const { ctx } = this; this.solid(); (ctx.decks ??= []).push(...this.decks); for (const d of this.dirt) this.clear(d.x, d.z, Math.min(d.rx, d.rz) * .62); const c = ctx.vegetation?.clear; if (c) for (const q of this.clears) c(...q); }
+  // Swaps this place's colliders for the ones that match its rooms. Physics notices by length, so an even swap adds one far away.
+  solid() { const all = this.ctx.colliders ??= [], n = all.length; if (this.live) { const old = new Set(this.live); let j = 0; for (const c of all) if (!old.has(c)) all[j++] = c; all.length = j; } this.live = this.colliders.filter(c => this.shown(c)); if (this.pad) this.live.push(this.pad); all.push(...this.live); if (all.length === n) { this.pad = this.pad ? null : { x: 9e4, z: 9e4, r: .1 }; if (this.pad) { this.live.push(this.pad); all.push(this.pad); } else { all.splice(all.indexOf(this.live.pop()), 1); } } for (const e of [...this.lamps, ...this.doors]) e.off = !this.shown(e); }
+  async restore(room, on = true) {
+    if (!(room in this.rooms)) throw new Error(`${this.id} has no ${room}`); if (this.rooms[room] === on) return; this.rooms[room] = on; this.solid();
+    await this.pending; if (this.state !== 'live') return; const old = this.parts; this.state = 'idle'; await this.load(); old.forEach(p => p.dispose());
+  }
   async load() {
     if (this.state !== 'idle') return this.pending; this.state = 'loading';
     return this.pending = (async () => {
-      const { ctx, mats } = this, kit = await loadKit([...new Set(this.items.map(i => i[0]))]), site = new Site(ctx, kit, mats, SWAY); for (const [k, m] of this.items) site.add(k, m); if (!ctx.headless) await frame();
-      site.build(); const parts = [site, createDirt(ctx, mats, this.dirt)]; if (!ctx.headless) await frame();
-      if (this.roofs.length) parts.push(createRoofGrass(ctx, kit, this.roofs)); if (this.smoke.length) parts.push(createSmoke(ctx, this.smoke)); if (!ctx.headless) await frame();
-      parts.push(await createProps(ctx, this.low ? this.props.filter(p => !/nettle/.test(p.name)) : this.props)); this.parts = parts; this.state = 'live'; for (const p of parts) p.update?.(ctx.camera.position);
+      const { ctx, mats } = this, pick = k => this[k].filter(e => this.shown(e)), items = pick('items'), roofs = pick('roofs'), smoke = pick('smoke'), props = pick('props'), kit = await loadKit([...new Set(items.map(i => i[0]))]), site = new Site(ctx, kit, mats, SWAY); for (const [k, m] of items) site.add(k, m); if (!ctx.headless) await frame();
+      site.build(); const parts = [site, createDirt(ctx, mats, pick('dirt'))]; if (!ctx.headless) await frame();
+      if (roofs.length) parts.push(createRoofGrass(ctx, kit, roofs)); if (smoke.length) parts.push(createSmoke(ctx, smoke)); if (!ctx.headless) await frame();
+      parts.push(await createProps(ctx, this.low ? props.filter(p => !/nettle/.test(p.name)) : props)); this.parts = parts; this.state = 'live'; for (const p of parts) p.update?.(ctx.camera.position);
     })().catch(e => { console.error(`[place ${this.id}]`, e); this.state = 'failed'; });
   }
   unload() { if (this.state !== 'live') return; this.parts.forEach(p => p.dispose()); this.parts = null; this.state = 'idle'; }

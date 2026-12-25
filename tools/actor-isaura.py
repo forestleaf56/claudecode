@@ -3,7 +3,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from actor_dress import *
 from mathutils.kdtree import KDTree
 rng = np.random.default_rng(11); clear()
-OCHRE, OCHRE2, SLATE, SLATE2, DARK, TAN, IRON, BRASS = 0x6b5230, 0x4d3a22, 0x464e54, 0x37424c, 0x3a281b, 0x6e4a2c, 0x9a9c9e, 0xb98a45
+OCHRE, OCHRE2, SLATE, SLATE2, DARK, TAN, IRON, BRASS = 0x584628, 0x40311e, 0x464e54, 0x37424c, 0x3a281b, 0x6e4a2c, 0x9a9c9e, 0xb98a45
 COPPER = np.array([.092, .034, .018])
 b = Body(sex=0.06, age=0.60, muscle=0.66, weight=0.47, height=0.56, race=(.34, .10, .56), proportions=.72, detail={
   'nose/nose-hump-incr': .38, 'nose/nose-scale-vert-incr': .28, 'nose/nose-point-width-decr': .25, 'nose/nose-flaring-incr': .15, 'cheek/?-cheek-bones-incr': .75, 'cheek/?-cheek-volume-decr': .55, 'cheek/?-cheek-inner-decr': .3,
@@ -48,10 +48,7 @@ def skirt(top, bottom, a0, a1, off, flare, n=112, m=26, grow=.05, cols=None, pin
 sv, sf, suv, sw = skirt(waist + .035, knee + .035, -4, 364, .016, .22, base=(coat_v, tf)); sk = cloth(b, sv, sf, suv, .02, .006, sw); mat(sk, 'quilt', SLATE); parts.append(sk)
 
 # ---------- boots ----------
-def boots(path, tint, ratio, layer='leather', tex=1.0):
-    v, vt, f, ft, w, _ = b.fit(path); ob = obj_from(v, f, [vt[t] for t in ft]); m = extract(ob); bpy.data.objects.remove(ob); A = lambda p, t: np.linalg.norm(np.cross(np.c_[p[t[:, 1]] - p[t[:, 0]], np.zeros((len(t), 3 - p.shape[1]))], np.c_[p[t[:, 2]] - p[t[:, 0]], np.zeros((len(t), 3 - p.shape[1]))]), axis=1).sum()
-    m.uv *= math.sqrt(A(m.p, m.tri) / max(A(m.uv, m.tri), 1e-9)); m.w = b.weights(m.p); toe = B('toe.L', 'toe.R'); mat(m, layer, tint); m.p[:, 1] -= m.p[:, 1].min(); return decimate(m, ratio) if ratio < 1 else m
-parts.append(boots(PACK + 'x_shoes01/clothes/culturalibre_male_boots/culturalibre_male_boots.mhclo', 0x4a3120, .2))
+parts.append(boots(b, 0x4a3120, 7000, .84, .060))
 
 # ---------- bracers ----------
 def tube_shell(lo, hi, off, tint, layer, grow=None):

@@ -7,6 +7,7 @@ import info from './impostors.json';
 // Cascades smaller than this radius get real low-poly casters; wider ones get sun-facing impostor cards.
 const NEAR = 18.5;
 export async function createTrees(ctx, parts, tex, list, Q) {
+  const lacks = TREES.filter(t => !info[t] || [0, 1, 2].some(g => !parts[`${t}_${g}`])); if (lacks.length) { console.warn('vegetation: no geometry for', lacks.join()); const spare = TREES.find(t => !lacks.includes(t)); for (const o of list) if (lacks.includes(o.t)) o.t = spare; }
   const group = new THREE.Group(), low = Q.low, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d), pre = Q.lods.map((l, i) => ({ d: l, fade: V4(i ? Q.lods[i - 1] - Q.band : -2, i ? Q.lods[i - 1] : -1, l - Q.band, l) }));
   const [firD, firN, leafD, leafN, birchD, birchN, barkD, barkN, impD, impN] = await Promise.all([tex('fir_d', 1), tex('fir_n'), tex('leaf_d', 1), tex('leaf_n'), tex('birch_d', 1, 1), tex('birch_n', 0, 1), tex('bark_d', 1, 1), tex('bark_n', 0, 1), tex('imp_d', 1), tex('imp_n')]);
   const cache = new Map(), mat = (m, lod, sh) => { const k = m + lod + !!sh; if (cache.has(k)) return cache.get(k); const fade = sh ? V4(0, 0, 0, 0) : pre[lod].fade; let r;
@@ -16,7 +17,7 @@ export async function createTrees(ctx, parts, tex, list, Q) {
     else r = vegMaterial('wood', { map: barkD, nrm: barkN, bark: barkD, barkN, fade, amp: [.0011, .16, 0], normalScale: 1.4, tint: [1.45, 1.36, 1.25] }); cache.set(k, r); return r; };
   // Uniform buffers differ per LOD, so each LOD needs its own material instance; programs are shared.
   const sets = {}, shA = {}, build = (t, g, m, cap) => { const p = parts[`${t}_${g}`], s = new InstanceSet(p[0].geo, m(p[0].mat), cap); group.add(s.mesh); for (const q of p.slice(1)) group.add(s.share(q.geo, m(q.mat))); return s; };
-  for (const t of TREES) {
+  for (const t of TREES) { if (lacks.includes(t)) continue;
     sets[t] = Q.lods.map((_, i) => build(t, Q.geo[i], m => mat(m, i), Q.caps[i]));
     shA[t] = build(t, 2, m => mat(m, 0, 1), 200).asShadow(0, NEAR);
   }

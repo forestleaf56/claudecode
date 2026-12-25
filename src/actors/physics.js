@@ -3,10 +3,10 @@ import { WATER_LEVEL } from '../world/heightfield.js';
 const CELL = 8, key = (i, j) => (i + 4096) * 8192 + (j + 4096);
 export function makePhysics(ctx) {
   return ctx.actorPhysics ??= (() => {
-    const { ground } = ctx, grid = new Map(), found = []; let count = -1, stampN = 0; const tmp = { x: 0, z: 0 };
+    const { ground } = ctx, grid = new Map(), people = []; let count = -1, stampN = 0; const tmp = { x: 0, z: 0 };
     function index() {
-      const all = ctx.colliders ?? []; if (all.length === count) return; count = all.length; grid.clear();
-      for (const c of all) { const r = (c.r ?? Math.hypot(c.hx, c.hz)) + 1; for (let i = Math.floor((c.x - r) / CELL); i <= Math.floor((c.x + r) / CELL); i++) for (let j = Math.floor((c.z - r) / CELL); j <= Math.floor((c.z + r) / CELL); j++) { const k = key(i, j); (grid.get(k) ?? grid.set(k, []).get(k)).push(c); } c.top = (c.y ?? ground.heightAt(c.x, c.z)) + (c.h ?? (c.r ? 2.2 : 4.5)); c.cos = Math.cos(c.yaw ?? 0); c.sin = Math.sin(c.yaw ?? 0); c.stamp = 0; }
+      const all = ctx.colliders ?? []; if (all.length === count) return; count = all.length; grid.clear(); people.length = 0;
+      for (const c of all) { c.top = 0; if (c.kind === 'person') { people.push(c); continue; } const r = (c.r ?? Math.hypot(c.hx, c.hz)) + 1; for (let i = Math.floor((c.x - r) / CELL); i <= Math.floor((c.x + r) / CELL); i++) for (let j = Math.floor((c.z - r) / CELL); j <= Math.floor((c.z + r) / CELL); j++) { const k = key(i, j); (grid.get(k) ?? grid.set(k, []).get(k)).push(c); } c.top = (c.y ?? ground.heightAt(c.x, c.z)) + (c.h ?? (c.r ? 2.2 : 4.5)); c.cos = Math.cos(c.yaw ?? 0); c.sin = Math.sin(c.yaw ?? 0); c.stamp = 0; }
     }
     // Decks run from y0 to y1 along local +X, turned like an Object3D's rotation.y. One more than STEP above the feet is overhead, not underfoot.
     const STEP = .6; function deckAt(x, z, feet = 1e9) { let best = -1e9; const all = ctx.decks; if (!all) return best; for (const d of all) { const dx = x - d.x, dz = z - d.z, R = d.hx + d.hz + .1; if (dx > R || dx < -R || dz > R || dz < -R) continue; const c = Math.cos(d.yaw), s = Math.sin(d.yaw), u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) > d.hx + .05 || Math.abs(v) > d.hz + .05) continue; const y = d.y0 + (d.y1 - d.y0) * (u / d.hx * .5 + .5); if (y > best && y <= feet + STEP) best = y; } return best; }
@@ -26,7 +26,9 @@ export function makePhysics(ctx) {
       near(x, z) { index(); return grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); },
       /** Slide a circle out of every solid it overlaps. Returns true when something was touched. */
       collide(p, r, feet = p.y, skip = null) {
-        const list = P.near(p.x, p.z); let hit = false; if (!list) return hit;
+        const list = P.near(p.x, p.z); let hit = false;
+        for (const c of people) { if (c === skip) continue; const dx = p.x - c.x, dz = p.z - c.z, R = c.r + r, d2 = dx * dx + dz * dz; if (d2 < R * R) { const d = Math.sqrt(d2) || 1e-4; p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; hit = true; } }
+        if (!list) return hit;
         for (let pass = 0; pass < 2; pass++) for (const c of list) {
           if (feet > c.top - .25 || c === skip) continue; const dx = p.x - c.x, dz = p.z - c.z;
           if (c.r !== undefined) { const R = c.r + r, d2 = dx * dx + dz * dz; if (d2 < R * R) { const d = Math.sqrt(d2) || 1e-4; p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; hit = true; } continue; }

@@ -48,7 +48,7 @@ const VM = /* glsl */`
 		float low = step( 0.52, fract( r2 * 5.3 ) ); float L = cv.b * mix( 0.62, 1.22, ck ) * mix( mix( 0.72, 1.15, r2 ), mix( 0.30, 0.55, r2 ), low ) * mix( 0.72, 1.22, n1 ) * mix( 0.22, 1.0, road ) * ( 1.0 - 0.78 * clr ) * uBlade.y; float tall = step( 0.955, fract( r2 * 17.0 ) ); L *= ( 1.0 + tall * 0.55 ) * mix( 1.0, 0.62, vS.x ) * mix( 1.0, 1.38, vS.y * step( 0.35, r2 ) ) * mix( 0.80, 1.18, smoothstep( 0.3, 0.7, sp.g ) );
 		#ifdef GRASS_CARD
 			// A card is a whole clump; short filler creeps out over path edges where single blades give up.
-			L = cv.b * uBlade.y * mix( 0.78, 1.25, r2 ) * mix( 0.8, 1.2, n1 ) * mix( 0.30, 1.0, road ) * ( 1.0 - 0.7 * clr ) * mix( 1.0, 0.74, vS.x ) * mix( 1.0, 1.35, vS.y ) * mix( 1.0, 1.25, vS.z ); float cell = vS.z > 0.5 ? 3.0 : vS.x > 0.5 ? 0.0 : vS.y > 0.5 ? 2.0 : fract( r2 * 9.7 ) < 0.72 ? 1.0 : fract( r2 * 31.0 ) < 0.6 ? 0.0 : 2.0;
+			L = cv.b * uBlade.y * mix( 0.78, 1.25, r2 ) * mix( 0.8, 1.2, n1 ) * mix( 0.30, 1.0, road ) * ( 1.0 - 0.7 * clr ) * mix( 1.0, 0.74, vS.x ) * mix( 1.0, mix( 0.7, 1.45, fract( r2 * 47.0 ) ), vS.y ) * mix( 1.0, 1.25, vS.z ); float cell = vS.z > 0.5 ? 3.0 : vS.x > 0.5 ? 0.0 : vS.y > 0.5 && fract( r2 * 23.0 ) < 0.38 ? 2.0 : fract( r2 * 9.7 ) < 0.72 ? 1.0 : fract( r2 * 31.0 ) < 0.8 ? 0.0 : 2.0;
 			vU = vec2( ( cell + 0.5 + 0.49 * position.x * ( r1 * 71.0 - floor( r1 * 71.0 ) > 0.5 ? 1.0 : -1.0 ) ) * 0.25, position.y * 0.985 + 0.004 );
 		#endif
 		float t = position.y, side = position.x; float lean = 0.30 + 0.55 * fract( r1 * 91.7 / max( dens, 0.05 ) ) + 0.25 * ck; vec2 out2 = w - cc; float ang = r2 * 6.2832; vec2 face = normalize( vec2( cos( ang ), sin( ang ) ) * 0.75 + normalize( out2 + 1e-4 ) * 0.8 + ( ch - 0.5 ) * 0.9 );
@@ -88,16 +88,16 @@ export function createGrass(ctx, tex, Q, clears) {
 	#endif
 	{ float t = vG.x, dry = saturate( vH.x + ( vG.w - 0.5 ) * 0.35 + ( vG.z - 0.5 ) * 0.4 ), straw = step( 0.90, fract( vG.w * 7.7 ) ) * 0.85 + vH.w * 0.7;
 	vec3 lush = mix( vec3( 0.040, 0.082, 0.013 ), vec3( 0.112, 0.190, 0.034 ), t ), mid = mix( vec3( 0.075, 0.092, 0.019 ), vec3( 0.185, 0.222, 0.052 ), t ), hay = mix( vec3( 0.13, 0.105, 0.04 ), vec3( 0.42, 0.335, 0.155 ), t );
-	vegAlb = mix( lush, mid, smoothstep( 0.2, 0.8, dry ) ); vegAlb = mix( vegAlb, hay, saturate( straw + smoothstep( 0.72, 1.15, dry ) * 0.7 ) ); vegAlb = mix( vegAlb, vegAlb * vec3( 0.72, 0.86, 0.7 ), vH.y );
+	vegAlb = mix( lush, mid, smoothstep( 0.2, 0.8, dry ) ); vegAlb = mix( vegAlb, hay, saturate( straw + smoothstep( 0.72, 1.15, dry ) * 0.7 ) ); vegAlb = mix( vegAlb, vegAlb * vec3( 0.92, 1.0, 0.84 ), vH.y );
 	vegAlb = mix( vegAlb, mix( vec3( 0.034, 0.066, 0.026 ), vec3( 0.105, 0.165, 0.075 ), t ), vS.x * 0.75 ); vegAlb = mix( vegAlb, mix( vec3( 0.062, 0.076, 0.022 ), vec3( 0.30, 0.215, 0.115 ), smoothstep( 0.35, 1.0, t ) ), vS.y * 0.7 );
-	vegAlb = mix( vegAlb, hay * 0.9, smoothstep( 0.78, 1.0, t ) * ( 0.10 + 0.5 * step( 0.72, fract( vG.w * 13.0 ) ) ) ); vegAlb = mix( vegAlb, mix( vec3( 0.030, 0.062, 0.016 ), vec3( 0.082, 0.150, 0.036 ), t ), vS.z * 0.6 ); vegAlb = mix( vegAlb, hay, smoothstep( 0.35, 0.95, cs2 ) * 0.75 ) * mix( 0.68, 1.36, cs1 );
+	vegAlb = mix( vegAlb, hay * 0.9, smoothstep( 0.78, 1.0, t ) * ( 0.10 + 0.5 * step( 0.72, fract( vG.w * 13.0 ) ) ) ); vegAlb = mix( vegAlb, mix( vec3( 0.030, 0.062, 0.016 ), vec3( 0.082, 0.150, 0.036 ), t ), vS.z * 0.6 ); vegAlb = mix( vegAlb, hay * mix( vec3( 0.52, 0.44, 0.42 ), vec3( 1.0, 0.98, 0.9 ), fract( vG.w * 47.0 ) ), smoothstep( 0.35, 0.95, cs2 ) * 0.7 ) * mix( 0.68, 1.36, cs1 );
 	#ifdef GRASS_CARD
 		float rib = 0.5 - ( cd.g - 0.5 );
 	#else
 		float rib = abs( vG.y );
 	#endif
 	 vegAlb *= mix( 1.16, 0.94, smoothstep( 0.0, 0.35, rib ) ) * mix( 0.86, 1.12, vG.z );
-	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.85, 0.6, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAo = mix( mix( 0.25, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.45, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
+	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.85, 0.6, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAo = mix( mix( 0.46, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * 0.35; reflectedLight.directSpecular *= vegAo * 0.55;');
     }; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;

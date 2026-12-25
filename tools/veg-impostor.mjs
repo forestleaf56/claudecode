@@ -1,8 +1,8 @@
 // Renders every tree from 12 azimuths and 3 elevations into .cache/veg/imp_{albedo,normal}.raw (4096^2 RGBA); veg-finish.py turns them into webp.
-import { createServer } from 'vite'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs';
+import { createServer } from 'vite'; import { renderSlot } from './slot.mjs'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs';
 const { chromium } = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright');
 const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false } }); await server.listen(); const url = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browser = await chromium.launch(), page = await browser.newPage(); page.on('console', m => console.log(m.text())); page.on('pageerror', e => console.log('PAGEERR', e.message));
+await renderSlot(); const browser = await chromium.launch(), page = await browser.newPage(); page.on('console', m => console.log(m.text())); page.on('pageerror', e => console.log('PAGEERR', e.message));
 await page.route('**/blank', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' })); await page.goto(url + '/blank');
 const N = 4096, A = Buffer.alloc(N * N * 4), B = Buffer.alloc(N * N * 4), meta = {};
 await page.exposeFunction('put', (pass, x, y, w, h, b64) => { const b = Buffer.from(b64, 'base64'), D = pass ? B : A; for (let j = 0; j < h; j++) b.copy(D, ((y + j) * N + x) * 4, j * w * 4, (j + 1) * w * 4); });
@@ -35,4 +35,4 @@ window.go = async () => {
   await meta(info); window.done = 1;
 }; window.go();` }).catch(e => console.log(e.message));
 await page.waitForFunction('window.done', null, { timeout: 1200000 });
-fs.writeFileSync('.cache/veg/imp_albedo.raw', A); fs.writeFileSync('.cache/veg/imp_normal.raw', B); fs.writeFileSync('src/world/veg/impostors.json', JSON.stringify(meta, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v)); await browser.close(); await server.close(); process.exit(0);
+fs.writeFileSync('.cache/veg/imp_albedo.raw', A); fs.writeFileSync('.cache/veg/imp_normal.raw', B); fs.writeFileSync('src/world/veg/impostors.json.tmp', JSON.stringify(meta, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v)); fs.renameSync('src/world/veg/impostors.json.tmp', 'src/world/veg/impostors.json'); await browser.close(); await server.close(); process.exit(0);

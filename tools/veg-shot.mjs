@@ -1,9 +1,9 @@
 // Several free cameras in one page load: node tools/veg-shot.mjs --q high --out .shots/v --cams "name:x,h,z,lx,ly,lz,hour;..." [--only a,b] [--stats 1]
-import { createServer } from 'vite'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path';
+import { createServer } from 'vite'; import { renderSlot } from './slot.mjs'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const { chromium } = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright');
 const { views } = await import('../src/core/views.js'); const cams = arg('cams', 'forest').split(';').map(c => { const [n, r] = c.split(':'); if (!r) return [n, views[n].pos, views[n].look, views[n].hour]; const v = r.split(',').map(Number); return [n, v.slice(0, 3), v.slice(3, 6), v[6] ?? 9]; });
-const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false } }); await server.listen(); const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: +arg('w', 1280), height: +arg('h', 720) } });
+const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false } }); await server.listen(); await renderSlot(); const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: +arg('w', 1280), height: +arg('h', 720) } });
 page.on('console', m => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 1800)); }); page.on('pageerror', e => console.log('PAGEERR', e.message));
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?view=forest&q=${arg('q', 'high')}&only=${arg('only', 'sky,terrain,water,vegetation,post')}`); await page.waitForFunction('window.__ready', null, { timeout: 540000 }); await page.addStyleTag({ content: '#load{display:none!important}' });
 for (const [n, pos, look, hour] of cams) {

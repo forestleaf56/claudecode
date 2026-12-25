@@ -89,7 +89,7 @@ def build(name, C):
         for k in range(3):
             p, o = at(5.2 + k * .16); q = lathe([(0, -.0), (.004, -.002), (.010, -.012), (.013, -.032), (.017, -.040), (.0, -.036)], 12) if C.get('bells') else join([lathe([(.0055, 0), (.0085, .0025), (.0085, -.0025), (.0055, 0)], 10), lathe([(.0022, -.008), (.0022, -.055), (0, -.056)], 6)]); q = join([q, lathe([(.0015, .05), (.0015, 0)], 5)]); q.p += p + o * .02 + [0, -.075 - k * .012, 0]; parts.append(hipw(mat(q, 'brass' if C.get('bells') else 'iron', 0xb98a45 if C.get('bells') else 0x8a8884)))
     # boots
-    v, vt, f, ft, w, _ = b.fit(PACK + 'x_shoes01/clothes/culturalibre_male_boots/culturalibre_male_boots.mhclo'); ob = obj_from(v, f, [vt[t] for t in ft]); m = extract(ob); bpy.data.objects.remove(ob); m.uv *= 1.1; m.w = b.weights(m.p); mat(m, 'leather', C.get('boots', 0x3f2b1c), .5); m.p[:, 1] -= m.p[:, 1].min(); parts.append(decimate(m, .11))
+    parts.append(boots(b, C.get('boots', 0x3f2b1c), 3000, .60 if C.get('boots') is None else .70, .045, straps=not C.get('skirt'), seed=len(name)))
     if C.get('bracers'):
         v, f = shell(b, lambda v, W: fore(W) & (W[:, HANDS].sum(1) < .3) & (side(v, 'forearm', 'hand') > .45) & (side(v, 'forearm', 'hand') < .95), .014, 8); uv = torso_uv(b, v, f); m = cloth(b, *subdivide(v, f, uv), .01, .005); parts.append(mat(m, 'leather', 0x4a3020, .4))
     sc = Scalp(b); allbv = lambda: tree(parts)

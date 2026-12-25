@@ -40,7 +40,7 @@ export async function createQuests(ctx) {
   // ---- quest state and conversation
   const E = await makeEngine(ctx, {
     ferry(side) { const [x, z] = side === 'west' ? farBank : [places.landing[0] + 3, places.landing[1] + 3]; return fade(() => { S.teleport(x, z, side === 'west' ? -Math.PI / 2 : Math.PI / 2); ctx.time.hour = (ctx.time.hour + 0.2) % 24; }, 'The rope creaks. Nobody talks.'); },
-    end, ambush: (...a) => L.ambush(...a), after: p => L.after(p),
+    end, finale, ambush: (...a) => L.ambush(...a), after: p => L.after(p),
     opened(id) { cine.t = 0; if (isPerson(id)) faceTalk(id); if (tower && (id === 'marrow' || id === 'choice')) P().teleport?.(-290.4, 404.5, Math.atan2(-0.907, -0.421)); S.lock('talk', true); },
     closed() { focus = null; if (talker) { talker.talking = false; talker = null; } S.lock('talk', false); },
   }), { g, T } = E; ctx.talk = T; let talker = null;
@@ -79,10 +79,17 @@ export async function createQuests(ctx) {
     if (got.length || coin) drops.push({ pos: position.clone?.() ?? { ...position }, got, coin, t: 120 });
   });
   const dropSpot = { r: 2.2, label: () => 'Search the remains', pos: () => dropSpot.d?.pos, act() { const d = dropSpot.d; drops.splice(drops.indexOf(d), 1); d.got.forEach(id => S.give(id)); if (d.coin) S.pay(d.coin); ctx.fx?.pickup(d.pos); sfx('loot', d.pos); dropSpot.d = null; } };
+  let sung = { key: '', i: 0 };
+  events.on('tone', ({ name }) => { // a stage that wants a phrase sounded where it stands
+    for (const id in S.data.quests) { const s = !g.done(id) && g.spec(id); if (!s?.tones || !s.then || !E.open(s.hours)) continue; const o = at(s.at, id); if (Math.hypot(o.x - P().position.x, o.z - P().position.z) > 24) continue;
+      const key = `${id}.${g.stage(id)}`; if (sung.key !== key) sung = { key, i: 0 }; if (s.tones[sung.i] === name) { if (++sung.i >= s.tones.length) { sung.key = ''; beats.push({ t: 1.4, f() { if (g.stage(id) === key.split('.')[1]) g.to(id, s.then); } }); } } else { sung.i = s.tones[0] === name ? 1 : 0; events.emit('notice', { text: 'It breaks off. From the beginning.' }); } beats.push({ t: 0.6, f: () => events.emit('tones:reset') }); return; }
+  });
   // ---- encounters: quest foes appear as the player comes near; ambient ones return after a while
   const groups = [], live = c => c.health > 0 && c.state !== 'dead';
   function spawnGroup(id, f, quest) {
+    if (f.stand && !(ctx.creatureKinds ?? []).includes(f.kind)) { const share = f.n === f.stand[1] ? 1 : Math.sqrt(f.n / f.stand[1]) * 0.7; f = { ...f, kind: f.stand[0], n: f.stand[1], hp: (f.hp ?? 1) * share, extra: f.n }; }
     const o = at(f.at, quest), list = []; for (let i = 0; i < f.n; i++) { let x = o.x, z = o.z; for (let k = 0; k < 8; k++) { const a = (i / f.n + k * 0.13) * 6.283 + 0.6, r = f.r * (0.55 + 0.45 * ((i * 0.37 + k * 0.21) % 1)); x = o.x + Math.cos(a) * r; z = o.z + Math.sin(a) * r; if (ground.waterAt(x, z) < 0.05 && ground.slopeAt(x, z) < 0.7) break; } const c = ctx.spawnCreature?.(f.kind, x, z); if (c) { c.quest = id; list.push(c); } }
+    if (f.hp || f.name || f.traits) list.forEach((c, i) => S.foes.arm(c, { hp: f.hp && (f.extra ? (i < f.extra ? f.hp * 1.6 : Math.max(0.8, f.hp * 0.5)) : f.hp), name: i < (f.extra ?? f.n) ? f.name : null, traits: f.traits, scale: f.scale ?? (f.extra && f.name && i < f.extra ? 1.25 : undefined) }));
     const q = { id, list, o, n: f.n }; groups.push(q); return q;
   }
   const dismiss = q => { if (!groups.includes(q)) return; for (const c of q.list) if (live(c)) c.remove?.(); groups.splice(groups.indexOf(q), 1); };
@@ -114,6 +121,7 @@ export async function createQuests(ctx) {
       const u = cine.t * 0.012, r = 26; a.set(152 + Math.sin(u + 0.6) * r, 0, 232 + Math.cos(u + 0.6) * r); a.y = Math.max(ground.heightAt(a.x, a.z), 1) + 3.4; cam.position.copy(a); cam.lookAt(126, ground.heightAt(130, 170) + 6.5, 160); return;
     }
     if (cine.on === 'end') { const u = cine.t * 0.035, r = (tower ? 34 : 15) + cine.t * 0.25; a.set(marrow.position.x + Math.sin(u + 1) * r, 0, marrow.position.z + Math.cos(u + 1) * r); a.y = Math.max(ground.heightAt(a.x, a.z), 0.5) + 3 + cine.t * 0.12; cam.position.copy(a); cam.lookAt(marrow.position.x, marrow.position.y + 3.4, marrow.position.z); return; }
+    if (cine.on === 'finale') { const u = 0.6 + cine.t * 0.05, r = 6 + cine.t * 0.7; a.set(cine.from.x + Math.sin(u) * r, 0, cine.from.z + Math.cos(u) * r); a.y = Math.max(ground.heightAt(a.x, a.z), cine.from.y - 0.5) + 1.6 + cine.t * 0.35; cam.position.copy(a); cam.lookAt(cine.from.x, cine.from.y + 1.3 + cine.t * 0.1, cine.from.z); return; }
     if (!T.open) return;
     if (tower && (T.id === 'marrow' || T.id === 'choice')) { // from the broken causeway, looking past her to the bell
       const u = Math.min(1, cine.t / 30); a.set(-281.6 - u * 1.2, 2.5, 412.4); b.set(-296.5, 6.6 + u * 1.4, 402.6); cam.position.copy(a); cam.lookAt(b); return;
@@ -133,6 +141,11 @@ export async function createQuests(ctx) {
     const tolls = kind === 'ring' ? 4 : 2; for (let i = 0; i < tolls; i++) beats.push({ t: 0.4 + i * 1.5, f() { if (kind === 'ring') { ctx.fx?.toll(b.set(marrow.position.x, 0.4, marrow.position.z), 30); sfx('marrow', null, 1); } else { ctx.fx?.sparks(b.copy(marrow.position).setY(marrow.position.y + 1.8), 60); sfx('crack', null, 1); } ctx.combat?.shake(0.4); } });
     beats.push({ t: tolls * 1.5 + 1.4, f() { const e = E.quests.main.epilogue[kind], pages = e.pages(g); const done = () => fade(() => { cine.on = null; S.lock('cine', false); S.teleport(...waypoints[0].at, Math.PI); ctx.time.hour = 7.2; g.finish('main', kind); keepSafe(true); S.write(AUTO_KEY, safe); }); ctx.ui?.epilogue ? ctx.ui.epilogue({ kind, title: e.title, pages }, done) : done(); } });
   }
+  function finale(kind) {
+    clearFoes(); S.lock('cine', true); const p = P().position; cine.on = 'finale'; cine.t = 0; cine.from.copy(p); const order = { peal: ['marrow', 'toll', 'ember', 'toll'], quiet: ['crack'], keeper: ['toll', 'toll'], reading: ['toll'] }[kind];
+    order.forEach((n, i) => beats.push({ t: 0.6 + i * 1.3, f() { ctx.fx?.[n === 'crack' ? 'sparks' : 'toll']?.(b.copy(p), n === 'crack' ? 60 : 26); sfx(n, null, 1); } }));
+    beats.push({ t: order.length * 1.3 + 2, f() { const e = E.quests.thornwake.epilogue[kind], done = () => fade(() => { cine.on = null; S.lock('cine', false); S.teleport(...waypoints[0].at, Math.PI); ctx.time.hour = 6.4; g.to('thornwake', 'after'); g.finish('thornwake', kind); keepSafe(true); S.write(AUTO_KEY, safe); }); ctx.ui?.epilogue ? ctx.ui.epilogue({ kind, title: e.title, pages: e.pages(g) }, done) : done(); } });
+  }
   const beats = [];
   function drawEnding() { const broken = S.data.ending === 'break', pv = marrow.userData.pivot; pv.position.set(broken ? 0.5 : 0, broken ? 1.05 : 2.67, broken ? 0.5 : 0); pv.rotation.set(broken ? 1.9 : 0, 0, broken ? 0.5 : 0); }
   // ---- autosave: a recent safe moment is always ready, so a hidden tab can be written at once
@@ -140,7 +153,7 @@ export async function createQuests(ctx) {
   const isSafe = () => playing && !P().dead && !T.open && !cine.on && P().health > 0;
   const keepSafe = force => { if (force || isSafe()) safe = S.snapshot(); };
   events.on('autosave', ({ reason } = {}) => { if (!playing) return; if (isSafe()) keepSafe(); else if (reason !== 'hidden') return; if (safe) events.emit('autosaved', S.write(AUTO_KEY, safe)); });
-  events.on('loaded', () => { clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; if (!S.data.quests.main) g.start('main'); if (T.open) E.close(); });
+  events.on('loaded', () => { clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; if (!S.data.quests.main) g.start('main'); g.follow(); if (T.open) E.close(); });
   const Q = ctx.quest = {
     g, where: posOf, get posts() { return [...waypoints, ...L.posts()]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
     get prompt() { return near && !ctx.inputLocked ? near.text : ''; }, get playing() { return playing; },
