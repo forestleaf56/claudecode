@@ -165,7 +165,7 @@ export async function createQuests(ctx) {
     g, where: posOf, get posts() { return [...waypoints, ...L.posts()]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
     get prompt() { return near && !ctx.inputLocked ? near.text : ''; }, get playing() { return playing; },
     begin() { S.reset(); start(); ctx.time.hour = 7.6; }, resume(key) { if (!S.load(key)) return false; start(); return true; },
-    living: L, at, folk, ferries: { west: farBank, east: [places.landing[0] + 3, places.landing[1] + 3] }, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
+    living: L, at, folk, herbs: herbs.list, ferries: { west: farBank, east: [places.landing[0] + 3, places.landing[1] + 3] }, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
     track(id) { if (id === 'hunt' ? S.data.hunt : g.active(id)) { S.data.tracked = id; events.emit('quest', { id, stage: g.stage(id), kind: 'track' }); } },
     list: E.list, engine: E, stand,
     travel(id) { const w = Q.foundPosts().find(k => k.id === id); if (!w || ctx.combat?.engaged || P().dead) return false; fade(() => { clearFoes(); S.teleport(w.at[0] + 1.6, w.at[1] + 1.6, facing(...w.at, ...places.belfry)); ctx.time.hour = (ctx.time.hour + 0.6) % 24; }, w.name); return true; },
@@ -193,7 +193,8 @@ export async function createQuests(ctx) {
           near = null; let nd = 1e9; if (!p.dead) for (const s of spots) { const q = s.pos(), d = Math.hypot(q.x - p.position.x, q.z - p.position.z); if (d < s.r && d < nd) { const text = s.label(); if (text) { near = s; near.text = text; nd = d; near0.pos = q; } } }
           if ((!near || near === ask) && !p.dead && !near) near = dropSpot.d ? dropSpot : herbSpot.h ? herbSpot : null; if (near) near.text ??= '', near.label && (near.text = near.label());
           if (near && ctx.combat?.engaged && near.npc && g.stage('main') !== 'landing') near = null;
-          const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && (w.d < nd || near?.climb)) { ask.w = w.w; near = ask; near.text = w.w.label; nd = w.d; }
+          const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && (w.d < nd || near?.climb || near?.npc && near.npc === w.w.at)) { // what the story wants of somebody comes before small talk with them
+            ask.w = w.w; near = ask; near.text = w.w.label; nd = w.d; }
           const l = !p.dead && !ctx.combat?.engaged && L.nearest(p.position); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } L.tick(0.2);
         }
         if (near && ctx.input?.pressed('interact')) { const s = near; near = null; tick = 0.3; s.act(); }
