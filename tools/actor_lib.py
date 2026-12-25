@@ -219,7 +219,7 @@ def decimate(m, ratio):
     apply(ob, ('DECIMATE', dict(ratio=ratio))); e = extract(ob); bpy.data.objects.remove(ob)
     from mathutils.kdtree import KDTree
     kd = KDTree(len(m.p)); [kd.insert(Vector(p), i) for i, p in enumerate(m.p)]; kd.balance()
-    i = np.array([max(kd.find_n(Vector(p), 10), key=lambda h: float(m.n[h[1]] @ q) * .03 - h[2])[1] for p, q in zip(e.p, e.n)]); e.w = None if m.w is None else m.w[i]; e.tint = m.tint[i]; e.mat = m.mat[i]; e.n = m.n[i]; return e
+    i = np.array([max(kd.find_n(Vector(p), 10), key=lambda h: float(m.n[h[1]] @ q) * .03 - h[2])[1] for p, q in zip(e.p, e.n)]); e.w = None if m.w is None else m.w[[kd.find(Vector(np.round(p, 5)))[1] for p in e.p]]; e.tint = m.tint[i]; e.mat = m.mat[i]; e.n = m.n[i]; return e
 def ao(m, bvh, rays=40, dist=0.25, bias=0.004):
     """Hemisphere occlusion per vertex against a combined BVH, written to mat[:,1]."""
     r = np.random.default_rng(1); out = np.zeros(len(m.p)); d = r.normal(size=(rays, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True)

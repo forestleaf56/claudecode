@@ -365,5 +365,6 @@ tot = sum(len(m_.tri) for m_ in low.values()); print('low total', tot); write_gl
 # The 'lite' tier: about 9k triangles in four draws; cloth, cloak and gear share one mesh and one material.
 sl = [x for x in cards if len(x.p) == 36]; hl = join([decimate(pad(ft), .4)] + [thin(x, 3.0) for x in sl[::max(1, len(sl) // 30)]] + [decimate(x, .14 if len(x.tri) > 3000 else .09) for x in tubes]); kd_ = tree([hair]); ao(hl, T_, 12, .16); hl.mat[:, 1] = .35 + .65 * hl.mat[:, 1]
 cut = lambda m, n: decimate(m, n / len(m.tri))
-lite = dict(skin=cut(sk_, 1250), eyes=cut(ey, 70), hair=hl, outfit=join([cut(outfit, 4500), cut(cloak, 900), cut(gear, 1300)]))
+def seen(m, k=.13): dark = m.mat[:, 1] < k; f = m.tri[~dark[m.tri].all(1)]; print('hidden layers dropped', len(m.tri) - len(f), 'of', len(m.tri)); u, i = np.unique(f, return_inverse=True); return Mesh(m.p[u], m.n[u], m.uv[u], i.reshape(-1, 3), m.w[u], m.tint[u], m.mat[u])
+lite = dict(skin=cut(sk_, 1400), eyes=cut(ey, 90), hair=hl, outfit=join([cut(seen(outfit), 4700), cut(cloak, 900), cut(gear, 1200)]))
 print('lite total', sum(len(m_.tri) for m_ in lite.values())); write_glb(OUT + 'isaura_lite.glb', JT, PAR, lite, ALL, meta)
