@@ -14,7 +14,7 @@ const EASE = [['px', .074], ['py', -.020], ['pz', .010], ['prol', -8], ['srol', 
 export async function createPlayer(ctx) {
   const low = ctx.quality === 'low', A = await actorAssets(ctx), scene = await loadActor(low ? 'isaura_low' : 'isaura'), rig = new Rig(scene, { share: false }), M = rig.meshes, phys = makePhysics(ctx);
   const [skin, skinN, eye] = await Promise.all([A.tex('skin_isaura', true), A.tex('skinn_isaura', false), A.tex('eye_brownlight', true)]);
-  M.skin.material = skinMaterial(A, skin, skinN, { tint: 0x8c8b84, scatter: .10, oil: .7 }); M.eyes.material = eyeMaterial(A, eye, { level: rig.meta.eye }); M.hair.material = hairMaterial(A, { tint: 0xc8ccd0, gloss: .6 }); M.hair.customDepthMaterial = hairDepth(A);
+  M.skin.material = skinMaterial(A, skin, skinN, { tint: 0x8c8b84, scatter: .10, oil: .7 }); M.eyes.material = eyeMaterial(A, eye, { level: rig.meta.eye, iris: 0x43291a }); M.hair.material = hairMaterial(A, { tint: 0xc8ccd0, gloss: .6 }); M.hair.customDepthMaterial = hairDepth(A);
   M.outfit.material = outfitMaterial(A, { side: THREE.DoubleSide }); M.gear.material = outfitMaterial(A, { mud: 0 }); M.cloak.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.15, mark: [.90, .20] }); M.eyes.castShadow = false;
   const mats = [M.skin, M.hair, M.outfit, M.gear, M.cloak].map(m => m.material.userData.u);
   const group = new THREE.Group(); group.name = 'isaura'; group.add(rig.root); ctx.scene.add(group);

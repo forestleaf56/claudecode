@@ -2,7 +2,7 @@
 import { local } from '../place.js';
 export default function (P) {
   const { Y, rnd } = P, C = { x: 660, z: -282 }; P.hub = C;
-  P.set('adit', 660, -306.4, 0, { label: 'Glass delve', clear: 8 }); P.lantern({ x: 658.6, y: Y(658.6, -304) + 2.5, z: -304.4 }, 0, 1.3); P.lantern({ x: 661.4, y: Y(661.4, -304) + 2.5, z: -304.4 }, 0, 1.3);
+  P.set('adit', 660, -305.2, 0, { label: 'Glass delve', clear: 8 }); P.lantern({ x: 658.6, y: Y(658.6, -304) + 2.5, z: -304.4 }, 0, 1.3); P.lantern({ x: 661.4, y: Y(661.4, -304) + 2.5, z: -304.4 }, 0, 1.3);
   for (let i = 0; i < 17; i++) { const a = -2.75 + i * .16, x = 660 + Math.cos(a) * 37 * 1.02, z = -276 + Math.sin(a) * 34; if (Math.abs(x - 660) < 9) continue; P.set('columns', x, z, Math.atan2(660 - x, -276 - z) + rnd(-.1, .1), { s: rnd(1.05, 1.4), lift: -.4, worn: false, clear: 4 }); }
   for (const [x, z, s, yaw] of [[641, -291, .6, .9], [681, -266, .5, -1.2]]) P.set('columns', x, z, yaw, { s, lift: -.5, worn: false });
   P.set('crane', 672, -291, 2.7, { clear: 4 }); for (const [x, z, yaw] of [[666, -283.6, .3], [668.6, -278, 1.9], [650.6, -289, -.4], [646, -276.4, 1.2]]) P.set('glasstack', x, z, yaw);

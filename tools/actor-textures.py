@@ -61,9 +61,9 @@ def shield():
     ham = noise(26) * .5 + noise(11) * .35; pit = np.clip(noise(2.2) - 1.7, 0, 1) * np.clip(noise(30) + .3, 0, 1); crack = np.abs(x - .73 - .05 * np.sin(y * 9) - .012 * np.sin(y * 41)); crack = g(crack, .0028) * (y < .47)
     h = bands * 9 + rings * 7 - notch * 8 + ham * 1.0 - pit * 4 - crack * 7; n = normal(h, .8); low = np.clip(blur(h, 7) - h, 0, 4) / 4
     edge = np.maximum(np.clip((y - .80) / .16, 0, 1), np.maximum(np.clip((np.abs(x - .5) - .41) / .09, 0, 1), np.clip((.055 - y) / .05, 0, 1))); run = np.repeat(noise(9)[:1], N, 0) * .22 + noise(34) * .28 + noise(7) * .20
-    green = np.clip((edge * 1.25 + low * .9 + crack * .8 + run - .52) * 2.2, 0, 1); rub = np.clip((bands + rings) * .8 + ham * .12, 0, 1) * (1 - green)
+    green = np.clip((edge * .95 + low * 1.7 + crack * .9 + run - .62) * 2.0, 0, 1); rub = np.clip((bands + rings) * .8 + ham * .12, 0, 1) * (1 - green)
     dark, mid, hi = np.array([.085, .050, .024]), np.array([.225, .132, .058]), np.array([.50, .325, .155]); t = np.clip(.45 + .22 * ham + .10 * noise(4), 0, 1)[..., None]; c = dark * (1 - t) + mid * t; c = c * (1 - rub[..., None]) + hi * rub[..., None]
-    gt = np.clip(.5 + .3 * noise(6), 0, 1)[..., None]; vg = np.array([.050, .125, .098]) * (1 - gt) + np.array([.140, .265, .205]) * gt; c = c * (1 - green[..., None]) + vg * green[..., None]; c *= (1 - .55 * low - .7 * crack)[..., None]
+    gt = np.clip(.5 + .3 * noise(6), 0, 1)[..., None]; vg = np.array([.040, .066, .050]) * (1 - gt) + np.array([.098, .138, .106]) * gt; c = c * (1 - green[..., None]) + vg * green[..., None]; c *= (1 - .55 * low - .7 * crack)[..., None]
     save(np.stack([n[..., 0] * .5 + .5, n[..., 1] * .5 + .5, np.clip(1 - low * .8 - crack * .5, 0, 1)], -1), 'n_shield', 92); save(tos(c), 's_shield', 92)
 def skin(name, layers, tint=(1, 1, 1), sat=1.0, weather=0.0, n=2048, freckle=0.0, seed=1, marks=None):
     """Blend MakeHuman CC0 skins in linear light, then add sun, blotches and freckles. The alpha channel is unused."""
@@ -80,7 +80,7 @@ def skin(name, layers, tint=(1, 1, 1), sat=1.0, weather=0.0, n=2048, freckle=0.0
         for u, v, r_, k in marks['sun']: stamp(sun, u, v, r_, k)
         blot = np.clip(noise(13, n) * .7 + noise(5, n) * .5 - .15, 0, 1.6) * sun; c *= 1 - blot[..., None] * .20 * np.array([.62, .92, 1.0]); c *= 1 + (sun * noise(30, n))[..., None] * .06 * np.array([1, -.5, -.6]); spot = np.clip(noise(3.4, n) - 1.5, 0, 1) * sun; c *= 1 - np.clip(spot, 0, .8)[..., None] * .55 * np.array([.6, .85, .95]); c *= 1 - line[..., None] * .26 * np.array([.8, 1, 1])
     save(tos(c), 'skin_' + name, 88)
-    det = l / np.maximum(blur(l, 5 * n / 2048 + 1), 1e-3); h = np.clip(det - 1, -.3, .3) * 7 - line * 2.6; nn = normal(h, 1.0)
+    det = l / np.maximum(blur(l, 5 * n / 2048 + 1), 1e-3); h = np.clip(det - 1, -.3, .3) * 7 - line * 1.5; nn = normal(h, 1.0)
     save(np.stack([nn[..., 0] * .5 + .5, nn[..., 1] * .5 + .5, np.ones_like(l)], -1), 'skinn_' + name, 88)
 def S(k): return glob.glob(f'{SK}skins/{k}/*diffuse*.png')[0]
 def face_marks():

@@ -46,7 +46,7 @@ const C = THREE.ShaderChunk;
 const swap = (k, a, b) => { if (!C[k].includes(a)) throw new Error(`chunk ${k} changed: ${a.slice(0, 40)}`); C[k] = C[k].replace(a, () => b); };
 // Lamps and fires. The eye adapts to warm light, a camera left on daylight balance does not: without this, brown soil under a lamp is one
 // flat orange. Hue moves part of the way to white at equal luminance, and the pool's bright centre rolls off so ground texture survives.
-swap('lights_pars_begin', 'void getPointLightInfo(', `vec3 twLamp( vec3 c ) { float l = dot( c, vec3( 0.3, 0.55, 0.15 ) ); c = mix( c, l * vec3( 1.16, 0.97, 0.79 ), 0.42 ); return c / ( 1.0 + 0.10 * l ); }
+swap('lights_pars_begin', 'void getPointLightInfo(', `vec3 twLamp( vec3 c ) { float l = dot( c, vec3( 0.3, 0.55, 0.15 ) ); c = mix( c, l * vec3( 1.22, 0.96, 0.70 ), 0.36 ); return c / ( 1.0 + 0.10 * l ); }
 	void getPointLightInfo(`);
 swap('lights_pars_begin', 'light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );', 'light.color = twLamp( light.color * getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay ) );');
 C.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying vec3 vTwRel;\n#endif\n';

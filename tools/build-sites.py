@@ -103,7 +103,17 @@ def thorntower(k, m):
         saltdrip(k, (-1.3, 6.2, c(6.2) + .1), (1.3, 6.2, c(6.2) + .1), 9); crest(k, (-c(6.2), 6.35, c(6.2)), (c(6.2), 6.35, c(6.2)), 9, .6); patchwork(k, *((.35, 2.9, 1.5, 1.5, 'planks'), (-.3, 3.1, 1.4, 1.6, 'withy'), (.2, .8, 1.7, 1.5, 'sail'), (-.35, 1.0, 1.5, 1.4, 'planks'))[a], lambda y: c(y) - .16); k.pop()
         o = V(np.cos(a * pi / 2 + .4), 0, np.sin(a * pi / 2 + .4)); [k.stone(o * 2.3 + V(R(-1, 1), 0, R(-1, 1)), (R(.5, .9), .55, .6), 'stone', R(0, 3), damp=.6, n=5) for _ in range(3)]
     k.grid([[(-1.6, 6.45, -1.6), (-1.6, 6.45, 1.6)], [(1.6, 6.45, -1.6), (1.6, 6.45, 1.6)]], 'tar', rnd=.5)
-    n = {0: 13, 1: 7, 2: 3}[k.d]; u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing='ij'); r = np.maximum(np.abs(u), np.abs(v)); y = 9.1 + 1.9 * (1 - r) ** 1.6 - .12 * (1 - (np.minimum(np.abs(u), np.abs(v)) / np.maximum(r, 1e-6)) ** 2) * r; sailcloth(k, np.stack([u * 1.75, y, v * 1.75], -1), .1, .05); pole(k, [(0, 6.4, 0), (0, 9, 0), (.02, 11.9, 0)], .16)
+    n = {0: 13, 1: 7, 2: 3}[k.d]; u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing='ij'); r = np.maximum(np.abs(u), np.abs(v)); y = 9.1 + 1.9 * (1 - r) ** 1.6 - .12 * (1 - (np.minimum(np.abs(u), np.abs(v)) / np.maximum(r, 1e-6)) ** 2) * r; sailcloth(k, np.stack([u * 1.75, y, v * 1.75], -1), .22, .05)
+    top_ = lambda a, b: 9.1 + 1.9 * (1 - max(abs(a), abs(b))) ** 1.6 - .12 * (1 - (min(abs(a), abs(b)) / max(abs(a), abs(b), 1e-6)) ** 2) * max(abs(a), abs(b))
+    for f in range(4 if k.d < 2 else 0):   # the traders' mark: a balance, painted in ochre red on every face
+        k.push(tr(yaw=f * pi / 2)); at = lambda t, r: V(t * 1.75, top_(t, r) + .02, r * 1.75 + .012)
+        def stroke(L, w):
+            L = np.array(L, float); g_ = np.gradient(L, axis=0); n_ = np.stack([-g_[:, 1], g_[:, 0]], 1); n_ /= np.linalg.norm(n_, axis=1)[:, None] + 1e-9; k.grid([[at(*(p_ - q_ * w)), at(*(p_ + q_ * w))] for p_, q_ in zip(L, n_)], 'sail', flip=V(0, .6, 1), rnd=.7)
+        stroke([(-.4, .7), (-.2, .66), (0, .65), (.2, .66), (.4, .7)], .022); stroke([(0, .52), (0, .7), (0, .92)], .022)
+        for x_ in (-.4, .4): stroke([(x_ + np.cos(q) * .13, .8 + max(0, np.sin(q)) * .1) for q in np.linspace(0, pi, 7)], .02); stroke([(x_ - .13, .8), (x_ + .13, .8)], .014)
+        k.pop()
+    for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)): k.rope((sx * 1.72, 9.12, sz * 1.72), (sx * 1.35, 8.2, sz * 1.35), .02, .014, 4)
+    pole(k, [(0, 6.4, 0), (0, 9, 0), (.02, 11.9, 0)], .16)
     m['box'] = [[0, 0, 2, 2]]; m['top'] = [0, 8, 0]
 @piece(dist=1.6)
 def saltgate(k, m):   # beam between two towers, 7.4 m apart; leaves stand open
@@ -228,8 +238,8 @@ def wagon(k, m, salt=True):
         for r in range(3):
             for j in range(5 - r): y, z = 1.3 + r * .25, (j - (4 - r) / 2) * .28; k.tube([(-1.2 + R(-.1, .1), y, z), (1.35 + R(-.1, .15), y, z)], R(.11, .14), 'wood', 7 if k.d < 2 else 4)
     elif salt == 'hay':
-        k.stone((.1, 1.95, 0), (3.3, 1.7, 2.3), 'hay', n=14, k=2.8, rough=.16, oct=4, damp=.1)
-        for _ in range(160 if k.d == 0 else 30 if k.d == 1 else 0): a, b = R(-1, 1), R(-1, 1); p = V(.1 + a * 1.55, 1.5 + R(0, 1.) * (1 - a * a), b * 1.1); k.tube([p, p + V(R(-.3, .3), R(-.35, .1), np.sign(b) * R(.05, .25))], [.008, .004], 'hay', 3, rnd=R())
+        k.stone((.1, 1.85, 0), (3.3, 1.5, 2.2), 'hay', n=16, k=3.6, rough=.07, oct=4, damp=.1)
+        for _ in range(420 if k.d == 0 else 90 if k.d == 1 else 0): u_ = nrm(V(R(-1, 1), R(-.25, 1), R(-1, 1))); q_ = u_ / (np.abs(u_) ** 3.6).sum() ** (1 / 3.6); p = V(.1, 1.85, 0) + q_ * V(1.62, .74, 1.08); l_ = R(.25, .6); k.tube([p, p + V(R(-.5, .5), -.8 * abs(u_[2]) - R(0, .3), u_[2] * .4 + R(-.15, .15)) * l_], np.array([.012, .005]) * (1 if k.d == 0 else 2), 'hay', 3, rnd=R())
     elif salt == 'glass':
         for i in range(9 if k.d < 2 else 4): k.stone((-1.1 + (i % 5) * .56, 1.36 + (i // 5) * .3, R(-.1, .1)), (R(.4, .52), R(.26, .34), R(1., 1.35)), 'obsid', R(-.08, .08), n=3, k=14, rough=.03, damp=.35)
         for _ in range(26 if k.d == 0 else 8): p = V(R(-1.2, 1.3), 1.22, R(-.66, .66)); k.tube([p, p + V(R(-.3, .3), R(.05, .25), R(-.2, .2))], [.012, .005], 'hay', 3)

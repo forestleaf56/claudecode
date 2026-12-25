@@ -1,5 +1,7 @@
 // Shared shading for every character. Outfits sample one texture array, so a whole costume is a single draw call.
 import * as THREE from 'three';
+import { tierOf } from '../render/tiers.js';
+import { U as veg } from '../world/veg/shader.js'; // shares its frame counter, so hair and leaves dither in step
 const LAYERS = ['linen', 'wool', 'boucle', 'leather', 'hide', 'quilt', 'iron', 'brass', 'wood', 'bark', 'moss', 'fleece', 'waxed', 'bone', 'pores', 'twill', 'shield'];
 const DIR = './assets/actors/tex/';
 let shared = null;
@@ -23,7 +25,7 @@ export async function actorAssets(ctx) {
       })());
       return cache.get(name);
     };
-    return { nor: { value: nor }, srf: { value: srf }, tex, low, hair: await tex('hair', false, { clamp: true }), uniforms: { uTime: { value: 0 } } };
+    return { soft: tierOf(ctx).taa, nor: { value: nor }, srf: { value: srf }, tex, low, hair: await tex('hair', false, { clamp: true }), uniforms: { uTime: { value: 0 } } };
   })();
 }
 const HEAD_V = /* glsl */`attribute vec4 _tint; attribute vec4 _mat; varying vec3 vTint; varying vec4 vMat; varying vec2 vU; varying vec3 vRest;\n`;
@@ -96,18 +98,29 @@ export function skinMaterial(assets, map, normalMap, { tint = 0xffffff, scatter 
   }, 'actor-skin');
 }
 /** Eyes: the iris sits behind a wet cornea, lids darken the upper white. */
-export function eyeMaterial(assets, map, { level = -10 } = {}) {
-  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.32, metalness: 0, specularIntensity: 0.15, clearcoat: 0.55, clearcoatRoughness: 0.04, envMapIntensity: 0.1 }); m.userData.u = {};
-  return patch(m, assets, {}, s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n float actorAO = vMat.y * vMat.y; float white = smoothstep(0.30, 0.55, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))); diffuseColor.rgb *= mix(vec3(0.50, 0.36, 0.26), vec3(0.31, 0.265, 0.24), white) * mix(0.30, 1.0, actorAO); if (${level.toFixed(4)} > 0.0) diffuseColor.rgb *= mix(1.0, 0.30, smoothstep(0.0005, 0.0062, vRest.y - ${level.toFixed(4)}));`); swap(s, 'aomap_fragment', AO); }, 'actor-eye' + level.toFixed(4));
+/** Eyes: the scan gives the sclera and its veins; iris, pupil, limbal ring, lid shadow and one window-shaped catchlight are drawn on top so they stay crisp. */
+export function eyeMaterial(assets, map, { level = -10, iris = null } = {}) {
+  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.45, metalness: 0, specularIntensity: 0.12, clearcoat: 0.3, clearcoatRoughness: 0.05, envMapIntensity: 0.06 }); m.userData.u = {}; const c = new THREE.Color(iris ?? 0xffffff), g = x => x.toFixed(4);
+  return patch(m, assets, {}, s => {
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      float actorAO = vMat.y * vMat.y; vec2 e0 = (vU - vec2(0.2940, 0.7030)) / 0.1130, e1 = (vU - vec2(0.7060, 0.2970)) / 0.1130; vec2 ed = dot(e0, e0) < dot(e1, e1) ? e0 : e1; float er = length(ed), ew = max(fwidth(er), 0.01);
+      vec3 sclera = diffuseColor.rgb * vec3(0.30, 0.25, 0.225) * mix(1.0, 0.62, smoothstep(1.2, 2.3, er));
+      ${iris === null ? 'vec3 ic = diffuseColor.rgb * vec3(0.62, 0.52, 0.44);' : `float ea = atan(ed.y, ed.x), fib = 0.5 + 0.25 * sin(ea * 37.0 + sin(ea * 5.0) * 2.0) + 0.25 * sin(ea * 61.0 + er * 7.0); vec3 ic = vec3(${g(c.r)}, ${g(c.g)}, ${g(c.b)}) * mix(0.55, 1.65, fib * smoothstep(0.25, 0.55, er)) * mix(1.5, 0.75, smoothstep(0.40, 0.85, er));`}
+      ic *= mix(1.0, 0.18, smoothstep(0.74, 1.0, er)); ic = mix(vec3(0.0015), ic, smoothstep(0.36 - ew, 0.40 + ew, er));
+      diffuseColor.rgb = mix(ic, sclera, smoothstep(0.96 - ew, 1.06 + ew, er)); diffuseColor.rgb *= mix(0.35, 1.0, actorAO);
+      ${level > 0 ? `diffuseColor.rgb *= mix(1.0, 0.28, smoothstep(-0.0010, 0.0058, vRest.y - ${g(level)}));` : ''}
+      vec2 cl = (ed - vec2(-0.40, -0.34)) / vec2(0.13, 0.17); float glint = 1.0 - smoothstep(1.0 - ew * 4.0, 1.0 + ew * 4.0, length(cl)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), glint * 0.85);`);
+    swap(s, 'aomap_fragment', AO);
+  }, 'actor-eye' + level.toFixed(4) + iris);
 }
 /** Hair cards: two shifted anisotropic lobes along the strand, coverage sharpened so cut edges stay thin at any distance. */
 export function hairMaterial(assets, { gloss = 1, tint = 0xffffff } = {}) {
-  const u = { uGloss: { value: gloss }, uHair: { value: assets.hair }, uFlash: { value: 0 } }, m = new THREE.MeshStandardMaterial({ color: tint, side: THREE.DoubleSide, roughness: 0.6, metalness: 0 }); m.userData.u = u;
+  const u = { uGloss: { value: gloss }, uHair: { value: assets.hair }, uFlash: { value: 0 }, uFrame: veg.uFrame }, m = new THREE.MeshStandardMaterial({ color: tint, side: THREE.DoubleSide, roughness: 0.6, metalness: 0 }); m.userData.u = u;
   return patch(m, assets, u, s => {
-    s.fragmentShader = `uniform float uGloss, uFlash; uniform sampler2D uHair; vec3 hairT; float hairShift, hairRoot; vec3 hairTint;\n` + s.fragmentShader;
+    s.fragmentShader = `uniform float uGloss, uFlash, uFrame; uniform sampler2D uHair; vec3 hairT; float hairShift, hairRoot; vec3 hairTint;\n` + s.fragmentShader;
     swap(s, 'map_fragment', /* glsl */`vec4 hs = texture2D(uHair, vU); float solid = step(0.9, vMat.w); float cover = max(hs.a, solid);
-      cover = (cover - 0.42) / max(fwidth(cover), 0.02) + 0.5; if (cover < 0.5) discard;
-      float strand = mix(hs.r, 0.62, step(0.4, vMat.w) * (1.0 - solid)); diffuseColor.rgb = vTint * diffuse * mix(0.32, 1.5, strand * strand) * (0.82 + 0.36 * hs.g); hairShift = (hs.g - 0.5) * 0.22; hairTint = vTint * diffuse; hairRoot = solid > 0.5 ? 1.0 : smoothstep(0.0, 0.26, vU.y); if (solid < 0.5 && vU.y < hs.g * hs.g * 0.17) discard; diffuseColor.rgb *= mix(0.45, 1.0, hairRoot); float actorAO = vMat.y * mix(0.62, 1.0, hs.b);`);
+      if (solid < 0.5) { ${assets.soft ? 'cover = cover * mix(1.0, 0.72, step(0.4, vMat.w) * step(vU.x, 0.74)) * smoothstep(0.0, 0.30, vU.y + step(0.4, vMat.w)) * smoothstep(1.02, 0.86, vU.y - step(0.4, vMat.w)); if (cover < 0.05 + 0.80 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(0.06711056, 0.00583715))))) discard;' : 'cover = (cover - 0.42) / max(fwidth(cover), 0.02) + 0.5; if (cover < 0.5) discard;'} }
+      float strand = mix(hs.r, 0.62, step(0.4, vMat.w) * (1.0 - solid)); diffuseColor.rgb = vTint * diffuse * mix(0.32, 1.5, strand * strand) * (0.82 + 0.36 * hs.g); hairShift = (hs.g - 0.5) * 0.22; hairTint = vTint * diffuse; hairRoot = solid > 0.5 ? 1.0 : smoothstep(0.0, 0.26, vU.y); ${assets.soft ? '' : 'if (solid < 0.5 && vU.y < hs.g * hs.g * 0.17) discard;'} diffuseColor.rgb *= mix(0.45, 1.0, hairRoot); float actorAO = vMat.y * mix(0.62, 1.0, hs.b);`);
     swap(s, 'roughnessmap_fragment', 'float roughnessFactor = 0.62;');
     swap(s, 'normal_fragment_maps', /* glsl */`{ mat3 F = actorFrame(-vViewPosition, normal, vU); hairT = normalize(F[1]); normal = normalize(normal + F[0] * (hs.g - 0.5) * 0.5); }`);
     swap(s, 'lights_physical_pars_fragment', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;', /* glsl */`

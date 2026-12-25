@@ -181,7 +181,7 @@ def under(m, reach):
         for d in (o, o * .6 + [0, .8, 0], np.array([0, 1., 0])):
             h = hv_.ray_cast(Vector(p - d * .012), Vector(d / np.linalg.norm(d)), reach)
             if h[0] is not None and hq[hv_k.find(h[0])[1]] > .9: hid[i] = True; break
-    m.tri = m.tri[~hid[m.tri].all(1)]; print('hidden under hood', hid.sum(), 'of', len(hid))
+    m.tri = m.tri[~hid[m.tri].all(1)]; o = (m.p - ax_) * [1, 0, 1]; o /= np.linalg.norm(o, axis=1, keepdims=True) + 1e-9; m.p[hid] -= o[hid] * .014 + [0, .006, 0]; print('hidden under hood', hid.sum(), 'of', len(hid))
 hood_cut = under
 # brooch strap closing the cloak
 p0, p1 = G[2, 2], G[2, n - 3]; print('cloak corners', p0, p1); mid = (p0 + p1) / 2; fr = tree([coat, hood, bal]); P = []
@@ -312,10 +312,10 @@ AX.append(mat(lathe([(.0195, .468), (.0220, .474), (.0220, .536), (.0195, .542),
 M = np.eye(4); yv = ax; zv = fd * .94 + nr * -.34; zv -= yv * (zv @ yv); zv /= np.linalg.norm(zv); xv = np.cross(yv, zv); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = xv, yv, zv, grip
 axe = join(AX).move(M).rigid('hand.R', ALL); tip = M @ [0, .59, .14, 1]; heel = M @ [0, .41, .14, 1]
 SH = []  # a standing shard of a great bell: the bell's own curve from shoulder to lip, broken down both sides
-ns_, nt_ = 61, 65; jag = np.random.default_rng(12); kn = lambda n_, a_: np.interp(np.linspace(0, 1, 200), np.linspace(0, 1, n_), jag.uniform(-1, 1, n_)) * a_
+ns_, nt_ = 57, 99; jag = np.random.default_rng(12); kn = lambda n_, a_: np.interp(np.linspace(0, 1, 200), np.linspace(0, 1, n_), jag.uniform(-1, 1, n_)) * a_
 jl, jr, jt = kn(15, .045) + kn(40, .014), kn(13, .050) + kn(37, .014), kn(9, .026) + kn(23, .010); V = np.zeros((2, nt_, ns_, 3)); UVs = np.zeros((nt_, ns_, 2))
 for i, t_ in enumerate(np.linspace(0, 1, nt_)):
-    for j, q in enumerate(np.linspace(-1, 1, ns_)):
+    for j, q in enumerate(np.sign(np.linspace(-1, 1, ns_)) * np.abs(np.linspace(-1, 1, ns_)) ** .8):
         y0_ = .405 + np.interp((q + 1) / 2, np.linspace(0, 1, 200), jt) - .085 * max(0, q - .15) - .03 * q ** 2; y = y0_ + (-.425 - y0_) * t_; k = (.42 - y) / .845; r = np.interp(k, [0, .10, .30, .60, .80, .92, 1], [.185, .212, .226, .246, .276, .318, .345]); al = (-.86 + np.interp(t_, np.linspace(0, 1, 200), jl)) if q < 0 else (.82 + np.interp(t_, np.linspace(0, 1, 200), jr)); al *= .90 + .10 * k - .10 * np.exp(-(k / .16) ** 2)
         rib = sum(.0035 * np.exp(-((k - c) / .0085) ** 2) for c in (.085, .112, .60, .632, .664, .90)); th = .0085 + .012 * np.clip((k - .80) / .14, 0, 1); a = abs(q) * al
         for s_ in (0, 1): rr_ = r + (rib if s_ == 0 else -th); V[s_, i, j] = [math.sin(a) * rr_, y, math.cos(a) * rr_ - .235]
@@ -330,7 +330,7 @@ bd = solid(vv, f, uv, angle=.7); bd = mat(bd, 'shield', 0xffffff); bd.uv = np.cl
 for y in (-.080, .075): Q = np.array([[t_, y, -.028 - .045 * math.cos(t_ / .085 * np.pi / 2)] for t_ in np.linspace(-.085, .085, 13)]); SH.append(mat(strap(Q, np.tile([0, 0, -1.], (13, 1)), .032, .004), 'leather', DARK, .3))
 for y in (-.080, .075):  # strap rivets show on the face
     for x_ in (-.09, .09): a = math.asin(x_ / .235); r_ = lathe([(0, .006), (.006, .0045), (.0095, 0)], 10); r_.p = np.c_[r_.p[:, 0], -r_.p[:, 2], r_.p[:, 1]]; r_.n = np.c_[r_.n[:, 0], -r_.n[:, 2], r_.n[:, 1]]; r_.p += [math.sin(a) * .236, y, math.cos(a) * .236 - .235]; SH.append(mat(r_, 'iron', 0x6d6760, .5))
-fa, ha = J['forearm.L'], J['hand.L']; d = (ha - fa) / np.linalg.norm(ha - fa); out = np.cross([0, 0, 1.], d); out /= np.linalg.norm(out); out = out if out[1] > 0 else -out; out = out * .96 + np.array([0, 0, .28]); out -= d * (out @ d); out /= np.linalg.norm(out); M2 = np.eye(4); M2[:3, 2] = out; up_ = np.cross(d, out); up_ *= np.sign(up_[2]); up_ = up_ * math.cos(.62) - d * math.sin(.62); M2[:3, 1] = up_; M2[:3, 0] = np.cross(up_, out); M2[:3, 3] = fa + (ha - fa) * .60 + out * .058; shield = join(SH).move(M2).rigid('twist.L', ALL)
+fa, ha = J['forearm.L'], J['hand.L']; d = (ha - fa) / np.linalg.norm(ha - fa); out = np.cross([0, 0, 1.], d); out /= np.linalg.norm(out); out = out if out[1] > 0 else -out; out = out * .96 + np.array([0, 0, .28]); out -= d * (out @ d); out /= np.linalg.norm(out); M2 = np.eye(4); M2[:3, 2] = out; up_ = np.cross(d, out); up_ *= np.sign(up_[2]); up_ = up_ * math.cos(.62) - d * math.sin(.62); M2[:3, 1] = up_; M2[:3, 0] = np.cross(up_, out); M2[:3, 3] = fa + (ha - fa) * .60 + out * .080; shield = join(SH).move(M2).rigid('twist.L', ALL)
 
 # ---------- skin, eyes, features ----------
 sk_ = skin(b, lambda v, W: (W[:, B('head', 'jaw', 'neck', 'lidU.L', 'lidU.R', 'lidD.L', 'lidD.R')].sum(1) > .3) & (v[:, 1] > ny - .06) | (W[:, hands].sum(1) > .02), hairline=lambda p: np.array([np.clip((math.degrees(math.asin(np.clip(d[1], -1, 1))) - hairline_el(math.degrees(math.atan2(d[0], d[2]))) + 3) / 9, 0, 1) ** 1.5 if y > ny + .05 else 0 for d, y in zip((p - sc.c) / np.linalg.norm(p - sc.c, axis=1, keepdims=True), p[:, 1])]), hair=COPPER * .55)
@@ -346,7 +346,7 @@ for s_ in 'LR':  # a thin wet bead where the eye meets the lower lid
                 if Q is not None and y_ < .001: Q.append([o_[0], o_[1] + .0004, h2[0][2] - .0003])
                 break
     if len(Q) > 6: Q = np.array(Q); Q[1:-1] = (Q[:-2] + Q[1:-1] * 2 + Q[2:]) / 4; t_ = tube(Q, .00055, 5); t_.uv[:] = ey.uv[np.argmax(np.abs(ey.p[:, 0] - e0[0]))]; t_.w = np.zeros((len(t_.p), len(BONES))); t_.w[:, B('head')[0]] = 1; TL.append(t_)
-print('tear lines', [len(t_.p) for t_ in TL]); ey = join([ey] + TL); ft = features(b, 4, 1); ft.tint[:] = np.where((ft.uv[:, 0] < .7)[:, None], COPPER * .42, .012)
+print('tear lines', [len(t_.p) for t_ in TL]); ey = join([ey] + TL); ft = features(b, 4, 1); ft.tint[:] = np.where((ft.uv[:, 0] < .7)[:, None], COPPER * .75 + .006, .014)
 outfit = join([pad(x) for x in parts] + [pad(hood)] + LN); cloak = ck; hair = join([pad(ft)] + hp); gear = join([axe, shield]); sk_, ey = pad(sk_), pad(ey)
 print('occlusion'); T_ = tree([sk_, outfit, cloak, hair])
 for m_, r_ in ((sk_, 48), (outfit, 28), (cloak, 24), (hair, 16)): ao(m_, T_, r_, .16)

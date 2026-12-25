@@ -20,7 +20,7 @@ const tiles = [], frames = arg('frames') ? JSON.parse(arg('frames')) : [null]; /
 for (const f of frames) {
   if (f) { if (f[0]) await page.evaluate(f[0]); await page.evaluate(s => { const G = window.__game, r = G.renderer.render, k = G.render; G.renderer.render = () => {}; if (k) G.render = () => {}; for (let i = 0; i < Math.round(s * 30); i++) G.step(1 / 30); G.renderer.render = r; G.render = k; }, f[1]); }
   for (const c of cams) {
-    const q = C[c] ?? JSON.parse(c.replace(/;/g, ',')); await page.evaluate(q => { const G = window.__game, s = window.__subject ?? G.player, p = s.position, yaw = (s.yaw ?? 0) + q[1] * Math.PI / 180, g = G.ground.heightAt(p.x, p.z), dy = p.y - g; G.view.pos = [p.x + Math.sin(yaw) * q[0], 0, p.z + Math.cos(yaw) * q[0]]; G.view.pos[1] = g + dy + q[2] - G.ground.heightAt(G.view.pos[0], G.view.pos[2]); G.view.look = [p.x, dy + q[3], p.z]; G.camera.fov = q[4]; G.camera.near = 0.05; G.camera.updateProjectionMatrix(); G.step(1e-4); }, q);
+    const q = C[c] ?? JSON.parse(c.replace(/;/g, ',')); await page.evaluate(q => { const G = window.__game, s = window.__subject ?? G.player, p = s.position, yaw = (s.yaw ?? 0) + q[1] * Math.PI / 180, g = G.ground.heightAt(p.x, p.z), dy = p.y - g; G.view.pos = [p.x + Math.sin(yaw) * q[0], 0, p.z + Math.cos(yaw) * q[0]]; G.view.pos[1] = g + dy + q[2] - G.ground.heightAt(G.view.pos[0], G.view.pos[2]); G.view.look = [p.x, dy + q[3], p.z]; G.camera.fov = q[4]; G.camera.near = 0.05; G.camera.updateProjectionMatrix(); for (let i = 0; i < 14; i++) G.step(1e-4); }, q); // the picture settles over several frames, as it does for a player standing still
     tiles.push(await page.screenshot({ timeout: 200000 }));
   }
 }
