@@ -24,3 +24,7 @@ Scores are out of 10, where 10 is indistinguishable from a current AAA release. 
   stiff villagers and smooth repeated roofs; blurry Smooth tier with dark lines on the road; hard-edged clouds and sparse tree lines.
 - Not a defect: the keyboard prompts in the phone view came from the test script pressing a key.
 - Protect: the bell identity, the yoke seen from behind, and the low-sun atmosphere.
+
+## Player report, Galaxy A15 (build d3e2a27, Smooth)
+- Runs smoothly, graphics "ok". This build is the baseline: node tools/cost-test.mjs gives village 1326 ms and meadow 749 ms at 1115x515 (compare only on this machine).
+- A public build may not cost more than 5% above that on Smooth until the player confirms there is room.
