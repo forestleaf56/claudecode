@@ -12,7 +12,7 @@ const EX = {
   angry: { lid: 0.7, low: 0.16, ba: -0.46, bh: -0.026, m: 'grit' }, surprised: { lid: 1.14, low: 0, ba: 0.08, bh: 0.056, m: 'o', small: 0.84 }, sleepy: { lid: 0.34, low: 0, ba: 0.16, bh: 0.008, m: 'tiny' }, love: { eye: 'heart', ba: 0.12, bh: 0.032, m: 'grin', blush: 1 },
   shy: { lid: 0.7, low: 0.1, ba: 0.26, bh: 0.012, m: 'wobble', blush: 1.4, look: [-0.35, -0.3] }, smug: { lid: 0.56, low: 0.12, ba: -0.12, bh: 0.014, m: 'smirk', one: 1 },
 };
-export function eyeMetrics(body) { const adult = body === 'adult' || body === 'stout' || body === 'elder'; return { x: adult ? 0.15 : body === 'child' ? 0.168 : 0.16, y: adult ? 0.425 : body === 'child' ? 0.375 : 0.395, k: adult ? 1.03 : body === 'child' ? 1.2 : 1.16 }; }
+export function eyeMetrics(body) { const adult = body === 'adult' || body === 'stout' || body === 'elder'; return { x: adult ? 0.15 : body === 'child' ? 0.168 : 0.16, y: adult ? 0.425 : body === 'child' ? 0.375 : 0.395, k: adult ? 1.16 : body === 'child' ? 1.28 : 1.26 }; }
 
 /** state: { expr, blink 0..1, gx, gy (-1..1), talk 0..1 } */
 export function drawFace(g, S, look, body, st) {

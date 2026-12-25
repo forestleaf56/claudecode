@@ -15,7 +15,7 @@ export class HeadKit {
   head() {
     const { d, look } = this, f = look.face, adult = ['adult', 'stout', 'elder'].includes(d.body), jaw = d.body === 'stout' ? 0.055 : d.body === 'child' ? 0.03 : adult ? 0.012 : 0.01, S = (z1, y1, z2, y2, w, e = 2.25) => sag([z1, y1], [z2, y2], w, { e });
     const rr = [S(0.325, 0.006, 0.03, 0.06, 0.098 + jaw, 2.05), S(0.366, 0.052, -0.08, 0.115, 0.182 + jaw, 2.1), S(0.378, 0.12, -0.22, 0.17, 0.262 + jaw, 2.15), S(0.386, 0.2, -0.34, 0.235, 0.328 + jaw * 0.9), S(0.388, 0.28, -0.415, 0.3, 0.376 + jaw * 0.6), S(0.384, 0.36, -0.455, 0.37, 0.408 + jaw * 0.3), S(0.386, 0.45, -0.475, 0.45, 0.42), S(0.396, 0.56, -0.48, 0.55, 0.422), S(0.392, 0.67, -0.47, 0.66, 0.415), S(0.352, 0.79, -0.42, 0.79, 0.375), S(0.26, 0.9, -0.31, 0.9, 0.285), S(0.13, 0.97, -0.18, 0.97, 0.155)];
-    const A = [0, 9, 20, 34, 50, 68, 90, 114, 140, 166], angs = []; for (const a of [...A].reverse()) if (a) angs.push(PI / 2 - a * RAD); for (const a of A) angs.push(PI / 2 + a * RAD);
+    const A = this.b.detail ? [0, 9, 20, 34, 50, 68, 90, 114, 140, 166] : [0, 12, 30, 52, 78, 110, 148], angs = []; for (const a of [...A].reverse()) if (a) angs.push(PI / 2 - a * RAD); for (const a of A) angs.push(PI / 2 + a * RAD);
     const N = { button: [0.036, 0.285, 0.3], small: [0.026, 0.285, 0.2], pointed: [0.062, 0.292, 0.25], round: [0.055, 0.285, 0.6], long: [0.078, 0.27, 0.5] }[f.nose], P = this.P;
     const nose = (p) => { const x = Math.abs(p[0]); if (p[2] < 0.2 || x > 0.11) return p; const q = Math.exp(-((x / (0.028 + N[2] * 0.03)) ** 2)), up = p[1] > N[1] ? 0.085 : 0.045, h = Math.exp(-(((p[1] - N[1]) / up) ** 2)); return [p[0], p[1], p[2] + N[0] * q * h]; };
     const col = this.kit.skin, cy = this.o[1] + 0.5 * this.s;
@@ -36,8 +36,9 @@ export class HeadKit {
     let last = -1; S.forEach((p, i) => { if (this.covered(p)) last = i; }); if (last >= N - 2) return null; const out = S.slice(Math.max(0, last)); { const p = out[0], v = [p[0] / HR[0], (p[1] - HC[1]) / HR[1], (p[2] - HC[2]) / HR[2]], l = Math.hypot(...v) / 1.0; out[0] = [HC[0] + v[0] / l * HR[0], HC[1] + v[1] / l * HR[1], HC[2] + v[2] / l * HR[2]]; }
     return [0, 1, 2, 3].map((i) => out[Math.round((i / 3) * (out.length - 1))]);
   }
-  strand(pts, W, T, o = {}) {
-    const s = this.s; pts = this.clip(pts); if (!pts) return; const q = pts.map((p) => this.P(...p)), c = this.P(...HC);
+  strand(...a) { this.b.at(this.chain ? 0 : 1, () => this._strand(...a)); }
+  _strand(pts, W, T, o = {}) {
+    const s = this.s; if (!this.b.detail) o = { ...o, seg: Math.min(5, o.seg || 5) }; pts = this.clip(pts); if (!pts) return; const q = pts.map((p) => this.P(...p)), c = this.P(...HC);
     this.b.lock(q, W * s, T * s, { n: 5, seg: 6, e: 2, normal: this.massN(c), out: (p) => [p[0] - c[0], Math.max(-0.2 * s, p[1] - c[1]), p[2] - c[2]], w: this.hairW, col: o.col || this.tone(), under: 0.55, ...o });
   }
   /** hair shades as one mass: lock normals lean towards the skull normal */
@@ -50,12 +51,13 @@ export class HeadKit {
   whorl(n, e1, W, T, r1, o = {}) { const c = this.sph(172, 72, 1); for (let i = 0; i < n; i++) { const a = (i / n) * 360 + 8, q = Math.abs(((a + 540) % 360) - 180), e = (q < 70 ? Math.max(e1, 34) : e1) + (i % 2 ? 9 : -7), j = this.r() - 0.5, p = [[c[0], c[1] + 0.02, c[2]], this.sph(a - 26 + j * 10, lerp(74, e, 0.25), 1.12), this.sph(a - 8, lerp(74, e, 0.65), lerp(1.1, r1, 0.55)), this.sph(a + 6 + j * 14, e + j * 12, r1)]; this.strand(p, W * (1 + j * 0.2), T, { prof: (t) => Math.min(1, 0.3 + t * 2.2) * (1 - smooth(0.62, 1, t) ** 0.9), ...o }); } }
   /** scalp shell with a hairline */
   cap(line, th = 0.05, lump) {
-    const n = 26, rows = []; for (let i = 0; i <= 7; i++) rows.push(Array.from({ length: n }, (_, j) => { const az = (j / n) * 360 - 180, el = lerp(90, line(az), (i / 7) ** 0.85); let r = 1 + th * (i === 7 ? 0.35 : 1) + (lump && i < 7 ? lump(az, el) : 0); const p = this.sph(az, el, r); return this.covered(p) ? this.P(...this.sph(az, el, Math.min(r, 1.0))) : this.P(...p); }));
+    const n = this.b.detail ? 26 : 20, R = this.b.detail ? 7 : 5, rows = []; for (let i = 0; i <= R; i++) rows.push(Array.from({ length: n }, (_, j) => { const az = (j / n) * 360 - 180, el = lerp(90, line(az), (i / R) ** 0.85); let r = 1 + th * (i === R ? 0.35 : 1) + (lump && i < R ? lump(az, el) : 0); const p = this.sph(az, el, r); return this.covered(p) ? this.P(...this.sph(az, el, Math.min(r, 1.0))) : this.P(...p); }));
     rows.push(Array.from({ length: n }, (_, j) => { const az = (j / n) * 360 - 180; return this.P(...this.sph(az, line(az) + 1, 0.95)); })); this.b.grid(rows, { col: this.base, w: HEADW });
   }
   /** hanging curtain lock: leaves the skull at (az,el) and falls to y1 */
   fall(az, el, y1, W, T, { flare = 0, r = 1.1, curl = 0, ...o } = {}) { const a = this.sph(az, Math.min(80, el + 38), 1.03), b = this.sph(az, el, r), c = [b[0] * (1 + flare * 0.4), lerp(b[1], y1, 0.55), HC[2] + (b[2] - HC[2]) * (1 + flare * 0.3)], e = [b[0] * (1 + flare) - Math.sign(b[0]) * curl, y1, HC[2] + (b[2] - HC[2]) * (1 + flare) - Math.sign(b[2] - HC[2]) * curl]; this.strand([a, b, c, e], W, T, { n: 6, ...o }); }
-  fringe(kind) {
+  fringe(kind) { this.b.at(1, () => this._fringe(kind)); }
+  _fringe(kind) {
     const F = (a0, e0, a1, e1, W, o) => this.sweep(a0, e0, a1, e1, W, o?.T || 0.06, { r0: 1.0, rm: 1.12, r1: 1.1, ...o });
     if (kind === 'choppy') for (const [a, b, e, w] of [[-58, -76, 0, 0.13], [-34, -46, 12, 0.15], [-8, -20, 9, 0.155], [16, 10, 17, 0.14], [36, 38, 9, 0.15], [58, 72, 0, 0.13]]) F(a * 0.75, 70, b, e, w, { T: 0.07 });
     if (kind === 'side') { for (const [a, b, e, w] of [[34, -8, 13, 0.12], [30, -30, 9, 0.13], [26, -52, 4, 0.13], [18, -72, -4, 0.11], [44, 52, 8, 0.12], [48, 70, -2, 0.11]]) F(a, 62, b, e, w, { rm: 1.15 }); }
@@ -115,9 +117,10 @@ export class HeadKit {
     if (k === 'goatee') for (const x of [-0.05, 0.05, 0]) S([[x, 0.1, 0.37], [x * 1.1, 0.03, 0.385], [x * 0.3, -0.1, 0.36]], 0.06, 0.045);
     if (k !== 'goatee') { const hb = k === 'handlebar'; for (const m of [1, -1]) S(hb ? [[0.01 * m, 0.225, 0.4], [0.1 * m, 0.195, 0.425], [0.2 * m, 0.19, 0.37], [0.27 * m, 0.285, 0.33]] : [[0.01 * m, 0.232, 0.4], [0.09 * m, 0.215, 0.425], [0.19 * m, 0.13, 0.36]], hb ? 0.042 : 0.052, 0.04, { n: 5, prof: (t) => 0.7 + 0.5 * Math.sin(t * 2.4) - 0.75 * smooth(0.6, 1, t) }); }
   }
-  glasses() {
+  glasses() { this.b.at(1, () => this._glasses()); }
+  _glasses() {
     const k = this.look.face.glasses; if (k === 'none') return; const s = this.s, ad = this.eyeX, y = this.eyeY - (k === 'halfmoon' || k === 'tiny' ? 0.055 : 0), R = k === 'tiny' ? 0.075 : k === 'halfmoon' ? 0.09 : 0.115, col = k === 'square' ? '#4a2f34' : '#c9922e', e = k === 'square' ? 3.6 : 2, th = k === 'square' ? 0.013 : 0.0095, zf = (x) => 0.425 - x * x * 1.05;
-    for (const m of [1, -1]) { const n = k === 'halfmoon' ? 9 : 14, a0 = k === 'halfmoon' ? PI : 0, a1 = 2 * PI, rows = []; for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n), c = Math.cos(a), si = Math.sin(a), x = ad * m + Math.sign(c) * Math.abs(c) ** (2 / e) * R, yy = y + Math.sign(si) * Math.abs(si) ** (2 / e) * R * 0.94; const nx = c, ny = si; rows.push([[1, 0], [0, 1], [-1, 0], [0, -1]].map(([p, q]) => this.P(x + nx * p * th, yy + ny * p * th, zf(x) + q * th))); } this.b.grid(rows, { col, w: HEADW }); if (k === 'halfmoon') this.bar([ad * m - R, y, zf(ad * m - R)], [ad * m + R, y, zf(ad * m + R)], th, col); this.bar([(ad + R) * m, y + 0.02, zf(ad + R)], [0.44 * m, y + 0.03, -0.02], th, col); }
+    for (const m of [1, -1]) { const n = k === 'halfmoon' ? 7 : this.b.detail ? 14 : 10, a0 = k === 'halfmoon' ? PI : 0, a1 = 2 * PI, rows = []; for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n), c = Math.cos(a), si = Math.sin(a), x = ad * m + Math.sign(c) * Math.abs(c) ** (2 / e) * R, yy = y + Math.sign(si) * Math.abs(si) ** (2 / e) * R * 0.94; const nx = c, ny = si; rows.push([[1, 0], [0, 1], [-1, 0], [0, -1]].map(([p, q]) => this.P(x + nx * p * th, yy + ny * p * th, zf(x) + q * th))); } this.b.grid(rows, { col, w: HEADW }); if (k === 'halfmoon') this.bar([ad * m - R, y, zf(ad * m - R)], [ad * m + R, y, zf(ad * m + R)], th, col); this.bar([(ad + R) * m, y + 0.02, zf(ad + R)], [0.44 * m, y + 0.03, -0.02], th, col); }
     this.bar([-(ad - R), y + 0.015, zf(ad - R)], [ad - R, y + 0.015, zf(ad - R)], th, col); void s;
   }
   bar(a, b, r, col) { this.b.lock([a, [0, 1, 2].map((j) => (a[j] + b[j]) / 2), b].map((p) => this.P(...p)), r * this.s, r * this.s, { n: 2, seg: 4, e: 2, under: 1, out: () => [0.1, 1, 0.1], prof: () => 1, col, w: HEADW }); }
@@ -125,7 +128,7 @@ export class HeadKit {
   /** call before hair(): tells locks how low the hat sits */
   prepareHat() { const h = this.look.accessories.find((a) => ['strawHat', 'beret', 'bakerHat', 'beanie', 'postCap', 'sailorCap', 'topHat', 'headscarf'].includes(a)); this.hat = h; this.hatY = { strawHat: 0.68, beret: 0.74, bakerHat: 0.74, beanie: 0.62, postCap: 0.72, sailorCap: 0.8, topHat: 0.74, headscarf: 0.62 }[h] ?? 9; }
   hats() {
-    const A = this.look.accessories, [c1, c2, c3] = this.look.outfit.colors, xf = this.xf, H = (y, r, o = {}) => hor(y, r * (o.kx || 1), HC[2] + r * 1.02 + (o.dz || 0), HC[2] - r * 1.02 + (o.dz || 0), { e: 2, ...o }), lf = (rr, o) => this.b.loft(rr, { seg: 18, sub: 1, w: HEADW, xf, ...o }), tilt = (deg, y0, dx = 0) => { const a = deg * RAD, c = Math.cos(a), s = Math.sin(a); return (p) => { const y = p[1] - y0, z = p[2]; return this.P(p[0] + dx * y, y0 + y * c - z * s, y * s + z * c); }; };
+    const A = this.look.accessories, [c1, c2, c3] = this.look.outfit.colors, xf = this.xf, H = (y, r, o = {}) => hor(y, r * (o.kx || 1), HC[2] + r * 1.02 + (o.dz || 0), HC[2] - r * 1.02 + (o.dz || 0), { e: 2, ...o }), lf = (rr, o) => this.b.loft(rr, { sub: 1, w: HEADW, xf, ...o, seg: this.b.detail ? o?.seg || 18 : Math.round((o?.seg || 18) * 0.8) }), tilt = (deg, y0, dx = 0) => { const a = deg * RAD, c = Math.cos(a), s = Math.sin(a); return (p) => { const y = p[1] - y0, z = p[2]; return this.P(p[0] + dx * y, y0 + y * c - z * s, y * s + z * c); }; };
     for (const a of A) switch (a) {
       case 'strawHat': { const col = '#e6bd6a', t = tilt(-9, 0.7); lf([H(1.13, 0.2), H(1.1, 0.38), H(0.98, 0.475), H(0.8, 0.51, { col: c3, hard: 1 }), H(0.725, 0.525, { col, hard: 1 }), H(0.7, 0.6), H(0.665, 0.8), H(0.665, 0.93), H(0.64, 0.935), H(0.635, 0.8), H(0.655, 0.55)], { col, xf: t, seg: 22, mod: (g, tt) => 1 + (tt > 0.6 ? 0.035 * Math.sin(g * 3 + 1) + 0.012 * Math.sin(g * 11) : 0), bulge: 0.12, capB: 'flat' }); break; }
       case 'beret': { const t = tilt(-8, 0.75, 0.22); lf([H(1.05, 0.22, { dz: -0.05 }), H(1.04, 0.42, { dz: -0.06 }), H(0.95, 0.61, { dz: -0.07 }), H(0.86, 0.62, { dz: -0.06 }), H(0.79, 0.52), H(0.735, 0.5, { col: shade(c1, -0.2), hard: 1 }), H(0.69, 0.49, { col: shade(c1, -0.2) })], { col: c1, xf: t, mod: (g, q) => 1 + 0.02 * Math.sin(g * 4), bulge: 0.12, lipB: 0.02 }); this.b.lock([[0, 1.05, -0.08], [0.02, 1.12, -0.08], [0.05, 1.17, -0.1]].map(t), 0.03 * this.s, 0.03 * this.s, { n: 2, seg: 5, e: 2, under: 1, out: () => [0, 0, 1], prof: () => 1, col: c1, w: HEADW }); break; }

@@ -1,6 +1,6 @@
 // createCharacter(look): one skinned mesh (body, clothes, hair, face decal) + ink outline, procedural animation, springs.
 import * as THREE from 'three';
-import { toon } from '../render/toon.js';
+import { toon, shared } from '../render/toon.js';
 import { addOutline } from '../render/outline.js';
 import { quality } from '../core/quality.js';
 import { clamp, damp, lerp, rng } from '../core/rng.js';
@@ -18,7 +18,7 @@ import { normalizeLook } from './looks.js';
 
 /** Cel material with a painted decal layer: uv.x < 2 -> cloth atlas, uv.x > 2 -> face. */
 export function decalMaterial(cloth, face, key = 'character', opts = {}) {
-  const base = toon({ mode: 'cel', vertexColors: true, key, rim: 0.22, ...opts }), m = base.clone(); m.defines = { ...base.defines }; const u = { uCloth: { value: cloth }, uFaceMap: { value: face } }; m.userData = { ...base.userData, decal: u };
+  const base = toon({ mode: 'cel', vertexColors: true, key, rim: 0.22, ...opts }), m = base.clone(); m.defines = { ...base.defines }; const u = { uCloth: { value: cloth }, uFaceMap: { value: face }, uFaceLight: shared.uFxLight }; m.userData = { ...base.userData, decal: u };
   m.onBeforeCompile = (s, r) => {
     base.onBeforeCompile(s, r); Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDec;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDec = uv;')
@@ -27,21 +27,27 @@ export function decalMaterial(cloth, face, key = 'character', opts = {}) {
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         vDirectionalShadowCoord[0].z -= (uv.x > 2. ? .5 : .32) / 79.;
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDec; uniform sampler2D uCloth, uFaceMap;').replace('#include <color_fragment>', `#include <color_fragment>
-      { vec4 dc = texture2D(uCloth, vDec), df = texture2D(uFaceMap, vDec - vec2(4., 0.)); vec4 dd = vDec.x > 2. ? df : dc; if (dd.a > .004) diffuseColor.rgb = mix(diffuseColor.rgb, pow(min(dd.rgb / dd.a, vec3(1.)), vec3(2.2)), dd.a); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDec; uniform sampler2D uCloth, uFaceMap; uniform vec3 uFaceLight;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>').replace('#include <color_fragment>', `#include <color_fragment>
+      { vec4 dc = texture2D(uCloth, vDec), df = texture2D(uFaceMap, vDec - vec2(4., 0.)); vec4 dd = vDec.x > 2. ? df : dc; if (dd.a > .004) diffuseColor.rgb = mix(diffuseColor.rgb, pow(min(dd.rgb / dd.a, vec3(1.)), vec3(2.2)), dd.a); }`)
+      // faces stay readable: never darker than a soft portrait light, whatever the head or hat does
+      .replace('#include <opaque_fragment>', 'if (vDec.x > 2.) outgoingLight = max(outgoingLight, diffuseColor.rgb * clamp(uFaceLight * 1.1 + .12, .26, .95));\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal3`; return m;
+  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal5`; return m;
 }
+/** triangles are sorted by importance: the shadow map and the ink shell only draw the part of the index they need */
+export function limitDraws(m) { m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(0, g.userData.shadowCount); m.onAfterShadow = (r, ob, c, sc, g) => g.setDrawRange(0, Infinity); }
+export function limitInk(o) { o.onBeforeRender = (r, s, c, g) => g.setDrawRange(0, g.userData.inkCount); o.onAfterRender = (r, s, c, g) => g.setDrawRange(0, Infinity); }
 const cache = new Map(), LIMIT = 36;
 function buildModel(look, hd) {
   const key = (hd ? 'hd' : '') + JSON.stringify(look); let e = cache.get(key); if (e) { cache.delete(key); cache.set(key, e); e.refs++; return e; }
   const d = dims(look.body, look.seed), b = new SkinBuilder(), size = hd ? 1024 : quality.texSize >= 1024 ? 512 : 256, cloth = new Cloth(size, look.seed), kit = new BodyKit(b, d, look, cloth), head = new HeadKit(b, d, look, kit), em = eyeMetrics(d.body); head.eyeX = em.x; head.eyeY = em.y; b.detail = hd ? 1 : 0;
-  const parts = {}; let n0 = 0; const mark = (k) => { parts[k] = (b.idx.length - n0) / 3; n0 = b.idx.length; };
+  const parts = {}; let n0 = 0; const mark = (k) => { parts[k] = b.count - n0; n0 = b.count; };
   kit.neck(); OUTFITS[look.outfit.style](kit, look.outfit.colors); mark('outfit'); head.head(); mark('head'); head.prepareHat(); head.hair(); mark('hair'); head.beard(); head.glasses(); head.hats(); mark('extras');
   if (look.accessories.includes('scarf')) kit.scarf(look.outfit.colors[2], look.outfit.colors[1]); bags(kit, look); mark('bags');
   kit.dyn[B.sway] = { at: [0, d.hipY + 0.02, 0], tail: [0, -0.32, 0], k: 34, drag: 5, max: 0.45 };
   const geo = b.build(); geo.userData.shared = true; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.H * 0.5, 0), d.H * 0.95); const tex = cloth.texture();
-  e = { key, geo, tex, d, dyn: kit.dyn, refs: 1, tris: b.idx.length / 3, parts }; cache.set(key, e);
+  e = { key, geo, tex, d, dyn: kit.dyn, refs: 1, tris: b.count, parts: { ...parts, shadow: b.tiers[0].length / 3, ink: geo.userData.inkCount / 3 } }; cache.set(key, e);
   for (const [k, v] of cache) { if (cache.size <= LIMIT) break; if (v.refs <= 0) { v.geo.dispose(); v.tex.dispose(); cache.delete(k); } } return e;
 }
 const v1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler();
@@ -51,11 +57,11 @@ let uid = 0, redraws = 0, frame = -1;
 export function createCharacter(lookIn, { hd = false } = {}) {
   const root = new THREE.Group(), rnd = rng((lookIn?.seed ?? 1) * 31 + ++uid), anchor = new THREE.Group(), tools = new Tools(root); root.name = 'character'; root.add(anchor);
   let look, model, rig, K, face, mesh, mat, from = new Float32Array(P.N), last = new Float32Array(P.N), first = true;
-  const S = { anim: 'idle', base: 'idle', t: rnd() * 20, speed: 1, loop: true, onEnd: null, fade: 1, dur: 0.25, expr: 'neutral', held: null, mode: 'hand', hw: 0, look: null, gx: 0, gy: 0, blinkT: 1 + rnd() * 3, blink: 0, talk: 0, sac: 0, sx: 0, sy: 0, time: rnd() * 100, seat: 0.45, table: 0.72, counter: 0.95, vx: 0, vz: 0, tx: 0, tz: 0, px: 0, pz: 0, sq: 0 };
+  const S = { anim: 'idle', base: 'idle', t: rnd() * 20, speed: 1, loop: true, onEnd: null, fade: 1, dur: 0.25, expr: 'neutral', held: null, mode: 'hand', hw: 0, look: null, gx: 0, gy: 0, blinkT: 1 + rnd() * 3, blink: 0, talk: 0, sac: 0, sx: 0, sy: 0, time: rnd() * 100, seat: 0.45, table: 0.72, counter: 0.95, vx: 0, vz: 0, tx: 0, tz: 0, px: 0, pz: 0, sq: 0, vT: 2 + rnd() * 6, iv: Math.floor(rnd() * 8) };
   function build(l) {
     look = normalizeLook(l); const old = model; model = buildModel(look, hd); if (mesh) { mesh.removeFromParent(); mat.dispose(); face.dispose(); old.refs--; rig.skeleton.dispose(); }
     rig = new Rig(model.d, model.dyn); K = new Poser(model.d); face = new Face(look, look.body, hd ? 512 : quality.texSize >= 1024 ? 256 : 192); mat = decalMaterial(model.tex, face.tex);
-    mesh = new THREE.SkinnedMesh(model.geo, mat); mesh.add(rig.bones[0]); mesh.updateMatrixWorld(true); mesh.bind(rig.skeleton, new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = model.geo.boundingSphere.clone(); mesh.name = 'character-mesh'; const o = addOutline(mesh, { width: 0.95, color: 0x2b1822 }); if (o) o.boundingSphere = mesh.boundingSphere; root.add(mesh); root.userData.height = model.d.H; root.userData.tris = model.tris; root.userData.parts = model.parts; first = true;
+    mesh = new THREE.SkinnedMesh(model.geo, mat); mesh.add(rig.bones[0]); mesh.updateMatrixWorld(true); mesh.bind(rig.skeleton, new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = model.geo.boundingSphere.clone(); mesh.name = 'character-mesh'; limitDraws(mesh); const o = addOutline(mesh, { width: 0.95, color: 0x2b1822 }); if (o) { o.boundingSphere = mesh.boundingSphere; limitInk(o); } root.add(mesh); root.userData.height = model.d.H; root.userData.tris = model.tris; root.userData.parts = model.parts; first = true;
   }
   build(lookIn);
   const api = {
@@ -73,7 +79,7 @@ export function createCharacter(lookIn, { hd = false } = {}) {
     update(dt) {
       if (dt > 0.1) dt = 0.1; const d = model.d, one = ONESHOT[S.anim]; S.time += dt; const moving = S.anim === 'walk' || S.anim === 'run' || S.anim === 'carryWalk'; S.t += dt * (moving ? 1 : S.speed || 1);
       if (one && S.t >= one) { if (S.loop) S.t %= one; else { const cb = S.onEnd, b = S.base; S.onEnd = null; api.setAnim(b); cb?.(); } }
-      K.v = 1.6 * Math.max(0.2, S.speed || 1); K.seat = S.seat; K.table = S.table; K.counter = S.counter; K.time = S.time; K.sitY = 0; K.tip = K.push = K.lift = K.chew = 0; CLIPS[S.anim](K, S.t); const p = K.p;
+      K.v = 1.6 * Math.max(0.2, S.speed || 1); K.seat = S.seat; K.table = S.table; K.counter = S.counter; K.time = S.time; if (S.anim === 'idle' && (S.vT -= dt) < 0) { S.vT = 6 + rnd() * 9; from.set(last); S.fade = 0; S.dur = 0.5; S.iv = Math.floor(rnd() * 8); } K.iv = S.held ? 0 : S.iv; K.mir = S.iv & 1; K.sitY = 0; K.tip = K.push = K.lift = K.chew = 0; CLIPS[S.anim](K, S.t); const p = K.p;
       if (d.stoop && S.anim !== 'sleep') { const k = d.stoop * (S.anim.startsWith('sit') ? 0.6 : 1); p[P.spine] += k * 0.55; p[P.chest] += k * 0.75; p[P.head] -= k * 0.9; }
       if (d.belly > 0.05) { p[P.spine] -= 0.05; }
       S.hw = damp(S.hw, S.held && !S.anim.startsWith('sitD') && S.anim !== 'cheer' ? 1 : 0, 9, dt); if (S.hw > 0.01 && S.held) trayArms(K, S.t, S.hw, S.mode);
@@ -83,9 +89,9 @@ export function createCharacter(lookIn, { hd = false } = {}) {
       rig.look.y = damp(rig.look.y, ty * 0.85, 6, dt); rig.look.x = damp(rig.look.x, tp * 0.8, 6, dt); if ((S.sac -= dt) < 0) { S.sac = 0.8 + rnd() * 2.6; S.sx = rnd() < 0.45 ? 0 : (rnd() - 0.5) * 1.3; S.sy = rnd() < 0.7 ? 0 : (rnd() - 0.5) * 0.8; }
       const down = S.anim === 'sitRead' || S.anim === 'chop' || S.anim === 'knead' || S.anim === 'brew' || S.anim === 'wipe' || S.anim === 'water' ? -0.75 : 0; S.gx = damp(S.gx, S.look ? clamp((ty - rig.look.y) * 3 + S.sx * 0.15, -1, 1) : S.sx, 22, dt); S.gy = damp(S.gy, S.look ? clamp(-(tp - rig.look.x) * 3, -1, 1) : down || S.sy, 22, dt);
       if ((S.blinkT -= dt) < 0) { S.blink += dt / 0.17; if (S.blink >= 1) { S.blink = 0; S.blinkT = rnd() < 0.15 ? 0.12 : 1.8 + rnd() * 3.6; } } const talking = S.anim === 'talk' || S.anim === 'sitTalk', tt = S.time; S.talk = talking ? clamp(Math.abs(Math.sin(tt * 9.3)) * (0.6 + 0.4 * Math.sin(tt * 3.7)) * (Math.sin(tt * 1.7) > -0.55 ? 1 : 0)) : K.chew ? 0 : 0;
-      p[P.head] -= 0.07; const expr = S.anim === 'sleep' ? 'sleepy' : S.expr === 'neutral' && ANIM_FACE[S.anim] ? ANIM_FACE[S.anim] : S.expr, bl = S.anim === 'sleep' ? 1 : S.anim === 'sitDrink' && K.tip > 0.4 ? 1 : Math.sin(Math.min(1, S.blink) * Math.PI);
+      p[P.head] -= /^(sleep|sad|sitRead|sitEat)$/.test(S.anim) ? 0 : 0.13; const expr = S.anim === 'sleep' ? 'sleepy' : S.expr === 'neutral' && ANIM_FACE[S.anim] ? ANIM_FACE[S.anim] : S.expr, bl = S.anim === 'sleep' ? 1 : S.anim === 'sitDrink' && K.tip > 0.4 ? 1 : Math.sin(Math.min(1, S.blink) * Math.PI);
       const now = Math.floor(performance.now() / 8); if (now !== frame) { frame = now; redraws = 0; } if (redraws < 4 && face.draw({ expr, blink: bl, gx: S.gx, gy: S.gy, talk: S.talk })) redraws++;
-      rig.solve(p); rig.spring(root, dt); const tn = S.held && (S.anim === 'sitDrink' || S.anim === 'sitEat') ? null : TOOL[S.anim] || null; tools.show(S.fade > 0.4 || !tn ? tn : tools.cur); tools.update(rig, K, dt);
+      rig.solve(p); root.updateWorldMatrix(true, false); rig.spring(root, dt); const tn = S.held && (S.anim === 'sitDrink' || S.anim === 'sitEat') ? null : TOOL[S.anim] || null; tools.show(S.fade > 0.4 || !tn ? tn : tools.cur); tools.update(rig, K, dt);
       if (S.held) { const [l, r] = rig.handW; if (S.mode === 'hand') { v1.set(0.045 * d.hand / 0.15, 0, 0).applyQuaternion(rig.q[B.handR]); anchor.position.copy(r).add(v1); anchor.position.y -= 0.035; } else { anchor.position.copy(l).add(r).multiplyScalar(0.5); anchor.position.y += S.mode === 'tray' ? 0.028 : -0.06; anchor.position.z += S.mode === 'tray' ? 0.03 : 0.02; }
         // liquid-safe levelling: only a hint of lag tilt from acceleration
         if (dt > 0) { v1.setFromMatrixPosition(root.matrixWorld); const vx = (v1.x - S.px) / dt, vz = (v1.z - S.pz) / dt; S.px = v1.x; S.pz = v1.z; if (Math.abs(vx) < 8 && Math.abs(vz) < 8) { const ax = clamp((vx - S.vx) * 0.012, -0.09, 0.09), az = clamp((vz - S.vz) * 0.012, -0.09, 0.09); S.vx = vx; S.vz = vz; S.tx = damp(S.tx, az, 5, dt); S.tz = damp(S.tz, -ax, 5, dt); } } const c = Math.cos(root.rotation.y), s = Math.sin(root.rotation.y); anchor.quaternion.setFromEuler(e1.set(S.tx * c + S.tz * s * -1, 0, S.tz * c + S.tx * s)); }

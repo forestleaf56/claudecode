@@ -9,11 +9,11 @@ const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 8, 9, 8, 2, 12, 13, 14, 15, 16, 15, 
 
 //             H     head  neck  hipY  waist shoulder arms        hand  limb girth, belly, foot
 const TABLE = {
-  child: { H: 1.10, hd: 0.350, nk: 0.028, hipY: 0.375, sw: 0.108, hw: 0.092, U: 0.150, F: 0.140, hand: 0.118, g: 0.80, belly: 0.012, foot: 0.185, ank: 0.062, stoop: 0 },
-  teen: { H: 1.45, hd: 0.365, nk: 0.040, hipY: 0.600, sw: 0.136, hw: 0.105, U: 0.215, F: 0.200, hand: 0.152, g: 0.92, belly: 0, foot: 0.25, ank: 0.078, stoop: 0 },
-  adult: { H: 1.70, hd: 0.335, nk: 0.056, hipY: 0.800, sw: 0.158, hw: 0.12, U: 0.272, F: 0.250, hand: 0.166, g: 1.05, belly: 0, foot: 0.272, ank: 0.088, stoop: 0 },
-  stout: { H: 1.62, hd: 0.350, nk: 0.034, hipY: 0.690, sw: 0.2, hw: 0.172, U: 0.258, F: 0.232, hand: 0.172, g: 1.30, belly: 0.135, foot: 0.272, ank: 0.088, stoop: 0 },
-  elder: { H: 1.56, hd: 0.340, nk: 0.040, hipY: 0.700, sw: 0.148, hw: 0.118, U: 0.246, F: 0.226, hand: 0.158, g: 0.94, belly: 0.022, foot: 0.255, ank: 0.08, stoop: 0.24 },
+  child: { H: 1.12, hd: 0.375, nk: 0.028, hipY: 0.375, sw: 0.108, hw: 0.092, U: 0.150, F: 0.140, hand: 0.118, g: 0.80, belly: 0.012, foot: 0.185, ank: 0.062, stoop: 0 },
+  teen: { H: 1.46, hd: 0.392, nk: 0.040, hipY: 0.600, sw: 0.136, hw: 0.105, U: 0.215, F: 0.200, hand: 0.152, g: 0.92, belly: 0, foot: 0.25, ank: 0.078, stoop: 0 },
+  adult: { H: 1.70, hd: 0.362, nk: 0.056, hipY: 0.800, sw: 0.158, hw: 0.12, U: 0.272, F: 0.250, hand: 0.166, g: 1.05, belly: 0, foot: 0.272, ank: 0.088, stoop: 0 },
+  stout: { H: 1.62, hd: 0.372, nk: 0.034, hipY: 0.690, sw: 0.2, hw: 0.172, U: 0.258, F: 0.232, hand: 0.172, g: 1.30, belly: 0.135, foot: 0.272, ank: 0.088, stoop: 0 },
+  elder: { H: 1.56, hd: 0.364, nk: 0.040, hipY: 0.700, sw: 0.148, hw: 0.118, U: 0.246, F: 0.226, hand: 0.158, g: 0.94, belly: 0.022, foot: 0.255, ank: 0.08, stoop: 0.24 },
 };
 export const ARM_A = 0.42; // bind arm angle from vertical
 export function dims(body, seed = 1) {

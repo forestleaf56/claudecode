@@ -30,7 +30,9 @@ export function refine(rings, sub = 2) {
 function lerpW(a, b, t) { const m = {}; for (let i = 0; i < a.length; i += 2) m[a[i]] = (m[a[i]] || 0) + a[i + 1] * (1 - t); for (let i = 0; i < b.length; i += 2) m[b[i]] = (m[b[i]] || 0) + b[i + 1] * t; return Object.entries(m).flatMap(([k, v]) => [+k, v]); }
 
 export class SkinBuilder {
-  constructor() { this.pos = []; this.nor = []; this.smo = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.n = 0; this.detail = 1; }
+  constructor() { this.pos = []; this.nor = []; this.smo = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.tier = 0; this.tiers = [[], [], []]; this.n = 0; this.detail = 1; }
+  /** 0 = casts shadow + ink + colour, 1 = ink + colour, 2 = colour only */
+  at(tier, fn) { const t = this.tier; this.tier = Math.max(t, tier); fn(); this.tier = t; return this; }
 
   /**
    * Emits a grid of points. rows[i][j] = [x,y,z]. wrap closes j.
@@ -51,7 +53,7 @@ export class SkinBuilder {
     let vote = 0; for (let i = 0; i < R; i++) { const c = [0, 0, 0]; rows[i].forEach((p) => { c[0] += p[0] / C; c[1] += p[1] / C; c[2] += p[2] / C; }); rows[i].forEach((p, j) => { const n = N[i][j]; vote += n[0] * (p[0] - c[0]) + n[1] * (p[1] - c[1]) + n[2] * (p[2] - c[2]); }); }
     const sg = (vote < 0 ? -1 : 1) * (o.flip ? -1 : 1);
     const W = typeof o.w === 'function' ? o.w : null, cc = wrap ? C + 1 : C;
-    let prevCol = null, base = 0;
+    let prevCol = null, base = 0; const idx = this.tiers[this.tier];
     const emitRow = (i, color) => {
       _c.set(color); const cr = _c.r, cg = _c.g, cb = _c.b, start = this.n;
       for (let j = 0; j < cc; j++) {
@@ -71,8 +73,8 @@ export class SkinBuilder {
         const a = base + j, b = base + j + 1, c = next + j + 1, d = next + j; const A = rows[i][j % C], B = rows[i][(j + 1) % C], Cc = rows[i + 1][(j + 1) % C], D = rows[i + 1][j % C];
         const same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < 1e-7;
         // computed normal = (c-a)x(d-b): matches winding a,b,c when sg>0
-        if (!same(A, B)) sg > 0 ? this.idx.push(a, b, c) : this.idx.push(a, c, b);
-        if (!same(Cc, D)) sg > 0 ? this.idx.push(a, c, d) : this.idx.push(a, d, c);
+        if (!same(A, B)) sg > 0 ? idx.push(a, b, c) : idx.push(a, c, b);
+        if (!same(Cc, D)) sg > 0 ? idx.push(a, c, d) : idx.push(a, d, c);
       }
       base = next;
     }
@@ -133,10 +135,12 @@ export class SkinBuilder {
     if (prof(1) >= 0.02) { const p = at(1); rows.push(new Array(m).fill(p)); }
     return this.grid(rows, o);
   }
+  get count() { return (this.tiers[0].length + this.tiers[1].length + this.tiers[2].length) / 3; }
   build() {
+    this.idx = [].concat(...this.tiers);
     const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
     g.setAttribute('position', f(this.pos, 3)); g.setAttribute('normal', f(this.nor, 3)); g.setAttribute('aSmooth', f(this.smo, 3)); g.setAttribute('color', f(this.col, 3)); g.setAttribute('uv', f(this.uv, 2));
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(this.si), 4)); g.setAttribute('skinWeight', f(this.sw, 4)); g.setIndex(this.n > 65535 ? this.idx : new THREE.BufferAttribute(new Uint16Array(this.idx), 1));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(this.si), 4)); g.setAttribute('skinWeight', f(this.sw, 4)); g.setIndex(this.n > 65535 ? this.idx : new THREE.BufferAttribute(new Uint16Array(this.idx), 1)); g.userData.shadowCount = this.tiers[0].length; g.userData.inkCount = this.tiers[0].length + this.tiers[1].length;
     return g;
   }
 }

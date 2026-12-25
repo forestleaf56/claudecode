@@ -32,7 +32,7 @@ export class Tools {
     switch (this.cur) {
       case 'broom': v.copy(r).sub(l).normalize(); o.quaternion.setFromUnitVectors(Y, v); near(B.handL, g, 0, 0); { const t = o.position.y / Math.max(0.3, v.y); o.position.addScaledVector(v, -t + 0.01 + (K.lift || 0) * 0.05); } o.scale.setScalar(s * Math.min(1, 0.55 + rig.d.H * 0.28)); break;
       case 'knife': near(B.handR, g, 0, 0); v.set(0.42, 0, 1).normalize(); o.quaternion.setFromEuler(e.set(0, 0.42, 0)); break;
-      case 'cup': near(B.handR, g * 1.5, 0, 0); o.quaternion.setFromEuler(e.set(-(K.tip || 0) * 0.75, 0, 0)); break;
+      case 'cup': near(B.handR, g + 0.026, 0, 0); o.quaternion.setFromEuler(e.set(-(K.tip || 0) * 0.75, 0, 0)); break;
       case 'pitcher': near(B.handR, g * 1.3, 0, 0.0); o.quaternion.setFromEuler(e.set(0, 0, -(K.tip || 0) * 0.95)); break;
       case 'fork': near(B.handR, g, 0, 0.01); v2.set(0, rig.d.chinY - rig.d.neckY + 0.06, 0.12).applyQuaternion(rig.q[B.head]).add(rig.pos[B.head]); { const up = Math.min(1, Math.max(0, (o.position.y - K.table - 0.07) / 0.22)); v.copy(v2).sub(o.position).normalize(); v2.set(0.45, -0.75, 0.5); v.lerp(v2, 1 - up).normalize(); } o.quaternion.setFromUnitVectors(Y, v); break;
       case 'book': o.position.copy(l).add(r).multiplyScalar(0.5); o.position.y += 0.045; o.position.z += 0.02; o.quaternion.setFromEuler(e.set(0.75, Math.PI, 0, 'YXZ')); break;
