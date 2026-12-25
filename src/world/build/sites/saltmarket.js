@@ -5,7 +5,7 @@ export default function (P) {
   P.hub = { x: 731, z: 211 };
   // Thorn wall, gate and watch towers
   const a0 = Math.atan2(G.z - C.z, G.x - C.x), N = 12, ring = Array.from({ length: N + 1 }, (_, i) => { const a = a0 + .175 + (6.2832 - .35) * i / N; return [C.x + Math.cos(a) * R, C.z + Math.sin(a) * R]; });
-  P.run('thornwall', ring, 5, 1.4, { over: 1.03, hs: [.95, 1.07], wob: .012 }); for (const [x, z] of ring) P.clear(x, z, 3); for (let i = 0; i < N; i++) for (let k = 0; k < 6; k++) P.clear(ring[i][0] + (ring[i + 1][0] - ring[i][0]) * k / 6, ring[i][1] + (ring[i + 1][1] - ring[i][1]) * k / 6, 2.6);
+  P.run((i, k) => ['thornwall', 'thornwall_b', 'thornwall', 'thornwall_c', 'thornwall_b'][(i * 3 + k) % 5], ring, 5, 1.4, { over: 1.03, hs: [.95, 1.07], wob: .012 }); for (const [x, z] of ring) P.clear(x, z, 3); for (let i = 0; i < N; i++) for (let k = 0; k < 6; k++) P.clear(ring[i][0] + (ring[i + 1][0] - ring[i][0]) * k / 6, ring[i][1] + (ring[i + 1][1] - ring[i][1]) * k / 6, 2.6);
   const tower = (x, z, yaw) => { const m = P.put('thorntower', x, z, yaw, 1, -.1); P.collide({ x, z, hx: 2, hz: 2, yaw }); P.clear(x, z, 3.4); return local(m, meta.thorntower.top); }, gy = Math.atan2(d[0], d[1]);
   const t1 = tower(G.x + n[0] * 5.1, G.z + n[1] * 5.1, gy), t2 = tower(G.x - n[0] * 5.1, G.z - n[1] * 5.1, gy), t3 = tower(ring[4][0], ring[4][1], .4), t4 = tower(ring[8][0], ring[8][1], 1.9);
   const g = mat(G.x, Y(G.x, G.z), G.z, gy); P.add('saltgate', g); for (const h of meta.saltgate.hooks) { const q = local(g, h); P.add('bell_s', mat(q.x, q.y, q.z, gy, 1.6)); P.lantern(local(g, [h[0] * 2.05, 3.6, .9]), gy); } P.clear(G.x, G.z, 6);

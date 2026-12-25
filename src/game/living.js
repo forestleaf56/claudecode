@@ -20,6 +20,12 @@ export function makeLiving(ctx, o) {
     const r = rng(seed * 977 + 13), pick = a => a[Math.floor(r() * a.length)], kid = model === 'wick', m = props.person({ coat: pick([0x5b4632, 0x3f4a44, 0x55504a, 0x6a4a30]), cloak: pick([0x3a3a34, 0x4d5a3a, 0x33302c]), hair: pick([0x2a2320, 0x8a6a40, 0x9a968c, 0x5a3a22]), skin: pick([0xb98f72, 0x7d553c, 0xc79a7c, 0x9a6c4e]), height: kid ? 1.2 : 1.6 + r() * 0.2 });
     m.position.copy(V(x, z)); m.rotation.y = yaw; m.traverse(q => { q.castShadow = true; }); ctx.scene.add(m); return { position: m.position, height: kid ? 1.2 : 1.68, mesh: m, remove() { m.removeFromParent(); m.traverse(q => q.geometry?.dispose()); } };
   }
+  // ---- townsfolk of the far settlements. Harrowmere has its own.
+  const crowd = (o.spots ?? []).map((s, i) => ({ ...s, i, who: null })), MOST = ctx.quality === 'low' ? 4 : ctx.quality === 'medium' ? 8 : 14, FAR = ctx.quality === 'low' ? 75 : 130, FOLK = ['fisher', 'nell', 'peatman', 'wren'];
+  function townsfolk(p) { // one comes or goes at a time
+    let n = 0, next = null, nd = FAR; for (const s of crowd) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (s.who) { n++; if (d > FAR + 30) { s.who.remove(); s.who = null; return; } } else if (d < nd) { nd = d; next = s; } }
+    if (next && n < MOST) next.who = person({ model: FOLK[next.i % 4], job: next.activity, name: 'Villager' }, next.x, next.z, next.yaw, next.i);
+  }
   // ---- weather: a slow chance machine, unless a hunt needs a particular sky and the player has come for it
   let skyT = 160; const wanted = () => { const h = hunt(); return h && h.weather && rec().s === 'lair' && dist(P().position, h.pos) < 190 ? h.weather : null; };
   function sky(dt) {
@@ -116,7 +122,7 @@ export function makeLiving(ctx, o) {
       return best;
     },
     tick(dt) { // five times a second while playing
-      const p = P().position; chase(); for (const w of list) { const d = Math.hypot(w.x - p.x, w.z - p.z), s = stateOf(w); w.f.visible = d < 170; if (w.lamp) w.lamp.visible = d < 170;
+      const p = P().position; chase(); townsfolk(p); for (const w of list) { const d = Math.hypot(w.x - p.x, w.z - p.z), s = stateOf(w); w.f.visible = d < 170; if (w.lamp) w.lamp.visible = d < 170;
         if (!s && !w.group && d < 60 && S.data.taken['g-' + w.id] == null) w.group = spawnGroup('bell', { kind: w.guard[0], n: w.guard[1], at: [w.x, w.z], r: 8 }); else if (w.group) { if (w.group.list.every(c => !live(c))) { w.group = null; S.data.taken['g-' + w.id] = Math.round(S.data.played); } else if (d > 170) { dismiss(w.group); w.group = null; } }
         if (s === 'mended' && !w.who && d < 110) { const [x, z] = stand(w.x - 2.4, w.z + 2, 0.4); w.who = person(w.folk, x, z, face(x, z, { x: w.x, z: w.z }), w.x | 0); } else if (w.who && d > 160) { w.who.remove(); w.who = null; } }
       if (ev) { ev.t += dt; const d = dist(ev.pos, p); if (d > 150 || (ev.done && !ev.phase && d > 70)) endEvent(); } else if (!ctx.combat?.engaged && !hunt()?.pos?.near && (evT -= dt) <= 0) { if (ground.villageAt(p.x, p.z) > 0.05 || !happen()) evT = 15; }

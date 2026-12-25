@@ -202,8 +202,8 @@ for layer, (cnt, lift, dy, wd) in enumerate(((58, .0025, 0, .030), (52, .0045, 9
         a = sc.dir(y, min(el2, top_)); via = None
         if abs(y) < 60: via = sc.dir(math.copysign(max(abs(y), 6) * .9 + 62 + abs(y) * .5, y), 62 - abs(y) * .3) if abs(y) > 20 else sc.dir(y * 2, 88)
         c, N = sc.arc(a, gdL, 14, lift * .25 + (.0006 if layer == 0 else 0), lift + .0045, via); c += np.sin(np.linspace(0, np.pi, 14))[:, None] * N * rng.uniform(0, .004); add_card(c, N, wd * rng.uniform(.8, 1.2), .011, 0 if layer < 2 else rng.integers(0, 2), 0 if layer == 0 else rng.uniform(0, .06), .97)
-for k in range(150):  # short fine hairs breaking the hairline
-    y = rng.uniform(-100, 100); a = sc.dir(y, hairline_el(y) - rng.uniform(-3, 4.5)); e = sc.dir(y * rng.uniform(1.05, 1.3), min(hairline_el(y) + rng.uniform(9, 26), 86)); c, N = sc.arc(a, e, 6, .0012, .007); add_card(c, N, .014, .008, 3, 0, .9)
+for k in range(240):  # short fine hairs breaking the hairline
+    y = rng.uniform(-100, 100); a = sc.dir(y, hairline_el(y) - rng.uniform(-3, 4.5)); e = sc.dir(y * rng.uniform(1.05, 1.3), min(hairline_el(y) + rng.uniform(9, 26), 86)); c, N = sc.arc(a, e, 6, .0012, .007); add_card(c, N, .0075, .004, 3, 0, .9)
 for y0, el0, pts, w in ((46, 40, [(.014, -.03, .012), (.027, -.075, .012), (.026, -.125, .006), (.032, -.165, .0)], .009), (56, 31, [(.010, -.03, .010), (.012, -.07, .006), (.004, -.11, .006)], .007), (-50, 37, [(-.014, -.035, .012), (-.022, -.085, .010), (-.013, -.14, .004)], .008), (-62, 27, [(-.008, -.03, .008), (-.004, -.075, .008)], .006)):
     o = sc.hit(sc.dir(y0, el0), .004); c = spline(np.vstack([[o], o + np.array(pts)]), 12); N = c - sc.c; add_card(c, N / np.linalg.norm(N, axis=1, keepdims=True), w * 1.4, w * .6, 2, .0, 1.)
 # braid: three locks weaving, each a soft tube wrapped with strand cards

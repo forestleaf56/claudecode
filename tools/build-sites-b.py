@@ -23,12 +23,12 @@ def wall(k, a, b, h, th=.7, ops=(), top=None, damp=dampy(.75, .22), y0=-.5, mat=
             if sill < yc < sill + hh and abs(s - o) < (w / 2 * (bellw((yc - sill) / hh) if bh else 1)): return True
         return False
     while y < h:
-        hh = (R(.27, .46) if course is None else course) if k.d == 0 else .6 if k.d == 1 else 1.5; hh = min(hh, h - y + .02); yc = y + hh / 2; s = 0 if c % 2 else -.0
+        hh = (R(.27, .46) if course is None else course) if k.d == 0 else R(.34, .56) if k.d == 1 else 1.5; hh = min(hh, h - y + .02); yc = y + hh / 2; s = 0 if c % 2 else -.0
         first = True
         while s < L - .04:
-            l = min((R(.45, .95) * (.55 if first and c % 2 else 1)) if k.d == 0 else 1.3 if k.d == 1 else 3., L - s); l = L - s if L - s - l < .22 else l; first = False
+            l = min((R(.45, .95) * (.55 if first and c % 2 else 1)) if k.d == 0 else R(.6, 1.4) if k.d == 1 else 3., L - s); l = L - s if L - s - l < .22 else l; first = False
             if not hole(s + l / 2, yc) and (top is None or yc < top(s + l / 2)):
-                q = R(-.045, .05) if k.d == 0 else 0; p = a + d * s + out * q; e = a + d * (s + l) + out * q; k.beam([p + UP * (y + hh / 2) + d * .012, e + UP * (y + hh / 2) - d * .012], UP, th + R(-.04, .06), hh - .018, mat, c=.035, damp=damp, rnd=R())
+                q = R(-.055, .065) if k.d == 0 else R(-.03, .04) if k.d == 1 else 0; p = a + d * s + out * q; e = a + d * (s + l) + out * q; k.beam([p + UP * (y + hh / 2) + d * .012, e + UP * (y + hh / 2) - d * .012], UP, th + R(-.04, .06), hh - .018, mat, c=.035, damp=damp, rnd=R())
             s += l
         y += hh; c += 1
     for o, w, sill, hh, bh in ops if k.d < 2 else ():   # dressed surround
@@ -56,9 +56,11 @@ def clinker(k, b, stand=None, fresh=.3, rows=13):
             if stand is not None:   # in a ruin a strake survives only where two standing ribs still carry it
                 pairs = [(a[0] - R(.05, .5), c[0] + R(.05, .5)) for a, c in zip(stand[:-1], stand[1:]) if min(a[1 + (sg < 0)], c[1 + (sg < 0)]) > t + .06 and c[0] - a[0] < 3.6 and R() < .85 - t * .7]
             for x0, x1 in pairs:
+                sl = R(-.035, .035) if k.d < 2 else 0; worn_ = R() < .16 and k.d < 2 and stand is None
                 xs = np.linspace(x0 + .02, x1 - .02, max(2, int((x1 - x0) / .9)) if k.d == 0 else 3); 
                 z, y = b.prof(xs, np.full(len(xs), t), .05); z2, y2 = b.prof(xs, np.full(len(xs), t), .6); up = nrm(np.stack([xs * 0, y2 - y, (z2 - z)], 1) + np.stack([xs * 0, xs * 0 + .18, xs * 0 - .0], 1)) * V(1, 1, sg); g = (b.H - b.E + b.hw) * 1.02 / rows
-                rn = R(.93, 1) if R() < fresh * .4 else R(0, .84); k.beam(np.stack([xs, y, z * sg], 1), up, g * 1.28, .05, 'tar', c=.01, damp=.35, rnd=rn)
+                rn = R(.93, 1) if R() < fresh * .4 else R(0, .84); k.beam(np.stack([xs, y + (xs - xs[0]) / max(.1, xs[-1] - xs[0]) * sl, z * sg], 1), up, g * R(1.14, 1.36) if k.d < 2 else g * 1.28, .05, 'tar', c=.01, damp=.35, rnd=rn)
+                if worn_ and x1 - x0 > 1.4: a0 = R(x0 + .1, x1 - 1.2); a1 = a0 + R(.7, 1.1); zz, yy = b.prof(np.array([a0, a1]), np.array([t, t]), .1); u2 = up[0]; k.beam(np.stack([np.array([a0, a1]), yy + .01, zz * sg], 1), np.stack([u2, u2]), g * R(1.5, 1.9), .045, 'tar', c=.01, damp=.2, rnd=R(.93, 1))   # mended later, in paler wood
     if stand is None:
         for sg in (1, -1): X, T = np.meshgrid(np.linspace(-L2, L2, 5), np.linspace(0, 1, 9), indexing='ij'); z, y = b.prof(X, T, -.06); k.grid(np.stack([X, y, z * sg], -1), 'dark', flip=V(0, -.5, -sg))
 def holdribs(k, b, xs, stone=True, ruin=0):

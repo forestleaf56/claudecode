@@ -22,8 +22,11 @@ export async function createQuests(ctx) {
   // ---- people. The village or the npc module may know better than the cast sheet where somebody stands.
   const folk = {}, npcOf = id => { const n = ctx.npcs; return Array.isArray(n) ? n.find(o => o.id === id) : n?.[id] ?? n?.get?.(id); };
   const spotOf = id => { const s = ctx.village?.npcSpots; return Array.isArray(s) ? s.find(o => o.id === id || o.npc === id) : s?.[id]; };
+  // Each of the later cast takes the best spot their town offers: near where the story wants them, and doing their own work if it can be had.
+  const taken = new Set(), offered = Object.values(ctx.village?.places ?? {}).filter(p => p.id !== 'harrowmere').flatMap(p => p.spots ?? []);
+  const berth = c => { let best = null, bs = 26; for (const s of offered) { if (taken.has(s)) continue; const v = Math.hypot(s.x - c.x, s.z - c.z) - (s.activity === c.job ? 9 : 0); if (v < bs) { bs = v; best = s; } } if (best) taken.add(best); return best; };
   for (const [id, c] of Object.entries({ ...cast, ...people })) {
-    const s = spotOf(id), at0 = id in people ? stand(c.x, c.z) : null, sp = s?.position ?? s ?? (at0 && { x: at0[0], z: at0[1] }), f = folk[id] = { id, position: V(sp?.x ?? c.x, sp?.z ?? c.z), yaw: s?.yaw ?? c.yaw, name: c.name, height: c.build.height };
+    const s = spotOf(id) ?? (id in people ? berth(c) : null), at0 = id in people && !s ? stand(c.x, c.z) : null, sp = s?.position ?? s ?? (at0 && { x: at0[0], z: at0[1] }), f = folk[id] = { id, position: V(sp?.x ?? c.x, sp?.z ?? c.z), yaw: s?.yaw ?? c.yaw, name: c.name, height: c.build.height };
     if (sp?.y != null) f.position.y = sp.y;
     if (id in people && ctx.addNpc) f.due = c; else if (!npcOf(id)) { f.mesh = props.person(c.build); f.mesh.position.copy(f.position); f.mesh.rotation.y = f.yaw; f.mesh.traverse(o => { o.castShadow = true; }); ctx.scene.add(f.mesh); }
   }
@@ -110,7 +113,7 @@ export async function createQuests(ctx) {
       else if (d < 95 && d > 40 && !L.quiet(x, z) && !(S.data.ending && kind === 'husk') && (last == null || S.data.played - last > 600)) spawnGroup(key, { kind, n, at: [x, z], r });
     });
   }
-  let focus = null; const L = makeLiving(ctx, { E, props, stand, spawnGroup, dismiss, live, sfx, lights: lamps2, get beats() { return beats; }, focus(p, height) { focus = { position: p, height: height ?? 0 }; near0.pos = p; } });
+  let focus = null; const L = makeLiving(ctx, { E, props, stand, spawnGroup, dismiss, live, sfx, lights: lamps2, spots: offered.filter(s => !taken.has(s)), get beats() { return beats; }, focus(p, height) { focus = { position: p, height: height ?? 0 }; near0.pos = p; } });
   events.on('called', c => { const q = groups.find(k => k.list.includes(c.caller)); if (q) q.list.push(c); else groups.push({ id: 'called', list: [c], o: c.position, n: 1 }); });
   const clearFoes = () => { while (groups.length) dismiss(groups[0]); drops.length = 0; };
   // ---- camera for talk, title and ending. Runs after the player's own camera.

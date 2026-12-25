@@ -58,7 +58,7 @@ export function createSmoke(ctx, sources) {
 // lamps: [{x,y,z,kind}], a handful of real lights follow whichever lamps matter most to the camera.
 export function createLamps(ctx, lamps) {
   const n = ctx.quality === 'low' ? 2 : ctx.quality === 'medium' ? 3 : 5, lights = [], sp = new Float32Array(lamps.length * 3), sz = new Float32Array(lamps.length);
-  for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xff9a45, 0, 13, 1.9); l.castShadow = false; ctx.scene.add(l); lights.push({ l, lamp: null }); }
+  for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffc08a, 0, 9.5, 2); l.castShadow = false; ctx.scene.add(l); lights.push({ l, lamp: null }); }
   lamps.forEach((p, i) => { sp.set([p.x, p.y, p.z], i * 3); sz[i] = p.size ?? 1; });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sp, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sz, 1));
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...uniforms, uH: { value: 720 } }, vertexShader: 'attribute float aS; uniform float uH; uniform float uTime; varying float vF; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); p.z += .35; gl_Position = projectionMatrix * p; gl_PointSize = aS * uH * 1.5 / max(1., -p.z); vF = (.9 + .1 * sin(uTime * 7. + position.x * 9.)) * smoothstep(120., 60., -p.z); }', fragmentShader: 'uniform float uGlow; varying float vF; void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = pow(max(0., 1. - d), 3.) * uGlow * vF; gl_FragColor = vec4(vec3(1., .5, .17) * a * .5, a); }' });
@@ -67,7 +67,7 @@ export function createLamps(ctx, lamps) {
   return { lights, refresh, update(cam, t) {
     const glow = uniforms.uGlow.value; pts.visible = glow > .01; m.uniforms.uH.value = ctx.renderer.domElement.height;
     if (last.distanceToSquared(cam) > 2) { last.copy(cam); ctx.camera.getWorldDirection(fwd); for (let i = 0; i < lamps.length; i++) { const p = lamps[i], dx = p.x - cam.x, dz = p.z - cam.z; dist[i] = Math.hypot(dx, dz) - (dx * fwd.x + dz * fwd.z) * .35 - (p.size ?? 1) * 3 + (p.off ? 1e6 : 0); } order.sort(cmp); for (let i = 0; i < n; i++) { const p = lamps[order[i]]; lights[i].lamp = p; if (p) lights[i].l.position.set(p.x, p.y, p.z); } }
-    for (let i = 0; i < n; i++) { const o = lights[i]; o.l.intensity = o.lamp && !o.lamp.off ? glow * 11 * (o.lamp.size ?? 1) * (.93 + .07 * Math.sin(t * 9 + i * 2.1) * Math.sin(t * 5.3 + i)) : 0; }
+    for (let i = 0; i < n; i++) { const o = lights[i]; o.l.intensity = o.lamp && !o.lamp.off ? glow * 7.5 * (o.lamp.size ?? 1) * (.93 + .07 * Math.sin(t * 9 + i * 2.1) * Math.sin(t * 5.3 + i)) : 0; }
   }, dispose() { g.dispose(); m.dispose(); pts.removeFromParent(); lights.forEach(o => { o.l.removeFromParent(); o.l.dispose(); }); } };
 }
 // Soft-edged worn earth draped on the terrain: patches {x,z,rx,rz,yaw,k}
@@ -78,6 +78,6 @@ export function createDirt(ctx, mats, patches) {
   const t = mats.cache.ground, m = new THREE.MeshStandardMaterial({ map: t.c, normalMap: t.n, roughnessMap: t.r, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); m.name = 'worn-earth';
   m.onBeforeCompile = s => { s.uniforms.uMud = { value: mats.cache.soil.c }; s.vertexShader = 'attribute vec3 aF; varying vec3 vF; varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = aF; vXZ = position.xz;');
     s.fragmentShader = 'varying vec3 vF; varying vec2 vXZ; uniform sampler2D uMud; float gh(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); } float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gh(i), gh(i+vec2(1,0)), f.x), mix(gh(i+vec2(0,1)), gh(i+1.), f.x), f.y); }\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { vec3 mud = texture2D(uMud, vXZ * .55).rgb; float n = gn(vXZ * 1.1) * .5 + gn(vXZ * 3.3) * .3 + gn(vXZ * 9.) * .2, l = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, mud * .9, smoothstep(.4, .65, gn(vXZ * .7 + 9.)) * .75) * .78; float d = length(vF.xy); diffuseColor.a = smoothstep(.0, .3, (1. - d) * 1.25 + (n - .55) * 1.1 + (l - .15) * .8) * vF.z * smoothstep(1., .82, d); }`); };
+      { vec3 mud = texture2D(uMud, vXZ * .55).rgb; float n = gn(vXZ * 1.1) * .5 + gn(vXZ * 3.3) * .3 + gn(vXZ * 9.) * .2, l = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(diffuseColor.rgb, mud * .9, smoothstep(.4, .65, gn(vXZ * .7 + 9.)) * .75) * .78; diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .5, .2))), diffuseColor.rgb, .62) * vec3(.98, 1., 1.02); float d = length(vF.xy); diffuseColor.a = smoothstep(.0, .3, (1. - d) * 1.25 + (n - .55) * 1.1 + (l - .15) * .8) * vF.z * smoothstep(1., .82, d); }`); };
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = 1; ctx.scene.add(mesh); return { mesh, dispose() { g.dispose(); m.dispose(); mesh.removeFromParent(); } };
 }

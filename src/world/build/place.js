@@ -86,7 +86,7 @@ export class Place {
   // Swaps this place's colliders for the ones that match its rooms. Physics notices by length, so an even swap adds one far away.
   solid() { const all = this.ctx.colliders ??= [], n = all.length; if (this.live) { const old = new Set(this.live); let j = 0; for (const c of all) if (!old.has(c)) all[j++] = c; all.length = j; } this.live = this.colliders.filter(c => this.shown(c)); if (this.pad) this.live.push(this.pad); all.push(...this.live); if (all.length === n) { this.pad = this.pad ? null : { x: 9e4, z: 9e4, r: .1 }; if (this.pad) { this.live.push(this.pad); all.push(this.pad); } else { all.splice(all.indexOf(this.live.pop()), 1); } } for (const e of [...this.lamps, ...this.doors]) e.off = !this.shown(e); }
   async restore(room, on = true) {
-    if (!(room in this.rooms)) throw new Error(`${this.id} has no ${room}`); if (this.rooms[room] === on) return; this.rooms[room] = on; this.solid();
+    if (!(room in this.rooms)) throw new Error(`${this.id} has no ${room}`); if (!on) { console.warn('a rebuilt room stays rebuilt'); return; } if (this.rooms[room] === on) return; this.rooms[room] = on; this.solid();
     await this.pending; if (this.state !== 'live') return; const old = this.parts; this.state = 'idle'; await this.load(); old.forEach(p => p.dispose());
   }
   async load() {

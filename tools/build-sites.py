@@ -14,11 +14,34 @@ def brushface(k, P00, P10, P01, P11, out, dens=26, rough=.13):
     """Packed blackthorn between four corners: a lumpy core with twigs standing out of it."""
     P00, P10, P01, P11 = map(lambda q: np.asarray(q, float), (P00, P10, P01, P11)); out = nrm(np.asarray(out, float)); w = np.linalg.norm(P10 - P00); h = np.linalg.norm(P01 - P00); nu, nv = {0: (int(w * 5), int(h * 6)), 1: (int(w * 1.6), int(h * 2)), 2: (2, 2)}[k.d]; nu, nv = max(nu, 2), max(nv, 2)
     a, b = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij'); f = lambda a, b: P00 * ((1 - a) * (1 - b))[..., None] + P10 * (a * (1 - b))[..., None] + P01 * ((1 - a) * b)[..., None] + P11 * (a * b)[..., None]
-    S = f(a, b); ed = np.minimum(1, 8 * np.minimum(np.minimum(a, 1 - a), np.minimum(b, 1 - b))); S = S + out * ((fbm(S * 1.4 + 7, 4) * rough * 1.6 + fbm(S * V(2, 9, 2), 2) * rough * .8) * ed)[..., None]; k.grid(S, 'brush', damp=.2, flip=out, rnd=R(.3, .7))
+    S = f(a, b); ed = np.minimum(1, 8 * np.minimum(np.minimum(a, 1 - a), np.minimum(b, 1 - b))); S = S + out * ((fbm(S * 1.4 + 7, 4) * rough * 1.6 + fbm(S * V(2, 9, 2), 2) * rough * .8) * ed)[..., None]; S = S - out * (np.clip(fbm(S * .9 + 31, 3) * 1.6 - .25, 0, .55) * .75 * ed)[..., None]; k.grid(S, 'brush', damp=.2, flip=out, rnd=R(.3, .7))
+    T = nrm(P10 - P00)
+    for i in range(int(w * h * (1.5 if k.d < 2 else .35))):   # whole stems that sprang loose: they break the outline
+        u, v = R(0, 1), R(0, 1) ** .7; d = nrm(T * R(-1, 1) + out * R(.3, .9) + UP * R(-.5, .7)); l = R(.6, 1.5); p = P00 * (1 - u) * (1 - v) + P10 * u * (1 - v) + P01 * (1 - u) * v + P11 * u * v - out * .1; q = p + d * l; k.tube([p, p + d * l * .5 + UP * l * .1, q - UP * l * .12], np.array([.035, .024, .007]) * (1 if k.d < 2 else 1.8), 'brush', 5 if k.d == 0 else 3, rnd=R(.5, 1))
+        for _ in range(4 if k.d == 0 else 0): t = R(.3, .95); a = p + d * l * t + UP * l * .1 * (1 - abs(2 * t - 1)); k.tube([a, a + nrm(d * .5 + V(R(-1, 1), R(-1, 1), R(-1, 1))) * R(.1, .3)], np.array([.012, .003]), 'brush', 4, rnd=R(.5, 1))
     if k.d == 2: return
     n = int(w * h * dens * (1.35 if k.d == 0 else .5)); u, v = R(0, 1, n), R(0, 1, n); T = nrm(P10 - P00); O = f(u, v)
     for i in range(n):
         d = nrm(T * R(-1, 1) * 1.1 + out * R(.35, 1.) + UP * R(-.75, .15)); l = R(.18, .48); p = O[i] - out * .04; k.tube([p, p + d * l * .55 + UP * .01, p + d * l - UP * R(0, .06)], np.array([.012, .009, .004]) * (1.15 if k.d == 0 else 1.9), 'brush', 4, rnd=R())
+def crest(k, a, b, n, hi=1.1):
+    """Thorn stems standing up out of the top of a wall."""
+    a, b = V(*a), V(*b)
+    for t in R(0, 1, {0: n, 1: n // 2, 2: n // 4}[k.d]): p = a + (b - a) * t + V(0, -.3, R(-.3, .3)); d = nrm(V(R(-.7, .7), 1, R(-.6, .6))); l = R(.35, hi) + .3; k.tube([p, p + d * l * .6, p + d * l + V(R(-.2, .2), -.08, R(-.2, .2))], np.array([.03, .02, .005]) * (1 if k.d < 2 else 1.8), 'brush', 4, rnd=R(.4, 1))
+def patchwork(k, x, y, w, h, kind, zf):
+    """A mend on the face of a thorn wall: planks, a withy hurdle or an old sail lashed over the hole."""
+    P = lambda u, v, o=.22: V(x + u, y + v, zf(y + v) + o)
+    if kind == 'planks':
+        n = max(2, int(h / .3))
+        for i in range(n if k.d < 2 else 2): v = (i + .5) / n * h if k.d < 2 else (i + .5) * h / 2; k.board(P(-w / 2 - R(0, .25), v + R(-.05, .05)), P(w / 2 + R(0, .25), v + R(-.05, .05)), V(0, .15, 1), (.26 if k.d < 2 else h / 2), .045, 'tar', seg=1, rnd=R())
+        for s in (-1, 1): k.beam([P(s * w * .36, -.2, .28), P(s * w * .36, h + .2, .28)], V(0, 0, 1), .1, .06, 'pale', c=.01)
+    elif kind == 'withy':
+        n = {0: 15, 1: 8, 2: 4}[k.d]
+        for i in range(n): v = (i + .5) / n * h; xs = np.linspace(-w / 2, w / 2, 9 if k.d == 0 else 3); k.tube([P(q, v, .24 + (.05 * (-1) ** (i + j) if k.d == 0 else 0)) for j, q in enumerate(xs)], .045 if k.d == 0 else h / n * .5, 'wood', 5 if k.d == 0 else 3, rnd=R())
+        for q in np.linspace(-w / 2, w / 2, 5): k.tube([P(q, -.2, .24), P(q, h + .25, .24)], .035, 'pale', 5 if k.d == 0 else 3)
+    else:
+        n = {0: 11, 1: 5, 2: 2}[k.d]; u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, n), indexing='ij'); Q = np.stack([P(a * w / 2 * (1 - .08 * np.sin(b * pi)), b * h - .12 * (1 - a * a) * b, .3 + .07 * np.sin(a * 7 + b * 3)) for a, b in zip(u.ravel(), v.ravel())]).reshape(n, n, 3); k.grid(Q, 'sail', flip=V(0, 0, 1), rnd=R(), uv=np.stack([u * w / 2, v * h], -1) / .9)
+        for a in (-1, 1):
+            for b in (0, 1): k.rope(P(a * w / 2, b * h, .3), P(a * (w / 2 + .5), b * h + .35, .15), .015, .01, 4)
 def saltdrip(k, a, b, n):
     if k.d: return
     for t in R(0, 1, n): p = V(*a) + (V(*b) - V(*a)) * t; l = R(.1, .42); k.tube([p, p - UP * l * .5, p - UP * l], [.035, .022, .005], 'salt', 6)
@@ -49,7 +72,7 @@ def wheel(k, c, r, sp=10):
 
 # ------------------------------------------------------------------ Saltmarket
 @piece(dist=1.4)
-def thornwall(k, m):
+def thornwall(k, m, mend=()):
     for x in (-2.5, 2.5) if k.d == 0 else (-2.5,):
         for sg in (-1, 1): pole(k, [(x, -.6, sg * 1.62), (x + R(-.05, .05), 2.4, sg * 1.2), (x, 5.45, sg * .62)], .24, damp=dampy(.6, .18))
         for y in (.5, 2.6, 4.7): w = 1.75 - y * .19; k.beam([(x, y, -w), (x, y + .02, w)], UP, .15, .17, 'wood', c=.02, damp=.3)
@@ -60,8 +83,15 @@ def thornwall(k, m):
         x = -2.5
         while x < 2.5: w = R(.5, .9) if k.d < 2 else 2.5; k.stone((x + w / 2, .02, sg * 1.55), (w, .55, .55), 'stone' if R() > .3 else 'salt', R(-.1, .1), n=5, damp=.6); x += w
     for z, y, w, h in ((0, 5.28, .8, .06), (-.4, 5.42, .06, .34), (.4, 5.42, .06, .34)): k.beam([(-2.55, y, z), (0, y - .02, z), (2.55, y, z)], UP, w, h, 'tar', c=.01, damp=.5, rnd=R())
+    crest(k, (-2.5, 5.1, 0), (2.5, 5.1, 0), 26)
+    for sg in (1, -1):
+        k.push(tr(yaw=0 if sg > 0 else pi)); [patchwork(k, *q[1:], (lambda y: 1.3 - (y - .25) * .158)) for q in mend if q[0] == sg]; k.pop()
     for z in (-.44, .44): saltdrip(k, (-2.4, 5.22, z), (2.4, 5.22, z), 16)
     m['box'] = [[0, 0, 2.5, 1.5]]
+@piece(dist=1.8)
+def thornwall_b(k, m): thornwall(k, m, ((1, -.9, .9, 1.9, 2.1, 'planks'), (1, 1.3, 2.9, 1.3, 1.5, 'withy'), (-1, .7, 1.2, 1.8, 2, 'withy')))
+@piece(dist=1.8)
+def thornwall_c(k, m): thornwall(k, m, ((1, .6, 1.7, 2.3, 2.2, 'sail'), (-1, -1, 1, 1.7, 1.6, 'planks'), (-1, 1.1, 3, 1.5, 1.3, 'sail')))
 @piece(dist=1.8)
 def thorntower(k, m):
     c = lambda y: 1.95 - y * .085
@@ -70,7 +100,7 @@ def thorntower(k, m):
         brushface(k, (-c(.4), .4, c(.4) - q), (c(.4), .4, c(.4) - q), (-c(6.2), 6.2, c(6.2) - q), (c(6.2), 6.2, c(6.2) - q), (0, .08, 1), 17)
         for y in (.5, 2.6, 4.6, 6.3, 7.6): k.beam([(-c(y) - .15, y, c(y)), (c(y) + .15, y, c(y))], UP, .15, .17, 'pale', c=.02, damp=.25)
         if k.d < 2: k.beam([(-c(.6), .6, c(.6) + .08), (c(4.5), 4.5, c(4.5) + .08)], V(0, 0, 1), .11, .1, 'wood'); [k.board((x, 6.5, c(6.5) + .05), (x, 7.55 + R(-.05, .1), c(7.5) + .05), V(0, 0, 1), .3, .035, 'tar', seg=1, rnd=R()) for x in np.arange(-1.3, 1.35, .32)]
-        saltdrip(k, (-1.3, 6.2, c(6.2) + .1), (1.3, 6.2, c(6.2) + .1), 9); k.pop()
+        saltdrip(k, (-1.3, 6.2, c(6.2) + .1), (1.3, 6.2, c(6.2) + .1), 9); crest(k, (-c(6.2), 6.35, c(6.2)), (c(6.2), 6.35, c(6.2)), 9, .6); patchwork(k, *((.35, 2.9, 1.5, 1.5, 'planks'), (-.3, 3.1, 1.4, 1.6, 'withy'), (.2, .8, 1.7, 1.5, 'sail'), (-.35, 1.0, 1.5, 1.4, 'planks'))[a], lambda y: c(y) - .16); k.pop()
         o = V(np.cos(a * pi / 2 + .4), 0, np.sin(a * pi / 2 + .4)); [k.stone(o * 2.3 + V(R(-1, 1), 0, R(-1, 1)), (R(.5, .9), .55, .6), 'stone', R(0, 3), damp=.6, n=5) for _ in range(3)]
     k.grid([[(-1.6, 6.45, -1.6), (-1.6, 6.45, 1.6)], [(1.6, 6.45, -1.6), (1.6, 6.45, 1.6)]], 'tar', rnd=.5)
     n = {0: 13, 1: 7, 2: 3}[k.d]; u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing='ij'); r = np.maximum(np.abs(u), np.abs(v)); y = 9.1 + 1.9 * (1 - r) ** 1.6 - .12 * (1 - (np.minimum(np.abs(u), np.abs(v)) / np.maximum(r, 1e-6)) ** 2) * r; sailcloth(k, np.stack([u * 1.75, y, v * 1.75], -1), .1, .05); pole(k, [(0, 6.4, 0), (0, 9, 0), (.02, 11.9, 0)], .16)
