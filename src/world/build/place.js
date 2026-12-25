@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { WATER_LEVEL } from '../heightfield.js';
 import { loadKit, Site } from './batch.js';
-import { createRoofGrass, createSmoke, createDirt } from './effects.js';
+import { createRoofGrass, createSmoke, createDirt, createFires } from './effects.js';
 import { createProps } from './props.js';
 const SWAY = { bell_s: 'bell', windbell: 'bell', bell_t: 'heavy', eels: 'cloth', net: 'cloth', cloth: 'cloth', strand: 'cloth', bunting: 'cloth' };
 const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), PV = new THREE.Vector3(), S = new THREE.Vector3();
@@ -82,7 +82,7 @@ export class Place {
   boulders(list, n = 4) { const { rnd } = this; for (const [x, z, s] of list) for (let i = 0; i < n; i++) this.prop(i % 2 ? 'rock_moss_set_01' : 'rock_moss_set_02', x + rnd(-1.3, 1.3), z + rnd(-1.3, 1.3), rnd(0, 6), s * rnd(.35, .8), -.12, Math.floor(rnd(0, 7)), 2); }
   litter(list) { for (const [n, x, z, yaw = 0, s = 1.1, lift = 0] of list) { this.prop(n, x, z, yaw, s, lift); if (/barrel|crate|table|stump|pit/.test(n) && !lift) this.collide({ x, z, r: .45 * s }); if (!/nettle|rock/.test(n)) this.clear(x, z, .55); } }
   people(list) { for (const [x, z, yaw, activity, id] of list) this.spots.push({ x, z, yaw, activity, site: this.id, ...(id && { id }) }); }
-  register() { const { ctx } = this; this.solid(); (ctx.decks ??= []).push(...this.decks); for (const d of this.dirt) this.clear(d.x, d.z, Math.min(d.rx, d.rz) * .62); const c = ctx.vegetation?.clear; if (c) for (const q of this.clears) c(...q); }
+  register() { const { ctx } = this; for (const l of this.lamps) l.fire = this.props.some(q => q.name === 'stone_fire_pit' && Math.hypot(q.matrix.elements[12] - l.x, q.matrix.elements[14] - l.z) < 1.5); this.solid(); (ctx.decks ??= []).push(...this.decks); for (const d of this.dirt) this.clear(d.x, d.z, Math.min(d.rx, d.rz) * .62); const c = ctx.vegetation?.clear; if (c) for (const q of this.clears) c(...q); }
   // Swaps this place's colliders for the ones that match its rooms. Physics notices by length, so an even swap adds one far away.
   solid() { const all = this.ctx.colliders ??= [], n = all.length; if (this.live) { const old = new Set(this.live); let j = 0; for (const c of all) if (!old.has(c)) all[j++] = c; all.length = j; } this.live = this.colliders.filter(c => this.shown(c)); if (this.pad) this.live.push(this.pad); all.push(...this.live); if (all.length === n) { this.pad = this.pad ? null : { x: 9e4, z: 9e4, r: .1 }; if (this.pad) { this.live.push(this.pad); all.push(this.pad); } else { all.splice(all.indexOf(this.live.pop()), 1); } } for (const e of [...this.lamps, ...this.doors]) e.off = !this.shown(e); }
   async restore(room, on = true) {
@@ -94,7 +94,7 @@ export class Place {
     return this.pending = (async () => {
       const { ctx, mats } = this, pick = k => this[k].filter(e => this.shown(e)), items = pick('items'), roofs = pick('roofs'), smoke = pick('smoke'), props = pick('props'), kit = await loadKit([...new Set(items.map(i => i[0]))], this.low), site = new Site(ctx, kit, mats, SWAY); for (const [k, m] of items) site.add(k, m); if (!ctx.headless) await frame();
       site.build(); const parts = [site, createDirt(ctx, mats, pick('dirt'))]; if (!ctx.headless) await frame();
-      if (roofs.length) parts.push(createRoofGrass(ctx, kit, roofs)); if (smoke.length) parts.push(createSmoke(ctx, smoke)); if (!ctx.headless) await frame();
+      if (roofs.length) parts.push(createRoofGrass(ctx, kit, roofs)); if (smoke.length) parts.push(createSmoke(ctx, smoke)); const fires = props.filter(q => q.name === 'stone_fire_pit').map(q => { const e = q.matrix.elements; return [e[12], e[13], e[14], Math.hypot(e[0], e[1], e[2])]; }); if (fires.length) parts.push(createFires(ctx, fires)); if (!ctx.headless) await frame();
       parts.push(await createProps(ctx, this.low ? props.filter(p => !/nettle/.test(p.name)) : props)); this.parts = parts; this.state = 'live'; for (const p of parts) p.update?.(ctx.camera.position);
     })().catch(e => { console.error(`[place ${this.id}]`, e); this.state = 'failed'; });
   }

@@ -47,9 +47,10 @@ float cloudDensity( vec3 p, float h, bool fine ) {
 	if ( d <= 0.0 ) return 0.0;
 	d = saturate( d * 1.9 );
 	if ( fine ) {
-		float e = textureLod( tShape, q.zxy / 1730.0, 0.0 ).r * 0.45 + textureLod( tDetail, q / 610.0, 0.0 ).r * 0.33 + textureLod( tDetail, q.yzx / 233.0, 0.0 ).r * 0.22;
+		// Detail finer than the march can resolve fades to its mean with distance instead of tearing the edge
+		float fd = smoothstep( 7000.0, 20000.0, length( p.xz ) ), e = textureLod( tShape, q.zxy / 1730.0, 0.0 ).r * 0.45 + mix( textureLod( tDetail, q / 610.0, 0.0 ).r, 0.5, fd * 0.6 ) * 0.33 + mix( textureLod( tDetail, q.yzx / 233.0, 0.0 ).r, 0.5, fd ) * 0.22;
 		e = mix( 1.0 - e, e, saturate( f * 6.0 ) ); // Small clouds are mostly edge: they erode harder and stay thin
-		e = saturate( ( 1.0 - e ) * 1.75 - 0.2 ) * mix( 1.0, 0.86, c ); d *= mix( 0.62, 1.0, c ); d = saturate( ( d - e ) / ( 1.0 - e ) ); d *= mix( 0.35, 1.0, smoothstep( 0.0, 0.5, d ) );
+		e = saturate( ( 1.0 - e ) * 1.55 - 0.17 ) * mix( 1.0, 0.86, c ); d *= mix( 0.62, 1.0, c ); d = saturate( ( d - e ) / ( 1.0 - e ) ); d *= mix( 0.35, 1.0, smoothstep( 0.0, 0.5, d ) );
 	}
 	return d * uCloud.y * mix( 0.45, 1.0, saturate( f * 2.5 ) );
 }
@@ -67,7 +68,7 @@ void main() {
 	float tEnd = t0 + 30000.0; t1 = min( t1, tEnd );
 	float far = exp( - t0 / 42000.0 );
 	if ( t0 < 90000.0 ) {
-		float dt = min( t1 - t0, 15000.0 ) / float( STEPS ), t = t0 + dt * fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+		float dt = min( t1 - t0, 15000.0 ) / float( STEPS ), t = t0 + dt * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
 		float ph0 = mix( min( hg( c, 0.70 ), 0.55 ), hg( c, -0.2 ), 0.35 ) + 0.10 * hg( c, 0.88 ), ph1 = mix( hg( c, 0.42 ), hg( c, -0.12 ), 0.35 ), ph2 = hg( c, 0.15 );
 		float sub = 1.0;
 		for ( int i = 0; i < STEPS * 4; i ++ ) {
@@ -151,12 +152,13 @@ void main() {
 	float sd = acos( clamp( dot( v, uSunDir.xyz ), -1.0, 1.0 ) ) / 0.0062;
 	if ( sd < 1.2 ) body += uSunDisc * ( 1.0 - smoothstep( 0.92, 1.08, sd ) ) * ( 0.45 + 0.55 * sqrt( max( 0.0, 1.0 - sd * sd ) ) );
 	#ifdef SOFT
-	// The panorama is coarser than the screen: fray the cloud edges with noise fixed to the cloud plane
-	vec3 fp = vec3( u.x, 1.0, u.z ) / max( u.y, 0.04 ) * uBaseH + vec3( tWind.x, 0.0, tWind.y ); float w1 = textureLod( tShape, fp / 1500.0, 0.0 ).r - 0.5, w2 = textureLod( tShape, fp.zxy / 640.0 + 0.3, 0.0 ).r - 0.5; vec3 u0 = u; u = normalize( u + ( vec3( w1, w2 * 0.6, -w1 ) + vec3( w2, w1 * 0.5, w2 ) * 0.6 ) * 0.0052 );
+	// The panorama is coarser than the screen: fray the cloud edges. The noise lives on a sphere, because on the flat
+	// cloud plane it foreshortens into horizontal streaks away from the zenith
+	vec3 fp = u * 3400.0 + vec3( tWind.x, 0.0, tWind.y ) * 0.6; float w1 = textureLod( tShape, fp / 1500.0, 0.0 ).r - 0.5, w2 = textureLod( tShape, fp.zxy / 640.0 + 0.3, 0.0 ).r - 0.5; vec3 u0 = u; u = normalize( u + ( vec3( w1, w2 * 0.6, -w1 ) + vec3( w2, w1 * 0.5, w2 ) * 0.6 ) * 0.0034 );
 	#endif
 	vec4 k = pano( tPanoB, u, uDriftB ); k.rgb *= uGain.y; if ( uMix < 1.0 ) { vec4 ka = pano( tPanoA, u, uDriftA ); ka.rgb *= uGain.x; k = mix( ka, k, uMix ); }
 	#ifdef SOFT
-	{ float ed = 4.0 * k.a * ( 1.0 - k.a ), na = saturate( k.a + ed * ( w1 * 0.55 + w2 * 0.7 ) ); k.rgb *= ( 1.0 - na ) / max( 1e-3, 1.0 - k.a ); k.a = na; u = u0; }
+	{ float ed = 4.0 * k.a * ( 1.0 - k.a ), na = saturate( k.a + ed * ( w1 * 0.40 + w2 * 0.45 ) ); k.rgb *= ( 1.0 - na ) / max( 1e-3, 1.0 - k.a ); k.a = na; u = u0; }
 	#endif
 	c = ( c + body * ( 1.0 - uOver.a ) ) * k.a + k.rgb;
 	// Low fog reaches to the horizon; the haze itself is already in the sky table

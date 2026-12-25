@@ -6,8 +6,8 @@
 - Icons, chart, HUD drawing, combat effects, quest props, story text, all sound effects and all music: made for Thornwake in code. No samples are used.
 
 ## Vegetation and rocks (public/assets/veg)
-- Poly Haven (polyhaven.com), CC0. Meshes reduced to game LODs and textures repacked: fir_tree_01, fir_sapling_medium, grass_medium_01, grass_medium_02, fern_02, nettle_plant, dandelion_01, celandine_01, flower_heliophila, weed_plant_02, shrub_01, shrub_02, shrub_03, shrub_04, rock_moss_set_01, rock_moss_set_02, boulder_01, rock_face_01, rock_face_02, dead_tree_trunk, dead_tree_trunk_02, tree_stump_01, tree_stump_02. The bark texture of japanese_sycamore is used on the birches.
-- ambientCG (ambientcg.com), CC0: LeafSet013, LeafSet014, LeafSet024, FlowerSet001, Foliage001. Leaves are rearranged into birch and sallow sprays; flowers and reeds.
+- Poly Haven (polyhaven.com), CC0. Meshes reduced to game LODs and textures repacked: fir_tree_01, fir_sapling_medium, grass_medium_01, grass_medium_02, fern_02, nettle_plant, dandelion_01, celandine_01, flower_heliophila, weed_plant_02, shrub_01, shrub_02, shrub_03, shrub_04, rock_moss_set_01, rock_moss_set_02, boulder_01, rock_face_01, rock_face_02, dead_tree_trunk, dead_tree_trunk_02, tree_stump_01, tree_stump_02, dry_branches_medium_01. The bark texture of japanese_sycamore is used on the birches.
+- ambientCG (ambientcg.com), CC0: LeafSet013, LeafSet014, LeafSet024, FlowerSet001, Foliage001. Leaves are rearranged into birch and sallow sprays; flowers, reeds and fallen leaves.
 - Birches, sallows, reeds, meadow grass and the distant-tree atlas (imp_*, rendered from the trees above): made for Thornwake in tools/veg-*.
 
 ## Settlement kit (public/assets/build)

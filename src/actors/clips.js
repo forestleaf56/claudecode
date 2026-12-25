@@ -1,7 +1,7 @@
 // Authored keyframes for Isaura. Times are fractions of the clip; hands are in arm lengths from the shoulder, +X her left.
 import { pose, clip, REST } from './motion.js';
 const GR = { rcurl: 1, lcurl: 1.05 };
-export const CARRY = pose({ ...GR, r: [-.16, -.90, .22], rs: [.10, -.20, 1], re: [-.05, -1, -.2], l: [.20, -.72, .40], ln: [1, .05, .45], syaw: -3, hpit: 1, foot: 1 }, REST);
+export const CARRY = pose({ ...GR, r: [-.20, -.78, .26], rs: [-.12, .86, .46], re: [0, -.45, .9], l: [.20, -.72, .40], ln: [1, .05, .45], syaw: -3, hpit: 1, foot: 1 }, REST);
 export const GUARD = pose({ py: -.055, pyaw: -26, syaw: 8, spit: 7, ppit: 3, r: [-.18, -.30, .42], rs: [.10, .80, .30], re: [.05, -.3, 1], l: [-.12, -.36, .62], ln: [.42, .05, 1] }, CARRY);
 export const BLOCK = pose({ py: -.10, pyaw: -30, syaw: 4, spit: 12, hpit: 4, r: [-.30, -.42, .10], rs: [-.10, .75, .10], re: [.1, -.1, 1], l: [-.30, -.02, .66], ln: [.18, .10, 1], lpole: .5, lclav: 6 }, CARRY);
 const G = { base: GUARD };
@@ -31,7 +31,7 @@ export const CLIPS = {
 };
 function GUARDobj() { return { px: 0, py: -.055, pz: 0, pyaw: -26, syaw: 8, spit: 7, ppit: 3, srol: 0, hpit: 0, r: [-.18, -.30, .42], rs: [.10, .80, .30], re: [.05, -.3, 1], l: [-.12, -.36, .62], ln: [.42, .05, 1], rclav: 0, jaw: 0, hrol: 0 }; }
 function BLOCKobj() { return { py: -.10, pyaw: -30, syaw: 4, spit: 12, hpit: 4, r: [-.30, -.42, .10], rs: [-.10, .75, .10], re: [.1, -.1, 1], l: [-.30, -.02, .66], ln: [.18, .10, 1], lpole: .5 }; }
-function CARRYobj() { return { px: 0, py: 0, pz: 0, spit: 0, ppit: 0, hpit: 1, free: 0, r: [-.16, -.90, .22], rs: [.10, -.20, 1], re: [-.05, -1, -.2], l: [.20, -.72, .40], ln: [1, .05, .45] }; }
+function CARRYobj() { return { px: 0, py: 0, pz: 0, spit: 0, ppit: 0, hpit: 1, free: 0, r: [-.20, -.78, .26], rs: [-.12, .86, .46], re: [0, -.45, .9], l: [.20, -.72, .40], ln: [1, .05, .45] }; }
 export const JUMP_UP = pose({ spit: 6, r: [-.34, -.55, .30], rs: [0, .4, 1], l: [.34, -.40, .40], ln: [1, .1, .4], free: 1, hipL: 48, kneeL: 62, hipR: -8, kneeR: 34 }, CARRY);
 export const FALL = pose({ spit: 10, hpit: 8, r: [-.55, -.25, .20], rs: [-.2, .5, .8], l: [.55, -.20, .30], ln: [1, .3, .3], free: 1, hipL: 26, kneeL: 46, hipR: 8, kneeR: 50 }, CARRY);
 export const SWIM = pose({ py: -.10, ppit: 62, spit: -6, hpit: -30, r: [-.30, .10, .72], rs: [0, .2, 1], re: [0, -1, 0], l: [.30, .10, .72], ln: [.6, .8, 0], free: 1, hipL: 8, kneeL: 22, hipR: -8, kneeR: 18, splay: 5 }, CARRY);

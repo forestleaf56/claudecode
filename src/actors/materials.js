@@ -43,13 +43,13 @@ function patch(m, assets, uniforms, fn, key) {
 const swap = (s, chunk, code) => { s.fragmentShader = s.fragmentShader.replace(`#include <${chunk}>`, code); };
 
 /** Cloth, leather, metal, wood. glow drives emissive parts (lantern core). */
-export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow = 0xff9a3c } = {}) {
-  const u = { uMud: { value: mud }, uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: 3.2 }, uWet: { value: -10 }, uFlash: { value: 0 } }, m = new THREE.MeshStandardMaterial({ side, metalness: 0, roughness: 1 });
+export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow = 0xff9a3c, mark = [0, 0] } = {}) {
+  const u = { uMud: { value: mud }, uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: 3.2 }, uWet: { value: -10 }, uFlash: { value: 0 }, uMark: { value: new THREE.Vector3(0, ...mark) } }, m = new THREE.MeshStandardMaterial({ side, metalness: 0, roughness: 1 });
   m.userData.u = u;
   return patch(m, assets, u, s => {
     // Trousers under a coat (extra = 0.5) are drawn a hand's width further back, so a raised knee never cuts through the skirt.
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n { float under = _mat.x > 11.5 ? 0.0 : clamp(1.0 - abs(_mat.w / 255.0 * 2.0 - 1.0), 0.0, 1.0); if (under > 0.0) { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + 0.18 * under / max(0.3, -mvPosition.z)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; } }`);
-    s.fragmentShader = `uniform float uMud, uGlowPower, uWet, uFlash; uniform vec3 uGlow;\n` + s.fragmentShader;
+    s.fragmentShader = `uniform float uMud, uGlowPower, uWet, uFlash; uniform vec3 uMark; uniform vec3 uGlow;\n` + s.fragmentShader;
     swap(s, 'map_fragment', /* glsl */`
       float layer = floor(vMat.x + 0.5); vec3 nTex = texture(uNor, vec3(vU, layer)).xyz, sTex = texture(uSrf, vec3(vU, layer)).xyz, big = texture(uSrf, vec3(vU * 0.13 + 0.37, 12.0)).xyz;
       float glowPart = step(12.5, layer) * step(layer, 13.5) * step(0.9, vMat.w);
@@ -65,9 +65,11 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
       float wet = smoothstep(0.10, -0.03, vRest.y - uWet - (grime - 1.0) * 0.1); base *= mix(1.0, 0.45, wet * (1.0 - isMetal));
       float isWax = step(11.5, layer) * step(layer, 12.5); vec3 worn = texture(uSrf, vec3(vU * 0.41 + 0.13, 12.0)).xyz; float crease = smoothstep(0.55, 0.85, worn.g) * isWax, stain = smoothstep(0.52, 0.25, big.g) * isWax;
       base = mix(base, base * 1.3 + vec3(0.008, 0.007, 0.005), crease * 0.4); base *= 1.0 - stain * 0.28;
-      if (layer > 15.5) { base = pow(sTex, vec3(2.2)); metalMask = 0.0; mudLine = 0.0; }
+      if (layer > 15.5) { base = pow(sTex, vec3(2.2)); metalMask = 0.9 * (1.0 - smoothstep(-0.03, 0.02, base.g - base.r)); base *= 1.0 + 0.7 * metalMask; mudLine = 0.0; }
+      // The wardens' mark, three cast rings, printed in lime on the back of the cloak and mostly worn away.
+      if (uMark.z > 0.0 && vRest.z < -0.05) { float md = length(vec2(vRest.x, vRest.y - uMark.y)) / uMark.z, bandM = 0.0; for (int i = 0; i < 3; i++) bandM = max(bandM, 1.0 - smoothstep(0.050, 0.062, abs(md - 0.30 - 0.32 * float(i)))); bandM *= step(0.10, abs(vRest.x / uMark.z) + step(vRest.y, uMark.y)); base = mix(base, vec3(0.42, 0.38, 0.30) * mix(0.7, 1.15, sTex.g), bandM * smoothstep(0.95, 0.45, worn.g + crease * 0.5) * 0.78 * (1.0 - mudLine)); }
       diffuseColor.rgb = base; float actorAO = vMat.y * mix(1.0, nTex.b, 0.9);`);
-    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5 ? 0.62 : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);`);
+    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5 ? mix(0.80, 0.40, metalMask) + (nTex.b < 0.6 ? 0.1 : 0.0) : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);`);
     swap(s, 'metalnessmap_fragment', 'float metalnessFactor = metalMask;');
     swap(s, 'normal_fragment_maps', /* glsl */`{ vec2 xy = (nTex.xy * 2.0 - 1.0) * vec2(1.0, 1.0); float z = sqrt(max(0.0, 1.0 - dot(xy, xy))); normal = normalize(actorFrame(-vViewPosition, normal, vU) * vec3(xy, z)); }
       { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0); diffuseColor.rgb *= 1.0 + rim * 1.1 * isSoft * (1.0 - wet); }`);
@@ -82,8 +84,8 @@ export function skinMaterial(assets, map, normalMap, { tint = 0xffffff, scatter 
     s.fragmentShader = `uniform float uScatter, uOil, uFlash, uWet; uniform sampler2D uSkinN;\n` + s.fragmentShader;
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
       float scalp = vMat.w; diffuseColor.rgb = mix(diffuseColor.rgb, vTint, scalp * 0.92) ; vec3 pore = texture(uNor, vec3(vU * 34.0, 14.0)).xyz; float poreS = texture(uSrf, vec3(vU * 34.0, 14.0)).g; diffuseColor.rgb *= mix(1.0, pow(poreS, 2.2) * 2.0, 0.5 * (1.0 - scalp)); float actorAO = vMat.y;`);
-    swap(s, 'roughnessmap_fragment', `float blotch = texture(uSrf, vec3(vU * 3.0, 12.0)).g; float roughnessFactor = mix(0.60, 0.44, uOil * 0.5) + (blotch - 0.6) * 0.22 + scalp * 0.25 + (1.0 - pore.b) * 0.3; float wet = smoothstep(0.04, -0.03, vRest.y - uWet); roughnessFactor = mix(roughnessFactor, 0.2, wet); diffuseColor.rgb *= 1.0 - wet * 0.25;`);
-    swap(s, 'normal_fragment_maps', /* glsl */`vec3 smoothN = normal; { mat3 F = actorFrame(-vViewPosition, normal, vU); vec2 a = (texture2D(uSkinN, vU).xy * 2.0 - 1.0) * 0.7 + (pore.xy * 2.0 - 1.0) * 0.55; normal = normalize(F * vec3(a, 1.0)); }`);
+    swap(s, 'roughnessmap_fragment', `float blotch = texture(uSrf, vec3(vU * 3.0, 12.0)).g; float roughnessFactor = mix(0.60, 0.44, uOil * 0.5) + (blotch - 0.6) * 0.42 + scalp * 0.25 + (1.0 - pore.b) * 0.3; float wet = smoothstep(0.04, -0.03, vRest.y - uWet); roughnessFactor = mix(roughnessFactor, 0.2, wet); diffuseColor.rgb *= 1.0 - wet * 0.25;`);
+    swap(s, 'normal_fragment_maps', /* glsl */`vec3 smoothN = normal; { mat3 F = actorFrame(-vViewPosition, normal, vU); vec2 a = (texture2D(uSkinN, vU).xy * 2.0 - 1.0) * 1.0 + (pore.xy * 2.0 - 1.0) * 0.8; normal = normalize(F * vec3(a, 1.0)); }`);
     swap(s, 'lights_physical_pars_fragment', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', /* glsl */`
       float w = dot(geometryNormal, directLight.direction); vec3 wrap = vec3(0.42, 0.16, 0.08) * uScatter; vec3 sss = saturate((w + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
       float back = pow(saturate(dot(geometryViewDir, -normalize(directLight.direction + geometryNormal * 0.35))), 4.0) * 0.18 * uScatter;
@@ -94,9 +96,9 @@ export function skinMaterial(assets, map, normalMap, { tint = 0xffffff, scatter 
   }, 'actor-skin');
 }
 /** Eyes: the iris sits behind a wet cornea, lids darken the upper white. */
-export function eyeMaterial(assets, map) {
+export function eyeMaterial(assets, map, { level = -10 } = {}) {
   const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.35 }); m.userData.u = {};
-  return patch(m, assets, {}, s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n float actorAO = vMat.y * vMat.y; diffuseColor.rgb *= vec3(0.80, 0.74, 0.70) * mix(0.35, 1.0, actorAO);`); swap(s, 'aomap_fragment', AO); }, 'actor-eye');
+  return patch(m, assets, {}, s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n float actorAO = vMat.y * vMat.y; float white = smoothstep(0.30, 0.55, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))); diffuseColor.rgb *= mix(vec3(1.25, 1.1, 0.95), vec3(0.56, 0.50, 0.46), white) * mix(0.30, 1.0, actorAO); if (${level.toFixed(4)} > 0.0) diffuseColor.rgb *= mix(1.0, 0.30, smoothstep(0.0005, 0.0062, vRest.y - ${level.toFixed(4)}));`); swap(s, 'aomap_fragment', AO); }, 'actor-eye' + level.toFixed(4));
 }
 /** Hair cards: two shifted anisotropic lobes along the strand, coverage sharpened so cut edges stay thin at any distance. */
 export function hairMaterial(assets, { gloss = 1, tint = 0xffffff } = {}) {

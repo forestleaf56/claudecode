@@ -107,10 +107,12 @@ def body(k, b, meta):
                 x += R(-.05, .05); a, c = b.prof(x, 0.); d, e = b.prof(x, .16, -.32); k.beam([(x, e, d * sg), (x, c - .22, (a - .3) * sg), (x, c - .42, (a + .1) * sg)], V(1, 0, 0), .09, .1, 'wood')
     # ridge beam: pale, sagging, sweeping up past the gables
     if not b.noridge:
-        ex = L2 + b.prow; x = np.linspace(-ex, ex, 33 if lod == 0 else 13 if lod == 1 else 7); y = b.F + b.H + b.sag * (np.minimum(1, (2 * np.clip(x, -L2, L2) / b.L - b.lop) ** 2) - .35) + .1 + np.clip(np.abs(x) - L2 + .4, 0, 9) ** 1.7 * .42; r = np.interp(np.abs(x), [0, L2, ex], [.3, .27, .1])
+        ex = L2 + min(b.prow, .42); x = np.linspace(-ex, ex, 33 if lod == 0 else 13 if lod == 1 else 7); y = b.F + b.H + b.sag * (np.minimum(1, (2 * np.clip(x, -L2, L2) / b.L - b.lop) ** 2) - .35) + .1 + np.clip(np.abs(x) - L2 + .4, 0, 9) ** 1.7 * .06; r = np.interp(np.abs(x), [0, L2, ex], [.3, .27, .21])
         k.beam(np.stack([x, y, x * 0], 1), V(0, 1, 0), r, r * .95, 'pale', c=.05, damp=.25, rnd=.4)
         if lod < 2:
-            for e in (-1, 1): k.coil((e * (L2 + .28), float(np.interp(e * (L2 + .28), x, y)), 0), V(1, .3 * e, 0), .24, 4, .016)
+            for e in (-1, 1): k.coil((e * (L2 + .16), float(np.interp(e * (L2 + .16), x, y)), 0), V(1, .05 * e, 0), .24, 4, .016)
+        if b.L > 3:
+            for e in (-1, 1): bellframe(k, e * (L2 - .1), float(np.interp(e * (L2 - .1), x, y)) + .1, 0, 1.15 if b.L > 15 else .95)
     # ribs
     n = max(2, int(round((b.L - .5) / b.rib)) + 1); rx = np.linspace(-L2 + .12, L2 - .12, n); meta['ribs'] = meta.get('ribs') or [float(q) for q in rx]
     for i, x in enumerate(rx):
@@ -118,9 +120,9 @@ def body(k, b, meta):
         for sg in (1, -1):
             xo = x + .1 * sg; t = np.linspace(.05, 1, 12); z, y = b.prof(np.full(12, x), t, .13); w = float(b.w(x)); d = nrm(V(0, y[-1] - y[-2], z[-1] - z[-2])); e0 = V(xo, y[-1], z[-1]); ext = .95 * big
             foot = [V(xo, -.25, w + .55), V(xo, F * .5 + .3, w + .5), V(xo, F + b.E * .55, w + .36)] if b.base == 'stone' else [V(xo, F - .35, w - .2), V(xo, F + .3, w + .3), V(xo, F + b.E * .5, w + .33)]
-            P = foot + [V(xo, yy, zz) for yy, zz in zip(y, z)] + [e0 + d * ext * .45 + V(0, .05, 0), e0 + d * ext * .8 + V(0, .22, 0), e0 + d * ext + V(0, .5, 0)]
+            P = foot + [V(xo, yy, zz) for yy, zz in zip(y, z)] + [e0 + d * .13]
             P = smooth(P, {0: 26, 1: 11, 2: 7}[lod]) * V(1, 1, sg); up = np.gradient(P, axis=0); up = nrm(np.cross(up, V(1, 0, 0))) * sg; s = np.linspace(0, 1, len(P))
-            wd = np.interp(s, [0, .3, .8, 1], [.24, .2, .16, .05]) * big; k.beam(P, up, wd * .8, wd * 1.15, 'pale', c=.035, damp=lambda Q: .55 - Q[:, 1] * .4, rnd=R(.2, .7))
+            wd = np.interp(s, [0, .3, .8, 1], [.24, .2, .17, .15]) * big; k.beam(P, up, wd * .8, wd * 1.15, 'pale', c=.035, damp=lambda Q: .55 - Q[:, 1] * .4, rnd=R(.2, .7))
             if b.base == 'stone' and lod < 2: k.stone((xo, .0, sg * (w + .55)), (.62, .5, .62), 'stone', R(0, 3), n=5, damp=.5)
         if lod == 0: z, y = b.prof(x, 1., .16); k.coil((x, float(y) + .06, 0), V(1, 0, 0), .22 * big, 5, .017)
         if lod < 2 and not end:
@@ -177,6 +179,19 @@ def rings(k, r, bronze=True):
     k.lathe(pr, 'pale', 28, edge=[.5, .8, .5, .5, .9, .9, .5, .5, .9, .9, .8, .5], damp=.2, rnd=.6)
     if bronze: k.lathe([(0, .1), (r * .12, .095), (r * .2, .07), (r * .22, .03)], 'bronze', 16, edge=[.8, .8, .9, .5])
     k.pop()
+def bellframe(k, x, y, z=0, s=1., yaw=np.pi / 2):
+    """Gable end of the Reach: two short posts, a bowed yoke and one small bell."""
+    k.push(tr(x, y, z, yaw, s)); n = 9 if k.d == 0 else 5 if k.d == 1 else 3
+    for sg in (-1, 1): k.beam([(sg * .34, -.45, 0), (sg * .27, .3, 0), (sg * .25, .82, 0)], V(0, 0, 1), [.14, .11, .1], [.15, .12, .1], 'pale', c=.02, damp=.25, rnd=.5)
+    q = np.linspace(-1, 1, n); k.beam(np.stack([q * .44, .92 - .13 * q * q, q * 0], 1), V(0, 1, 0), np.interp(np.abs(q), [0, 1], [.15, .11]), np.interp(np.abs(q), [0, 1], [.17, .09]), 'pale', c=.025, damp=.2, rnd=.55)
+    if k.d < 2:
+        k.tube([(0, .86, 0), (0, .72, 0)], .014, 'iron', 5); k.lathe([(0, .73), (.07, .72), (.1, .66), (.115, .52), (.14, .4), (.185, .32), (.18, .3), (.13, .36)], 'bronze', 18, edge=[.7, .7, .5, .5, .6, 1, .9, .5], damp=.25); k.tube([(0, .5, 0), (0, .25, 0)], .022, 'iron', 6); k.beam([(-.3, .12, 0), (.3, .12, 0)], V(0, 1, 0), .06, .08, 'pale', c=.012)
+    k.pop()
+def castmark(k, r):
+    """The wardens' cast ring: two raised bronze rings and a boss, plainly concentric."""
+    k.push(tr(tilt=np.pi / 2))
+    for q, w in ((r, .075), (r * .56, .055)): k.lathe([(q - w * r / .4, -.02), (q - w * r / .8, .07), (q + w * r / .8, .07), (q + w * r / .4, -.02)], 'bronze', 32, edge=[.4, .95, .95, .4], damp=.2)
+    k.lathe([(0, .1), (r * .16, .08), (r * .24, -.02)], 'bronze', 16, edge=[.8, .9, .5]); k.pop()
 def tally(k, a, b, out, n=9, h=.1):
     """Flood tally: notches cut along a board, every fifth one longer."""
     a, b = V(*a), V(*b); d = nrm(b - a); up = np.cross(out, d)
@@ -233,9 +248,10 @@ def bellhouse(k, r, F, E, H, meta, ops):
     k.grid(np.stack([top[0], (top[0] + und[0]) / 2 + V(0, -.06, 0), und[0]], 0), 'soil', damp=.35, flip=(top[0] * V(1, 0, 1))[None], closed=True)
     nr = 9
     for i in range(nr):
-        a = (i + .5) / nr * 2 * np.pi + np.pi / 2; o = V(np.cos(a), 0, np.sin(a)); q, y = pr(np.linspace(.03, 1, 14), .13); P = [o * (r + 1.0) + V(0, -.3, 0), o * (r + 1.05) + V(0, F + E * .4, 0)] + [o * qq + V(0, yy, 0) for qq, yy in zip(q, y)] + [o * -.12 + V(0, y[-1] + .55, 0), o * -.5 + V(0, y[-1] + 1.15, 0)]
-        P = smooth(P, {0: 26, 1: 12, 2: 7}[lod]); side = V(-o[2], 0, o[0]); up = nrm(np.cross(side, np.gradient(P, axis=0))); s = np.linspace(0, 1, len(P)); wd = np.interp(s, [0, .3, .8, 1], [.24, .19, .13, .05]); k.beam(P, up, wd * .85, wd * 1.1, 'pale', c=.03, damp=lambda Q: .55 - Q[:, 1] * .3, rnd=R(.2, .7))
+        a = (i + .5) / nr * 2 * np.pi + np.pi / 2; o = V(np.cos(a), 0, np.sin(a)); q, y = pr(np.linspace(.03, 1, 14), .13); P = [o * (r + 1.0) + V(0, -.3, 0), o * (r + 1.05) + V(0, F + E * .4, 0)] + [o * qq + V(0, yy, 0) for qq, yy in zip(q, y)] + [o * .04 + V(0, y[-1] + .1, 0)]
+        P = smooth(P, {0: 26, 1: 12, 2: 7}[lod]); side = V(-o[2], 0, o[0]); up = nrm(np.cross(side, np.gradient(P, axis=0))); s = np.linspace(0, 1, len(P)); wd = np.interp(s, [0, .3, .8, 1], [.24, .19, .13, .1]); k.beam(P, up, wd * .85, wd * 1.1, 'pale', c=.03, damp=lambda Q: .55 - Q[:, 1] * .3, rnd=R(.2, .7))
         if lod < 2: k.stone(o * (r + 1.0), (.6, .45, .6), 'stone', R(0, 3), n=5, damp=.5)
+    bellframe(k, 0, float(pr(np.array([.98, .99, 1.]), 0)[1][2]) + .3, 0, 1.25, 0)
     cy = float(pr(np.array([.9, .95, 1.]), 0)[1][1]); k.lathe([(.62, cy - .1), (.68, cy - .02), (.68, cy + .1), (.6, cy + .16), (.52, cy + .1)], 'bronze', 24, edge=[.6, .9, .9, .9, .5]); k.lathe([(1.5, cy - 1.3), (1.56, cy - 1.24), (1.5, cy - 1.18)], 'rope', 28)
     C = 2 * np.pi * r; run(k, lambda s: (r * np.sin(s / r - np.pi), r * np.cos(s / r - np.pi)), C, F, lambda s: F + E + .1, [(ty, C / 2 + a * r, *q) for ty, a, *q in ops], meta, Body(6, r))
     a = np.linspace(0, 2 * np.pi, 25); k.tube(np.stack([np.cos(a) * (r + .08), a * 0 + F + E - .12, np.sin(a) * (r + .08)], 1), .075, 'pale', 6); k.lathe([(0, F - .02), (r, F - .02)], 'tar', 24, rnd=.6)
@@ -270,12 +286,12 @@ def louvre(k, b, meta):
     for sg in (1, -1):
         for o, m, f in ((.06, 'turf', 1), (-.03, 'tar', -1)): z, yy = c.prof(X, T, o); k.grid(np.stack([X, yy, z * sg], -1), m, damp=.6, flip=V(0, f, sg * f))
         z, yy = c.prof(X[:, 0], X[:, 0] * 0, .06); z2, y2 = c.prof(X[:, 0], X[:, 0] * 0, -.03); k.grid(np.stack([np.stack([X[:, 0], yy, z * sg], -1), np.stack([X[:, 0], y2, z2 * sg], -1)], 1), 'soil', flip=V(0, 0, sg))
-    k.beam([(-1.35, y + 1.55, 0), (-.8, y + 1.36, 0), (0, y + 1.33, 0), (.8, y + 1.36, 0), (1.35, y + 1.55, 0)], V(0, 1, 0), [.06, .12, .13, .12, .06], .12, 'pale')
+    k.beam([(-1.12, y + 1.34, 0), (-.8, y + 1.35, 0), (0, y + 1.33, 0), (.8, y + 1.35, 0), (1.12, y + 1.34, 0)], V(0, 1, 0), [.1, .12, .13, .12, .1], .12, 'pale')
     if k.d == 0: meta['smoke'].append([0, y + .7, 0])
 def porch(k, b, x, depth=1.7):
     """Small rib-and-turf canopy over a gable door; local frame at the wall, facing +Z."""
     for z in (.35, depth):
-        for sx in (-1, 1): k.beam(smooth([(sx * 1.12, -b.F - .2, z), (sx * 1.2, .8, z), (sx * 1.05, 1.9, z), (sx * .5, 2.75, z), (-sx * .12, 3.1, z + .06 * sx), (-sx * .42, 3.5, z + .06 * sx)], 16 if k.d == 0 else 7), V(0, 0, 1), np.linspace(.17, .08, 16 if k.d == 0 else 7), .15, 'pale', c=.03, damp=lambda P: .5 - P[:, 1] * .4)
+        for sx in (-1, 1): k.beam(smooth([(sx * 1.12, -b.F - .2, z), (sx * 1.2, .8, z), (sx * 1.05, 1.9, z), (sx * .5, 2.75, z), (sx * .2, 3.0, z + .04 * sx), (0, 3.06, z + .04 * sx)], 16 if k.d == 0 else 7), V(0, 0, 1), np.linspace(.17, .08, 16 if k.d == 0 else 7), .15, 'pale', c=.03, damp=lambda P: .5 - P[:, 1] * .4)
     Z, T = np.meshgrid(np.linspace(-.1, depth + .3, 9), np.linspace(0, 1, 9), indexing='ij')
     for sx in (-1, 1):
         px, py = 1.36 * (1 - (.3 * T + .7 * T ** 1.8)), 1.75 + 1.3 * T; o = .05 * fbm(np.stack([px * 2, py * 2, Z * 2], -1), 2); top = np.stack([sx * (px + .1 + o), py + .12 + o, Z], -1); bot = np.stack([sx * (px - .03), py - .04, Z], -1); f = V(sx, .7, 0)

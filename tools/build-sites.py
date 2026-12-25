@@ -45,7 +45,7 @@ def patchwork(k, x, y, w, h, kind, zf):
 def saltdrip(k, a, b, n):
     if k.d: return
     for t in R(0, 1, n): p = V(*a) + (V(*b) - V(*a)) * t; l = R(.1, .42); k.tube([p, p - UP * l * .5, p - UP * l], [.035, .022, .005], 'salt', 6)
-def block(k, c, d, yaw=0, tilt=0): k.stone(c, d, 'salt', yaw, n=5, k=9, rough=.035, damp=.15, tilt=tilt)
+def block(k, c, d, yaw=0, tilt=0, rnd=None): k.stone(c, d, 'salt', yaw, n=5, k=9, rough=.035, damp=.15 if rnd is None else .3 + .5 * rnd, tilt=tilt, rnd=rnd)
 def cone(k, c, r, h, n=40):
     pr = [(r * 1.12, -.12), (r, .05), (r * .72, h * .36), (r * .42, h * .68), (r * .16, h * .93), (0, h)]; pr = smooth(np.c_[pr, np.zeros(6)], 14 if k.d == 0 else 6, 1)[:, :2]
     k.lathe(pr, 'salt', n, c, warp=lambda q, y, a: q * (1 + .1 * fbm(np.stack([np.cos(a) * 1.6 + c[0], y, np.sin(a) * 1.6 + c[2]], -1), 3)), damp=lambda P: np.clip(.8 - P[..., 1] * 2, 0, 1))
@@ -122,7 +122,7 @@ def scales(k, m):
     for i, (r, y, n) in enumerate(((3.1, .12, 16), (2.2, .42, 12))):
         for j in range(n): a = j / n * 2 * pi + i * .2; k.stone((np.cos(a) * (r - .4), y - .08, np.sin(a) * (r - .4)), (2 * pi * r / n * .95, .55, 1.05), 'salt' if R() > .45 else 'stone', -a + pi / 2, k=7, n=6, rough=.05, damp=.45)
     k.lathe([(0, .62), (1.7, .62)], 'salt', 24, damp=.7)
-    for sg in (-1, 1): P = smooth([(0, -.2, sg * 1.25), (0, 2.5, sg * .95), (0, 6, sg * .5), (0, 8.6, sg * .16), (0, 10.4, -sg * .35), (0, 11.2, -sg * .8)], 24 if k.d == 0 else 9); k.beam(P, V(1, 0, 0), np.interp(np.linspace(0, 1, len(P)), [0, .8, 1], [.5, .34, .1]), np.interp(np.linspace(0, 1, len(P)), [0, .8, 1], [.42, .3, .1]), 'pale', c=.05, damp=dampy(.5, .15))
+    for sg in (-1, 1): P = smooth([(0, -.2, sg * 1.25), (0, 2.5, sg * .95), (0, 6, sg * .5), (0, 8.6, sg * .16), (0, 9.3, sg * .05)], 24 if k.d == 0 else 9); k.beam(P, V(1, 0, 0), np.interp(np.linspace(0, 1, len(P)), [0, .8, 1], [.5, .34, .1]), np.interp(np.linspace(0, 1, len(P)), [0, .8, 1], [.42, .3, .1]), 'pale', c=.05, damp=dampy(.5, .15))
     for a in (-.7, .7): P = smooth([(a * 3.2, -.1, 0), (a * 1.6, 3., 0), (0, 5.4, 0)], 10); k.beam(P, V(0, 0, 1), .22, .24, 'pale', c=.03, damp=dampy(.5, .2))
     k.coil((0, 8.65, 0), UP, .33, 7, .03); k.tube([(0, 8.3, -.75), (0, 8.3, .75)], .1, 'bronze', 12); th = .075; e = 4.6
     P = np.array([(x, 8.25 + x * th + .5 * (abs(x) / e) ** 2 * -1 + .25 * (abs(x) / e) ** 6, 0) for x in np.linspace(-e, e, 25 if k.d == 0 else 9)]); k.beam(P, UP, np.interp(np.abs(P[:, 0]), [0, e], [.34, .16]), np.interp(np.abs(P[:, 0]), [0, e], [.5, .2]), 'pale', c=.05, damp=.2)
@@ -140,8 +140,8 @@ def scales(k, m):
 def sailhall(k, m):
     X = [-7.2, -2.4, 2.4, 7.2]; top = 7.6; eav = 2.7; W = 4.7
     for i, x in enumerate(X):
-        for sg in (-1, 1): P = smooth([(x + .1 * sg, -.6, sg * W * 1.0), (x + .1 * sg, 2.7, sg * W * .82), (x + .1 * sg, 5.6, sg * W * .4), (x + .1 * sg, top, sg * .05), (x + .1 * sg, top + 1.7, -sg * .95)], 22 if k.d == 0 else 8); w = np.interp(np.linspace(0, 1, len(P)), [0, .8, 1], [.3, .2, .07]); k.beam(P, V(1, 0, 0), w, w * 1.1, 'pale', c=.035, damp=dampy(.5, .3))
-        k.coil((x, top + .05, 0), V(1, 0, 0), .24, 6, .022)
+        for sg in (-1, 1): P = smooth([(x + .1 * sg, -.6, sg * W * 1.0), (x + .1 * sg, 2.7, sg * W * .82), (x + .1 * sg, 5.6, sg * W * .4), (x + .1 * sg, top - .1, sg * .18), (x + .1 * sg, top + .06, 0)], 22 if k.d == 0 else 8); w = np.interp(np.linspace(0, 1, len(P)), [0, .8, 1], [.3, .2, .16]); k.beam(P, V(1, 0, 0), w, w * 1.1, 'pale', c=.035, damp=dampy(.5, .3))
+        k.coil((x, top + .05, 0), V(1, 0, 0), .24, 6, .022); H.bellframe(k, x, top + .28, 0, 1.1)
     n = {0: 13, 1: 7, 2: 3}[k.d]
     for b in range(3):
         for sg in (-1, 1):
@@ -224,17 +224,34 @@ def wagon(k, m, salt=True):
     for sg in (-1, 1):
         for x in np.arange(-1.3, 1.55, .4 if k.d < 2 else 1.4): k.beam([(x, 1.1, sg * .74), (x * 1.04, 2., sg * .98)], V(1, 0, 0), .05, .06, 'pale', c=.01)
         for y, z in ((1.45, .83), (1.95, .97)): k.beam([(-1.45, y, sg * z), (1.6, y, sg * z)], UP, .05, .09, 'wood', c=.01)
-    if not salt:   # a farm cart: cordwood and cut turves instead of salt
+    if salt == 'wood':
         for r in range(3):
-            for j in range(5 - r):
-                y, z = 1.3 + r * .25, (j - (4 - r) / 2) * .28; k.tube([(-1.2 + R(-.1, .1), y, z), (1.35 + R(-.1, .15), y, z)], R(.11, .14), 'wood', 7 if k.d < 2 else 4)
-    for r in range(2 if salt else 0):
+            for j in range(5 - r): y, z = 1.3 + r * .25, (j - (4 - r) / 2) * .28; k.tube([(-1.2 + R(-.1, .1), y, z), (1.35 + R(-.1, .15), y, z)], R(.11, .14), 'wood', 7 if k.d < 2 else 4)
+    elif salt == 'hay':
+        k.stone((.1, 1.95, 0), (3.3, 1.7, 2.3), 'hay', n=14, k=2.8, rough=.16, oct=4, damp=.1)
+        for _ in range(160 if k.d == 0 else 30 if k.d == 1 else 0): a, b = R(-1, 1), R(-1, 1); p = V(.1 + a * 1.55, 1.5 + R(0, 1.) * (1 - a * a), b * 1.1); k.tube([p, p + V(R(-.3, .3), R(-.35, .1), np.sign(b) * R(.05, .25))], [.008, .004], 'hay', 3, rnd=R())
+    elif salt == 'glass':
+        for i in range(9 if k.d < 2 else 4): k.stone((-1.1 + (i % 5) * .56, 1.36 + (i // 5) * .3, R(-.1, .1)), (R(.4, .52), R(.26, .34), R(1., 1.35)), 'obsid', R(-.08, .08), n=3, k=14, rough=.03, damp=.35)
+        for _ in range(26 if k.d == 0 else 8): p = V(R(-1.2, 1.3), 1.22, R(-.66, .66)); k.tube([p, p + V(R(-.3, .3), R(.05, .25), R(-.2, .2))], [.012, .005], 'hay', 3)
+    elif salt == 'coal':
+        for i in range(95 if k.d == 0 else 30 if k.d == 1 else 8): a, b = R(-1, 1), R(-1, 1); q = (1 - a * a) * (1 - b * b); z_ = 1 if k.d == 0 else 1.7 if k.d == 1 else 3; k.stone((a * 1.3, 1.24 + q * .62 * R(.7, 1), b * .7), (R(.16, .34) * z_, R(.12, .2) * z_, R(.12, .22) * z_), 'clay', R(0, 3), n=2, k=8, rough=.06, damp=1., tilt=R(-.5, .5), rnd=R())
+        for x, z in ((1.1, .45), (.75, -.5)): k.stone((x, 1.85, z), (.6, .75, .5), 'hay', R(0, 3), n=6, k=3, rough=.1)
+    if salt != 'coal' and k.d < 2:   # lashings over the load
+        hh = {'wood': 2.02, 'hay': 2.86, 'glass': 1.86}.get(salt, 1.88)
+        for x in (-.75, .85): k.tube(smooth([(x, 1.12, -1.0), (x, hh * .82, -.86), (x + .03, hh, -.3), (x - .03, hh, .3), (x, hh * .82, .86), (x, 1.12, 1.0)], 11), .022, 'rope', 6)
+    for r in range(2 if salt is True else 0):
         for i in range(6):
             for j in range(3 if k.d < 2 else 1):
-                if R() > r * .35: block(k, (-1.15 + i * .46, 1.34 + r * .33, (-.46 + j * .46) if k.d < 2 else 0), (.43, .33, .43 if k.d < 2 else 1.3), R(-.06, .06))
+                if R() > r * .35: block(k, (-1.15 + i * .46, 1.34 + r * .33, (-.46 + j * .46) if k.d < 2 else 0), (.43, .33, .43 if k.d < 2 else 1.3), R(-.06, .06), rnd=R())
     k.beam([(-3.2, -.05, .1), (-3.15, .78, 0)], V(0, 0, 1), .08, .08, 'wood'); m['box'] = [[0, 0, 1.7, 1.2]]
 @piece()
-def cart(k, m): wagon(k, m, False)
+def cart(k, m): wagon(k, m, 'wood')
+@piece()
+def cart_hay(k, m): wagon(k, m, 'hay')
+@piece()
+def cart_glass(k, m): wagon(k, m, 'glass')
+@piece()
+def cart_coal(k, m): wagon(k, m, 'coal')
 @piece(dist=1.4)
 def tent(k, m):
     """Trader's sleeping tent: cloth over three bent ribs, open at the front."""

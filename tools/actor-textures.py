@@ -54,32 +54,59 @@ def fabrics():
     furrow = np.exp(-((best[1] - best[0]) / .16) ** 2); pore = np.exp(-(best[0] / .2) ** 2) * (noise(2.5) > .1); h = -furrow * 1.6 - pore * 2.8 + noise(1.6) * .25
     pack('pores', normal(h, .7), np.clip(1 - pore * .5, 0, 1), np.clip(.5 + furrow * .1 + pore * .2, 0, 1), np.clip(.5 - pore * .1 - furrow * .03, .05, 1))
 def shield():
-    """Warden's shield face: planks under worn paint, a bell mouth ringed by eight thorns."""
-    c = img(glob.glob(T + 'Wood060/*_Color.jpg')[0]); n = img(glob.glob(T + 'Wood060/*_NormalGL.jpg')[0]) * 2 - 1; r = img(glob.glob(T + 'Wood060/*_Roughness.jpg')[0])[..., 0]
-    c, n, r = [np.rot90(q).copy() for q in (c, n, r)]; n = np.stack([-n[..., 1], n[..., 0], n[..., 2]], -1); y, x = np.mgrid[0:N, 0:N] / N * 2 - 1; rr, an = np.hypot(x, y), np.arctan2(x, -y); w = tolin(c) @ [.2126, .7152, .0722]; w = w / w.mean()
-    k = np.floor((x + 1) * 4.5); jit = (k * .618) % 1; gap = np.exp(-(((x + 1) * 4.5 - np.round((x + 1) * 4.5)) / .035) ** 2)
-    sec = np.abs((an / (2 * np.pi) * 8) % 1 - .5) * 2; bend = np.abs(((an + (rr - .3) * .5) / (2 * np.pi) * 8) % 1 - .5) * 2; soft = lambda d: np.clip(d * N / 2.5, 0, 1)
-    thorn = soft((np.clip((.80 - rr) / .5, 0, 1) ** 1.25 * .60 - bend) * rr * .4) * (rr > .31); ring = soft(.018 - np.abs(rr - .845)); ring2 = soft(.012 - np.abs(rr - .325)); dots = soft(.016 - np.hypot(rr - .70, (sec - 1) * rr * np.pi / 8)) ; ochre = np.clip(thorn + ring + ring2 + dots, 0, 1)
-    scr = np.zeros((N, N)); q = np.random.default_rng(5)
-    for _ in range(60):
-        a, L_, px, py = q.normal(.9, .5), q.uniform(.05, .5), q.uniform(-.8, .8), q.uniform(-.8, .8); u, v = (x - px) * np.cos(a) + (y - py) * np.sin(a), -(x - px) * np.sin(a) + (y - py) * np.cos(a); scr = np.maximum(scr, np.exp(-(v / q.uniform(.002, .005)) ** 2) * (np.abs(u) < L_ / 2))
-    worn = noise(14) * .5 + noise(4) * .35 + (w - 1) * 1.4 + rr ** 3 * .8 - .1; paint = np.clip((1.05 - worn) * 3, 0, 1) * (1 - scr) * (1 - gap); blue, och, wood = np.array([.040, .072, .098]), np.array([.36, .175, .045]), np.array([.17, .105, .062])
-    col = wood * (w * (.7 + .5 * jit))[..., None]; pc = (blue * (1 - ochre[..., None]) + och * ochre[..., None]) * (.8 + .25 * jit + noise(30) * .05)[..., None] * (.75 + .25 * w)[..., None]; col = (col * (1 - paint[..., None]) + pc * paint[..., None]) * (1 - gap * .8)[..., None] * (1 - scr * .25)[..., None]
-    h = -gap * 6 - scr * 2.5 + paint * 1.1; m = normal(h, .8); m[..., :2] += n[..., :2] * (1.2 - paint * .5)[..., None]; m /= np.linalg.norm(m, axis=-1, keepdims=True)
-    save(np.stack([m[..., 0] * .5 + .5, m[..., 1] * .5 + .5, 1 - gap * .6], -1), 'n_shield', 92); save(tos(col), 's_shield', 90)
-def skin(name, layers, tint=(1, 1, 1), sat=1.0, weather=0.0, n=2048, freckle=0.0, seed=1):
+    """A shard of a great cast bell: brown bronze, brighter where hands and weather rub, green creeping in from the lip and the breaks.
+    Marks are the founders' own: three plain cast rings and a row of tally notches."""
+    y, x = np.mgrid[0:N, 0:N] / N; soft = lambda d, w=2.5: np.clip(.5 + d * N / w, 0, 1); r = np.hypot((x - .5) * .60, y - .34); g = lambda d, w: np.exp(-(d / w) ** 2)
+    bands = sum(g(y - c, .0065) * a for c, a in ((.085, 1), (.112, .7), (.60, 1), (.632, .8), (.664, 1), (.90, .9))); rings = sum(g(r - c, .0050) for c in (.055, .095, .135)); k = np.abs((x * 15) % 1 - .5) / 15 * .60; notch = soft(.006 - k) * soft(.030 - np.abs(y - .755)) * (np.floor(x * 15) % 5 != 4) * (np.abs(x - .5) < .43)
+    ham = noise(26) * .5 + noise(11) * .35; pit = np.clip(noise(2.2) - 1.7, 0, 1) * np.clip(noise(30) + .3, 0, 1); crack = np.abs(x - .73 - .05 * np.sin(y * 9) - .012 * np.sin(y * 41)); crack = g(crack, .0028) * (y < .47)
+    h = bands * 9 + rings * 7 - notch * 8 + ham * 1.0 - pit * 4 - crack * 7; n = normal(h, .8); low = np.clip(blur(h, 7) - h, 0, 4) / 4
+    edge = np.maximum(np.clip((y - .80) / .16, 0, 1), np.maximum(np.clip((np.abs(x - .5) - .41) / .09, 0, 1), np.clip((.055 - y) / .05, 0, 1))); run = np.repeat(noise(9)[:1], N, 0) * .22 + noise(34) * .28 + noise(7) * .20
+    green = np.clip((edge * 1.25 + low * .9 + crack * .8 + run - .52) * 2.2, 0, 1); rub = np.clip((bands + rings) * .8 + ham * .12, 0, 1) * (1 - green)
+    dark, mid, hi = np.array([.085, .050, .024]), np.array([.225, .132, .058]), np.array([.50, .325, .155]); t = np.clip(.45 + .22 * ham + .10 * noise(4), 0, 1)[..., None]; c = dark * (1 - t) + mid * t; c = c * (1 - rub[..., None]) + hi * rub[..., None]
+    gt = np.clip(.5 + .3 * noise(6), 0, 1)[..., None]; vg = np.array([.050, .125, .098]) * (1 - gt) + np.array([.140, .265, .205]) * gt; c = c * (1 - green[..., None]) + vg * green[..., None]; c *= (1 - .55 * low - .7 * crack)[..., None]
+    save(np.stack([n[..., 0] * .5 + .5, n[..., 1] * .5 + .5, np.clip(1 - low * .8 - crack * .5, 0, 1)], -1), 'n_shield', 92); save(tos(c), 's_shield', 92)
+def skin(name, layers, tint=(1, 1, 1), sat=1.0, weather=0.0, n=2048, freckle=0.0, seed=1, marks=None):
     """Blend MakeHuman CC0 skins in linear light, then add sun, blotches and freckles. The alpha channel is unused."""
     r = np.random.default_rng(seed); c = sum(tolin(img(p, n=n)) * w for p, w in layers) / sum(w for _, w in layers); l = c @ [.2126, .7152, .0722]; c = l[..., None] + (c - l[..., None]) * sat; c = c * np.array(tint)
     global rng; rng = r
     if weather:
         c *= (1 + noise(60, n)[..., None] * .05 * weather * np.array([.6, 1, 1.2])) * (1 + noise(9, n)[..., None] * .045 * weather * np.array([.5, 1, 1.1])) * (1 + noise(2, n)[..., None] * .03 * weather)
     if freckle: f = np.clip(noise(2.4, n) - 1.35, 0, 1) * np.clip(noise(90, n) * .4 + .7, 0, 1); c *= 1 - f[..., None] * freckle * np.array([.45, .7, .85])
+    line = np.zeros((n, n)); sun = np.zeros((n, n))
+    if marks:
+        def stamp(a, u, v, r_, k):
+            x, y = u * n, (1 - v) * n; R = int(r_ * 3) + 1; x0, y0 = int(x), int(y); ys, xs = np.mgrid[max(0, y0 - R):min(n, y0 + R + 1), max(0, x0 - R):min(n, x0 + R + 1)]; g = k * np.exp(-((xs - x) ** 2 + (ys - y) ** 2) / r_ ** 2); w_ = a[ys[0, 0]:ys[-1, 0] + 1, xs[0, 0]:xs[0, -1] + 1]; np.maximum(w_, g, out=w_)
+        for u, v, r_, k in marks['lines']: stamp(line, u, v, r_, k)
+        for u, v, r_, k in marks['sun']: stamp(sun, u, v, r_, k)
+        blot = np.clip(noise(13, n) * .7 + noise(5, n) * .5 - .15, 0, 1.6) * sun; c *= 1 - blot[..., None] * .20 * np.array([.62, .92, 1.0]); c *= 1 + (sun * noise(30, n))[..., None] * .06 * np.array([1, -.5, -.6]); spot = np.clip(noise(3.4, n) - 1.5, 0, 1) * sun; c *= 1 - np.clip(spot, 0, .8)[..., None] * .55 * np.array([.6, .85, .95]); c *= 1 - line[..., None] * .26 * np.array([.8, 1, 1])
     save(tos(c), 'skin_' + name, 88)
-    det = l / np.maximum(blur(l, 5 * n / 2048 + 1), 1e-3); h = np.clip(det - 1, -.3, .3) * 7; nn = normal(h, 1.0)
+    det = l / np.maximum(blur(l, 5 * n / 2048 + 1), 1e-3); h = np.clip(det - 1, -.3, .3) * 7 - line * 2.6; nn = normal(h, 1.0)
     save(np.stack([nn[..., 0] * .5 + .5, nn[..., 1] * .5 + .5, np.ones_like(l)], -1), 'skinn_' + name, 88)
 def S(k): return glob.glob(f'{SK}skins/{k}/*diffuse*.png')[0]
+def face_marks():
+    """Where Isaura's age sits, found on her own face and carried into texture space: crow's feet, brow, frown and under-eye lines, sun on the high places."""
+    sys.path.insert(0, ROOT + '/tools'); import actor_dress as D, math; src = open(ROOT + '/tools/actor-isaura.py').read(); env = dict(vars(D)); D.clear(); exec(src[src.index('b = Body('):src.index('J = b.joint')], env); b = env['b']; from mathutils import Vector; r = np.random.default_rng(4)
+    def uv(x, y):
+        h = b.bvh.ray_cast(Vector((x, y, .6)), Vector((0, 0, -1)), 1.); q, t = b.body[h[2]], b.bodyt[h[2]]; w = 1 / (np.linalg.norm(b.v[q] - np.array(h[0]), axis=1) + 1e-5) ** 2; best = None
+        for a in range(1, len(q) - 1):  # barycentric in the fan triangle that holds the point
+            A, B_, C = b.v[q[0]], b.v[q[a]], b.v[q[a + 1]]; m = np.stack([B_ - A, C - A], 1); s, *_ = np.linalg.lstsq(m, np.array(h[0]) - A, rcond=None); e = -min(s[0], s[1], 1 - s.sum())
+            if best is None or e < best[0]: best = (e, b.vt[t[0]] * (1 - s.sum()) + b.vt[t[a]] * s[0] + b.vt[t[a + 1]] * s[1])
+        return best[1][:2]
+    e = b.joint['eye.L']; L_, S_ = [], []
+    def line(pts, w=1.5, k=1.):
+        p = np.array(pts, float); t = np.linspace(0, 1, 70); q = np.stack([np.interp(t, np.linspace(0, 1, len(p)), p[:, i]) for i in (0, 1)], 1)
+        for i, (x, y) in enumerate(q): f = math.sin(math.pi * min(1, t[i] * 1.15 + .04)) ** .6; L_.append((*uv(x, y), w * (.6 + .5 * f), k * f))
+    for s_ in (1, -1):
+        X = lambda x: s_ * x
+        for a, l, k in ((34, .013, .55), (17, .018, .9), (1, .020, 1.), (-16, .017, .85), (-33, .012, .5)):
+            a += r.normal(0, 3); o = np.array([e[0] + .0195, e[1] - .001 + math.sin(math.radians(a)) * .004]); d = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))]); m = o + d * l * .5 + [0, -.0008]; line([(X(o[0]), o[1]), (X(m[0]), m[1]), (X(o[0] + d[0] * l), o[1] + d[1] * l - .001)], 1.6, k)
+        line([(X(e[0] - .012), e[1] - .0125), (X(e[0]), e[1] - .0165), (X(e[0] + .015), e[1] - .0135)], 1.7, .7); line([(X(e[0] - .009), e[1] - .017), (X(e[0] + .003), e[1] - .0215), (X(e[0] + .014), e[1] - .019)], 1.5, .45)
+        line([(X(.0065), e[1] + .013), (X(.0055), e[1] + .021), (X(.007), e[1] + .030)], 1.7, .75)
+        for dx, dy, rr, k in ((.006, -.026, 95, 1.), (.018, -.012, 60, .7), (-.004, .046, 85, .8)): S_.append((*uv(X(e[0] + dx), e[1] + dy), rr, k))
+    for y, w, k in ((.040, .030, .5), (.051, .036, .8), (.062, .030, .6)): line([(-w, e[1] + y - .003), (-w * .4, e[1] + y + .001), (0, e[1] + y - .001), (w * .5, e[1] + y + .0015), (w, e[1] + y - .003)], 1.7, k)
+    S_.append((*uv(0, e[1] - .022), 70, 1.)); return dict(lines=L_, sun=S_)
 def skins():
-    skin('isaura', [(S('middleage_caucasian_female'), .50), (S('middleage_african_female'), .62)], (.90, .72, .60), 1.0, 1.0, freckle=.5)
+    skin('isaura', [(S('middleage_caucasian_female'), .50), (S('middleage_african_female'), .62)], (.84, .73, .62), .86, 1.7, freckle=.8, marks=face_marks())
     if 'hero' in sys.argv: return
     skin('fair_f', [(S('middleage_caucasian_female'), 1)], (.86, .76, .70), 1.0, 1.1, 1024, .4, 2); skin('fair_m', [(S('middleage_caucasian_male'), 1)], (.80, .66, .58), 1.0, 1.4, 1024, .2, 3)
     skin('old_f', [(S('old_caucasian_female'), 1)], (.84, .72, .66), .95, 1.4, 1024, .5, 4); skin('old_m', [(S('old_caucasian_male'), 1)], (.70, .62, .60), .9, 1.6, 1024, .3, 5)
@@ -107,4 +134,5 @@ def hair():
 def eyes():
     for k in ('brown', 'brownlight', 'grey', 'green'): Image.open(f'{SK}eyes/materials/{k}_eye.png').convert('RGB').resize((512, 512), Image.LANCZOS).save(O + f'eye_{k}.webp', quality=92)
 if __name__ == '__main__':
+    if 'isaura' in sys.argv: skin('isaura', [(S('middleage_caucasian_female'), .50), (S('middleage_african_female'), .62)], (.84, .73, .62), .86, 1.7, freckle=.8, marks=face_marks()); sys.argv.remove('isaura'); sys.argv.append('hero')
     for f in sys.argv[1:] or ['fabrics', 'shield', 'skins', 'hair', 'eyes']: f != 'hero' and globals()[f]()

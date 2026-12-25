@@ -18,8 +18,9 @@ def bell(k, s, sides=28, top=.0, clap=True, crown=True):
 def carved(k, P, up, w, h, mat='pale', **kw): k.beam(P, up, w, h, mat, c=.03, **kw)
 def ribpair(k, z, span, top, w=.3, n=30, ext=1.1, foot=-.6, damp=lambda P: .55 - P[:, 1] * .35):
     for sg in (1, -1):
-        P = smooth([(sg * span * 1.02, foot, z + .11 * sg), (sg * span * 1.06, top * .2, z + .11 * sg), (sg * span * 1., top * .45, z + .11 * sg), (sg * span * .78, top * .7, z + .11 * sg), (sg * span * .42, top * .89, z + .1 * sg), (0, top, z + .09 * sg), (-sg * ext * .55, top + ext * .32, z + .09 * sg), (-sg * ext * .9, top + ext * .8, z + .09 * sg)], n if k.d == 0 else 12 if k.d == 1 else 8)
-        t = np.linspace(0, 1, len(P)); up = nrm(np.cross(np.gradient(P, axis=0), V(0, 0, 1))); wd = np.interp(t, [0, .25, .75, 1], [1.1, 1, .75, .22]) * w; carved(k, P, up, wd * .85, wd * 1.1, damp=damp, rnd=R(.3, .7))
+        P = smooth([(sg * span * 1.02, foot, z + .11 * sg), (sg * span * 1.06, top * .2, z + .11 * sg), (sg * span * 1., top * .45, z + .11 * sg), (sg * span * .78, top * .7, z + .11 * sg), (sg * span * .42, top * .89, z + .1 * sg), (sg * .12, top - .01, z + .05 * sg), (-sg * .04, top + .02, z + .05 * sg)], n if k.d == 0 else 12 if k.d == 1 else 8)
+        t = np.linspace(0, 1, len(P)); up = nrm(np.cross(np.gradient(P, axis=0), V(0, 0, 1))); wd = np.interp(t, [0, .25, .75, 1], [1.1, 1, .8, .7]) * w; carved(k, P, up, wd * .85, wd * 1.1, damp=damp, rnd=R(.3, .7))
+    if ext > .8: H.bellframe(k, 0, top + .12, z, 1., 0)
     if k.d == 0: k.coil((0, top + .03, z), V(0, 0, 1), w * 1.0, 6, .02)
 def post(k, h=2.9):
     """Carved bell-post: twisted shaft with chiselled collars and a rib arm toward +Z."""
@@ -274,7 +275,7 @@ def make(name):
             for i, (z, t_) in enumerate(((-2.3, .05), (-.75, -.04), (.9, .1))):  # surviving roof ribs
                 k.push(tr(0, 18.6, z, 0, 1, t_)); 
                 for sg in ((1, -1) if i != 2 else (-1,)):
-                    P = smooth([(sg * 3., -.4, .1 * sg), (sg * 3.05, 1.2, .1 * sg), (sg * 2.6, 3.4, .1 * sg), (sg * 1.5, 5.6, .1 * sg), (0, 7.4, .1 * sg), (-sg * .7, 8.5, .1 * sg)], 22 if d == 0 else 8); m = len(P) if i != 2 else len(P) * 2 // 3; P = P[:m]; carved(k, P, nrm(np.cross(np.gradient(P, axis=0), V(0, 0, 1))), np.linspace(.36, .14, m), np.linspace(.42, .16, m), damp=.3)
+                    P = smooth([(sg * 3., -.4, .1 * sg), (sg * 3.05, 1.2, .1 * sg), (sg * 2.6, 3.4, .1 * sg), (sg * 1.5, 5.6, .1 * sg), (sg * .3, 7.15, .1 * sg), (0, 7.4, .1 * sg)], 22 if d == 0 else 8); m = len(P) if i != 2 else len(P) * 2 // 3; P = P[:m]; carved(k, P, nrm(np.cross(np.gradient(P, axis=0), V(0, 0, 1))), np.linspace(.36, .14, m), np.linspace(.42, .16, m), damp=.3)
                 k.pop()
             k.beam([(0, 25.9, -3.2), (0, 25.95, -1.), (.1, 25.5, .7)], UP, .24, .26, 'pale', c=.04, damp=.3); meta = dict(bell=[0, 17.9, 0], h=HT); ds = 2.6; gd = None
         lods.append(k)

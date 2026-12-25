@@ -1,13 +1,14 @@
 // Where things grow. Pure functions of position and the heightfield, shared by placement, and usable by other modules through ctx.vegetation.
 import { views } from '../../core/views.js';
 import * as story from '../../game/story.js';
+import layout from '../layout.json';
 export const hash = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function noise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1; }
 const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 7.3, y * 2.1 + 1.7) * .28 + noise(x * 4.3 + 3.1, y * 4.3 + 9.2) * .17;
 const lines = Object.entries(views).map(([k, v]) => { const dx = v.look[0] - v.pos[0], dz = v.look[2] - v.pos[2], L = Math.hypot(dx, dz); return { k, x: v.pos[0], z: v.pos[2], h: v.pos[1], dx: dx / L, dz: dz / L, L, look: v.look, open: { forest: [2.2, .035, 26], hero: [3, .5, 26], square: [5, .5, 80], village: [5, .34, 95], vista: [8, .36, 300], river: [6, .40, 170], belfry: [6, .42, 90], crag: [9, .55, 500] }[k] ?? [5, .3, 80] }; });
-// Quest spots stay open: an uneven treeline around each, 1 inside and 0 in the woods. reach widens it for tall crowns.
-const clearings = Array.isArray(story.clearings) ? story.clearings : [];
+// Quest spots and the core of every site stay open: an uneven treeline around each, 1 inside and 0 in the woods. reach widens it for tall crowns.
+const clearings = [...(Array.isArray(story.clearings) ? story.clearings : []), ...(layout.sites ?? []).map(s => [s.x, s.z, s.radius * .5])];
 function openAt(x, z, reach = 0) { for (const [cx, cz, r] of clearings) { const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz, m = r * 1.45 + reach + 3; if (d2 > m * m) continue; const d = Math.sqrt(d2), k = Math.max(d, 1e-3), e = r + reach + r * (.22 + .24 * noise(dx / k * 1.7 + cx, dz / k * 1.7 + cz)) + 1.5 * noise(x / 3.1, z / 3.1); if (d < Math.max(r + reach, e)) return true; } return false; }
 export function createBiome(ground) {
   const { heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt } = ground;

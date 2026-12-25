@@ -22,10 +22,11 @@ def cards_from(m, max_single=2):
         res.append((Q, G @ v.T + c, size, P.mean(0)))
     return res
 
-def cards_mesh(cards, axisfn, keep=None, boost=1.0, blend=.55):
+def cards_mesh(cards, axisfn, keep=None, boost=1.0, blend=.55, flat=False):
     P, N, U, C, F = [], [], [], [], []; n = 0
     for ci, (Q, uv, size, ctr) in enumerate(cards):
         if keep is not None and not keep[ci]: continue
+        if flat and len(Q) > 4: Q, uv = Q[[0, 1, -2, -1]], uv[[0, 1, -2, -1]] # a plain quad is enough further out, and buys twice the cards
         q = ctr + (Q - ctr) * boost; seg = len(q) // 2 - 1; nn = L.norm(np.cross(q[1] - q[0], q[2] - q[0])); cn = L.norm(axisfn(q))
         if nn @ cn.mean(0) < 0: nn = -nn
         P.append(q); U.append(uv); N.append(L.norm(nn * (1 - blend) + cn * blend)); C.append(np.full((len(q), 4), rng.random()))
@@ -53,7 +54,7 @@ def lods(name, cards, wood, trunk, axisfn, mats, ref, budgets, trunkfac):
         if nc and cards:
             # Prefer large cards, but keep the canopy's shape by random order; enlarge the survivors to hold leaf area.
             score = np.argsort(np.argsort(order)) / len(cards) - .35 * (np.argsort(np.argsort(size)) / len(cards)); keep = np.zeros(len(cards), bool); keep[np.argsort(score)[:nc]] = True
-            b = min(2.6 if mats[0] == 'fbark' else (1.0, 1.35, 1.9)[li], max(1, (area.sum() / area[keep].sum()) ** .5 * (.97 if li else 1))); prims.append((mats[1], shade(cards_mesh(cards, axisfn, keep, b), vis, ref)))
+            b = min(2.6 if mats[0] == 'fbark' else (1.0, 1.12, 1.4)[li], max(1, (area.sum() / area[keep].sum()) ** .5 * (.97 if li else 1))); prims.append((mats[1], shade(cards_mesh(cards, axisfn, keep, b, *((.55, False) if mats[0] == 'fbark' else (.74, li > 0))), vis, ref)))
         t = L.decimate(trunk, tt); t = shade(t, vis, 1e9, True, t.c[:, 3]); big = [w for w in wood if np.linalg.norm(np.ptp(w.p, axis=0)) > bs]
         if big and bt: w = tidy(L.decimate(M.join(big), bt), .16 if mats[0] == 'fbark' else .11, H); t = M.join([t, shade(w, vis, ref, True, 1.0)])
         prims.insert(0, (mats[0], t)); out[f'{name}_{li}'] = prims
@@ -151,18 +152,18 @@ def sallow(name, H, n, budgets):
 B0, B1, B2 = lambda c, t, b: (c, t, b, 0), lambda c, t, b: (c, t, b, .9), lambda c: (c, 60, 90, 1.5)
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    birch('birchA', 15.5, .05, 2.9, 40, [B0(2300, 300, 9000), B1(1300, 110, 1200), B2(480)])
-    birch('birchB', 12.5, .10, 2.4, 34, [B0(1800, 300, 9000), B1(1050, 110, 1100), B2(400)])
-    birch('birchC', 13.5, .06, 2.3, 28, [B0(2300, 560, 9000), B1(1300, 240, 1300), B2(480)], stems=2, r0=.15)
-    birch('birchS', 5.2, .06, 1.15, 17, [B0(620, 200, 3000), B1(340, 90, 400), B2(130)], r0=.10)
-    sallow('sallowA', 2.6, 13, [B0(286, 90, 1000), B1(120, 40, 300), B2(48)]); sallow('sallowB', 1.7, 9, [B0(198, 90, 700), B1(80, 40, 200), B2(36)])
+    birch('birchA', 15.5, .05, 2.9, 40, [B0(2300, 300, 9000), B1(2100, 110, 1200), B2(980)])
+    birch('birchB', 12.5, .10, 2.4, 34, [B0(1800, 300, 9000), B1(1500, 110, 1100), B2(800)])
+    birch('birchC', 13.5, .06, 2.3, 28, [B0(2300, 560, 9000), B1(2100, 240, 1300), B2(980)], stems=2, r0=.15)
+    birch('birchS', 5.2, .06, 1.15, 17, [B0(620, 200, 3000), B1(340, 90, 400), B2(240)], r0=.10)
+    sallow('sallowA', 2.6, 13, [B0(286, 90, 1000), B1(260, 40, 300), B2(130)]); sallow('sallowB', 1.7, 9, [B0(198, 90, 700), B1(180, 40, 200), B2(100)])
     load('fir_tree_01')
     fir('fir_tree_01', 'a', 'firA', [(4400, 900, 2700, .5), B1(2000, 320, 500), B2(330)], 'trunk_a')
     fir('fir_tree_01', 'b', 'firB', [(3700, 900, 2300, .5), B1(1500, 320, 450), B2(270)], 'trunk_b')
     fir('fir_tree_01', 'c', 'firC', [(1500, 900, 2800, .4), B1(620, 420, 900), B2(190)], 'trunk_c', snag='snag')
     fir('fir_tree_01', 'b', 'firD', [(3000, 900, 1900, .5), B1(1100, 320, 450), B2(200)], 'trunk_b', cut=.72)
     load('fir_sapling_medium')
-    birch('birchD', 14.5, .04, 1.45, 30, [B0(1300, 260, 6000), B1(760, 110, 800), B2(300)], r0=.11)
+    birch('birchD', 14.5, .04, 1.45, 30, [B0(1300, 260, 6000), B1(818, 110, 800), B2(560)], r0=.11)
     fir('fir_sapling_medium', 'a', 'sapA', [B0(1300, 260, 2200), B1(520, 90, 420), B2(170)], 'trunk_c', 2.2)
     fir('fir_sapling_medium', 'c', 'sapB', [B0(860, 200, 1300), B1(360, 70, 260), B2(130)], 'trunk_c', 1.8)
     L.write_glb(f'{L.TMP}/trees.glb', out)

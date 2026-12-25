@@ -112,6 +112,7 @@ void terrainSurface() {
 		float v = max( W[ s ] - 0.45 * top, 0.0 ); if ( v <= 0.0 ) continue; int m = id[ s ]; vec3 q = C[ s ].rgb;
 		// Macro colour: straw against green on the grass, iron staining and lichen on rock.
 		if ( m == 0 ) q *= mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), straw ) * ( 0.72 + 0.56 * n2 ); else if ( m == 4 || m == 5 ) { q *= mix( vec3( 1.10, 0.99, 0.88 ), vec3( 0.86, 0.93, 1.0 ), smoothstep( 0.35, 0.65, c.g * 0.4 + b.a * 0.6 ) ) * ( 0.62 + 0.76 * n2 ); q = mix( q, q * vec3( 0.72, 0.86, 0.48 ), smoothstep( 0.5, 0.75, a.b ) * smoothstep( 1.6, 0.7, tn ) * ( 1.0 - high ) ); } else if ( m == 1 ) q = mix( q, q * vec3( 0.96, 1.30, 0.70 ), smoothstep( 0.42, 0.66, f.r * 0.5 + a.g * 0.5 ) ) * ( 0.75 + 0.5 * n1 ); else if ( m == 2 ) q *= vec3( 1.12, 1.08, 1.02 ) * ( 0.75 + 0.5 * n1 ); else if ( m != 6 ) q *= 0.75 + 0.5 * n1;
+		if ( m == 0 ) q *= mix( vec3( 1.0 ), vec3( 0.82, 1.075, 0.86 ), smoothstep( 60.0, 130.0, dist ) ); // the colour the grass cards fade out at
 		if ( m != 6 && m != 2 && m != 3 ) q *= mix( vec3( 1.0 ), mix( vec3( 1.12, 0.96, 0.76 ), vec3( 0.62, 0.74, 0.62 ), smoothstep( 0.42, 0.58, broad.r ) ), smoothstep( 0.12, 0.34, abs( broad.r - 0.5 ) ) ) * ( 0.78 + 0.44 * broad.b );
 		alb += q * v; d += D[ s ] * v * ( m == 4 ? 1.25 : m == 6 ? 0.5 : 1.0 ); rough += R[ s ] * v; hgt += C[ s ].a * v; sum += v;
 	}

@@ -71,7 +71,7 @@ const VM = /* glsl */`
 		p.xz += sd * side * wi * pr; vec3 nn = normalize( cross( vec3( sd.x, 0.0, sd.y ), tan3 ) ); if ( dot( nn, view ) < 0.0 ) nn = - nn; vUp = normalize( vec3( - g.y, 2.0, - g.z ) );
 		objectNormal = normalize( mix( nn + vec3( sd.x, 0.0, sd.y ) * side * 0.45, vUp, 0.45 + 0.4 * smoothstep( 8.0, 45.0, dist ) ) ); transformed = vec3( w.x, g.x - 0.02, w.y ) + p;
 		vG = vec4( t, side, ck, r2 ); // The same macro colour the terrain paints, so meadow and ground agree at every distance.
-		vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ), gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vB = vec4( vec3( 0.0543, 0.0614, 0.0198 ) * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), gs ) * ( 0.72 + 0.56 * gn ), max( smoothstep( 12.0, 75.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) );
+		vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ), gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vB = vec4( vec3( 0.0445, 0.0660, 0.0170 ) * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), gs ) * ( 0.72 + 0.56 * gn ), max( smoothstep( 12.0, 75.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) );
 		vH = vec4( cv.a * 0.45 + gs * 0.30 - 0.12 + ( n1 - 0.5 ) * 0.6, cv.g, gu.x * wd, tall );
 	} }
 `;
@@ -84,23 +84,23 @@ export function createGrass(ctx, tex, Q, clears) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vG, vH, vB; varying vec3 vS; varying vec2 vU; uniform sampler2D tCard; varying vec3 vUp; vec3 vegAlb; float vegAo;').replace('#include <map_fragment>', /* glsl */`
 	float cs1 = 0.5, cs2 = 0.0;
 	#ifdef GRASS_CARD
-		vec4 cd = texture2D( tCard, vU ); { vec2 cz = vU * vec2( textureSize( tCard, 0 ) ); float cl = 0.5 * log2( max( max( dot( dFdx( cz ), dFdx( cz ) ), dot( dFdy( cz ), dFdy( cz ) ) ), 1.0 ) ); if ( cd.a * ( 1.0 + cl * 0.42 ) < 0.42 ) discard; } cs1 = cd.r; cs2 = cd.b;
+		vec4 cd = texture2D( tCard, vU ); { vec2 cz = vU * vec2( textureSize( tCard, 0 ) ); float cl = 0.5 * log2( max( max( dot( dFdx( cz ), dFdx( cz ) ), dot( dFdy( cz ), dFdy( cz ) ) ), 1.0 ) ); if ( cd.a * ( 1.0 + cl * CARD_FAT ) < 0.42 ) discard; } cs1 = cd.r; cs2 = cd.b;
 	#endif
 	{ float t = vG.x, dry = saturate( vH.x + ( vG.w - 0.5 ) * 0.35 + ( vG.z - 0.5 ) * 0.4 ), straw = step( 0.90, fract( vG.w * 7.7 ) ) * 0.85 + vH.w * 0.7;
 	vec3 lush = mix( vec3( 0.040, 0.082, 0.013 ), vec3( 0.112, 0.190, 0.034 ), t ), mid = mix( vec3( 0.075, 0.092, 0.019 ), vec3( 0.185, 0.222, 0.052 ), t ), hay = mix( vec3( 0.13, 0.105, 0.04 ), vec3( 0.42, 0.335, 0.155 ), t );
 	vegAlb = mix( lush, mid, smoothstep( 0.2, 0.8, dry ) ); vegAlb = mix( vegAlb, hay, saturate( straw + smoothstep( 0.72, 1.15, dry ) * 0.7 ) ); vegAlb = mix( vegAlb, vegAlb * vec3( 0.92, 1.0, 0.84 ), vH.y );
 	vegAlb = mix( vegAlb, mix( vec3( 0.034, 0.066, 0.026 ), vec3( 0.105, 0.165, 0.075 ), t ), vS.x * 0.75 ); vegAlb = mix( vegAlb, mix( vec3( 0.062, 0.076, 0.022 ), vec3( 0.30, 0.215, 0.115 ), smoothstep( 0.35, 1.0, t ) ), vS.y * 0.7 );
-	vegAlb = mix( vegAlb, hay * 0.9, smoothstep( 0.78, 1.0, t ) * ( 0.10 + 0.5 * step( 0.72, fract( vG.w * 13.0 ) ) ) ); vegAlb = mix( vegAlb, mix( vec3( 0.030, 0.062, 0.016 ), vec3( 0.082, 0.150, 0.036 ), t ), vS.z * 0.6 ); vegAlb = mix( vegAlb, hay * mix( vec3( 0.52, 0.44, 0.42 ), vec3( 1.0, 0.98, 0.9 ), fract( vG.w * 47.0 ) ), smoothstep( 0.35, 0.95, cs2 ) * 0.7 ) * mix( 0.68, 1.36, cs1 );
+	vegAlb = mix( vegAlb, hay * 0.9, smoothstep( 0.78, 1.0, t ) * ( 0.10 + 0.5 * step( 0.72, fract( vG.w * 13.0 ) ) ) ); vegAlb = mix( vegAlb, mix( vec3( 0.030, 0.062, 0.016 ), vec3( 0.082, 0.150, 0.036 ), t ), vS.z * 0.6 ); vegAlb = mix( vegAlb, hay * mix( vec3( 0.52, 0.44, 0.42 ), vec3( 1.0, 0.98, 0.9 ), fract( vG.w * 47.0 ) ), smoothstep( 0.35, 0.95, cs2 ) * 0.7 ) * mix( 0.68, 1.36, cs1 ) * TONEK;
 	#ifdef GRASS_CARD
 		float rib = 0.5 - ( cd.g - 0.5 );
 	#else
 		float rib = abs( vG.y );
 	#endif
 	 vegAlb *= mix( 1.16, 0.94, smoothstep( 0.0, 0.35, rib ) ) * mix( 0.86, 1.12, vG.z );
-	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.85, 0.6, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAo = mix( mix( 0.46, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
+	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.85, 0.6, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 ); vegAo = mix( mix( 0.46, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * 0.35; reflectedLight.directSpecular *= vegAo * 0.55;');
-    }; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
+    }; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CARD_FAT = Q.low ? '0.20' : '0.36'; mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
     const blades = Math.round(c.tile * c.tile * c.density), base = tileGeometry(blades, c.segs, 77 + i, c.card), per = (c.segs * 2 - (c.card ? 0 : 1)) * 3, cap = Math.ceil((2 * c.r1 / c.tile + 3) ** 2 * .8);
     const parts = Q.low || c.card ? [.5, 1] : [.25, .5, .68, .84, 1]; for (const [pi, part] of parts.entries()) { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setDrawRange(0, Math.ceil(blades * part) * per); const it = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', it); g.instanceCount = 0;
       const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; group.add(m); rings.push({ c, part, prev: parts[pi - 1] ?? .015, g, it, cap, m }); }

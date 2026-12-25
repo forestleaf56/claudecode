@@ -13,7 +13,7 @@ export async function createTrees(ctx, parts, tex, list, Q) {
   const cache = new Map(), mat = (m, lod, sh) => { const k = m + lod + !!sh; if (cache.has(k)) return cache.get(k); const fade = sh ? V4(0, 0, 0, 0) : pre[lod].fade; let r;
     if (m === 'fir') r = vegMaterial('leaf', { map: firD, nrm: firN, fade, amp: [.0011, .16, .012], trans: [.42, .52, .2], tint: [.92, 1, .92], cover: .20, normalScale: .7, autumn: .3 });
     else if (m === 'leaf') r = vegMaterial('leaf', { map: leafD, nrm: leafN, fade, amp: [.0015, .30, .035], trans: [.46, .54, .18], tint: [.54, .63, .50], cover: .10, normalScale: .8 });
-    else if (m === 'birch') r = vegMaterial('wood', { map: birchD, nrm: birchN, fade, amp: [.0015, .30, 0], normalScale: .9 }); else if (m === 'bark') r = vegMaterial('wood', { map: barkD, nrm: barkN, fade, amp: [.0015, .30, 0] });
+    else if (m === 'birch') r = vegMaterial('wood', { map: birchD, nrm: birchN, limb: 1, fade, amp: [.0015, .30, 0], normalScale: .9 }); else if (m === 'bark') r = vegMaterial('wood', { map: barkD, nrm: barkN, fade, amp: [.0015, .30, 0] });
     else r = vegMaterial('wood', { map: barkD, nrm: barkN, bark: barkD, barkN, fade, amp: [.0011, .16, 0], normalScale: 1.4, tint: [1.45, 1.36, 1.25] }); cache.set(k, r); return r; };
   // Uniform buffers differ per LOD, so each LOD needs its own material instance; programs are shared.
   const sets = {}, shA = {}, build = (t, g, m, cap) => { const p = parts[`${t}_${g}`], s = new InstanceSet(p[0].geo, m(p[0].mat), cap); group.add(s.mesh); for (const q of p.slice(1)) group.add(s.share(q.geo, m(q.mat))); return s; };
