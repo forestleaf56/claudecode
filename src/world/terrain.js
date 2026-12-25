@@ -25,6 +25,7 @@ varying highp vec3 vWP;
 float gSub = 0.0, gShade = 1.0, gDry = 0.0, gPud, gAO, gRough; vec3 gN, gAlb;
 const float TILE[8] = float[8]( 2.6, 2.4, 1.9, 1.7, 6.8, 3.0, 5.0, 2.9 );
 const float LATE[8] = float[8]( 0.35, 0.6, 0.0, 0.9, 0.0, 0.8, 0.0, 0.9 ); // scans with recognisable leaves and stones keep true scale for longer
+const vec3 MEAN[8] = vec3[8]( vec3( 0.0586, 0.0649, 0.0245 ), vec3( 0.0449, 0.0350, 0.0212 ), vec3( 0.0509, 0.0390, 0.0264 ), vec3( 0.1113, 0.0897, 0.0646 ), vec3( 0.1326, 0.1290, 0.1195 ), vec3( 0.1306, 0.1254, 0.1146 ), vec3( 0.5711, 0.5943, 0.6328 ), vec3( 0.0910, 0.0801, 0.0605 ) ); // linear means of the scans
 const mat2 ROT = mat2( 0.7986, 0.6018, -0.6018, 0.7986 );
 // One material: colour plus height, normal offset in the plane, roughness. The tile grows with distance, blending between octaves.
 void planar( vec2 p, vec2 dx, vec2 dy, int l, float lod, out vec4 c, out vec2 n, out float r ) {
@@ -85,13 +86,23 @@ void terrainSurface() {
 	float w[8]; w[4] = wC; w[5] = wS; float rest = ( 1.0 - wC ) * ( 1.0 - wS );
 	float mud = clamp( smoothstep( 0.55, 1.0, wet + ( n1 - 0.5 ) * 0.7 ) + mask.b * smoothstep( 0.62, 0.86, n1 - 0.10 + 0.30 * smoothstep( 8.0, 2.5, da ) + 0.25 * wet ) * 0.85, 0.0, 1.0 ) * smoothstep( 1.3, 0.5, tn );
 	mud = max( mud, smoothstep( 0.26, 0.50, tn + ( n1 - 0.5 ) * 0.25 ) * smoothstep( 3.4, 1.6, p.y - WLEVEL + ( n1 - 0.5 ) * 1.2 ) ); // raw earth where the bank has been cut
-	w[2] = rest * mud; w[1] = rest * ( 1.0 - mud ) * woods; w[0] = rest * ( 1.0 - mud ) * ( 1.0 - woods ); w[7] = 0.0; w[3] = 0.0; w[6] = 0.0;
+	// Worn and stony patches 5 to 30 m across in open turf. The grass thins by the same rule (see bareAt).
+	float bare = smoothstep( 0.56, 0.76, a.b * 0.6 + f.a * 0.4 + ( b.r - 0.5 ) * 0.3 ) * ( 1.0 - woods ) * ( 1.0 - mud ) * smoothstep( 1.0, 0.5, tn ), grit = bare * smoothstep( 0.48, 0.66, f.b * 0.6 + a.r * 0.4 ); mud = max( mud, bare * 0.8 );
+	w[2] = rest * mud; w[1] = rest * ( 1.0 - mud ) * woods; w[0] = rest * ( 1.0 - mud ) * ( 1.0 - woods ); w[7] = 0.0; w[3] = 0.0; w[6] = 0.0; w[5] += w[2] * grit * 0.75; w[2] *= 1.0 - grit * 0.75;
 	float bed = mask.g * max( up, 0.35 * smoothstep( 0.4, 0.7, n1 ) ); for ( int i = 0; i < 6; i ++ ) w[ i ] *= 1.0 - bed; w[7] = bed;
 	// Roads: two worn wheel tracks with a grassy crown between them, broken up along the way.
 	float road = mask.r * ( 1.0 - bed ), rut = 0.0; float wob = ds + ( a.a - 0.5 ) * 0.7;
 	if ( road > 0.004 ) { float edge = max( smoothstep( 3.0, 1.5, da + ( n1 - 0.5 ) * 2.6 ), smoothstep( 4.0, 5.5, da ) * smoothstep( 0.05, 0.5, mask.r + ( n1 - 0.5 ) * 0.7 ) ); road = min( 1.0, road * 2.0 ) * edge; float q = ( abs( wob ) - 0.80 ) / 0.26; rut = exp( - q * q ) * road * ( 0.25 + 0.4 * smoothstep( 0.3, 0.6, a.g ) ); float crown = smoothstep( 0.5, 0.15, abs( wob ) ) * smoothstep( 0.42, 0.62, b.a * 0.4 + a.b * 0.6 ) * ( 1.0 - mask.b * 0.8 ); road *= 1.0 - 0.85 * crown; }
 	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - road; float muddy = clamp( rut * 0.8 + wet * 0.5, 0.0, 0.85 ); w[3] = road * ( 1.0 - muddy ); w[2] += road * muddy;
 	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - snowy; w[6] = snowy;
+	#if TERRAIN_LAYERS == 1
+		// One scan per pixel gives the grain, the mean colours of all the ground types here give the hue, so no border shows where the scan changes.
+		vec4 broad = c.brga; float straw = smoothstep( 0.35, 0.72, c.r * 0.5 + b.b * 0.5 ), g1 = 0.75 + 0.5 * n1;
+		vec3 tb = mix( vec3( 1.0 ), mix( vec3( 1.12, 0.96, 0.76 ), vec3( 0.62, 0.74, 0.62 ), smoothstep( 0.42, 0.58, broad.r ) ), smoothstep( 0.12, 0.34, abs( broad.r - 0.5 ) ) ) * ( 0.78 + 0.44 * broad.b );
+		vec3 blend = ( w[0] * MEAN[0] * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), straw ) * ( 0.72 + 0.56 * n2 ) * mix( vec3( 1.0 ), vec3( 0.82, 1.075, 0.86 ), smoothstep( 60.0, 130.0, dist ) ) + w[1] * MEAN[1] * g1
+			+ ( w[4] * MEAN[4] + w[5] * MEAN[5] ) * mix( vec3( 1.10, 0.99, 0.88 ), vec3( 0.86, 0.93, 1.0 ), smoothstep( 0.35, 0.65, c.g * 0.4 + b.a * 0.6 ) ) * ( 0.62 + 0.76 * n2 ) ) * tb + ( w[2] * MEAN[2] + w[3] * MEAN[3] + w[7] * MEAN[7] ) * g1 + w[6] * MEAN[6];
+		w[3] += w[2] * road; // wheel tracks keep the grain of the road they are pressed into
+	#endif
 	// Heaviest layers only, blended by scanned height so stones stand out of mud and grass creeps over gravel.
 	float lod = max( 0.0, log2( max( dist, 1.0 ) / 16.0 ) / 2.3219 ), top = 0.0, sum = 0.0;
 	vec4 C[ TERRAIN_LAYERS ]; vec3 D[ TERRAIN_LAYERS ]; float W[ TERRAIN_LAYERS ], R[ TERRAIN_LAYERS ]; int id[ TERRAIN_LAYERS ];
@@ -106,6 +117,9 @@ void terrainSurface() {
 		} else { planar( p.xz, dx, dy, m, lod, cc, nn, rr ); C[ s ] = cc; D[ s ] = vec3( nn.x, 0.0, nn.y ); R[ s ] = rr; }
 		W[ s ] = best * exp2( C[ s ].a * 5.0 ); top = max( top, W[ s ] );
 	}
+	#if TERRAIN_LAYERS == 1
+		vec3 alb = blend * min( C[ 0 ].rgb / MEAN[ id[ 0 ] ], vec3( 3.0 ) ), d = D[ 0 ] * ( id[ 0 ] == 4 ? 1.25 : 1.0 ); float rough = R[ 0 ], hgt = C[ 0 ].a;
+	#else
 	vec4 broad = ns( p.xz / 97.0 + 0.13 ); // bracken, damp and bare patches 20 to 100 m across
 	vec3 alb = vec3( 0.0 ), d = vec3( 0.0 ); float rough = 0.0, hgt = 0.0, straw = smoothstep( 0.35, 0.72, c.r * 0.5 + b.b * 0.5 );
 	for ( int s = 0; s < TERRAIN_LAYERS; s ++ ) {
@@ -117,6 +131,7 @@ void terrainSurface() {
 		alb += q * v; d += D[ s ] * v * ( m == 4 ? 1.25 : m == 6 ? 0.5 : 1.0 ); rough += R[ s ] * v; hgt += C[ s ].a * v; sum += v;
 	}
 	alb /= sum; d /= sum; rough /= sum; hgt /= sum;
+	#endif
 	#if TERRAIN_LAYERS > 2
 		// Blade-and-grit detail underfoot, finer than the scans resolve.
 		float nearby = smoothstep( 16.0, 3.0, dist ) * ( id[ 0 ] == 4 ? 0.0 : 1.0 ); if ( nearby > 0.0 ) { mat2 R = ROT * 1.47; vec3 u = vec3( R * p.xz, float( id[ 0 ] ) ); float dh = textureGrad( tC, u, R * dx, R * dy ).a; vec2 dn = ( textureGrad( tN, u, R * dx, R * dy ).xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) * ROT; alb *= mix( 1.0, 0.42 + 1.16 * dh, nearby * 0.85 ); d.xz += dn * nearby * 0.75; }
@@ -132,7 +147,12 @@ void terrainSurface() {
 	float gloss = max( max( tide, uWet * 0.8 ), smoothstep( 0.0, 0.3, snowy ) ); gDry = ( 1.0 - gloss ) * ( 1.0 - 0.6 * clamp( wC + wS, 0.0, 1.0 ) ); rough = mix( rough, max( rough, 0.94 ), gDry ); rough = mix( rough, rough * 0.72, tide * soak );
 	// Standing water where wheels and hooves have pressed the ground down.
 	// It lies only where the ground is lower than the local water table, so its edge follows ruts, hoofmarks and stones.
-	float fine = f.r * 0.45 + ns( p.xz / 1.9 ).g * 0.55, spot = ( smoothstep( 0.55, 0.9, w2 ) * smoothstep( 0.62, 0.74, a.g ) * smoothstep( 0.10, 0.02, tn ) * ( 0.35 + uWet ) + mask.b * 0.6 * smoothstep( 0.68, 0.78, a.r ) * road ) - hgt * 0.42 - ( fine - 0.5 ) * 0.95 - 0.04;
+	#if TERRAIN_LAYERS == 1
+		float fine = f.r * 0.55 + f.b * 0.45;
+	#else
+		float fine = f.r * 0.45 + ns( p.xz / 1.9 ).g * 0.55;
+	#endif
+	float spot = ( smoothstep( 0.55, 0.9, w2 ) * smoothstep( 0.62, 0.74, a.g ) * smoothstep( 0.10, 0.02, tn ) * ( 0.35 + uWet ) + mask.b * 0.6 * smoothstep( 0.68, 0.78, a.r ) * road ) - hgt * 0.42 - ( fine - 0.5 ) * 0.95 - 0.04;
 	if ( relOn > 0.0 ) spot = max( spot, mix( -1.0, ( relLevel + uWet * 0.05 - rel ) * 14.0 + 0.25 - hgt * 0.22, relOn ) );
 	float margin = smoothstep( -0.55, 0.15, spot ), pud = smoothstep( 0.20, 0.30, spot );
 	alb *= mix( 1.0, 0.48, margin ); rough = mix( rough, 0.55, margin * margin * 0.8 ); alb = mix( alb, vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); rough = mix( rough, 0.05, pud ); d *= 1.0 - 0.93 * pud; gPud = pud; gShade = relShade;
@@ -168,11 +188,12 @@ function createStones(ctx, shared, low) {
       .replace('#include <map_fragment>', 'vec3 sb = pow( abs( normalize( vSN ) ), vec3( 4.0 ) ); sb /= sb.x + sb.y + sb.z; vec3 st = texture( tC, vec3( vSP.xz * 0.9, 4.0 ) ).rgb * sb.y + texture( tC, vec3( vSP.zy * 0.9, 4.0 ) ).rgb * sb.x + texture( tC, vec3( vSP.xy * 0.9, 4.0 ) ).rgb * sb.z; diffuseColor.rgb = st * mix( vec3( 0.62, 0.60, 0.56 ), vec3( 1.25, 1.18, 1.05 ), vTone ) * mix( 1.0, 0.42, vWetS );').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( 0.92, 0.38, vWetS );'); };
   const mesh = new THREE.InstancedMesh(g, m, CAP), wet = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1); g.setAttribute('aWet', wet); mesh.name = 'stones'; mesh.count = 0; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = !low; ctx.scene.add(mesh);
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(); let ci = NaN, cj = NaN;
+  const nd = shared.tNoise.value.image.data, tap = (x, z, c) => nd[(((z * 256) & 255) * 256 + ((x * 256) & 255)) * 4 + c] / 255, bareAt = (x, z) => tap(x / 41, z / 41, 2) * 0.6 + tap(x / 7.3, z / 7.3, 3) * 0.4 + (tap(x / 233 + 0.31, z / 233 + 0.31, 0) - 0.5) * 0.3; // the shader's bare-patch rule
   return (cx, cz) => {
     const i0 = Math.floor(cx / C), j0 = Math.floor(cz / C); if (i0 === ci && j0 === cj) return; ci = i0; cj = j0; let n = 0;
     for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) for (let k = 0; k < PER && n < CAP; k++) {
       const x = (i + rnd(i, j, k * 5)) * C, z = (j + rnd(i, j, k * 5 + 1)) * C, r = rnd(i, j, k * 5 + 2), y = ground.heightAt(x, z), road = ground.roadAt(x, z), lvl = ctx.waterHeightAt?.(x, z) ?? null, near = lvl ?? (ground.wetAt(x, z) > 0.5 && y < WATER_LEVEL + 0.7 ? WATER_LEVEL : null); let s = 0;
-      if (road > 0.08 && lvl === null) s = r < (road < 0.8 ? 0.75 : 0.22) ? 0.022 + 0.085 * rnd(i, j, k * 5 + 3) ** 3 : 0; else if (near !== null && Math.abs(y - near) < 0.6 && r < 0.85) s = 0.06 + 0.52 * rnd(i, j, k * 5 + 3) ** 4; if (!s) continue;
+      if (road > 0.08 && lvl === null) s = r < (road < 0.8 ? 0.75 : 0.22) ? 0.022 + 0.085 * rnd(i, j, k * 5 + 3) ** 3 : 0; else if (near !== null && Math.abs(y - near) < 0.6 && r < 0.85) s = 0.06 + 0.52 * rnd(i, j, k * 5 + 3) ** 4; else if (near === null && y < 170 && r < 0.5 && bareAt(x, z) > 0.63) s = 0.025 + 0.16 * rnd(i, j, k * 5 + 3) ** 3; if (!s) continue;
       q.setFromEuler(e.set(0.35 * (r - 0.5), r * 40, 0.3 * (rnd(i, j, k + 900) - 0.5))); mesh.setMatrixAt(n, M.compose(v.set(x, y + s * 0.12, z), q, sc.set(s * (0.8 + 0.6 * rnd(i, j, k + 700)), s, s))); wet.array[n++] = near ?? -99; }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = wet.needsUpdate = true;
   };
