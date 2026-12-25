@@ -11,7 +11,7 @@ const server = await createServer({ logLevel: 'error', cacheDir: '.cache/vite-pl
 await renderSlot(); const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), problems = []; let checks = 0;
 const ok = (c, what) => { checks++; if (!c) { problems.push(what); console.log('  FAIL', what); } else console.log('  ok  ', what); };
 async function play(name, opts = {}) {
-  console.log(`\n${name}`); const context = opts.context ?? await browser.newContext(opts.touch ? { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 720 } });
+  console.log(`\n${name}`); const context = opts.context ?? await browser.newContext(opts.touch ? { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: process.env.SMALL ? { width: 320, height: 180 } : { width: 1280, height: 720 } });
   const page = await context.newPage(); page.on('console', m => { if (m.type() === 'error') { problems.push(`${name}: console ${m.text().slice(0, 300)}`); console.log('  ERR', m.text().slice(0, 600)); } }); page.on('pageerror', e => { problems.push(`${name}: ${e.message}`); console.log('  PAGEERR', e.stack?.slice(0, 600)); });
   if (opts.pad) await page.addInitScript(() => { const pad = { index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; window.__pad = pad; navigator.getGamepads = () => [pad]; });
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?q=${arg('q', 'low')}${only ? '&only=' + only : ''}`); await page.waitForFunction('window.__ready', null, { timeout: 540000 });
