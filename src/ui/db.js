@@ -1,0 +1,24 @@
+// All content tables in one place, looked up lazily so the UI tolerates tables that are still empty.
+import * as eco from '../data/economy.js';
+import { RECIPES, RECIPE_ORDER, TAGS } from '../data/recipes.js';
+import { INGREDIENTS } from '../data/ingredients.js';
+import { REGULARS } from '../data/regulars.js';
+import { STAFF } from '../data/staff.js';
+import { CROPS } from '../data/garden.js';
+import { PROJECTS } from '../data/projects.js';
+import { QUESTS, MAIN_QUESTS } from '../data/quests.js';
+import { ACHIEVEMENTS } from '../data/achievements.js';
+import { UPGRADES } from '../data/upgrades.js';
+import { LEVELS } from '../data/levels.js';
+import { FESTIVALS } from '../data/events.js';
+import { TIPS, CREDITS } from '../data/tips.js';
+import { PETS } from '../data/pets.js';
+import { ITEMS } from '../props/catalog.js';
+import { LOOK_OPTIONS, HERO_LOOKS, PET_OPTIONS, normalizeLook, randomLook } from '../characters/looks.js';
+export const db = { eco, RECIPES, RECIPE_ORDER, TAGS, INGREDIENTS, REGULARS, STAFF, CROPS, PROJECTS, QUESTS, MAIN_QUESTS, ACHIEVEMENTS, UPGRADES, LEVELS, FESTIVALS, TIPS, CREDITS, PETS, ITEMS, LOOK_OPTIONS, HERO_LOOKS, PET_OPTIONS, normalizeLook, randomLook };
+export const SEASONS = [{ id: 'spring', name: 'Spring' }, { id: 'summer', name: 'Summer' }, { id: 'autumn', name: 'Autumn' }, { id: 'winter', name: 'Winter' }];
+export const CATS = { coffee: ['Coffee', 'bean'], tea: ['Tea', 'teacup'], cold: ['Cold', 'coldbar'], bakery: ['Bakery', 'croissant'], savory: ['Savoury', 'stove'], dessert: ['Dessert', 'cupcake'], special: ['Special', 'sparkle'] };
+export const STATIONS = { espresso: 'Espresso bar', kettle: 'Kettle', coldbar: 'Cold bar', oven: 'Oven', stove: 'Stove', prep: 'Prep board', mixer: 'Mixer', icecream: 'Ice cream' };
+export const ITEM_CATS = { station: ['Stations', 'espresso'], table: ['Tables', 'table'], seat: ['Seats', 'seat'], counter: ['Counters', 'counter'], light: ['Lights', 'light'], plant: ['Plants', 'plant'], decor: ['Decor', 'decor'], wall: ['Wall', 'wall'], rug: ['Rugs', 'rug'], storage: ['Storage', 'storage'], pet: ['Pets', 'paw'], seasonal: ['Seasonal', 'seasonal'] };
+export const TAG_ICON = { sweet: 'cupcake', savory: 'stove', warm: 'steam', cold: 'snow', fruity: 'heart', nutty: 'nature', bitter: 'teacup', creamy: 'pour', spicy: 'bolt', herbal: 'plant', floral: 'spring', chocolate: 'croissant', light: 'feather', hearty: 'stove', crunchy: 'croissant', fresh: 'nature', fancy: 'crown', comforting: 'cozy', sour: 'bolt', smoky: 'oven', caffeinated: 'bolt' };
+export const tierOf = (r) => r.tier || 1;

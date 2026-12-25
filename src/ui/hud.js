@@ -1,0 +1,128 @@
+// In-play overlay: medallion, purse, clock, tickets, goals, prompt, touch controls and everything anchored to the world.
+import { h, fill, fmt, anim, pop, bump, roller, bar, setBar } from './dom.js';
+import { icon, foodIcon, hasIcon, INK, cel, circ, ln, flat, shade, light, starD } from './icons.js';
+import { SEASONS } from './db.js';
+const clock = (m) => { const q = Math.floor(m / 10) * 10, H = Math.floor(q / 60) % 24, M = q % 60; return `${((H + 11) % 12) + 1}:${String(M).padStart(2, '0')} ${H < 12 ? 'am' : 'pm'}`; };
+const SKY = [[0, '#2f3a72'], [330, '#6a5b95'], [420, '#f2b58a'], [540, '#8fcbe4'], [900, '#7fc0e2'], [1020, '#f0b872'], [1140, '#c66f7a'], [1260, '#41407c'], [1440, '#2f3a72']];
+const BUB = { order: 'exclaim', chat: 'chat', heart: 'heart', angry: 'angry', eat: 'eat', pay: 'coin', zzz: 'zzz', talk: 'journal', happy: 'smile' };
+const VERB = { serve: 'tray', order: 'quest', register: 'register', collect: 'tray', dish: 'sparkle', station: 'cook', display: 'display', plot: 'garden', regular: 'chat', customer: 'chat', pet: 'paw', staff: 'staff', zone: 'unlock', sign: 'open', dirt: 'broom', pantry: 'pantry' };
+
+/** brass medallion with the level and a ring of xp */
+export function medal(level, frac) {
+  const el = h('div.medal', { html: `<svg viewBox="0 0 100 100"><g stroke-linecap="round" stroke-linejoin="round">${cel('M50 3C54 3 56 9 60 10S69 6 73 8S75 17 78 20S88 21 90 25S87 34 89 38S98 45 97 50S89 57 88 61S91 71 88 75S78 78 75 81S73 91 69 92S59 89 55 91S50 98 46 97S39 89 35 88S25 92 21 89S20 79 17 76S7 72 6 68S11 58 10 54S2 47 3 43S12 37 13 33S9 23 12 19S22 17 25 14S28 5 32 4S41 9 45 8S48 3 50 3z', '#e2a838', { w: 3.4, o: [-4, -4] })}${flat(circ(50, 50, 34), '#5a3a35', 3.4)}<circle class="xpr" cx="50" cy="50" r="29.5" fill="none" stroke="#7cc2b0" stroke-width="6.5" stroke-dasharray="185.4" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .6s"/>${cel(circ(50, 50, 24), '#fff1cb', { w: 3, o: [-3, -3], sh: '#e6c78c' })}</g></svg><b class="num">${level}</b>` });
+  el.set = (lv, f) => { el.querySelector('.xpr').style.strokeDashoffset = 185.4 * (1 - Math.max(0.015, Math.min(1, f))); el.lastChild.textContent = lv; }; el.set(level, frac); return el;
+}
+const bubbleSvg = `<g stroke-linejoin="round"><path d="M35 4C54 4 66 14 66 32C66 48 55 58 43 60C40 62 38 72 35 78C32 72 30 62 27 60C15 58 4 48 4 32C4 14 16 4 35 4z" fill="#2a1030" opacity=".25" transform="translate(1.5 2.5)"/><path d="M35 4C54 4 66 14 66 32C66 48 55 58 43 60C40 62 38 72 35 78C32 72 30 62 27 60C15 58 4 48 4 32C4 14 16 4 35 4z" fill="#fffaea" stroke="${INK}" stroke-width="3.4"/><path d="M62 24C65 42 54 55 42 57.500C38 60 36 66 35 70C44 60 58 58 62 40z" fill="#e3c998"/></g>`;
+
+export function createHud(U) {
+  const { bus, input, root, world } = U; let S = null, vis = false, t = 0, slow = 0, wasNear = '', camT = 0;
+  const md = medal(1, 0), money = roller('num', 0), gems = h('span.num', '0'), stars = h('span.row', { style: 'gap:.2rem' });
+  const purse = h('div.purse.s-plank', h('div.money', icon('coin'), money), h('div.sub', stars, h('span.row', { style: 'gap:.15rem' }, icon('gem'), gems)));
+  const dial = h('div.clock', { html: `<svg class="dial" viewBox="0 0 172 98"><defs><clipPath id="ck"><path d="M12 88C10 42 40 12 86 12S162 42 160 88z"/></clipPath></defs><path d="M6 94C2 38 36 5 86 5S170 38 166 94z" fill="${INK}"/><path d="M9 91C6 40 38 8 86 8S166 40 163 91z" fill="#c98d52"/><path d="M160 60C163 70 163 80 163 91H9V84H156z" fill="#8a5530"/><path d="M12 88C10 42 40 12 86 12S162 42 160 88z" fill="${INK}"/><g clip-path="url(#ck)"><rect class="sky" x="14" y="14" width="144" height="80"/><g class="hill"><path d="M8 92C30 66 62 70 86 78S140 62 170 80V98H8z" fill="#7ea243"/><path d="M8 96C40 78 80 86 110 86S150 78 170 88V98H8z" fill="#5d8238"/></g><g class="orb"></g></g></svg>` }), time = h('div.t.num.ink-t'), date = h('div.d.s-ribbon-teal'); dial.append(time, date);
+  const orb = dial.querySelector('.orb'), sky = dial.querySelector('.sky'); orb.innerHTML = `<g class="sn" stroke-linejoin="round">${cel(circ(0, 0, 9), '#f8c33e', { w: 2.6 })}</g><g class="mn" stroke-linejoin="round">${cel('M3 -9C-8 -8 -10 7 5 9C-4 13 -12 6 -11 -1C-10 -8 -4 -11 3 -9z', '#fdf0c0', { w: 2.4 })}</g>`;
+  const speeds = ['pause', 'play', 'fast', 'faster'].map((ic, i) => h('button', { 'aria-label': ['Pause time', 'Normal speed', 'Fast', 'Faster'][i], onclick: () => U.do('setSpeed', i) }, icon(ic))), speed = h('div.speed.s-plankdark', speeds);
+  const sign = h('button.sign.btn', { onclick: () => doSign() }), signWrap = h('div', sign);
+  const goal = h('button.goal.s-note', { onclick: () => U.book.open('quests') });
+  const rail = h('div.rail'), tray = h('div.tray'), prompt = h('div.prompt.s-plankdark.off'), joy = h('div.joy', { html: `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="#3b2119" opacity=".35"/><circle cx="60" cy="60" r="52" fill="none" stroke="#fff1cb" stroke-width="3" stroke-dasharray="7 7" opacity=".85"/><path d="M60 14l7 9H53zM60 106l7-9H53zM14 60l9-7v14zM106 60l-9-7v14z" fill="#fff1cb" stroke="${INK}" stroke-width="2"/><g class="kn" stroke-linejoin="round">${cel(circ(60, 60, 25), '#c98d52', { w: 3.4, o: [-4, -4] })}${cel(circ(60, 60, 15), '#e2b070', { w: 2.4, o: [2, 2] })}</g></svg>` });
+  const action = h('button.act.idle', { 'aria-label': 'Interact', html: `<svg class="pl" viewBox="0 0 100 100"><g stroke-linejoin="round"><circle cx="51" cy="55" r="44" fill="#2a1030" opacity=".3"/>${cel('M50 4C78 4 95 22 95 49S77 94 50 94S5 76 5 49S22 4 50 4z', '#c64f3b', { w: 4, o: [-4, -6] })}<path d="M50 13C73 13 86 27 86 48S72 84 50 84S14 70 14 48S27 13 50 13z" fill="none" stroke="#ffe3b8" stroke-width="2.4" stroke-dasharray="6 5" opacity=".8"/></g></svg><span class="in"></span>` });
+  const press = (v) => { input.hold('interact', v); action.classList.toggle('down', v); if (v) input.vibrate('tap'); }; action.addEventListener('pointerdown', (e) => { e.preventDefault(); press(true); }); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) action.addEventListener(e, () => press(false));
+  const dBtn = (ic, color, key, label, on) => { const b = h(`button.d-b.s-btn-${color}`, { 'aria-label': label, title: label, onclick: on }, icon(ic), U.glyph(key)); return b; };
+  const bBook = dBtn('book', 'teal', 'menu', 'Café book', () => U.book.open()), bBuild = dBtn('build', 'gold', 'build', 'Decorate', () => U.build.enter()), bPause = dBtn('settings', 'cream', '', 'Pause', () => U.scenes.pause());
+  const dock = h('div.dock', bPause, bBuild, bBook);
+  const el = h('div.hud.off', h('div.h-tl', md, purse), h('div.h-tr', dial, speed, signWrap), goal, rail, tray, prompt, dock, action, joy); U.hudHost.append(el);
+  const saver = h('div.saver', icon('feather'), h('span.hand', 'saved')); U.topEl.append(saver);
+  const bubs = new Map(), jobs = new Map(), tickets = new Map();
+
+  const doSign = () => { const p = U.s.time.phase; if (p === 'prep') U.do('openCafe'); else if (p === 'open') U.confirm({ title: 'Close early?', text: 'Guests already seated will finish up, and nobody new will come in.', yes: 'Close up', icon: 'closed', on: () => U.do('closeCafe') }); else if (p === 'evening') U.do('nextDay'); };
+  let signK = '';
+  function paintSign() {
+    const p = S.time.phase, k = p; if (k === signK) return; signK = k; const [txt, ic, col] = { prep: ['Open up', 'open', 'green'], open: ['Open', 'open', 'cream'], closing: ['Closing', 'wait', 'cream'], evening: ['End the day', 'moon', 'plum'] }[p] || ['', 'open', 'cream'];
+    sign.className = `sign btn s-btn-${col} ${p === 'open' || p === 'closing' ? 'sm' : ''}`; fill(sign, icon(ic), h('span', txt), p === 'prep' || p === 'evening' ? U.glyph('select') : null); pop(sign);
+  }
+  let starK = '', goalK = '', dateK = '', heldK = '';
+  function paintGoal() {
+    let q = null; const list = U.q('questList'); if (list?.length) q = list.find((x) => x.ready) || list[0]; const k = q ? q.id + JSON.stringify(q.goals.map((g) => [g.n, g.done])) + q.ready : ''; if (k === goalK) return; const old = goalK; goalK = k; goal.hidden = !q; if (!q) return;
+    goal.classList.toggle('ready', !!q.ready); fill(goal, h('h4', icon(q.ready ? 'gift' : 'quest'), h('span.grow', q.quest?.name || q.name || 'Goal')), q.ready ? h('p.hand', { style: 'font-size:1.2rem;color:#2f8577' }, 'Done! Open the book to claim.') : q.goals.map((g) => h('p', { cls: g.done ? 'done' : '' }, g.target > 1 ? h('span.n.num', `${Math.min(g.n, g.target)}/${g.target}`) : null, g.label))); if (old) bump(goal, 1.08);
+  }
+  function paintTickets() {
+    const seen = new Set(), G = U.game, want = []; for (const e of G.entities?.customers || []) if (e.wants ? e.state === 'waiting' : e.bubble?.kind === 'wait') { const ws = e.wants ? e.wants.filter((w) => !w.got) : [{ recipe: e.bubble.recipe }]; if (ws.length) want.push([e, ws]); }
+    const max = innerWidth < innerHeight ? 5 : innerWidth < 1000 ? 6 : 9; want.sort((a, b) => (a[0].bubble?.patience ?? 1) - (b[0].bubble?.patience ?? 1)); const extra = want.length - max;
+    for (const [e, ws] of want.slice(0, max)) {
+      const r = U.db.RECIPES[ws[0].recipe]; if (!r) continue; seen.add(e.id); let tk = tickets.get(e.id); const key = ws.map((w) => w.recipe).join(); const pat = e.waitMax ? Math.max(0, 1 - e.waitT / e.waitMax) : e.bubble?.patience ?? 1;
+      if (!tk || tk.key !== key) { const old = tk?.el; const b = bar(pat, 'green'); const rd = h('span.rdy', { hidden: true }, icon('check')); const c = h('button.tick.s-ticket', { 'aria-label': `${e.name}: ${r.name}`, 'data-skip': true, onclick: () => U.do('interact', { kind: 'customer', id: e.id, x: e.x, z: e.z }) }, foodIcon(r.serve, 'food'), h('span.who', ws.length > 1 ? `${e.name} +${ws.length - 1}` : e.name), b, rd); tk = { el: c, bar: b, rd, key }; tickets.set(e.id, tk); if (old) old.replaceWith(c); else rail.append(c); anim(c, [{ transform: 'translateY(-90px) rotate(6deg)' }, { transform: 'translateY(6px) rotate(-3deg)', offset: 0.6 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' }); }
+      setBar(tk.bar, pat); const cls = pat < 0.25 ? 'red' : pat < 0.55 ? '' : 'green'; if (tk.cls !== cls) { tk.cls = cls; tk.bar.className = 'bar s-groove ' + cls; tk.el.classList.toggle('hot', cls === 'red'); }
+      const ready = (G.entities.hero?.held || []).some((q) => q.recipe === ws[0].recipe) || (G.jobs || []).some((j) => j.recipe === ws[0].recipe && j.state === 'ready'); tk.rd.hidden = !ready;
+    }
+    for (const [id, tk] of tickets) if (!seen.has(id)) { tickets.delete(id); const c = tk.el; anim(c, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-60px) rotate(-14deg)', opacity: 0 }], { duration: 240, easing: 'ease-in', fill: 'forwards' }); setTimeout(() => c.remove(), 230); }
+    void extra;
+  }
+  function paintHeld() { const held = U.game.entities?.hero?.held || [], k = held.map((x) => x.recipe + x.quality).join(); if (k === heldK) return; const more = k.length > heldK.length; heldK = k; tray.hidden = !held.length; fill(tray, held.map((x) => foodIcon(x))); if (more && held.length) bump(tray.lastChild, 1.5); }
+  function paintPrompt() {
+    const n = U.game.nearest, k = n ? n.kind + n.id + n.label : ''; if (k === wasNear) return; wasNear = k; action.classList.toggle('idle', !n); fill(action.querySelector('.in'), icon(n ? VERB[n.kind] || 'hand' : 'hand')); prompt.classList.toggle('off', !n); if (n) { fill(prompt, input.device === 'touch' ? icon(VERB[n.kind] || 'hand') : U.glyph('interact'), h('span', n.label)); anim(prompt, [{ transform: 'translateX(-50%) scale(.94)' }, { transform: 'translateX(-50%) scale(1.03)' }, { transform: 'translateX(-50%)' }], { duration: 190, easing: 'ease-out' }); }
+  }
+  bus.on('device', () => { wasNear = '?'; });
+
+  // ---- world anchored bubbles and job rings ----
+  function place(m, id, make, x, y, z, seen, zoom) { let b = m.get(id); const p = U.project(x, y, z); if (!p || p.x < -40 || p.y < -20 || p.x > innerWidth + 40 || p.y > innerHeight + 60) { if (b) b.hidden = true; if (b) seen.add(id); return null; } if (!b) { b = make(); m.set(id, b); world.append(b); } b.hidden = false; seen.add(id); b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${zoom})`; return b; }
+  function paintWorld() {
+    if (!U.engine) return; const G = U.game, E = G.entities || {}, seen = new Set(), js = new Set(), d = U.engine.rig.focusDist || 20, zoom = Math.max(0.62, Math.min(1.15, 19 / d)); const near = G.nearest; let i = 0;
+    for (const L of [E.customers, E.staff, E.guests]) for (const e of L || []) {
+      const b = e.bubble; if (!b) continue; if (++i > 26) break; const food = b.kind === 'wait' && U.db.RECIPES[b.recipe]; const key = b.kind + (b.recipe || ''); const small = b.kind === 'eat' || b.kind === 'zzz' || b.kind === 'chat';
+      const hd = { child: 1.25, stout: 1.8, elder: 1.62, teen: 1.62 }[e.look?.body] || 1.85, el = place(bubs, e.id, () => h('div.bub', { html: `<svg class="bg" viewBox="0 0 70 82">${bubbleSvg}<path class="pt2" d="M35 4C54 4 66 14 66 32C66 48 55 58 43 60C40 62 38 72 35 78C32 72 30 62 27 60C15 58 4 48 4 32C4 14 16 4 35 4z" fill="none" stroke-width="4.6" pathLength="100" stroke-dasharray="100"/></svg><span class="ico"></span>` }), e.x, hd - (e.sit ? 0.42 : 0), e.z, seen, zoom); if (!el) continue;
+      if (el._k !== key) { el._k = key; el.className = 'bub' + (small ? ' sm' : ''); el.querySelector('.ico').innerHTML = food ? foodIcon(food.serve) : b.kind === 'wait' ? icon('wait') : icon(BUB[b.kind] || (hasIcon(b.kind) ? b.kind : 'chat')); pop(el.querySelector('.ico')); }
+      const pt = el.querySelector('.pt2'), has = b.patience !== undefined && b.kind !== 'eat'; pt.style.display = has ? '' : 'none'; if (has) { const v = Math.max(0, Math.min(1, b.patience)); pt.style.strokeDashoffset = 100 * (1 - v); pt.setAttribute('stroke', v < 0.28 ? '#d2432f' : v < 0.58 ? '#e8a42e' : '#7ea243'); }
+      el.classList.toggle('act-t', !!near && (near.id === e.id || near.entity === e.id));
+    }
+    for (const [id, b] of bubs) if (!seen.has(id)) { b.remove(); bubs.delete(id); }
+    for (const j of G.jobs || []) { const it = (S.items || []).find((q) => q.uid === j.uid); if (!it) continue; const r = U.db.RECIPES[j.recipe], id = j.id || j.uid + (j.slot || 0); const el = place(jobs, id, () => h('div.jobb', { html: `<svg class="rg" viewBox="0 0 60 60"><circle cx="31" cy="32" r="26" fill="#2a1030" opacity=".28"/><circle cx="30" cy="30" r="26" fill="#fffaea" stroke="${INK}" stroke-width="3"/><circle cx="30" cy="30" r="21.5" fill="none" stroke="#e3c998" stroke-width="5"/><circle class="pr" cx="30" cy="30" r="21.5" fill="none" stroke="#e8a42e" stroke-width="5" pathLength="100" stroke-dasharray="100" transform="rotate(-90 30 30)"/></svg>${foodIcon(r?.serve)}` }), it.x + (j.slot || 0) * 0.45, 1.75, it.z, js, zoom); if (!el) continue; const pr = el.querySelector('.pr'); pr.style.strokeDashoffset = 100 * (1 - j.progress); if (el._s !== j.state) { el._s = j.state; const rd = j.state === 'ready'; el.classList.toggle('rdy', rd); pr.setAttribute('stroke', rd ? '#7ea243' : '#e8a42e'); if (rd) bump(el.querySelector('.ic'), 1.4); } }
+    for (const [id, b] of jobs) if (!js.has(id)) { b.remove(); jobs.delete(id); }
+  }
+  /** number or icon that floats up from a world position */
+  function float(html, x, y, z, color) { const p = Number.isFinite(x) ? U.project(x, y, z) : null; if (!p) return; const f = h('div.fl.num.ink-t', { html, style: color ? `color:${color}` : '' }); world.append(f); const w = `translate(${p.x}px,${p.y}px) translate(-50%,-50%)`; anim(f, [{ transform: w + ' scale(.4)', opacity: 0 }, { transform: w + ' translateY(-22px) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: w + ' translateY(-42px)', opacity: 1, offset: 0.7 }, { transform: w + ' translateY(-62px)', opacity: 0 }], { duration: 1250, easing: 'ease-out', fill: 'both' }); setTimeout(() => f.remove(), 1240); }
+  bus.on('money', ({ delta, x, z, why }) => { if (!S) return; if (delta > 0) bump(purse.querySelector('.ic'), 1.35); if (Number.isFinite(x)) float(`${delta > 0 ? '+' : ''}${fmt(delta)}${icon(why === 'tip' ? 'heart' : 'coin')}`, x, 1.6, z, why === 'tip' ? '#ffd9cf' : '#ffe9a8'); });
+  bus.on('customer:served', ({ entity: e, serve }) => { const q = serve?.quality; if (e && q) float({ perfect: 'Perfect!', great: 'Lovely!', good: 'Good', ok: 'Fine' }[q] || '', e.x, 2.2, e.z, q === 'perfect' ? '#ffd24a' : '#fff6df'); });
+  bus.on('cook:ready', () => input.vibrate('tick')); bus.on('customer:served', () => input.vibrate('tap')); bus.on('minigame:result', () => input.vibrate('good')); bus.on('level', () => input.vibrate('big')); bus.on('gems', () => bump(gems, 1.5));
+
+  // ---- playing input ----
+  let hold = 0;
+  function gameInput(dt) {
+    const s = U.s, G = U.game; U.act.moveInput?.(input.move.x, input.move.z);
+    if (input.consume('interact')) { const n = G.nearest; if (n) U.do('interact'); }
+    if (input.consume('menu')) { if (input.device === 'gamepad') U.scenes.pause(); else U.book.open(); return; } if (input.consume('back')) { if (input.device === 'gamepad' && (G.entities?.hero?.held || []).length) U.do('putAway'); else if (input.device !== 'gamepad') U.scenes.pause(); return; }
+    if (input.consume('x') || input.consume('recipes')) { U.book.open('recipes'); return; } if (input.consume('y') || input.consume('build')) { U.build.enter(); return; } if (input.consume('pantry')) { U.book.open('pantry'); return; } if (input.consume('journal')) { U.book.open('journal'); return; }
+    if (input.pressed('select') || input.pressed('open')) { doSign(); return; }
+    for (let i = 0; i < 4; i++) if (input.pressed('speed' + i)) U.do('setSpeed', i); if (input.pressed('tabR')) U.do('setSpeed', Math.min(3, (s.time.speed || 1) + 1)); if (input.pressed('tabL') && input.device === 'gamepad') U.do('setSpeed', Math.max(1, (s.time.speed || 1) - 1));
+    for (const tap of input.taps.splice(0)) tapWorld(tap); void hold; void dt;
+  }
+  function tapWorld(tap) {
+    const G = U.game; let best = null, bd = tap.touch ? 52 : 40; const cand = [];
+    for (const e of G.entities?.customers || []) if (e.state !== 'leaving') cand.push({ kind: 'customer', id: e.id, x: e.x, z: e.z, y: 0.9, w: e.bubble ? 0.8 : 1.1 }, ...(e.bubble ? [{ kind: 'customer', id: e.id, x: e.x, z: e.z, y: 2.1, w: 0.85 }] : []));
+    for (const e of [...(G.entities?.staff || []), ...(G.entities?.guests || [])]) cand.push({ kind: e.regular ? 'regular' : 'staff', id: e.regular || e.id, x: e.x, z: e.z, y: 0.9, w: 1.1 }); for (const e of G.entities?.pets || []) cand.push({ kind: 'pet', id: e.id, x: e.x, z: e.z, y: 0.25, w: 1.1 });
+    for (const it of U.s.items) { const d = U.db.ITEMS[it.type]; if (d && (d.station || ['station', 'counter', 'table', 'storage'].includes(d.cat))) cand.push({ kind: 'item', id: it.uid, uid: it.uid, x: it.x, z: it.z, y: 0.8, w: d.station ? 0.9 : 1.3, st: !!d.station, table: d.cat === 'table' }); }
+    if (U.s.zones.garden) U.s.garden.forEach((p, i) => { const q = { x: 12.9 + 0.85 * (i % 6), z: i < 6 ? 10.6 : 12.6 }; cand.push({ kind: 'plot', id: i, ...q, y: 0.2, w: 1 }); });
+    if (G.nearest) cand.push({ kind: G.nearest.kind, id: G.nearest.id, x: G.nearest.x, z: G.nearest.z, y: 0.7, w: 0.9 });
+    for (const c of cand) { const p = U.project(c.x, c.y, c.z); if (!p) continue; const d = Math.hypot(p.x - tap.x, (p.y - tap.y) * 0.85) * c.w; if (d < bd) { bd = d; best = c; } }
+    const g = U.ground(tap.x, tap.y); if (best) { const r = U.act.interact?.({ kind: best.kind, id: best.id, uid: best.uid, x: best.x, z: best.z }); if (r?.ok) { mark(best.x, best.z, true); return; } if (r?.reason && !/Nothing to do/.test(r.reason)) { U.toast(r.reason, 'info', 'info'); return; } }
+    if (g) { const r = U.act.moveTo?.(g.x, g.z); if (r?.ok) mark(g.x, g.z); }
+  }
+  function mark(x, z, hot) { const p = U.project(x, 0, z); if (!p) return; const m = h('div', { style: 'position:absolute;left:0;top:0;width:3rem;height:1.7rem;margin:-.85rem 0 0 -1.5rem', html: `<svg viewBox="0 0 60 34" style="overflow:visible"><ellipse cx="30" cy="17" rx="25" ry="12" fill="none" stroke="${INK}" stroke-width="6.5"/><ellipse cx="30" cy="17" rx="25" ry="12" fill="none" stroke="${hot ? '#ffd24a' : '#fff6df'}" stroke-width="3"/></svg>` }); world.append(m); const w = `translate(${p.x}px,${p.y}px)`; anim(m, [{ transform: w + ' scale(.3)', opacity: 1 }, { transform: w + ' scale(1.050)', opacity: 1, offset: 0.4 }, { transform: w + ' scale(1.250)', opacity: 0 }], { duration: 480, easing: 'ease-out', fill: 'both' }); setTimeout(() => m.remove(), 470); }
+
+  return {
+    el, input: gameInput, float, medal: md, doSign,
+    show(v) { if (vis === v) return; vis = v; el.classList.toggle('off', !v); world.style.opacity = v || U.layers?.at(-1)?.hud ? 1 : 0; if (!v) { U.act.moveInput?.(0, 0); if (action.classList.contains('down')) press(false); } },
+    saved(ok) { if (!ok) { U.toast('The café could not be saved on this device.', 'save', 'bad'); return; } saver.classList.add('on'); clearTimeout(saver._t); saver._t = setTimeout(() => saver.classList.remove('on'), 1900); },
+    rebuild() { S = U.s; starK = goalK = dateK = heldK = signK = ''; wasNear = '?'; if (S) { money.set(S.money, true); slow = 0; } },
+    update(dt) {
+      t += dt; S = U.s; const j = input.joy; joy.classList.toggle('on', !!j && vis); if (j) { joy.style.left = j.x + 'px'; joy.style.top = j.y + 'px'; joy.querySelector('.kn').setAttribute('transform', `translate(${((j.dx || 0) * 0.85).toFixed(1)} ${((j.dy || 0) * 0.85).toFixed(1)})`); } else { const f = input.device === 'touch' && vis && t < 14; joy.classList.toggle('hint', f); if (f) { joy.style.left = (input.leftHanded ? innerWidth - 100 : 96) + 'px'; joy.style.top = innerHeight - 96 + 'px'; } }
+      if (!S || !U.ctx.playing) { if (bubs.size || jobs.size) { world.textContent = ''; bubs.clear(); jobs.clear(); } return; } if (!vis && !U.layers.at(-1)?.hud) return;
+      paintWorld(); paintPrompt(); if ((slow -= dt) > 0) return; slow = 0.12; camT++;
+      money.set(S.money); gems.textContent = fmt(S.gems); const need = U.q('xpNeed') ?? U.db.LEVELS.find?.((l) => l.level === S.level + 1)?.xp ?? U.game.derived?.xpNext ?? 100; md.set(S.level, S.xp / Math.max(1, need));
+      const sk = (Math.round(S.stars * 4) / 4).toFixed(2); if (sk !== starK) { starK = sk; fill(stars, icon('star'), h('span.num', S.stars.toFixed(1))); }
+      const m = S.time.minutes; time.textContent = clock(m); let i = SKY.findIndex((k) => k[0] > m); i = Math.max(1, i < 0 ? SKY.length - 1 : i); const a = SKY[i - 1], b = SKY[i], f = (m - a[0]) / (b[0] - a[0]); sky.setAttribute('fill', mixc(a[1], b[1], Math.max(0, Math.min(1, f)))); const day = m > 360 && m < 1170, u = day ? (m - 360) / 810 : ((m < 360 ? m + 1440 : m) - 1170) / 630, an = Math.PI * (1 - u); orb.setAttribute('transform', `translate(${(86 + Math.cos(an) * 58).toFixed(1)} ${(84 - Math.sin(an) * 56).toFixed(1)})`); orb.firstChild.style.display = day ? '' : 'none'; orb.lastChild.style.display = day ? 'none' : '';
+      const sd = U.db.eco.SEASON_DAYS || 14, dk = S.time.day + S.time.weather; if (dk !== dateK) { dateK = dk; const se = SEASONS[S.time.season || 0]; fill(date, icon(se.id), h('span', `${se.name} ${((S.time.day - 1) % sd) + 1}`), icon(hasIcon(S.time.weather) ? S.time.weather : 'sunny')); }
+      speeds.forEach((b2, k) => b2.classList.toggle('on', k === (S.time.speed ?? 1))); paintSign(); paintGoal(); paintTickets(); paintHeld(); const claims = U.book?.badges?.() || 0; if (bBook._n !== claims) { bBook._n = claims; bBook.querySelector('.badge')?.remove(); if (claims) bBook.append(h('span.badge', String(claims))); }
+    },
+  };
+}
+const mixc = (a, b, t) => { const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join()})`; };
+void ln; void shade; void light; void starD;

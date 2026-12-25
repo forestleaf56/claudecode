@@ -1,96 +1,180 @@
-// Post chain: HDR MSAA scene -> depth ink edges + AO -> DOF -> bloom -> grade. Owner: render agent.
+// Post chain: HDR MSAA scene -> AO (half) + sun shafts (third) -> ink & composite -> bokeh DOF (half) -> bloom -> AA, grade. Owner: render agent.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { quality } from '../core/quality.js';
+import { shared, LIGHT_GLSL } from './toon.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const DEPTH = /* glsl */`
 uniform sampler2D tDepth; uniform vec2 uCam;
-float lin(vec2 uv){ float z = texture2D(tDepth, uv).x * 2. - 1.; return 2. * uCam.x * uCam.y / (uCam.y + uCam.x - z * (uCam.y - uCam.x)); }`;
-const mk = (fs, uniforms) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fs}`, uniforms, depthTest: false, depthWrite: false }));
-const U = (value = null) => ({ value });
+float inv(vec2 uv){ float z = texture2D(tDepth, uv).x; return mix(1. / uCam.x, 1. / uCam.y, z); } // 1/depth is linear on screen, so planes have zero curvature
+float lin(vec2 uv){ return 1. / inv(uv); }`;
+const COC = /* glsl */`
+uniform vec4 uFocus; // distance, sharp half-range, far ramp, near ramp
+float coc(float d){ float x = d - uFocus.x; return x > 0. ? smoothstep(0., 1., (x - uFocus.y) / uFocus.z) : -.85 * smoothstep(0., 1., (-x - uFocus.y) / uFocus.w); }`;
+const U = (value = null) => ({ value }), V2 = () => U(new THREE.Vector2());
+const mk = (fs, uniforms, defines = {}) => { const q = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fs}`, uniforms, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending })); q.u = uniforms; return q; };
+const SHAFT_WARM = new THREE.Color(1, 0.86, 0.6);
+const MAX_PIXELS = { low: 1.1e6, medium: 2.4e6, high: 4.2e6 };
 
 export class Post {
   constructor(renderer) {
-    this.r = renderer; const cam = U(new THREE.Vector2(0.1, 100)), px = U(new THREE.Vector2());
-    this.cam = cam; this.px = px;
-    this.look = { exposure: 1, saturation: 1.08, contrast: 1.06, vignette: 0.32, bloom: 0.55, ink: 0.75, ao: 0.55, dof: 1, lift: new THREE.Color(0x1b1230), gain: new THREE.Color(1.02, 1.0, 0.97) };
-    this.focus = { dist: 20, range: 5 };
-    this.ink = mk(/* glsl */`${DEPTH}
-      uniform sampler2D tMap; uniform vec2 uPx; uniform float uInk, uAO, uFar;
+    this.r = renderer; const cam = V2(), px = V2(), focus = U(new THREE.Vector4()), depth = U(); Object.assign(this, { cam, px, focusU: focus, depthU: depth });
+    /** Artist multipliers on top of the time-of-day grade that Lighting supplies through `grade`. */
+    this.look = { exposure: 1, saturation: 1, contrast: 1, vignette: 1, bloom: 1, ink: 0.8, ao: 1, dof: 1, shafts: 1, fade: 1 };
+    this.grade = { exp: 1, sat: 1.04, con: 0.13, vig: 0.26, bloom: 0.5, shaft: 0.7, lift: new THREE.Color(0x241f42), gain: new THREE.Color(1, 1, 1) };
+    this.focus = { dist: 20, range: 5 }; this.scale = 1; this.shadow = { map: U(), matrix: U(new THREE.Matrix4()) };
+
+    this.ao = mk(/* glsl */`${DEPTH}
+      uniform vec2 uPx; uniform float uTan;
       void main(){
-        vec4 c = texture2D(tMap, vUv); float d = lin(vUv);
-        vec2 o = uPx * 1.0;
-        float l = lin(vUv - vec2(o.x, 0.)), r = lin(vUv + vec2(o.x, 0.)), t = lin(vUv + vec2(0., o.y)), b = lin(vUv - vec2(0., o.y));
-        // second derivative of depth: ignores slanted planes, catches silhouettes and creases
-        float e = max(abs(l + r - 2. * d), abs(t + b - 2. * d)) / d;
-        float edge = smoothstep(.006, .02, e) * (1. - smoothstep(uFar * .8, uFar * 1.8, d));
-        float ao = 0.;
-        for (int i = 0; i < 10; i++) { float a = float(i) * 2.4, q = (float(i) + 1.) / 10.; vec2 s = vec2(cos(a), sin(a)) * q * .35 / d; s.x *= uPx.x / uPx.y;
-          float dd = d - lin(vUv + s * 1.2); ao += smoothstep(.03, .25, dd) * (1. - smoothstep(.4, 1.1, dd)); }
-        ao = 1. - uAO * ao / 10.;
-        vec3 col = c.rgb * mix(vec3(.42, .26, .38), vec3(1.), ao);
-        col = mix(col, col * vec3(.2, .12, .16), edge * uInk);
-        gl_FragColor = vec4(col, 1.);
-      }`, { tMap: U(), tDepth: U(), uCam: cam, uPx: px, uInk: U(0.7), uAO: U(0.5), uFar: U(30) });
+        float i0 = inv(vUv), d = 1. / i0; float a0 = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 3.14159, occ = 0.;
+        float asp = uPx.x / uPx.y, k = .5 / (uTan * d);
+        for (int i = 0; i < PAIRS; i++) { // opposite pairs: a flat or tilted plane cancels exactly, only real hollows darken
+          float a = a0 + float(i) * 3.14159 / float(PAIRS), q = (i - (i / 2) * 2 == 0) ? .16 : .55;
+          vec2 s = vec2(cos(a) * asp, sin(a)) * q * k; float l = inv(vUv + s), r = inv(vUv - s);
+          float bl = clamp((l - i0) * d * d / q, -1.2, 1.2), br = clamp((r - i0) * d * d / q, -1.2, 1.2); // height of each neighbour towards the eye, in radii
+          bl *= 1. - smoothstep(1.4, 3., (l - i0) * d * d / q); br *= 1. - smoothstep(1.4, 3., (r - i0) * d * d / q);
+          occ += clamp((bl + br) * .75 - .04, 0., 1.);
+        }
+        gl_FragColor = vec4(clamp(occ / float(PAIRS) * 1.5, 0., 1.), 0., 0., 1.);
+      }`, { tDepth: depth, uCam: cam, uPx: V2(), uTan: U(0.23) }, { PAIRS: 8 });
+
+    // Volumetric light: marches the shadow map, so shafts match whatever holes the scenery has.
+    this.shafts = mk(/* glsl */`${DEPTH}
+      uniform sampler2DShadow tSun; uniform mat4 uSunMat, uCamW; uniform vec2 uTanXY; uniform float uK;
+      ${LIGHT_GLSL}
+      void main(){
+        vec3 o = uCamW[3].xyz, v = mat3(uCamW) * vec3((vUv * 2. - 1.) * uTanXY, -1.); float d = lin(vUv);
+        float t0 = max((o.y - 3.6) / max(-v.y, .02), 0.), t1 = min(d, t0 + 14.); vec2 acc = vec2(0.);
+        if (t1 > t0) {
+          float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), dt = (t1 - t0) / float(STEPS);
+          for (int i = 0; i < STEPS; i++) {
+            vec3 p = o + v * (t0 + (float(i) + j) * dt); vec3 c = (uSunMat * vec4(p, 1.)).xyz; vec2 e = abs(c.xy - .5);
+            float s = max(e.x, e.y) < .5 ? texture(tSun, c) : 1.; if (s <= 0.) continue;
+            float hall = insideHall(p); vec2 rf = roofFilter(p);
+            float mote = .65 + .7 * texture2D(tPaint, p.xz * .07 + p.y * .11 + uTime * vec2(.004, .007)).g;
+            acc.x += s * hall * rf.y * mote * (1. + 1.6 * exp(-max(p.x - uRoom.x, 0.) * 1.3)); // thickest at the pane acc.y += s * (1. - hall) * smoothstep(3.6, .3, p.y) * (canopy(p) - (1. - uDapple));
+          }
+          acc *= dt;
+        }
+        acc.y /= max(uDapple, .1); gl_FragColor = vec4(1. - exp(-(acc.x * .75 + acc.y * .02) * uK), 0., 0., 1.);
+      }`, { tDepth: depth, uCam: cam, tSun: this.shadow.map, uSunMat: this.shadow.matrix, uCamW: U(new THREE.Matrix4()), uTanXY: V2(), uK: U(1), uRoom: shared.uRoom, uRoof: shared.uRoof, uSunDir: shared.uSunDir, tPaint: shared.tPaint, uDapple: shared.uDapple, uCloud: shared.uCloud, uTime: shared.uTime, uWind: shared.uWind }, { STEPS: 14 });
+    this.blur = mk(/* glsl */`uniform sampler2D tMap; uniform vec2 uPx;
+      void main(){ float s = 0.; for (int x = -2; x <= 1; x++) for (int y = -2; y <= 1; y++) s += texture2D(tMap, vUv + (vec2(x, y) + .5) * uPx).r; gl_FragColor = vec4(s / 16., 0., 0., 1.); }`, { tMap: U(), uPx: V2() });
+
+    this.ink = mk(/* glsl */`${DEPTH}
+      uniform sampler2D tMap, tAO, tShaft; uniform vec2 uPx, uAoPx; uniform float uInk, uAO, uLine, uFar, uPixel; uniform vec3 uShaftCol, uAoTint;
+      void main(){
+        vec4 c = texture2D(tMap, vUv); float i0 = inv(vUv), d = 1. / i0; vec2 o = uPx * uLine;
+        float l = inv(vUv - vec2(o.x, 0.)), r = inv(vUv + vec2(o.x, 0.)), t = inv(vUv + vec2(0., o.y)), b = inv(vUv - vec2(0., o.y));
+        float cx = (2. * i0 - l - r) * d * d, cy = (2. * i0 - t - b) * d * d;  // metres; >0 this pixel sits in front of its neighbours, <0 in a crease
+        float m = max(cx, cy), px = uPixel * d;                                  // px = size of one pixel in metres here
+        float front = smoothstep(.05 + px * 1.5, .16 + px * 3., m), n = min(cx, cy);
+        float crease = smoothstep(px * .9, px * 1.9, -n) * (1. - smoothstep(px * 5. + .03, px * 8. + .1, -n)) * .55;
+        float edge = max(front, crease) * c.a * (1. - smoothstep(uFar, uFar * 1.7, d));
+        float a = texture2D(tAO, vUv + uAoPx * vec2(.5, .5)).r + texture2D(tAO, vUv + uAoPx * vec2(-1.5, .5)).r + texture2D(tAO, vUv + uAoPx * vec2(.5, -1.5)).r + texture2D(tAO, vUv + uAoPx * vec2(-1.5, -1.5)).r;
+        a = clamp(a * .25 * uAO, 0., 1.) * (1. - smoothstep(uFar, uFar * 2., d)); vec3 col = c.rgb;
+        float lum = dot(col, vec3(.3, .55, .15)); a *= 1. - .6 * smoothstep(.9, 1.6, lum);        // glowing things are not occluded
+        col *= mix(vec3(1.), uAoTint, a);
+        col = mix(col, col * vec3(.20, .13, .17) + vec3(.004, .002, .004), edge * uInk);
+        #ifdef SHAFTS
+          float s = texture2D(tShaft, vUv).r; s *= smoothstep(-.02, .3, s); col += uShaftCol * s * (.3 + .7 * (1. - min(lum, 1.)));
+        #endif
+        gl_FragColor = vec4(min(col, vec3(24.)), 1.);
+      }`, { tMap: U(), tDepth: depth, tAO: U(), tShaft: U(), uCam: cam, uPx: px, uAoPx: V2(), uInk: U(0.8), uAO: U(1), uLine: U(1), uFar: U(30), uPixel: U(0.0004), uShaftCol: U(new THREE.Color()), uAoTint: U(new THREE.Color(0.34, 0.26, 0.42)) });
+
+    // DOF, half resolution: prefilter packs signed circle of confusion, gather spreads near blur over sharp edges
+    this.dofIn = mk(/* glsl */`${DEPTH}${COC}
+      uniform sampler2D tMap; uniform vec2 uPx;
+      void main(){ vec3 c = vec3(0.); float w = 0., nearC = 0., farC = 1.;
+        for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) { vec2 uv = vUv + (vec2(x, y) - .5) * uPx; vec3 s = texture2D(tMap, uv).rgb; float k = coc(lin(uv)); nearC = min(nearC, k); farC = min(farC, max(k, 0.)); float g = 1. / (1. + max(s.r, max(s.g, s.b))); c += s * g; w += g; }
+        gl_FragColor = vec4(c / w, nearC < -.01 ? nearC : farC); }`, { tMap: U(), tDepth: depth, uCam: cam, uFocus: focus, uPx: px });
+    this.dof = mk(/* glsl */`
+      uniform sampler2D tMap; uniform vec2 uPx; uniform float uR;
+      void main(){
+        vec4 c0 = texture2D(tMap, vUv); float own = abs(c0.a); vec3 far = c0.rgb * .02, near = vec3(0.); float fw = .02, nw = 0., cover = 0.;
+        for (int i = 0; i < TAPS; i++) { float q = sqrt((float(i) + .5) / float(TAPS)), a = float(i) * 2.399963; vec4 s = texture2D(tMap, vUv + vec2(cos(a), sin(a)) * q * uR * uPx);
+          float hi = 1. + 1.2 * smoothstep(.7, 1.8, max(s.r, max(s.g, s.b)));                    // highlights open into soft discs
+          float nk = smoothstep(q - .22, q + .02, -s.a); near += s.rgb * nk * hi; nw += nk * hi; cover += nk;
+          float fk = smoothstep(q - .22, q + .02, min(max(s.a, 0.), own + .12)) * hi; far += s.rgb * fk; fw += fk; }
+        cover = clamp(cover / float(TAPS) * 2.1, 0., 1.); vec3 c = far / fw; if (nw > 0.) c = mix(c, near / nw, cover);
+        gl_FragColor = vec4(c, max(smoothstep(.02, .3, max(c0.a, 0.)), cover));
+      }`, { tMap: U(), uPx: V2(), uR: U(8) }, { TAPS: 28 });
     this.down = mk(/* glsl */`uniform sampler2D tMap; uniform vec2 uPx; uniform float uThr;
-      void main(){ vec3 c = vec3(0.); for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) c += min(texture2D(tMap, vUv + vec2(x, y) * uPx).rgb, vec3(12.)); c *= .25;
-        float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uThr, uThr + .6, l); gl_FragColor = vec4(c, 1.); }`, { tMap: U(), uPx: U(new THREE.Vector2()), uThr: U(0) });
+      void main(){ vec3 c = vec3(0.); float w = 0.; for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) { vec3 s = min(texture2D(tMap, vUv + vec2(x, y) * uPx).rgb, vec3(10.)); float g = uThr > 0. ? 1. / (1. + max(s.r, max(s.g, s.b))) : 1.; c += s * g; w += g; } c /= w;
+        if (uThr > 0.) { float l = max(c.r, max(c.g, c.b)), k = clamp(l - uThr + .25, 0., .5); c *= max(k * k * 1., l - uThr) / max(l, 1e-3); } gl_FragColor = vec4(c, 1.); }`, { tMap: U(), uPx: V2(), uThr: U(0) });
     this.up = mk(/* glsl */`uniform sampler2D tMap, tAdd; uniform vec2 uPx;
       void main(){ vec3 c = texture2D(tMap, vUv).rgb * 4.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) if (x != 0 || y != 0) c += texture2D(tMap, vUv + vec2(x, y) * uPx).rgb * ((x == 0 || y == 0) ? 2. : 1.);
-        gl_FragColor = vec4(c / 16. + texture2D(tAdd, vUv).rgb, 1.); }`, { tMap: U(), tAdd: U(), uPx: U(new THREE.Vector2()) });
-    this.dof = mk(/* glsl */`${DEPTH}
-      uniform sampler2D tMap; uniform vec2 uPx; uniform vec2 uFocus; uniform float uAmt;
-      float coc(float d){ float x = (d - uFocus.x); float f = x > 0. ? smoothstep(uFocus.y, uFocus.y * 4.5, x) : smoothstep(uFocus.y * .9, uFocus.y * 2.2, -x) * .8; return f; }
-      void main(){
-        float d = lin(vUv), c0 = coc(d); vec3 c = texture2D(tMap, vUv).rgb; float w = 1.; float R = uAmt * 7.;
-        for (int i = 0; i < 28; i++) { float a = float(i) * 2.39996, q = sqrt((float(i) + .5) / 28.); vec2 uv = vUv + vec2(cos(a), sin(a)) * q * R * uPx;
-          float ds = lin(uv), cs = coc(ds); float k = smoothstep(q - .25, q + .1, ds < d ? cs : min(cs, c0)); vec3 s = texture2D(tMap, uv).rgb; k *= 1. + min(dot(s, vec3(.33)), 3.) * .5; c += s * k; w += k; }
-        gl_FragColor = vec4(c / w, c0); }`, { tMap: U(), tDepth: U(), uCam: cam, uPx: U(new THREE.Vector2()), uFocus: U(new THREE.Vector2()), uAmt: U(1) });
+        gl_FragColor = vec4(c / 16. * .92 + texture2D(tAdd, vUv).rgb, 1.); }`, { tMap: U(), tAdd: U(), uPx: V2() });
+
     this.final = mk(/* glsl */`
-      uniform sampler2D tMap, tBloom; uniform vec2 uPx; uniform float uExp, uSat, uCon, uVig, uBloom, uTime, uFade; uniform vec3 uLift, uGain;
-      vec3 tm(vec3 x){ // soft shoulder that keeps mid-tone chroma (toon friendly)
-        vec3 a = min(x, vec3(.6)), b = max(x - .6, 0.); return a + (1. - exp(-b * 1.6)) * .42; }
+      uniform sampler2D tMap, tBloom, tDof, tPaint; uniform vec2 uPx, uHPx; uniform float uExp, uSat, uCon, uVig, uBloom, uTime, uFade, uDof, uAspect; uniform vec3 uLift, uGain;
+      vec3 sq(vec3 c){ return c / (1. + max(c.r, max(c.g, c.b))); } vec3 usq(vec3 c){ return c / max(1. - max(c.r, max(c.g, c.b)), .04); }
+      float luma(vec3 c){ return sqrt(dot(c, vec3(.3, .59, .11))); }
+      vec3 scene(vec2 uv){ return sq(texture2D(tMap, uv).rgb); }
+      vec3 aa(vec2 uv){ // compact FXAA in range-compressed light: cleans depth ink and foliage without softening paint
+        vec3 m = scene(uv); float a = luma(scene(uv + uPx * vec2(-.5, -.5))), b = luma(scene(uv + uPx * vec2(.5, -.5))), c = luma(scene(uv + uPx * vec2(-.5, .5))), d = luma(scene(uv + uPx * vec2(.5, .5))), l = luma(m);
+        float lo = min(l, min(min(a, b), min(c, d))), hi = max(l, max(max(a, b), max(c, d))); if (hi - lo < max(.03, hi * .09)) return m;
+        vec2 g = vec2((c + d) - (a + b), (a + c) - (b + d)); g = clamp(g / max(min(abs(g.x), abs(g.y)), (a + b + c + d) * .02 + .004), -SPAN, SPAN) * uPx;
+        vec3 A = .5 * (scene(uv + g * -.1667) + scene(uv + g * .1667)), B = A * .5 + .25 * (scene(uv - g * .5) + scene(uv + g * .5)); float y = luma(B); return (y < lo || y > hi) ? A : B; }
+      vec3 shoulder(vec3 c){ // hue-preserving knee: mid-tones untouched, highlights roll to a warm paper white instead of clipping
+        float m = max(c.r, max(c.g, c.b)); if (m <= .78) return c; float t = .78 + .22 * (1. - exp(-(m - .78) / .3)); c *= t / m; return mix(c, vec3(1., .955, .83) * t, .6 * smoothstep(.95, 2.2, m)); }
       void main(){
-        vec2 q = vUv - .5; vec3 c = texture2D(tMap, vUv).rgb;
-        #ifdef FXAA
-          vec3 n = texture2D(tMap, vUv + vec2(0., uPx.y)).rgb, s = texture2D(tMap, vUv - vec2(0., uPx.y)).rgb, e = texture2D(tMap, vUv + vec2(uPx.x, 0.)).rgb, w = texture2D(tMap, vUv - vec2(uPx.x, 0.)).rgb;
-          vec3 L = vec3(.3, .6, .1); float ln = dot(n, L), ls = dot(s, L), le = dot(e, L), lw = dot(w, L); vec2 g = vec2(ls - ln, le - lw); float gl = length(g);
-          if (gl > .06) { g /= gl; c = .5 * (texture2D(tMap, vUv + g * uPx * .5).rgb + texture2D(tMap, vUv - g * uPx * .5).rgb); }
-        #endif
-        c += texture2D(tBloom, vUv).rgb * uBloom * .12;
-        c = tm(c * uExp * uGain);
-        float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, uSat); c = mix(vec3(.42), c, uCon); c += uLift * (1. - smoothstep(0., .5, l)) * .22;
-        c *= 1. - uVig * smoothstep(.25, .85, dot(q, q) * 2.);
-        c = pow(max(c, 0.), vec3(1. / 2.2));
-        float n1 = fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453); c += (n1 - .5) * .012;
+        vec3 c = usq(aa(vUv)); vec2 q = vUv - .5;
+        if (uDof > 0.) { vec4 b = texture2D(tDof, vUv + uHPx * vec2(.5, .5)) + texture2D(tDof, vUv + uHPx * vec2(-.5, .5)) + texture2D(tDof, vUv + uHPx * vec2(.5, -.5)) + texture2D(tDof, vUv - uHPx * .5); b *= .25; c = mix(c, b.rgb, clamp(b.a * uDof, 0., 1.)); }
+        c += texture2D(tBloom, vUv).rgb * uBloom;
+        c = shoulder(max(c, 0.) * uExp); c = pow(c, vec3(1. / 2.2));
+        float l = dot(c, vec3(.3, .56, .14));
+        c = mix(vec3(l), c, uSat * (1. + .12 * (1. - smoothstep(.1, .5, l)))); // a little richer in the darks, like layered glazes
+        c = mix(c, c * c * (3. - 2. * c), uCon);
+        c += uLift * (1. - c) * pow(1. - l, 3.) * .3; c *= mix(vec3(1.), uGain, smoothstep(.25, .9, l));
+        float v = dot(q * vec2(mix(1., uAspect, .35), 1.), q * vec2(mix(1., uAspect, .35), 1.)); c *= mix(vec3(1.), vec3(.42, .36, .5), uVig * smoothstep(.12, .78, v * 1.7));
+        vec2 gp = gl_FragCoord.xy / 512.; c *= 1. + (texture2D(tPaint, gp).a - .5) * .018;   // paper tooth
+        c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;
         gl_FragColor = vec4(c * uFade, 1.);
-      }`, { tMap: U(), tBloom: U(), uPx: px, uExp: U(1), uSat: U(1), uCon: U(1), uVig: U(0.3), uBloom: U(0.5), uTime: U(0), uFade: U(1), uLift: U(new THREE.Color()), uGain: U(new THREE.Color()) });
+      }`, { tMap: U(), tBloom: U(), tDof: U(), tPaint: shared.tPaint, uPx: px, uHPx: V2(), uExp: U(1), uSat: U(1), uCon: U(1), uVig: U(0.3), uBloom: U(0.5), uTime: U(0), uFade: U(1), uDof: U(0), uAspect: U(1.6), uLift: U(new THREE.Color()), uGain: U(new THREE.Color()) }, { SPAN: '4.' });
   }
-  setSize(w, h) {
-    this.dispose(); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-    this.main = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: quality.msaa }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-    this.a = new THREE.WebGLRenderTarget(w, h, o); this.b = new THREE.WebGLRenderTarget(w, h, o);
-    this.chain = []; let cw = w, ch = h; for (let i = 0; i < 5; i++) { cw = Math.max(2, cw >> 1); ch = Math.max(2, ch >> 1); this.chain.push([new THREE.WebGLRenderTarget(cw, ch, o), new THREE.WebGLRenderTarget(cw, ch, o)]); }
-    this.px.value.set(1 / w, 1 / h); this.w = w; this.h = h;
-    const D = this.final.material.defines; if (quality.msaa) delete D.FXAA; else D.FXAA = 1; this.final.material.needsUpdate = true;
+  /** Output size in device pixels. Internal targets follow `scale` (adaptive resolution) and a per-tier pixel cap. */
+  setSize(w, h, scale = this.scale) {
+    this.scale = scale; this.outW = w; this.outH = h; const cap = Math.min(1, Math.sqrt((MAX_PIXELS[quality.name] || 4.2e6) / (w * h)));
+    w = Math.max(64, Math.round(w * cap * scale)); h = Math.max(64, Math.round(h * cap * scale)); const key = `${w}x${h}|${quality.name}`; if (key === this.key) return; this.key = key; this.dispose();
+    const rt = (a, b, extra) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(a)), Math.max(2, Math.round(b)), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...extra }), one = { type: THREE.UnsignedByteType, format: THREE.RedFormat };
+    this.main = rt(w, h, { depthBuffer: true, samples: quality.msaa }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.main.depthTexture.minFilter = this.main.depthTexture.magFilter = THREE.NearestFilter;
+    this.a = rt(w, h); this.aoT = rt(w / 2, h / 2, one); this.useShafts = !!quality.shafts; this.useDof = !!quality.dof; this.useBloom = !!quality.bloom;
+    this.sh = this.useShafts ? [rt(w / 3, h / 3, one), rt(w / 3, h / 3, one)] : null; this.h = this.useDof ? [rt(w / 2, h / 2), rt(w / 2, h / 2)] : null;
+    this.chain = []; if (this.useBloom) { let cw = w / 2, ch = h / 2; for (let i = 0; i < 6 && Math.min(cw, ch) > 8; i++) { cw /= 2; ch /= 2; this.chain.push([rt(cw, ch), rt(cw, ch)]); } this.half = this.h ? null : rt(w / 2, h / 2); }
+    this.px.value.set(1 / w, 1 / h); this.w = w; this.hgt = h;
+    const D = (q, k, v) => { const d = q.material.defines; if (v === null ? k in d : d[k] !== v) { if (v === null) delete d[k]; else d[k] = v; q.material.needsUpdate = true; } };
+    D(this.final, 'SPAN', quality.msaa ? '4.' : '7.'); D(this.ink, 'SHAFTS', this.useShafts ? 1 : null); D(this.ao, 'PAIRS', quality.name === 'low' ? 5 : 8); D(this.dof, 'TAPS', quality.name === 'high' ? 36 : 22); D(this.shafts, 'STEPS', quality.name === 'high' ? 16 : 10);
   }
-  dispose() { this.main?.depthTexture?.dispose(); [this.main, this.a, this.b, ...(this.chain || []).flat()].forEach((t) => t?.dispose()); }
+  dispose() { this.main?.depthTexture?.dispose(); [this.main, this.a, this.aoT, this.half, ...(this.sh || []), ...(this.h || []), ...(this.chain || []).flat()].forEach((t) => t?.dispose()); this.half = null; }
   pass(q, target) { this.r.setRenderTarget(target); q.render(this.r); }
   render(scene, camera, time) {
-    const L = this.look, r = this.r; this.cam.value.set(camera.near, camera.far);
-    r.setRenderTarget(this.main); r.clear(); r.render(scene, camera);
-    const depth = this.main.depthTexture; let u = this.ink.material.uniforms;
-    u.tMap.value = this.main.texture; u.tDepth.value = depth; u.uInk.value = L.ink; u.uAO.value = L.ao; u.uFar.value = this.focus.dist * 1.4; this.pass(this.ink, this.a);
-    let cur = this.a;
-    if (quality.dof && L.dof > 0) { u = this.dof.material.uniforms; u.tMap.value = cur.texture; u.tDepth.value = depth; u.uPx.value.set(1 / this.w, 1 / this.h).multiplyScalar(this.h / 900); u.uFocus.value.set(this.focus.dist, this.focus.range); u.uAmt.value = L.dof; this.pass(this.dof, this.b); cur = this.b; }
-    if (quality.bloom) {
-      let src = cur.texture, w = this.w, h = this.h;
-      this.chain.forEach(([d], i) => { u = this.down.material.uniforms; u.tMap.value = src; u.uPx.value.set(.5 / w, .5 / h); u.uThr.value = i ? 0 : 0.9; this.pass(this.down, d); src = d.texture; w = d.width; h = d.height; });
-      for (let i = this.chain.length - 2; i >= 0; i--) { const lo = this.chain[i + 1]; u = this.up.material.uniforms; u.tMap.value = i === this.chain.length - 2 ? lo[0].texture : lo[1].texture; u.tAdd.value = this.chain[i][0].texture; u.uPx.value.set(1 / lo[0].width, 1 / lo[0].height); this.pass(this.up, this.chain[i][1]); }
+    const L = this.look, G = this.grade, r = this.r, H = this.hgt, tan = Math.tan((camera.fov * Math.PI) / 360); let u;
+    this.cam.value.set(camera.near, camera.far); r.setClearAlpha(1);
+    r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); this.depthU.value = this.main.depthTexture;
+    u = this.ao.u; u.uTan.value = tan; u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.ao, this.aoT);
+    const sun = this.shadow.light?.shadow, shafts = this.useShafts && sun?.map && G.shaft * L.shafts > 0.02;
+    if (shafts) {
+      u = this.shafts.u; u.tSun.value = sun.map.depthTexture; u.uSunMat.value = sun.matrix; u.uCamW.value = camera.matrixWorld; u.uTanXY.value.set(tan * camera.aspect, tan); u.uK.value = 1; this.pass(this.shafts, this.sh[0]);
+      this.blur.u.tMap.value = this.sh[0].texture; this.blur.u.uPx.value.set(1 / this.sh[0].width, 1 / this.sh[0].height); this.pass(this.blur, this.sh[1]);
+      this.blur.u.tMap.value = this.sh[1].texture; this.blur.u.uPx.value.multiplyScalar(1.6); this.pass(this.blur, this.sh[0]); // second, wider pass irons out the march pattern
     }
-    u = this.final.material.uniforms; u.tMap.value = cur.texture; u.tBloom.value = quality.bloom ? this.chain[0][1].texture : null; u.uBloom.value = quality.bloom ? L.bloom : 0;
-    u.uExp.value = L.exposure; u.uSat.value = L.saturation; u.uCon.value = L.contrast; u.uVig.value = L.vignette; u.uTime.value = time % 10; u.uLift.value = L.lift; u.uGain.value = L.gain;
+    u = this.ink.u; u.tMap.value = this.main.texture; u.tAO.value = this.aoT.texture; u.uAoPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); u.uInk.value = L.ink; u.uAO.value = L.ao; u.uLine.value = Math.max(1, H / 1000); u.uPixel.value = (2 * tan / H) * Math.max(1, H / 1000); u.uFar.value = this.focus.dist * 1.5;
+    u.tShaft.value = shafts ? this.sh[0].texture : null; u.uShaftCol.value.copy(shared.uSun.value).multiply(SHAFT_WARM).multiplyScalar(shafts ? 0.92 * G.shaft * L.shafts : 0); this.pass(this.ink, this.a);
+
+    const src = this.a.texture, dof = this.useDof && L.dof > 0; let half = this.half;
+    this.focusU.value.set(this.focus.dist, this.focus.range, this.focus.far || this.focus.range * 2.5, this.focus.near || this.focus.range * 1.25);
+    if (!dof) this.focusU.value.set(1, 1e6, 1, 1);
+    if (dof || this.useBloom) { half = this.h ? this.h[0] : this.half; this.dofIn.u.tMap.value = src; this.pass(this.dofIn, half); }
+    if (dof) { u = this.dof.u; u.tMap.value = half.texture; u.uPx.value.set(1 / half.width, 1 / half.height); u.uR.value = L.dof * half.height * 0.018; this.pass(this.dof, this.h[1]); }
+    if (this.useBloom) {
+      let s = half; this.chain.forEach(([d], i) => { u = this.down.u; u.tMap.value = s.texture; u.uPx.value.set(0.5 / s.width, 0.5 / s.height); u.uThr.value = i ? 0 : 0.92; this.pass(this.down, d); s = d; });
+      for (let i = this.chain.length - 2; i >= 0; i--) { const lo = i === this.chain.length - 2 ? this.chain[i + 1][0] : this.chain[i + 1][1]; u = this.up.u; u.tMap.value = lo.texture; u.tAdd.value = this.chain[i][0].texture; u.uPx.value.set(1 / lo.width, 1 / lo.height); this.pass(this.up, this.chain[i][1]); }
+    }
+    u = this.final.u; u.tMap.value = src; u.tBloom.value = this.useBloom ? this.chain[0][1].texture : null; u.uBloom.value = this.useBloom ? G.bloom * L.bloom * 0.4 : 0; u.tDof.value = dof ? this.h[1].texture : null; u.uDof.value = dof ? 1 : 0; if (dof) u.uHPx.value.set(1 / this.h[1].width, 1 / this.h[1].height);
+    u.uExp.value = L.exposure * G.exp; u.uSat.value = L.saturation * G.sat; u.uCon.value = L.contrast * G.con; u.uVig.value = L.vignette * G.vig * 1.6; u.uFade.value = L.fade; u.uTime.value = time % 100; u.uAspect.value = camera.aspect; u.uLift.value.copy(G.lift).convertLinearToSRGB(); u.uGain.value.copy(G.gain).convertLinearToSRGB();
     this.pass(this.final, null);
   }
 }

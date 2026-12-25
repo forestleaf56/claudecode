@@ -1,10 +1,12 @@
-// Renderer, camera rig, light rig. Owner: render agent. Public API documented in ARCHITECTURE.md.
+// Renderer, camera rig, quality and adaptive resolution. Owner: render agent. Public API documented in ARCHITECTURE.md.
 import * as THREE from 'three';
-import { quality } from '../core/quality.js';
+import { quality, setTier } from '../core/quality.js';
 import { damp, clamp } from '../core/rng.js';
-import { shared } from './toon.js';
+import { shared, refreshToon } from './toon.js';
+import { outlineUniforms } from './outline.js';
 import { Post } from './post.js';
 import { Lighting } from './lighting.js';
+import { ContactShadows } from './contact.js';
 
 export class Engine {
   constructor(canvas) {
@@ -13,26 +15,48 @@ export class Engine {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x8fc4e8);
     this.camera = new THREE.PerspectiveCamera(26, 1, 2, 160);
-    this.post = new Post(r); this.lighting = new Lighting(this.scene); this.time = 0;
-    this.rig = new CameraRig(this.camera); this.resize(); addEventListener('resize', () => this.resize());
+    this.post = new Post(r); this.lighting = new Lighting(this.scene); this.post.shadow.light = this.lighting.sun; this.post.grade = this.lighting.now; this.time = 0;
+    this.contacts = new ContactShadows(this.scene); this.adapt = new AdaptiveScale(); this.rig = new CameraRig(this.camera); this.resize();
+    addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
   }
+  /** Lowers the internal resolution when frames take > 22 ms and raises it again when there is headroom. */
+  set adaptive(on) { this.adapt.on = !!on; if (!on) { this.adapt.reset(); this.post.setSize(this.outW, this.outH, 1); } }
+  get adaptive() { return this.adapt.on; }
   resize() {
-    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, quality.dpr);
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), d = Math.min(devicePixelRatio || 1, quality.dpr);
     this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.rig.aspect = w / h; this.camera.updateProjectionMatrix();
-    this.post.setSize(Math.round(w * d), Math.round(h * d));
+    this.outW = Math.round(w * d); this.outH = Math.round(h * d); this.post.setSize(this.outW, this.outH, this.adapt.scale);
   }
+  /** 'low' | 'medium' | 'high' | 'auto'. Rebuilds shadow map, targets and shader variants (not already-built geometry density). */
+  setQuality(name) { setTier(name); this.adapt.reset(); this.lighting.applyQuality(); refreshToon(); this.resize(); this.onQuality?.(quality); return quality; }
   update(dt) {
     this.time += dt; shared.uTime.value = this.time; this.rig.update(dt); this.lighting.update(dt, this.rig.pos, this);
-    this.post.focus.dist = this.rig.focusDist; this.post.focus.range = this.rig.dofRange;
+    this.post.focus.dist = this.rig.focusDist; this.post.focus.range = this.rig.dofRange * clamp(this.rig.focusDist / 19, 0.5, 1.15); outlineUniforms.uScale.value = 1 / Math.sqrt(this.rig.fit);
   }
-  render() { this.post.render(this.scene, this.camera, this.time); }
+  render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.contacts.update(this.lighting.lamp); this.post.render(this.scene, this.camera, this.time); }
+}
+
+/** Resolution controller. Steps down fast, climbs slowly, and remembers a step that failed so it cannot oscillate. */
+export class AdaptiveScale {
+  constructor() { this.on = false; this.steps = [1, 0.86, 0.74, 0.64, 0.55]; this.reset(); }
+  reset() { this.i = 0; this.ema = 16; this.last = 0; this.slow = 0; this.good = 0; this.wait = 4000; this.raisedAt = -1e9; this.skip = 0; }
+  get scale() { return this.steps[this.i]; }
+  tick(now) {
+    const ms = now - this.last; this.last = now; if (!this.on || ms > 250 || ms <= 0) return false; // tab switch, load hitch
+    if (this.skip > 0) { this.skip--; return false; } // frames right after a resize are not representative
+    this.ema += (Math.min(ms, 80) - this.ema) * 0.08;
+    if (this.ema > 22) { this.good = 0; this.slow += ms; if (this.slow > 700 && this.i < this.steps.length - 1) { if (now - this.raisedAt < 12000) this.wait = Math.min(this.wait * 3, 240000); return this.go(this.i + 1); } } // a raise that failed: triple the patience
+    else { this.slow = Math.max(0, this.slow - ms); this.good = this.ema < 18.2 ? this.good + ms : 0; if (this.good > this.wait && this.i > 0) { this.raisedAt = now; return this.go(this.i - 1); } }
+    return false;
+  }
+  go(i) { this.i = i; this.slow = this.good = 0; this.skip = 6; this.ema = 17.5; return true; }
 }
 
 /** Fixed-yaw 2.5D diorama camera. target follows smoothly; dist = metres from the target. */
 export class CameraRig {
   constructor(camera) {
     this.camera = camera; this.yaw = 0.5; this.pitch = 0.62; this.dist = 21; this.pos = new THREE.Vector3(6, 0.8, 5);
-    this.to = { pos: this.pos.clone(), dist: 21, yaw: 0.5, pitch: 0.62 }; this.bounds = { x: [-2, 20], z: [-1, 16] }; this.shake = 0; this.dofRange = 6; this.aspect = 1.6; this.stiff = 4; this.t = 0;
+    this.to = { pos: this.pos.clone(), dist: 21, yaw: 0.5, pitch: 0.62 }; this.bounds = { x: [-2, 20], z: [-1, 16] }; this.shake = 0; this.dofRange = 4; this.aspect = 1.6; this.stiff = 4; this.t = 0;
   }
   look(x, z, { y = 0.8, dist, yaw, pitch, snap = false } = {}) {
     this.to.pos.set(clamp(x, ...this.bounds.x), y, clamp(z, ...this.bounds.z)); if (dist) this.to.dist = dist; if (yaw !== undefined) this.to.yaw = yaw; if (pitch !== undefined) this.to.pitch = pitch;
@@ -41,10 +65,10 @@ export class CameraRig {
   get focusDist() { return this.dist * this.fit; }
   get fit() { return this.aspect < 1.3 ? Math.min(1.75, 1.3 / this.aspect) : 1; } // portrait pulls back
   update(dt) {
-    const k = this.stiff; this.t += dt; ['x', 'y', 'z'].forEach((a) => { this.pos[a] = damp(this.pos[a], this.to.pos[a], k, dt); });
+    const k = this.stiff, p = this.pos, q = this.to.pos; this.t += dt; p.x = damp(p.x, q.x, k, dt); p.y = damp(p.y, q.y, k, dt); p.z = damp(p.z, q.z, k, dt);
     this.dist = damp(this.dist, this.to.dist, 3, dt); this.yaw = damp(this.yaw, this.to.yaw, 3, dt); this.pitch = damp(this.pitch, this.to.pitch, 3, dt); this.shake = damp(this.shake, 0, 6, dt);
     const d = this.focusDist, c = Math.cos(this.pitch), sx = Math.sin(this.t * 61) * this.shake * 0.1;
-    this.camera.position.set(this.pos.x + Math.sin(this.yaw) * c * d + sx, this.pos.y + Math.sin(this.pitch) * d, this.pos.z + Math.cos(this.yaw) * c * d);
-    this.camera.lookAt(this.pos); this.camera.updateMatrixWorld();
+    this.camera.position.set(p.x + Math.sin(this.yaw) * c * d + sx, p.y + Math.sin(this.pitch) * d, p.z + Math.cos(this.yaw) * c * d);
+    this.camera.lookAt(p); this.camera.updateMatrixWorld();
   }
 }

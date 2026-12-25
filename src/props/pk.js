@@ -1,0 +1,210 @@
+// Props modelling kit: every generator returns NON-INDEXED geometry { position, normal, uv (metres), color } so everything merges.
+// `color` starts as a painterly multiplier (worn edges, ink-side shading) and gets multiplied by the part colour in Builder.add().
+import * as THREE from 'three';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rng } from '../core/rng.js';
+import { toon } from '../render/toon.js';
+import { addOutline } from '../render/outline.js';
+import { map } from './paint.js';
+export { THREE };
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export const PI = Math.PI, TAU = PI * 2;
+let R = rng(7); export const seed = (s) => { R = rng(s); }; export const rnd = (a = 0, b = 1) => a + (b - a) * R();
+export const pick = (a) => a[Math.floor(R() * a.length)];
+const _c = new THREE.Color(), _c2 = new THREE.Color();
+export const col = (c) => _c.set(c).clone();
+/** Colour helpers returning Color: mix(a,b,t), lighter/darker keep warmth (shadows drift to plum, lights to cream). */
+export const mixc = (a, b, t) => col(a).lerp(_c2.set(b), t);
+export const dark = (c, k = 0.3) => mixc(c, '#3a1f33', k), light = (c, k = 0.3) => mixc(c, '#fff3d6', k);
+
+function geo(pos, nor, uv, colr, aS) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr || new Float32Array(pos.length).fill(1), 3)); if (aS) g.setAttribute('aSmooth', new THREE.Float32BufferAttribute(aS, 3)); return g;
+}
+const EDGE = 1.32;
+/** Detail follows size: at game distance 1 m is ~100 px, so tiny parts get fewer segments. Food raises it for close-ups. */
+let DET = 1; export const setDetail = (v) => { DET = v; };
+const segFor = (seg, r) => Math.max(5, Math.min(seg, Math.round((5 + r * 62) * DET)));
+/** Chamfered box, base-centred at y=0 (44 tris). grain runs along the longest side. o: b bevel, taper top scale [x,z]|n, wonk metres of corner jitter, center, edge brightness, grain 'x|y|z' */
+export function box(w, h, d, o = {}) {
+  const small = (o.b ?? 0.018) < 0.0045 || Math.max(w, h, d) < 0.045, b = small ? 0 : Math.min(o.b ?? 0.018, w * 0.49, h * 0.49, d * 0.49), H = [w / 2, h / 2, d / 2], I = H.map((q) => q - b), ek = o.edge ?? EDGE;
+  const g0 = o.grain ? 'xyz'.indexOf(o.grain) : H.indexOf(Math.max(...H)), pos = [], nor = [], uv = [], cc = [], ou = rnd(0, 3), ov = rnd(0, 3);
+  const vert = (sx, sy, sz, ax) => { const s = [sx, sy, sz]; return [0, 1, 2].map((i) => s[i] * (i === ax ? H[i] : I[i])); };
+  const put = (p, n, ax, k) => {
+    pos.push(...p); nor.push(...n); cc.push(k, k, k); const a = g0 !== ax ? g0 : (ax + 1) % 3, c = 3 - ax - a, end = g0 === ax;
+    uv.push(p[a] * (end ? 0.6 : 1) + ou, p[c] + H[ax] * 1.7 * (ax + 1) + ov);
+  };
+  const N = (ax, s) => { const n = [0, 0, 0]; n[ax] = s; return n; };
+  const quad = (a, b2, c, d2, q) => { // orient outward
+    const u = [b2[0][0] - a[0][0], b2[0][1] - a[0][1], b2[0][2] - a[0][2]], v = [c[0][0] - a[0][0], c[0][1] - a[0][1], c[0][2] - a[0][2]];
+    const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0], s = a[1], m = c[1], dt = nx * (s[0] + m[0]) + ny * (s[1] + m[1]) + nz * (s[2] + m[2]);
+    const L = d2 ? (dt > 0 ? [a, b2, c, a, c, d2] : [a, c, b2, a, d2, c]) : (dt > 0 ? [a, b2, c] : [a, c, b2]); L.forEach((p) => put(p[0], p[1], q.ax, q.k));
+  };
+  for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { // faces
+    const u = (ax + 1) % 3, v = (ax + 2) % 3, P = (a, c) => { const q = [0, 0, 0]; q[ax] = s; q[u] = a; q[v] = c; return [vert(...q, ax), N(ax, s)]; };
+    quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), { ax, k: ax === g0 && h !== H[ax] * 2 ? 0.86 : 1 });
+  }
+  if (!small) for (let e = 0; e < 3; e++) { const u = (e + 1) % 3, v = (e + 2) % 3; for (const su of [-1, 1]) for (const sv of [-1, 1]) { // edges
+    const P = (t, ax) => { const q = [0, 0, 0]; q[e] = t; q[u] = su; q[v] = sv; return [vert(...q, ax), N(ax, ax === u ? su : sv)]; };
+    quad(P(-1, u), P(1, u), P(1, v), P(-1, v), { ax: u, k: (sv > 0 && v === 1) || (su > 0 && u === 1) ? ek : (ek + 1) / 2 });
+  } }
+  if (!small) for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) quad([vert(x, y, z, 0), N(0, x)], [vert(x, y, z, 1), N(1, y)], [vert(x, y, z, 2), N(2, z)], null, { ax: 1, k: ek });
+  const j = o.wonk ?? 0.004, C = Array.from({ length: 8 }, () => [rnd(-j, j), 0, rnd(-j, j)]), tp = o.taper === undefined ? [1, 1] : Array.isArray(o.taper) ? o.taper : [o.taper, o.taper];
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2], t = y / h + 0.5, kx = 1 + (tp[0] - 1) * t, kz = 1 + (tp[1] - 1) * t, c = C[(x > 0 ? 1 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 4 : 0)];
+    pos[i] = x * kx + c[0]; pos[i + 1] = y + (o.center ? 0 : h / 2); pos[i + 2] = z * kz + c[2];
+  }
+  return geo(pos, nor, uv, cc);
+}
+/** Lathe with crisp per-band colours: profile [[r, y, colour?, ...]] bottom-outside -> top; colour applies to the band that STARTS at that point. */
+export function lathe(profile, seg = 14, o = {}) {
+  const P = profile.filter((p, i) => !i || Math.hypot(p[0] - profile[i - 1][0], p[1] - profile[i - 1][1]) > 1e-5), n = P.length - 1, pos = [], nor = [], uv = [], cc = [];
+  const bn = Array.from({ length: n }, (_, i) => { const dr = P[i + 1][0] - P[i][0], dy = P[i + 1][1] - P[i][1], l = Math.hypot(dr, dy); return [dy / l, -dr / l]; });
+  const cr = Math.cos(o.crease ?? 0.95), vn = (i, j) => { const a = bn[i], b = bn[j]; if (!b) return a; if (a[0] * b[0] + a[1] * b[1] < cr) return a; const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); return [x / l, y / l]; };
+  const Rm = Math.max(...P.map((p) => p[0])), arc = [0]; if (!o.arc && !o.flute) seg = segFor(seg, Rm); for (let i = 0; i < n; i++) arc.push(arc[i] + Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])); const ou = rnd(0, 2), sweep = o.arc ?? TAU, a0 = o.a0 ?? 0;
+  let last = null; const cols = P.map((p) => (last = p[2] ? col(p[2]) : last)); const rot = o.uvrot;
+  for (let i = 0; i < n; i++) {
+    const n0 = vn(i, i - 1), n1 = vn(i, i + 1), [r0, y0] = P[i], [r1, y1] = P[i + 1], c = cols[i] || { r: 1, g: 1, b: 1 };
+    for (let s = 0; s < seg; s++) {
+      const A = a0 + (s / seg) * sweep, B = a0 + ((s + 1) / seg) * sweep, sa = Math.sin(A), ca = Math.cos(A), sb = Math.sin(B), cb = Math.cos(B);
+      const v = (r, y, nn, sn, cs, q, a) => { const f = o.flute ? 1 + o.flute * (s % 2 === (q ? 1 : 0) ? 1 : -1) : 1; pos.push(r * sn * f, y, r * cs * f); nor.push(nn[0] * sn, nn[1], nn[0] * cs); const U = ((s + q) / seg) * Rm * sweep + ou; rot ? uv.push(a, U) : uv.push(U, a); cc.push(c.r, c.g, c.b); };
+      const a = () => v(r0, y0, n0, sa, ca, 0, arc[i]), b = () => v(r0, y0, n0, sb, cb, 1, arc[i]), cc2 = () => v(r1, y1, n1, sb, cb, 1, arc[i + 1]), d = () => v(r1, y1, n1, sa, ca, 0, arc[i + 1]);
+      if (r0 > 1e-6) { a(); b(); cc2(); } if (r1 > 1e-6) { a(); cc2(); d(); }
+    }
+  }
+  return geo(pos, nor, uv, cc);
+}
+/** Swept tube with tapered radius, closed rounded ends. r = number | (t)=>r */
+export function tube(points, r = 0.02, o = {}) {
+  const pts = points.map((p) => (p.isVector3 ? p : V(...p))), seg = o.seg ?? Math.max(1, (pts.length - 1) * 4), rad = Math.min(o.rad ?? 6, typeof r === 'number' ? (r < 0.0125 ? 4 : r < 0.02 ? 5 : 12) * DET : 12), closed = !!o.closed;
+  const cv = pts.length === 2 ? new THREE.LineCurve3(...pts) : new THREE.CatmullRomCurve3(pts, closed, 'centripetal'), fr = cv.computeFrenetFrames(seg, closed), rf = typeof r === 'function' ? r : () => r, L = cv.getLength(), pos = [], nor = [], uv = [], cc = [], ou = rnd(0, 3);
+  const ring = (i) => { const t = i / seg, p = cv.getPointAt(t), rr = rf(t); return Array.from({ length: rad + 1 }, (_, k) => { const a = (k / rad) * TAU + (o.spin ? o.spin * t : 0), n = V().addScaledVector(fr.normals[i], Math.cos(a)).addScaledVector(fr.binormals[i], Math.sin(a)); return { p: p.clone().addScaledVector(n, rr), n, u: t * L + ou, v: (k / rad) * TAU * rr }; }); };
+  const rs = Array.from({ length: seg + 1 }, (_, i) => ring(i)), put = (q, n = q.n, k = 1) => { pos.push(q.p.x, q.p.y, q.p.z); nor.push(n.x, n.y, n.z); uv.push(q.u, q.v ?? 0); cc.push(k, k, k); };
+  for (let i = 0; i < seg; i++) for (let k = 0; k < rad; k++) { const a = rs[i][k], b = rs[i][k + 1], c = rs[i + 1][k + 1], d = rs[i + 1][k]; [a, b, c, a, c, d].forEach((q) => put(q)); }
+  if (!closed && !o.open) for (const e of [0, seg]) { const t = cv.getTangentAt(e / seg).multiplyScalar(e ? 1 : -1), rr = rf(e / seg), tip = { p: cv.getPointAt(e / seg).addScaledVector(t, rr * (o.cap ?? 0.45)), u: ou, v: 0 }; for (let k = 0; k < rad; k++) { const a = rs[e][k], b = rs[e][k + 1]; const n = (q) => q.n.clone().add(t).normalize(); (e ? [a, b, tip] : [b, a, tip]).forEach((q) => put(q, q === tip ? t : n(q))); } }
+  return geo(pos, nor, uv, cc);
+}
+export function crease(g, a = 0.7) { return toCreasedNormals(g.index ? g.toNonIndexed() : g, a); }
+/** Bevelled extrusion of a closed 2D outline [[x,y]..] | THREE.Shape. Centred in z. */
+export function slab(shape, depth, o = {}) {
+  let s = shape; if (Array.isArray(shape)) { s = new THREE.Shape(); if (o.smooth) { s.moveTo(...shape[0]); s.splineThru([...shape.slice(1), shape[0]].map((p) => new THREE.Vector2(...p))); } else s.setFromPoints(shape.map((p) => new THREE.Vector2(...p))); }
+  const b = o.b ?? 0.012; let g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, depth - 2 * b), bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: o.bs ?? 1, curveSegments: o.seg ?? 8, steps: 1 });
+  g.translate(0, 0, -(depth - 2 * b) / 2); const flat = g.attributes.normal.clone(); g = crease(g, o.crease ?? 0.8);
+  const p = g.attributes.position, uv = [], cc = [], ou = rnd(0, 3); for (let i = 0; i < p.count; i++) { const nz = Math.abs(flat.getZ(i)); let u = p.getX(i), v = p.getY(i); if (nz < 0.4) { v = p.getZ(i); u = Math.abs(flat.getX(i)) > Math.abs(flat.getY(i)) ? p.getY(i) : u; } o.rot ? uv.push(v + ou, u) : uv.push(u + ou, v); const k = nz > 0.2 && nz < 0.95 ? (o.edge ?? EDGE) : 1; cc.push(k, k, k); }
+  return geo([...p.array], [...g.attributes.normal.array], uv, cc);
+}
+export const circleShape = (r, n = 14, wob = 0) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, q = r * (1 + rnd(-wob, wob)); return [Math.cos(a) * q, Math.sin(a) * q]; });
+/** Soft superellipsoid: cushions, dough, stones. e<1 boxier. fn(v,u01,v01) may deform. Base-centred unless center. */
+export function pillow(w, h, d, o = {}) {
+  const big = Math.max(w, h, d), nu = Math.min(o.nu ?? 12, Math.round((big < 0.05 ? 6 : big < 0.09 ? 7 : big < 0.13 ? 9 : 99) * DET)), nv = Math.min(o.nv ?? 7, Math.round((big < 0.05 ? 4 : big < 0.13 ? 5 : 99) * DET)), e = o.e ?? 0.6, ev = o.ev ?? 0.8, f = (x, q) => Math.sign(x) * Math.abs(x) ** q, g = new THREE.BufferGeometry(), ps = [], id = [], uv = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i < nu; i++) { const a = (i / nu) * TAU, b = (j / nv - 0.5) * PI, cb = f(Math.cos(b), ev), p = V(f(Math.cos(a), e) * cb * w / 2, f(Math.sin(b), ev) * h / 2, f(Math.sin(a), e) * cb * d / 2); o.fn?.(p, a, b); if (o.wob) { p.x += rnd(-o.wob, o.wob); p.y += rnd(-o.wob, o.wob); p.z += rnd(-o.wob, o.wob); } if (j === 0 || j === nv) { p.x = 0; p.z = 0; } ps.push(p.x, p.y + (o.center ? 0 : h / 2), p.z); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * nu + i, b = j * nu + (i + 1) % nu, c = a + nu, e2 = b + nu; if (j > 0) id.push(a, c, b); if (j < nv - 1) id.push(b, c, e2); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setIndex(id); g.computeVertexNormals();
+  const N = g.attributes.normal; for (const [row, s] of [[0, -1], [nv, 1]]) for (let i = 0; i < nu; i++) N.setXYZ(row * nu + i, 0, s, 0);
+  const q = g.toNonIndexed(), p = q.attributes.position, n = q.attributes.normal, ou = rnd(0, 2); for (let i = 0; i < p.count; i++) Math.abs(n.getY(i)) > 0.6 ? uv.push(p.getX(i) + ou, p.getZ(i)) : Math.abs(n.getX(i)) > Math.abs(n.getZ(i)) ? uv.push(p.getZ(i) + ou, p.getY(i)) : uv.push(p.getX(i) + ou, p.getY(i));
+  return geo([...p.array], [...n.array], uv);
+}
+export const ball = (r, o = {}) => pillow(r * 2, r * 2 * (o.sy ?? 1), r * 2, { nu: 10, nv: 6, e: 1, ev: 1, center: true, ...o });
+/** Leaf blade growing along +y, arching toward +z. Closed two-sided sheet with its own ink normals. */
+export function leaf(L, W, o = {}) {
+  const n = o.seg ?? 4, bend = o.bend ?? 0.6, fold = o.fold ?? 0.25, prof = o.prof || ((t) => Math.sin(PI * Math.min(1, t * 0.94 + 0.06) ** (o.tip ?? 0.75))), rows = [];
+  let y = 0, z = 0; const ds = L / n; for (let i = 0; i <= n; i++) { const t = i / n, a = (o.start ?? 0) + bend * t; if (i) { y += Math.cos(a) * ds; z += Math.sin(a) * ds; } const w = i === n ? 0 : W * 0.5 * prof(t), up = V(0, -Math.sin(a), Math.cos(a)); up.set(0, Math.sin(a), -Math.cos(a)).multiplyScalar(1); const c = V(0, y, z), lift = up.clone().multiplyScalar(fold * w); rows.push({ m: c, l: V(-w, y, z).add(lift), r: V(w, y, z).add(lift), t, tan: V(0, Math.cos(a), Math.sin(a)) }); }
+  const pos = [], nor = [], uv = [], cc = [], aS = [], T = 0.004, base = o.base ?? 0.72, rib = o.rib ?? 1.22;
+  const tri = (a, b, c, flip) => { const nn = V().subVectors(b.p, a.p).cross(V().subVectors(c.p, a.p)).normalize(); if (flip) nn.negate(); (flip ? [a, c, b] : [a, b, c]).forEach((q) => { const p = q.p.clone().addScaledVector(nn, T); pos.push(p.x, p.y, p.z); nor.push(nn.x, nn.y, nn.z); uv.push(q.p.x + 0.5, q.p.y); const k = (q.k ?? 1) * (base + (1 - base) * Math.min(1, q.t * 2.2)) * (flip ? 0.82 : 1); cc.push(k, k, k); aS.push(q.s.x, q.s.y, q.s.z); }); };
+  const X = V(1, 0, 0), q = (row, k) => ({ p: row[k], t: row.t, k: k === 'm' ? rib : 1, s: k === 'm' ? row.tan.clone().multiplyScalar(row.t < 0.1 ? -1 : 1) : X.clone().multiplyScalar(k === 'l' ? -1 : 1).addScaledVector(row.tan, row.t > 0.9 ? 2 : 0.2).normalize() });
+  for (let i = 0; i < n; i++) { const a = rows[i], b = rows[i + 1]; for (const f of [false, true]) for (const s of ['l', 'r']) { const A = q(a, 'm'), B = q(b, 'm'), C = q(a, s), D = q(b, s), w = s === 'r'; if (i > 0 || prof(0) > 0.01) tri(A, w ? B : C, w ? C : B, !f); if (i < n - 1) tri(C, w ? B : D, w ? D : B, !f); else if (i > 0 || prof(0) <= 0.01) { /* tip triangle handled above */ } } }
+  return geo(pos, nor, uv, cc, aS);
+}
+/** 4-tri folded leaflet along +y (cheap foliage), normals can be bent outward later. */
+export function leaflet(L, W, fold = 0.3) {
+  const a = V(0, 0, 0), b = V(-W / 2, L * 0.45, fold * W), c = V(W / 2, L * 0.45, fold * W), d = V(0, L, 0), S = new Map([[a, V(0, -1, 0)], [b, V(-1, 0, 0)], [c, V(1, 0, 0)], [d, V(0, 1, 0)]]), pos = [], nor = [], uv = [], cc = [], aS = [];
+  for (const t of [[a, c, d], [a, d, b], [a, d, c], [a, b, d]]) { const n = V().subVectors(t[1], t[0]).cross(V().subVectors(t[2], t[0])).normalize(); t.forEach((p) => { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(p.x, p.y); const k = p === a ? 0.75 : p === d ? 1.15 : 1; cc.push(k, k, k); const s = S.get(p); aS.push(s.x, s.y, s.z); }); }
+  return geo(pos, nor, uv, cc, aS);
+}
+/** Clump of leaflets on an ellipsoid shell; normals follow the clump for clean two-tone masses. */
+export function clump(rx, ry, rz, n, o = {}) {
+  const L = o.L ?? 0.13, W = o.W ?? 0.09, list = [], cols = (o.cols || ['#ffffff']).map(col), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), lowest = o.low ?? -0.55;
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.5) / n * (1 - lowest), a = i * 2.39996 + rnd(-0.25, 0.25), s = Math.sqrt(Math.max(0, 1 - y * y)), dir = V(s * Math.cos(a), y, s * Math.sin(a)), k = rnd(0.78, 1.0), p = V(dir.x * rx * k, dir.y * ry * k, dir.z * rz * k);
+    const grow = dir.clone().multiplyScalar(0.55).add(V(rnd(-1, 1), rnd(-0.6, 0.5) - (o.droop ?? 0.2), rnd(-1, 1)).multiplyScalar(0.8)).normalize(); q.setFromUnitVectors(up, grow); q.multiply(new THREE.Quaternion().setFromAxisAngle(up, rnd(0, TAU)));
+    const sc = rnd(0.75, 1.25), g = o.make ? o.make(i) : leaflet(L, W); g.applyMatrix4(m.compose(p, q, V(sc, sc, sc))); xs(g, m);
+    const N = g.attributes.normal, C = g.attributes.color, c = cols[Math.floor(rnd(0, cols.length))], sh = 0.72 + 0.28 * Math.min(1, (dir.y + 1) * 0.7) + rnd(-0.06, 0.06);
+    for (let j = 0; j < N.count; j++) { const v = V(N.getX(j), N.getY(j), N.getZ(j)).multiplyScalar(0.35).add(V(dir.x, dir.y * 1.1, dir.z)).normalize(); N.setXYZ(j, v.x, v.y, v.z); C.setXYZ(j, C.getX(j) * c.r * sh, C.getY(j) * c.g * sh, C.getZ(j) * c.b * sh); }
+    list.push(g);
+  }
+  return join(list);
+}
+const xs = (g, m) => { const a = g.attributes.aSmooth; if (!a) return; const n = new THREE.Matrix3().getNormalMatrix(m), v = V(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix3(n).normalize(); a.setXYZ(i, v.x, v.y, v.z); } };
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V(), _s = V();
+export function at(g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) { Array.isArray(s) ? _s.set(...s) : _s.setScalar(s); _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s); g.applyMatrix4(_m); if (_s.x * _s.y * _s.z < 0) flip(g); xs(g, _m); return g; }
+function flip(g) { for (const k in g.attributes) { const a = g.attributes[k], n = a.itemSize; for (let i = 0; i < a.count; i += 3) for (let j = 0; j < n; j++) { const t = a.array[(i + 1) * n + j]; a.array[(i + 1) * n + j] = a.array[(i + 2) * n + j]; a.array[(i + 2) * n + j] = t; } } }
+function smooth(g) { // ink normals: average over coincident vertices
+  if (g.attributes.aSmooth) return g; const p = g.attributes.position, n = g.attributes.normal, acc = new Map(), ks = []; for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) * 3e3)},${Math.round(p.getY(i) * 3e3)},${Math.round(p.getZ(i) * 3e3)}`; ks.push(k); let a = acc.get(k); if (!a) acc.set(k, a = [0, 0, 0, new Set()]); const h = `${n.getX(i).toFixed(2)},${n.getY(i).toFixed(2)},${n.getZ(i).toFixed(2)}`; if (!a[3].has(h)) { a[3].add(h); a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); } }
+  const o = new Float32Array(p.count * 3); ks.forEach((k, i) => { const a = acc.get(k), l = Math.hypot(a[0], a[1], a[2]); if (l < 0.05) { o[i * 3] = n.getX(i); o[i * 3 + 1] = n.getY(i); o[i * 3 + 2] = n.getZ(i); } else { o[i * 3] = a[0] / l; o[i * 3 + 1] = a[1] / l; o[i * 3 + 2] = a[2] / l; } }); g.setAttribute('aSmooth', new THREE.BufferAttribute(o, 3)); return g;
+}
+export function join(list) { const l = list.flat(9).filter(Boolean), all = l.every((g) => g.attributes.aSmooth); if (!all) l.forEach(smooth); return mergeGeometries(l); }
+/** Multiply vertex colours: solid colour, optional bottom AO, optional fn(x,y,z)->Color|number */
+export function paint(g, c = '#ffffff', o = {}) {
+  const k = col(c), a = g.attributes.color, p = g.attributes.position; let y0 = 0, y1 = 1; if (o.ao) { g.computeBoundingBox(); y0 = o.y0 ?? g.boundingBox.min.y; y1 = o.y1 ?? g.boundingBox.max.y; }
+  for (let i = 0; i < a.count; i++) { let r = k.r, gg = k.g, b = k.b; if (o.fn) { const q = o.fn(p.getX(i), p.getY(i), p.getZ(i)); if (typeof q === 'number') { r *= q; gg *= q; b *= q; } else if (q) { r = q.r; gg = q.g; b = q.b; } } let s = 1; if (o.ao) s = 1 - o.ao * (1 - Math.min(1, Math.max(0, (p.getY(i) - y0) / (y1 - y0 || 1)))) ** 1.6; a.setXYZ(i, a.getX(i) * r * s, a.getY(i) * gg * (1 - (1 - s) * 1.1), a.getZ(i) * b * (1 - (1 - s) * 0.85)); }
+  return g;
+}
+
+// ---------- materials: a handful of shared ones, everything else is vertex colour ----------
+export const lampLevel = { value: 0.6 };
+const mats = new Map();
+export function material(name) {
+  if (mats.has(name)) return mats.get(name); let m; const [kind, arg] = name.split(':');
+  const P = (o) => toon({ mode: 'paint', vertexColors: true, ...o });
+  if (kind === 'wood') m = P({ map: map('grain'), rim: 0.12, shade: '#c9b4e0' }); else if (kind === 'cloth') m = P({ map: map(arg || 'weave'), rim: 0.14 }); else if (kind === 'stone') m = P({ map: map('stone'), rim: 0.1 });
+  else if (kind === 'cel') m = toon({ mode: 'cel', vertexColors: true, rim: 0.3, spec: 0.12, gloss: 18 }); else if (kind === 'shine') m = toon({ mode: 'cel', vertexColors: true, rim: 0.42, spec: 1, gloss: 46 });
+  else if (kind === 'leaf') m = toon({ mode: 'cel', vertexColors: true, rim: 0.18, wind: 0.008 }); else if (kind === 'glass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, rim: 1, spec: 1, gloss: 60 });
+  else if (kind === 'tintglass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.72, depthWrite: true, rim: 0.8, spec: 1, gloss: 50 });
+  else if (kind === 'glow') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.userData.lamp = true; } else if (kind === 'fire') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.color.setScalar(1.55); }
+  else if (kind === 'art') m = toon({ mode: 'cel', map: map(arg), vertexColors: true, rim: 0.05 }); else if (kind === 'rug') m = P({ map: map(arg), rim: 0.02 }); else if (kind === 'cut') m = P({ map: map(arg), alphaTest: 0.5, side: 2 });
+  m.name = 'prop-' + name; mats.set(name, m); return m;
+}
+let lampSet = -1;
+export function setLamp(v = 0.6) { lampLevel.value = v; if (Math.abs(v - lampSet) < 0.004) return; lampSet = v; for (const m of mats.values()) if (m.userData.lamp) m.color.setRGB(0.86 + v * 0.95, 0.84 + v * 0.72, 0.8 + v * 0.5); }
+setLamp(0.6);
+
+// ---------- builder ----------
+const NOINK = new Set(['glow', 'fire', 'glass', 'tintglass', 'rug', 'cut']);
+export class Builder {
+  constructor(name = 'root', parent = null, pos = [0, 0, 0]) { this.name = name; this.parent = parent; this.pos = pos; this.b = new Map(); this.ink = []; this.nodes = parent ? parent.nodes : []; this.root = parent ? parent.root : this; this.X = null; if (!parent) { this.anchors = {}; this.setup = []; } this.nodes.push(this); }
+  /** Everything added inside fn is transformed by (x,y,z,rx,ry,rz,s). */
+  group(tr, fn) { const old = this.X; const m = new THREE.Matrix4().compose(V(tr[0] || 0, tr[1] || 0, tr[2] || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(tr[3] || 0, tr[4] || 0, tr[5] || 0)), Array.isArray(tr[6]) ? V(...tr[6]) : V(1, 1, 1).multiplyScalar(tr[6] ?? 1)); this.X = old ? old.clone().multiply(m) : m; fn(this); this.X = old; return this; }
+  add(mat, g, c = '#ffffff', x, y, z, rx, ry, rz, s, o = {}) {
+    if (Array.isArray(g)) g = join(g); if (o.ao || o.fn) paint(g, c, o); else paint(g, c);
+    if (x !== undefined || rx) at(g, x, y, z, rx, ry, rz, s); if (this.X) { g.applyMatrix4(this.X); if (this.X.determinant() < 0) flip(g); xs(g, this.X); }
+    const k = mat.split(':')[0]; if (!this.b.has(mat)) this.b.set(mat, []); this.b.get(mat).push(g); if (!NOINK.has(k) && o.ink !== false) this.ink.push(g); return g;
+  }
+  w(g, c, ...a) { return this.add('wood', g, c, ...a); } c(g, c, ...a) { return this.add('cel', g, c, ...a); } m(g, c, ...a) { return this.add('shine', g, c, ...a); } f(g, c, ...a) { return this.add('cloth', g, c, ...a); }
+  l(g, c, ...a) { return this.add('leaf', g, c, ...a); } s(g, c, ...a) { return this.add('stone', g, c, ...a); }
+  /** detail without ink line */
+  d(g, c, x, y, z, rx, ry, rz, s) { return this.add('cel', g, c, x, y, z, rx, ry, rz, s, { ink: false }); }
+  node(name, x = 0, y = 0, z = 0) { return new Builder(name, this, [x, y, z]); }
+  anchor(k, x, y, z, rot) { const A = this.root.anchors; if (k === 'seat' || k === 'surface') (A[k] ||= []).push(k === 'seat' ? { pos: V(x, y, z), rotY: rot || 0 } : V(x, y, z)); else A[k] = k === 'work' || k === 'queue' ? { pos: V(x, y, z), rotY: rot || 0 } : V(x, y, z); return this; }
+  /** fn(nodes, group) -> update(dt, t, env); runs once per instance */
+  anim(fn) { this.root.setup.push(fn); return this; }
+  compile(inkW = 0.72) {
+    return { anchors: this.anchors, setup: this.setup, inkW, nodes: this.nodes.map((n) => {
+      const fin = (g) => { g.userData.shared = true; g.computeBoundingSphere(); return g; }; let ink = null;
+      if (n.ink.length) { const l = n.ink.map((g) => { smooth(g); const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setAttribute('aSmooth', g.attributes.aSmooth); q.setAttribute('normal', g.attributes.normal); return q; }); ink = fin(mergeGeometries(l)); }
+      const ms = [...n.b].map(([k, l]) => { l.forEach((g) => g.deleteAttribute('aSmooth')); return { mat: k, geo: fin(mergeGeometries(l)) }; }); n.b.clear(); n.ink = [];
+      return { name: n.name, parent: n.parent?.name, pos: n.pos, ms, ink };
+    }) };
+  }
+}
+const _dummy = new THREE.Mesh();
+/** Instantiates a compiled template: geometry and materials shared. */
+export function instantiate(T) {
+  const nodes = {}, root = new THREE.Group(); const stat = [];
+  for (const n of T.nodes) {
+    const g = new THREE.Group(); g.name = n.name; g.position.set(...n.pos); (n.parent ? nodes[n.parent] : root).add(g); nodes[n.name] = g; let inked = null;
+    if (n.ink) { _dummy.geometry = n.ink; inked = addOutline(_dummy, { width: T.inkW, color: 0x33202a }); if (inked) { g.add(inked); inked.castShadow = !g.userData.noShadow; inked.material.shadowSide = THREE.BackSide; } }
+    for (const { mat, geo: ge } of n.ms) { const m = new THREE.Mesh(ge, material(mat)); m.name = mat; const k = mat.split(':')[0]; m.castShadow = !inked && !NOINK.has(k); m.receiveShadow = !['glow', 'fire', 'glass'].includes(k); if (k === 'glass' || k === 'tintglass') m.renderOrder = 2; g.add(m); g.userData[k] = m; if (n.name === 'root') stat.push(m); }
+    if (inked && n.name === 'root') stat.push(inked);
+  }
+  root.userData.nodes = nodes; root.userData.static = stat; return { root, nodes };
+}

@@ -1,24 +1,72 @@
-// STUB (owner: textures agent). Contract: tex(name, opts) -> cached THREE.CanvasTexture, tiling, 1 repeat = TEX[name].size metres,
-// already configured so that uv in metres maps correctly (texture.repeat = 1/size).
+// Procedural hand-painted textures. tex(name, opts) -> cached tiling THREE.CanvasTexture configured so uv in METRES maps 1:1.
+//   opts: { size px, seed, tint '#hex', variant, worn 0..1, moss 0..1 }.  Wood grain runs along +u; roof/shingle courses run down -v.
+// sprite(name, opts) -> cached non-tiling texture with clean alpha (see sprites.js).
 import * as THREE from 'three';
-import { rng } from '../core/rng.js';
-export const TEX = {
-  woodFloor: { size: 2, c: ['#a8713f', '#7d4c28'] }, woodDark: { size: 1.5, c: ['#6b4229', '#4a2b1b'] }, woodLight: { size: 1.5, c: ['#c99a62', '#a87843'] },
-  plaster: { size: 3, c: ['#e2b06c', '#c98f4d'] }, plasterRose: { size: 3, c: ['#cf6f5c', '#a94e44'] }, wallpaper: { size: 2, c: ['#a63a3a', '#8d2d32'] },
-  brick: { size: 2, c: ['#a4533b', '#74382c'] }, stoneWall: { size: 2, c: ['#8d8577', '#5f594f'] }, cobble: { size: 3, c: ['#b39d7a', '#86745a'] },
-  dirt: { size: 4, c: ['#dcb879', '#c39a5b'] }, grass: { size: 4, c: ['#8fb84a', '#6a963b'] }, roofTile: { size: 2, c: ['#b0563c', '#833a2e'] },
-  tileFloor: { size: 2, c: ['#d9cdb2', '#7fa39b'] }, slate: { size: 2, c: ['#77808a', '#525b67'] }, metal: { size: 1, c: ['#8b8f96', '#6b7078'] },
-  copper: { size: 1, c: ['#c9774a', '#9d5434'] }, brass: { size: 1, c: ['#d6a94c', '#a87c2e'] }, linen: { size: 1, c: ['#eee2c8', '#d9c8a6'] },
-  fabricStripe: { size: 1, c: ['#f1e6cf', '#c4493d'] }, rug: { size: 2, c: ['#a63a3a', '#e2b06c'] }, leather: { size: 1, c: ['#8a4a2e', '#653420'] },
-  wicker: { size: 0.5, c: ['#c79a5b', '#94692f'] }, bark: { size: 1, c: ['#7a5a3c', '#523a28'] }, leaf: { size: 1, c: ['#5d9a3c', '#3c7434'] },
-  soil: { size: 1, c: ['#5b3b27', '#452a1c'] }, marble: { size: 2, c: ['#eee7dc', '#cfc4b8'] }, chalkboard: { size: 1, c: ['#2f3b3a', '#27302f'] },
-};
-const cache = new Map();
-export function tex(name, opts = {}) {
-  const k = name + JSON.stringify(opts); if (cache.has(k)) return cache.get(k);
-  const d = TEX[name] || TEX.plaster, c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d'), r = rng(name); g.fillStyle = d.c[0]; g.fillRect(0, 0, 256, 256); g.fillStyle = d.c[1]; g.globalAlpha = 0.25;
-  for (let i = 0; i < 60; i++) g.fillRect(r() * 256, r() * 256, 50 * r(), 5 * r());
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / d.size, 1 / d.size); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  cache.set(k, t); return t;
+import { quality } from '../core/quality.js';
+import { freeScratch } from './paint.js';
+import { MATS, renderMaterial } from './materials.js';
+import { drawSprite, SPRITES } from './sprites.js';
+export { SPRITES };
+export { FLOORS, WALLS } from './styles.js';
+export const TEX = Object.fromEntries(Object.entries(MATS).map(([k, v]) => [k, { size: v.size, c: v.c }]));
+const cache = new Map(), key = (n, o) => n + '|' + Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => k + '=' + JSON.stringify(o[k])).join();
+export const stats = {};
+
+let idle = 0; const sweep = () => { clearTimeout(idle); idle = setTimeout(freeScratch, 15000); }; // give scratch memory back once painting stops
+/** Raw painted canvas (also usable in UI, e.g. shop swatches). */
+export function paintCanvas(name, opts = {}) { const t0 = performance.now(), c = renderMaterial(name, opts, quality.texSize || 1024); stats[name] = performance.now() - t0; sweep(); return c; }
+function wrapTex(name, opts, canvas) {
+  const size = (MATS[name] || MATS.plaster).size, t = new THREE.CanvasTexture(canvas); t.name = name; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cache.set(key(name, opts), t); return t;
 }
+export function tex(name, opts = {}) {
+  const t = cache.get(key(name, opts)); if (t) return t; if (!MATS[name]) console.warn('[textures] unknown name', name);
+  return wrapTex(name, opts, paintCanvas(name, opts));
+}
+/** Low-strength normal map derived from the painted luminance, same mapping as tex(). Use normalScale ~0.4-0.8. */
+export function normalOf(name, opts = {}) {
+  const k = 'n:' + key(name, opts); if (cache.has(k)) return cache.get(k); const src = tex(name, opts), S = Math.min(512, src.image.width), c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(src.image, 0, 0, S, S);
+  const im = g.getImageData(0, 0, S, S), d = im.data, h = new Float32Array(S * S), M = S - 1; for (let i = 0; i < h.length; i++) h[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) { const A = ((y - 1) & M) * S, B = ((y + 1) & M) * S, l = (x - 1) & M, r = (x + 1) & M; const dx = (h[A + r] + 2 * h[y * S + r] + h[B + r] - h[A + l] - 2 * h[y * S + l] - h[B + l]) * 0.7, dy = (h[B + l] + 2 * h[B + x] + h[B + r] - h[A + l] - 2 * h[A + x] - h[A + r]) * 0.7, n = 1 / Math.sqrt(dx * dx + dy * dy + 1); d[i * 4] = (-dx * n * 0.5 + 0.5) * 255; d[i * 4 + 1] = (dy * n * 0.5 + 0.5) * 255; d[i * 4 + 2] = (n * 0.5 + 0.5) * 255; d[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.copy(src.repeat); t.anisotropy = 4; cache.set(k, t); return t;
+}
+const LETTERED = new Set(['chalkMenu', 'poster', 'signboard', 'labels']), redo = []; let fontsIn = false, fontJob = null;
+const pixels = (c) => { const im = c.getContext('2d').getImageData(0, 0, c.width, c.height); bleed(c, im); return im; };
+/** Loads the lettering fonts; lettered sprites drawn before they arrived are repainted in place. */
+export function loadFonts() {
+  return (fontJob ||= (typeof document === 'undefined' ? Promise.resolve() : Promise.all(['700 40px "Baloo 2"', '600 40px Caveat'].map((f) => document.fonts.load(f)))).catch(() => {}).then(() => { fontsIn = true; for (const [n, o, k] of redo.splice(0)) { const t = cache.get(k), c = drawSprite(n, o); t.image = pixels(c); t.userData.canvas = c; t.needsUpdate = true; } }));
+}
+loadFonts();
+/** Non-tiling painted sprite with alpha. userData: { aspect (w/h), canvas }. */
+export function sprite(name, opts = {}) {
+  const k = 's:' + key(name, opts); if (cache.has(k)) return cache.get(k); const t0 = performance.now(), c = drawSprite(name, opts), w = c.width, h = c.height, im = pixels(c); if (LETTERED.has(name) && !fontsIn) redo.push([name, opts, k]); sweep();
+  const t = new THREE.Texture(im); t.name = name; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.userData = { aspect: w / h, canvas: c }; t.needsUpdate = true; stats['sprite ' + name] = performance.now() - t0; cache.set(k, t); return t;
+}
+/** Fills colour under transparent pixels so mipmaps and alpha tests never show dark fringes. */
+function bleed(c, im) {
+  const w = c.width, h = c.height, d = im.data; let any = false; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { any = true; break; } if (!any) return;
+  const lv = [32, 8, 2].map((q) => { const W = Math.max(1, Math.min(w, Math.ceil(w / (w / q))) | 0), H = W, s = document.createElement('canvas'); s.width = W; s.height = H; const g = s.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; let src = c, sw = w, sh = h; while (sw > W * 2 && sh > H * 2) { const n = document.createElement('canvas'); n.width = sw = sw >> 1; n.height = sh = sh >> 1; const f = n.getContext('2d'); f.drawImage(src, 0, 0, sw, sh); src = n; } g.drawImage(src, 0, 0, W, H); return { W, H, d: g.getImageData(0, 0, W, H).data }; });
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { if (d[i + 3] > 3) continue; for (const L of lv) { const j = (((y / h) * L.H) | 0) * L.W * 4 + (((x / w) * L.W) | 0) * 4; if (L.d[j + 3] > 24) { d[i] = L.d[j]; d[i + 1] = L.d[j + 1]; d[i + 2] = L.d[j + 2]; break; } } }
+}
+/** Names used by the café on first load. Entries may be 'name', ['name', opts] or ['sprite:name', opts]. */
+export const CORE_TEXTURES = ['woodFloor', 'woodDark', 'woodLight', 'plaster', 'plasterRose', 'wallpaper', 'brick', 'stoneWall', 'cobble', 'dirt', 'grass', 'roofTile', 'tileFloor', 'slate', 'metal', 'copper', 'brass', 'linen', 'fabricStripe', 'rug', 'leather', 'wicker', 'bark', 'leaf', 'soil', 'marble', 'chalkboard'];
+export async function warmTextures(names = CORE_TEXTURES, onProgress) {
+  const total = names.length, pause = () => new Promise((r) => setTimeout(r)); let done = 0; const tick = (n) => onProgress?.(++done, total, n); onProgress?.(0, total, '');
+  try { await Promise.race([loadFonts(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* fallback fonts */ }
+  const jobs = names.map((e) => (Array.isArray(e) ? e : [e, {}])), flat = jobs.filter(([n]) => n.startsWith('sprite:')), mats = jobs.filter(([n, o]) => !n.startsWith('sprite:') && !cache.has(key(n, o))); done = total - flat.length - mats.length;
+  const left = mats.length > 3 ? await paintInWorkers(mats, tick) : mats;
+  for (const [n, o] of left) { tex(n, o); tick(n); await pause(); }
+  for (const [n, o] of flat) { sprite(n.slice(7), o); tick(n); await pause(); }
+}
+/** Paints on a few workers; returns the jobs that still need painting (all of them when workers are blocked). */
+async function paintInWorkers(jobs, tick) {
+  let make; try { make = (await import('./worker.js?worker&inline')).default; } catch { return jobs; }
+  const queue = jobs.map((j, id) => ({ id, j, ok: false })), next = [...queue], N = Math.min(4, jobs.length, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));
+  await Promise.all(Array.from({ length: N }, () => new Promise((end) => {
+    let w, cur = null, timer; const stop = () => { clearTimeout(timer); w?.terminate(); end(); }, arm = (ms) => { clearTimeout(timer); timer = setTimeout(stop, ms); };
+    const feed = () => { cur = next.shift(); if (!cur) return stop(); arm(30000); w.postMessage({ id: cur.id, name: cur.j[0], opts: cur.j[1], texSize: quality.texSize || 1024 }); };
+    try { w = new make(); } catch { return end(); } arm(6000); w.onerror = (e) => { e.preventDefault?.(); stop(); };
+    w.onmessage = ({ data }) => { if (data.b) { const c = document.createElement('canvas'); c.width = data.b.width; c.height = data.b.height; c.getContext('2d', { willReadFrequently: true }).drawImage(data.b, 0, 0); data.b.close(); if (!cache.has(key(...cur.j))) wrapTex(cur.j[0], cur.j[1], c); cur.ok = true; stats[cur.j[0]] = data.ms; tick(cur.j[0]); } feed(); };
+  })));
+  return queue.filter((q) => !q.ok).map((q) => q.j);
+}
+export { freeScratch };

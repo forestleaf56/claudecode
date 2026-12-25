@@ -1,63 +1,106 @@
-// Cel shading material: MeshToonMaterial with a custom ramp, coloured shadow terminator, rim, spec, wind.
+// Cel / painted surface shader. Lighting is authored directly (sun + coloured fill + bounce + lamp pool), so an albedo
+// in full sun reads close to its sRGB value and shadows are a colour, never a darker grey. Owner: render agent.
 import * as THREE from 'three';
+import { quality } from '../core/quality.js';
+import { paintMap } from './paintmap.js';
+const V = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), C = (r, g, b) => ({ value: new THREE.Color(r, g, b) }), F = (value) => ({ value });
 
+export const MAX_LAMPS = 4;
+/** Uniforms shared by every toon material (and by fx/outline). Lighting writes them once a frame. */
 export const shared = {
-  uTime: { value: 0 },
-  uWind: { value: new THREE.Vector3(1, 0, 0.35) }, // xz direction * strength
-  uRim: { value: new THREE.Color(1.0, 0.86, 0.62) },
-  uShadeTint: { value: new THREE.Color(0.52, 0.5, 0.78) },
-  uWet: { value: 0 },
+  uTime: F(0), uWind: V(1, 0, 0.35), // xz direction * strength
+  uPush: { value: new THREE.Vector4(0, -99, 0, 0.7) }, // grass bends away from this point (xyz, radius): set to the hero position
+  uSunDir: V(-0.6, 0.7, 0.4), uSun: C(0.8, 0.74, 0.6), uFillUp: C(0.26, 0.3, 0.44), uFillDn: C(0.3, 0.26, 0.24), uFillIn: C(0.36, 0.3, 0.34), uBounce: C(0.12, 0.08, 0.06),
+  uLift: C(0.01, 0.008, 0.02), uRim: C(1, 0.86, 0.62), uShadeTint: C(1, 1, 1), uSkyCol: C(0.5, 0.7, 0.9), uFxLight: C(1, 1, 1),
+  uRoom: { value: new THREE.Vector4(0, 0, 12, 9) }, // hall x0,z0,x1,z1: inside it the sun is filtered by a virtual roof
+  uRoof: { value: new THREE.Vector3(3.4, 0.72, 1) }, // roof height, how much key still falls through it, enabled
+  uDapple: F(0.6), uCloud: F(0.3), uWet: F(0), uSnowfall: F(0), uFolA: C(1, 1, 1), uFolB: C(1, 1, 1), uFolK: F(0),
+  uLampP: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4(0, -50, 0, 1)) }, uLampC: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Color(0, 0, 0)) }, uLampN: F(0),
+  uSunMat: { value: new THREE.Matrix4() }, uShadowNB: F(0.02), tPaint: F(null),
 };
+
+/** World-space light filters shared by surfaces, volumetric shafts and dust motes. Needs uRoom,uRoof,uSunDir,tPaint,uTime,uDapple,uCloud. */
+export const LIGHT_GLSL = /* glsl */`
+uniform vec4 uRoom; uniform vec3 uRoof, uSunDir; uniform sampler2D tPaint; uniform float uDapple, uCloud, uTime; uniform vec3 uWind;
+float insideHall(vec3 p) {
+  vec2 a = smoothstep(vec2(-.16), vec2(-.06), p.xz - uRoom.xy) * (1. - smoothstep(vec2(.04), vec2(.12), p.xz - uRoom.zw));
+  return a.x * a.y * step(p.y, uRoof.x + .25) * uRoof.z;
+}
+// x: light that slips over the cut-away roof (soft), y: 1 where the ray leaves through the west wall, i.e. through a window hole
+vec2 roofFilter(vec3 p) {
+  float tw = max(p.x - uRoom.x, 0.) / max(-uSunDir.x, .05), ts = max(uRoom.w - p.z, 0.) / max(uSunDir.z, .05);
+  float yw = p.y + uSunDir.y * tw, w = smoothstep(-.5, .9, tw - ts);
+  float over = mix(smoothstep(uRoof.x * .9, uRoof.x * 1.9, yw), 1., w) * uRoof.y;
+  vec2 mid = (p.xz - mix(uRoom.xy, uRoom.zw, vec2(.55, .62))) / (uRoom.zw - uRoom.xy); // daylight gathers mid-floor and leaves corners and high walls dim
+  over *= mix(.42, 1.22, smoothstep(.62, .1, length(mid))) * mix(1., .5, smoothstep(1.2, 3.3, p.y));
+  return vec2(over, (1. - smoothstep(uRoof.x - .5, uRoof.x - .32, yw)) * smoothstep(.02, .14, ts - tw));
+}
+float canopy(vec3 p) {
+  vec2 q = p.xz + uSunDir.xz / max(uSunDir.y, .2) * (7. - p.y);
+  float mask = smoothstep(.36, .52, texture2D(tPaint, q * .021 + .37).g);
+  vec2 sway = vec2(sin(uTime * .9 + q.x * .4), cos(uTime * .7 + q.y * .5)) * .012 * (.5 + length(uWind.xz));
+  float leaf = smoothstep(.3, .62, texture2D(tPaint, q * .125 + sway).r);
+  return 1. - uDapple * mask * (1. - leaf);
+}
+float cloudShade(vec3 p) { return 1. - uCloud * smoothstep(.48, .68, texture2D(tPaint, p.xz * .013 + uTime * vec2(.0035, .0012)).g); }
+`;
+
 const cache = new Map();
+const keyOf = (o) => Object.keys(o).sort().map((k) => { const v = o[k]; return `${k}:${v?.isTexture ? v.uuid : v?.isColor ? v.getHexString() : v?.isVector2 ? `${v.x},${v.y}` : v}`; }).join('|');
+/** Tier-dependent shader features; call after a quality change. */
+export function refreshToon() { cache.forEach((m) => { setTierDefines(m); m.needsUpdate = true; m.userData.depth && (m.userData.depth.needsUpdate = true); }); }
+function setTierDefines(m) { if (quality.name === 'low') delete m.defines.FINE; else m.defines.FINE = 1; }
 
 /**
  * toon(opts) -> cached material. opts:
- *  color, map, normalMap, normalScale, emissive, emissiveMap, emissiveIntensity, vertexColors, side, transparent, opacity,
- *  alphaTest, depthWrite
- *  mode : 'cel' (crisp 2-tone: characters, food, small props) | 'paint' (soft painterly ramp: walls, floors, foliage, wood)
+ *  color, map, normalMap, normalScale, emissive, emissiveMap, emissiveIntensity, vertexColors, side, transparent, opacity, alphaTest, depthWrite
+ *  mode : 'cel' (crisp 2-tone: characters, food, small props) | 'paint' (painterly ramp with brushed edges: walls, floors, foliage, wood)
  *  rim  : 0..1 warm rim-light strength      spec : 0..1 stepped highlight       gloss : 8..128
- *  wind : metres of sway at weight 1; weight = geometry attribute `aWind` (float) or height/uv.y when absent
- *  shade: colour multiplied into the shadow side (default cool violet); per-material art direction
+ *  wind : metres of sway at weight 1; weight = height above the local origin, or float attribute `aWind` with windAttr:true
+ *  foliage : 0..1 leaf shading (wrap + translucency) and how strongly the season recolours it
+ *  shade: colour tint multiplied into the shadow side; per-material art direction (normalised, white = neutral)
+ *  snow : false to keep a 'paint' surface free of settled snow     ink : 0..1 post ink-line strength on this surface
  *  key  : pass a unique string to force a private (uncached) material
  */
 export function toon(opts = {}) {
-  const k = JSON.stringify(opts, (key, v) => (v?.isTexture ? v.uuid : v?.isColor ? v.getHexString() : v));
-  if (cache.has(k)) return cache.get(k);
-  const { mode = 'cel', rim = mode === 'cel' ? 0.35 : 0.08, spec = 0, gloss = 32, wind = 0, shade = null, key, windAttr = false, ...std } = opts;
+  const k = keyOf(opts); if (cache.has(k)) return cache.get(k);
+  const { mode = 'cel', foliage = 0, rim = mode === 'cel' ? 0.3 : 0.06, spec = 0, gloss = 32, wind = 0, shade = null, key, windAttr = false, snow = true, ink = foliage || wind || opts.alphaTest ? 0 : 1, ...std } = opts;
   if (std.color === undefined) std.color = 0xffffff;
-  const m = new THREE.MeshToonMaterial(std);
-  const u = {
-    ...shared,
-    uRimK: { value: rim }, uSpec: { value: spec }, uGloss: { value: gloss }, uSway: { value: wind },
-    uShade: { value: shade ? new THREE.Color(shade) : null },
-  };
-  if (!shade) u.uShade = shared.uShadeTint;
+  shared.tPaint.value ||= paintMap();
+  const m = new THREE.MeshToonMaterial(std), sh = shade ? new THREE.Color(shade) : null;
+  if (sh) sh.multiplyScalar(1 / Math.max(0.05, 0.35 * sh.r + 0.45 * sh.g + 0.2 * sh.b)).lerp(new THREE.Color(1, 1, 1), 0.35);
+  const u = { ...shared, uRimK: F(rim), uSpec: F(spec), uGloss: F(gloss), uSway: F(wind), uFol: F(foliage), uInkMask: F(ink), uShade: sh ? F(sh) : shared.uShadeTint };
   m.userData.uniforms = u;
   m.defines = { ...(m.defines || {}), [mode === 'cel' ? 'CEL' : 'PAINT']: 1 };
-  if (wind) m.defines.WIND = 1;
-  if (windAttr) m.defines.WIND_ATTR = 1;
+  if (wind) m.defines.WIND = 1; if (windAttr) m.defines.WIND_ATTR = 1; if (foliage) m.defines.FOLIAGE = 1; if (snow && mode !== 'cel') m.defines.SNOW = 1; if (spec > 0) m.defines.SPEC = 1;
+  setTierDefines(m);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\n${WIND_PARS}`)
-      .replace('#include <project_vertex>', `${WIND_APPLY}\n#include <project_vertex>`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${WIND_PARS}`)
+      .replace('#include <project_vertex>', `${WIND_APPLY}\n#include <project_vertex>\n${WORLD_POS}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform vec3 uRim, uShade; uniform float uRimK, uSpec, uGloss, uTime, uWet; vec3 gSpec = vec3(0.); float gLit = 0.;`)
-      .replace('#include <lights_toon_pars_fragment>', RAMP)
-      .replace('vec3 outgoingLight =', `
-        float fres = 1. - saturate(dot(normal, normalize(vViewPosition)));
-        float rimMask = smoothstep(.62, .74, fres) * (.25 + .75 * gLit);
-        totalEmissiveRadiance += uRim * rimMask * uRimK * (.25 + .75 * diffuseColor.rgb) + gSpec;
-        vec3 outgoingLight =`);
+      .replace('#include <common>', `#include <common>\n${PARS}`)
+      .replace('#include <lights_toon_pars_fragment>', 'varying vec3 vViewPosition;')
+      .replace('#include <lights_toon_fragment>', '').replace('#include <lights_fragment_begin>', '').replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', SHADE)
+      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_SHADOW}`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\n gl_FragColor.a = uInkMask;\n#endif')
+      .replace('#include <fog_fragment>', FOG);
   };
-  m.customProgramCacheKey = () => `toon-${mode}-${wind ? 1 : 0}-${windAttr ? 1 : 0}`;
-  cache.set(k, m);
-  return m;
+  m.customProgramCacheKey = () => 'toon2';
+  if (wind) { m.userData.depth = windDepth(m); m.onBeforeRender = (r, sc, cam, geo, obj) => { if (!obj.customDepthMaterial) obj.customDepthMaterial = m.userData.depth; }; }
+  cache.set(k, m); return m;
 }
+/** Depth material that sways exactly like `mat`, so shadows move with the leaves. Assigned automatically to meshes that use a windy toon(). */
+export function windDepth(mat) {
+  const d = new THREE.MeshDepthMaterial({ map: mat.map, alphaTest: mat.alphaTest, side: mat.side }); d.defines = { WIND: 1 }; if (mat.defines.WIND_ATTR) d.defines.WIND_ATTR = 1;
+  const u = mat.userData.uniforms;
+  d.onBeforeCompile = (s) => { s.uniforms.uTime = u.uTime; s.uniforms.uWind = u.uWind; s.uniforms.uSway = u.uSway; s.uniforms.uPush = u.uPush; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND_PARS}`).replace('#include <project_vertex>', `${WIND_APPLY}\n#include <project_vertex>`); };
+  d.customProgramCacheKey = () => 'toonDepth2'; return d;
+}
+
 const WIND_PARS = /* glsl */`
 #ifdef WIND
-  uniform float uTime, uSway; uniform vec3 uWind;
+  uniform float uTime, uSway; uniform vec3 uWind; uniform vec4 uPush;
   #ifdef WIND_ATTR
     attribute float aWind;
   #endif
@@ -65,9 +108,9 @@ const WIND_PARS = /* glsl */`
 const WIND_APPLY = /* glsl */`
 #ifdef WIND
 {
-  vec4 wp0 = vec4(transformed, 1.);
+  vec4 wp0 = vec4(transformed, 1.); mat3 wB = mat3(modelMatrix);
   #ifdef USE_INSTANCING
-    wp0 = instanceMatrix * wp0;
+    wp0 = instanceMatrix * wp0; wB = wB * mat3(instanceMatrix);
   #endif
   wp0 = modelMatrix * wp0;
   #ifdef WIND_ATTR
@@ -75,35 +118,154 @@ const WIND_APPLY = /* glsl */`
   #else
     float w = max(transformed.y, 0.);
   #endif
-  float g = sin(wp0.x * .7 + wp0.z * .5 - uTime * 1.6) * .6 + sin(wp0.x * 2.3 - wp0.z * 1.7 + uTime * 3.1) * .28 + sin(uTime * 6.3 + wp0.x * 7. + wp0.y * 5.) * .12;
-  transformed.xz += uWind.xz * uSway * w * (g + .35);
-  transformed.y -= abs(g) * uSway * w * .15;
+  float gust = .55 + .45 * sin(dot(wp0.xz, vec2(.23, .11)) - uTime * .8);
+  float g = (sin(wp0.x * .7 + wp0.z * .5 - uTime * 1.6) * .6 + sin(wp0.x * 2.3 - wp0.z * 1.7 + uTime * 3.1) * .28) * gust + sin(uTime * 6.3 + wp0.x * 7. + wp0.y * 5.) * .1;
+  vec3 off = vec3(uWind.x, 0., uWind.z) * (uSway * w * (g + .35)); off.y = -abs(g) * uSway * w * .15;
+  vec2 pv = wp0.xz - uPush.xz; float pd = length(pv), pk = (1. - smoothstep(uPush.w * .25, uPush.w, pd)) * step(abs(wp0.y - uPush.y), 1.2);
+  off.xz += pv / max(pd, .05) * pk * min(uSway * w * 5., .35); off.y -= pk * min(uSway * w * 2.5, .2);
+  transformed += (off * wB) / max(dot(wB[1], wB[1]), 1e-4); // world offset back to local space
 }
 #endif`;
-const RAMP = /* glsl */`
-varying vec3 vViewPosition;
-struct ToonMaterial { vec3 diffuseColor; };
-void RE_Direct_Toon(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight) {
-  float nl = dot(geometryNormal, directLight.direction);
-  #ifdef CEL
-    float r = smoothstep(.02, .09, nl) * .92 + smoothstep(.72, .8, nl) * .08;
-  #else
-    float r = smoothstep(-.12, .55, nl); r = mix(r, floor(r * 3. + .5) / 3., .28);
+const WORLD_POS = /* glsl */`
+{
+  vec4 wq = vec4(transformed, 1.);
+  #ifdef USE_BATCHING
+    wq = batchingMatrix * wq;
   #endif
-  vec3 c = directLight.color * r;
-  gLit = max(gLit, saturate(dot(c, vec3(.33))));
-  reflectedLight.directDiffuse += c * BRDF_Lambert(material.diffuseColor);
-  // tinted fill where the key does not reach, so shadows are colourful rather than grey
-  reflectedLight.indirectDiffuse += directLight.color * (1. - r) * uShade * .10 * BRDF_Lambert(material.diffuseColor);
-  if (uSpec > 0.) {
-    vec3 h = normalize(directLight.direction + geometryViewDir);
-    float s = pow(saturate(dot(geometryNormal, h)), uGloss);
-    gSpec += smoothstep(.45, .55, s) * uSpec * directLight.color * .3;
+  #ifdef USE_INSTANCING
+    wq = instanceMatrix * wq;
+  #endif
+  vWPos = (modelMatrix * wq).xyz;
+}`;
+const PARS = /* glsl */`
+varying vec3 vWPos; uniform mat4 uSunMat; uniform float uShadowNB;
+uniform vec3 uSun, uFillUp, uFillDn, uFillIn, uBounce, uLift, uRim, uShade, uSkyCol, uFolA, uFolB;
+uniform float uRimK, uSpec, uGloss, uWet, uSnowfall, uFolK, uFol, uInkMask;
+uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec3 uLampC[${MAX_LAMPS}]; uniform int uLampN;
+${LIGHT_GLSL}`;
+const FOG = /* glsl */`
+#ifdef USE_FOG
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * (1. - .75 * inHall)); // the haze stays outside
+#endif`;
+const SUN_SHADOW = /* glsl */`
+float sunShadow(vec2 warp, vec3 wn) { // offset along the lit-facing normal here, not per vertex: two-sided lathes may carry inverted normals
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    if (!receiveShadow) return 1.;
+    vec3 c = (uSunMat * vec4(vWPos + wn * uShadowNB, 1.)).xyz; c.z += directionalLightShadows[0].shadowBias; c.xy += warp;
+    vec2 e = abs(c.xy - .5); float fade = smoothstep(.46, .5, max(e.x, e.y)); if (fade >= 1. || c.z > 1.) return 1.;
+    float r = directionalLightShadows[0].shadowRadius / directionalLightShadows[0].shadowMapSize.x, s = 0.;
+    s += texture(directionalShadowMap[0], c + vec3(.92, .38, 0.) * r); s += texture(directionalShadowMap[0], c + vec3(-.38, .92, 0.) * r);
+    s += texture(directionalShadowMap[0], c + vec3(-.92, -.38, 0.) * r); s += texture(directionalShadowMap[0], c + vec3(.38, -.92, 0.) * r);
+    #ifdef FINE
+      s += texture(directionalShadowMap[0], c + vec3(.35, -.35, 0.) * r); s += texture(directionalShadowMap[0], c + vec3(-.35, .35, 0.) * r); s *= 4. / 6.;
+    #endif
+    return mix(s * .25, 1., fade);
+  #else
+    return 1.;
+  #endif
+}`;
+const SHADE = /* glsl */`
+vec3 alb = diffuseColor.rgb, wP = vWPos, wN = normalize((vec4(normal, 0.) * viewMatrix).xyz), vDir = normalize(vViewPosition);
+float inHall = insideHall(wP - wN * .02), outdoor = 1. - inHall;
+#ifdef FINE
+  vec4 br = texture2D(tPaint, vec2(wP.x + wP.z * .31 + wP.y * .23, wP.z * .87 + wP.y * 1.07 - wP.x * .17) * .29) - .5;
+#else
+  vec4 br = vec4(0.);
+#endif
+#ifdef FOLIAGE
+  { float n = texture2D(tPaint, wP.xz * .037 + wP.y * .05).g, l = dot(alb, vec3(.25, .6, .15)); alb = mix(alb, l * mix(uFolA, uFolB, smoothstep(.35, .65, n + br.b * .3)), uFolK * uFol); }
+#endif
+float frost = 0.;
+#ifdef PAINT
+  alb *= 1. + br.b * .1; // broad brushed value drift keeps big planes alive
+#endif
+#if defined(SNOW) && !defined(SNOWK) // SNOWK: the material brings its own snow and puddles (world kit)
+  { float sn = uSnowfall * outdoor * smoothstep(.38, .62, wN.y + br.b * .5);
+    if (sn > .01) { // drifts: a cheap slope from the cloud noise gives blue hollows and warm crests, plus frost glints
+      vec2 q = wP.xz * .085; float h0 = texture2D(tPaint, q).g, sl = clamp((h0 - texture2D(tPaint, q + uSunDir.xz * .02).g) * 7. + br.b * .35, -1., 1.);
+      vec3 sc = mix(vec3(.62, .73, .95), vec3(.97, .96, .95), smoothstep(-.55, .35, sl)); alb = mix(alb, sc, sn * .95);
+      float gl = texture2D(tPaint, wP.xz * 1.9).a * texture2D(tPaint, wP.zx * 2.7 + vViewPosition.xy * .012).a; frost = smoothstep(.56, .64, gl) * sn; }
   }
+#endif
+float wetUp = uWet * outdoor * smoothstep(.2, .8, wN.y), puddle = 0.;
+#ifdef SNOWK
+  alb *= 1. - .14 * uWet * outdoor;
+#else
+  alb *= 1. - .3 * uWet * outdoor;
+#endif
+
+// key light: form shadow, shad shadow and gobos meet in one painted edge
+float nl = dot(wN, uSunDir), form;
+#ifdef CEL
+  form = smoothstep(-.03, .045, nl) * .93 + smoothstep(.7, .76, nl) * .1;
+  float shad = smoothstep(.2, .8, sunShadow(vec2(0.), wN));
+#else
+  float x = nl + br.b * .2;
+  #ifdef FOLIAGE
+    x = x * .62 + .3;
+  #endif
+  form = mix(smoothstep(-.06, .5, x), smoothstep(-.02, .14, x) * .58 + smoothstep(.3, .46, x) * .42, .5);
+  float shad = sunShadow((br.ba) * .0012, wN);
+  shad = smoothstep(.12, .88, shad + br.b * .14 * (1. - abs(shad * 2. - 1.)));
+#endif
+float lit = form * shad, edge = lit * (1. - min(lit, 1.)) * 4.;
+float gobo = 1., veil = 0.;
+if (inHall > .01) {
+  vec2 rf = roofFilter(wP); float hall = max(rf.x, rf.y * 2.3);
+  #ifdef CEL
+    hall = max(hall, uRoof.y * 1.35);
+  #endif
+  gobo = hall; veil = rf.y * inHall;
 }
-void RE_IndirectDiffuse_Toon(const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight) {
-  reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert(material.diffuseColor);
+if (outdoor > .01) { float od = canopy(wP) * cloudShade(wP); gobo = mix(gobo, od, outdoor); }
+float key = lit * gobo;
+
+vec3 fill = mix(uFillDn, uFillUp, wN.y * .5 + .5);
+if (inHall > .01) { vec2 cd = smoothstep(vec2(0.), vec2(2.8), wP.xz - uRoom.xy), ce = smoothstep(vec2(0.), vec2(2.2), uRoom.zw - wP.xz); vec3 fi = uFillIn * (.9 + .16 * wN.y) * mix(1.1, .5, smoothstep(.5, 3.3, wP.y)) * (1. - .5 * (1. - cd.x * cd.y)) * (.75 + .25 * ce.x * ce.y); fill = mix(fill, fi, inHall); }
+fill += uBounce * max(dot(wN, vec3(.78, -.2, .58)), 0.);
+#ifdef CEL
+  fill *= mix(1.12, 1.5, inHall);
+#endif
+#ifdef FOLIAGE
+  fill += uSun * vec3(.35, .5, .08) * shad * gobo * smoothstep(.25, -.5, nl) * .55; // light glowing through leaves
+#endif
+fill *= uShade;
+
+vec3 lampL = vec3(0.); float glint = 0.;
+for (int i = 0; i < ${MAX_LAMPS}; i++) {
+  if (i >= uLampN) break;
+  vec3 d = uLampP[i].xyz - wP, dq = d * vec3(1., .5, 1.); float q = saturate(1. - dot(dq, dq) / (uLampP[i].w * uLampP[i].w)); if (q <= 0.) continue;
+  d = normalize(d); float a = q * q * (.72 + .75 * q * q * q), ndl = dot(wN, d);
+  #ifdef CEL
+    a *= .5 + .5 * smoothstep(-.02, .08, ndl);
+  #else
+    a = mix(a, floor((a + br.b * .1) * 5. + .5) * .2, .22); a *= smoothstep(-.45, .55, ndl + br.b * .25);
+  #endif
+  a *= smoothstep(-.3, -.05, min(wP.x - uRoom.x, wP.z - uRoom.y));
+  lampL += uLampC[i] * max(a, 0.);
+  glint += pow(saturate(dot(wN, normalize(d + (vec4(vDir, 0.) * viewMatrix).xyz))), 60.) * a;
 }
-#define RE_Direct RE_Direct_Toon
-#define RE_IndirectDiffuse RE_IndirectDiffuse_Toon
+vec3 albS = mix(alb, vec3(dot(alb, vec3(.35, .45, .2))), .1); // scattered light lifts and slightly greys very saturated paint, so deep reds stay red
+vec3 col = alb * uSun * key + albS * fill * (1. - .12 * lit) + alb * lampL;
+col += alb * uSun * vec3(.2, .05, -.01) * edge * gobo;                 // warm bleed where light turns into shade
+col += uSun * veil * lit * .2; // window light bleaches whatever it lands on
+col += uLift * (1. - .5 * inHall) * (1. - .8 * saturate(key)) * (.35 + dot(albS, vec3(.6)));
+
+#ifdef SPEC
+  { vec3 h = normalize(uSunDir + (vec4(vDir, 0.) * viewMatrix).xyz); float s = pow(saturate(dot(wN, h)), uGloss); col += smoothstep(.42, .52, s) * uSpec * .55 * uSun * max(key, .25) + glint * uSpec * .5 * lampL; }
+#endif
+#ifndef FOLIAGE
+if (wetUp > .01) { // damp sheen everywhere, shallow puddles that mirror a brushed sky
+  float pn = texture2D(tPaint, wP.xz * .083).g + br.b * .05 + br.a * .03; 
+  #ifndef SNOWK
+    puddle = smoothstep(.57, .68, pn) * smoothstep(.9, .97, wN.y);
+  #endif
+  float rimP = puddle * (1. - puddle) * 2.;
+  vec3 wv = (vec4(vDir, 0.) * viewMatrix).xyz; float fr = pow(1. - saturate(dot(wN, wv)), 2.), streak = texture2D(tPaint, vec2(wP.x * .5 - wP.z * .27, (wP.z + wP.x * .5) * .06) + uTime * .004).g;
+  vec3 refl = alb * .1 + uSkyCol * (.12 + .5 * smoothstep(.4, .75, streak)); col = mix(col, uSkyCol * .6, wetUp * (.08 + .22 * fr)); col = mix(col, refl, wetUp * puddle * (.62 + .25 * fr)); col += uSkyCol * rimP * wetUp * .1 + glint * lampL * wetUp * (.5 + puddle);
+}
+#endif
+{ float fres = 1. - saturate(dot(normal, vDir)); col += uRim * uRimK * smoothstep(.6, .72, fres) * (.12 + .88 * saturate(key)) * (.2 + .8 * alb); }
+col += (uSun * key + uFillUp) * frost * 1.2;
+reflectedLight.directDiffuse = max(col, 0.);
 `;
