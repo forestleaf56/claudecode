@@ -218,13 +218,23 @@ def undercroft(k, m):
     if k.d == 0:
         for y, a in ((-.4, .03), (-.48, .02), (-.98, .015), (-1.12, .035), (-1.2, .025), (-1.3, .015)): pr[:, 0] += a * s * np.exp(-((pr[:, 1] / s - y) / .02) ** 2)
     k.push(tr(0, 1.55, -4.1, .03, tilt=-pi / 2 + .07)); k.lathe(pr, 'bronze', 48, damp=.45, edge=np.interp(pr[:, 1] / s, [-1.6, -1.45, -1.2, -.1, 0], [1, .5, .62, .5, .7]))
+    cut = -4.1 + 1.25; iy = np.append(np.sort(inn[:, 1][inn[:, 1] < cut]), cut); io = np.argsort(inn[:, 1]); inn = np.stack([np.interp(iy, inn[io, 1], inn[io, 0]), iy], 1)   # the lining stops at the masonry
     k.lathe(inn, 'bronze', 48, inner=True, damp=.4); k.pop()
-    k.push(tr(0, 1.55, -1.35, 0, tilt=pi / 2)); k.lathe([(1.62, .55), (1.5, 0), (1.36, -1.1), (0, -1.12)], 'dark', 28, inner=True); k.pop()
-    for i, (y, z, w) in enumerate(((.02, 1.75, 1.75), (.27, 1.3, 1.6), (.52, .85, 1.5), (.62, .3, 1.75), (.42, -.2, 1.6), (.18, -.65, 1.5), (-.06, -1.1, 1.4), (-.3, -1.55, 1.3))): k.beam([(-w + R(-.08, .08), y - .1, z), (0, y - .115 - .02 * (i in (1, 2, 5)), z + R(-.02, .02)), (w + R(-.08, .08), y - .1, z)], UP, .56, .34, 'stone', c=.045, damp=.8, rnd=R())
-    prz = -4.1 - pr[:, 1]; o_ = np.argsort(prz)
-    def shell(W):   # the bank lies against the bell, never through it
-        q = W + V(0, .7, -3.8); dx, dy = q[..., 0], q[..., 1] - 1.55; r_ = np.hypot(dx, dy) + 1e-6; rb = np.where(q[..., 2] > -4.3, np.interp(q[..., 2], prz[o_], pr[o_, 0]) + .06, 0); f = np.maximum(r_, rb) / r_; return np.stack([dx * f, dy * f + 1.55, q[..., 2]], -1) - V(0, .7, -3.8)
-    k.stone((0, .7, -3.8), (9., 6.2, 6.4), 'turf', 0, n=30, k=2.5, rough=.1, oct=4, damp=.7, fn=shell)
+    # the way in: a masoned wall fills the throat of the bell, and ribbed arches step down behind it into the dark
+    y = -.1; hw = lambda y_: 1.05 * float(bellw(np.clip((y_ - .1) / 2.45, 0, 1))) if y_ < 2.55 else 0.
+    while y < (3.05 if k.d == 0 else 3.3):
+        h = R(.17, .3) if k.d == 0 else .32 if k.d == 1 else .8; q = (1.68 if k.d == 0 else 1.85) ** 2 - (y + h / 2 - 1.55) ** 2; x1 = np.sqrt(q) if q > 0 else 0; x0 = hw(y + h / 2) + .12
+        for sg in (-1, 1):
+            x = x0
+            while x < x1 - .04: l = min(R(.3, .6) if k.d < 2 else 2, x1 - x); slab(k, V(sg * x, y + h / 2, -1.22), V(sg * (x + l), y + h / 2, -1.22), V(0, 0, 1.), .4 + R(-.05, .05), h, 'stone', .75, R(), True, .015); x += l
+        y += h
+    for i in range(4 if k.d < 2 else 1): archring(k, V(0, 0, -1.2 - i * .58), V(1, 0, 0), V(0, 0, 1), 0, 2.1, .1 - i * .13, 2.45, .5, .85, None, .3, .3, .03)
+    k.grid([[(-1.6, -1., -3.3), (-1.6, 3.2, -3.3)], [(1.6, -1., -3.3), (1.6, 3.2, -3.3)]], 'dark', flip=V(0, 0, 1))
+    for i, (y, z, w) in enumerate(((.02, 1.75, 1.75), (.27, 1.3, 1.6), (.52, .85, 1.5), (.62, .4, 1.7), (.54, -.05, 1.6), (.45, -.5, 1.5), (.36, -.95, 1.2), (.25, -1.4, 1.1), (.12, -1.85, 1.1), (-.02, -2.3, 1.1), (-.17, -2.75, 1.1))): k.beam([(-w + R(-.05, .05), y - .1, z), (0, y - .115 - .02 * (i in (1, 2, 5)), z + R(-.02, .02)), (w + R(-.05, .05), y - .1, z)], UP, .56, .34, 'stone', c=.045, damp=.8, rnd=R())
+    prz = -4.1 - pr[:, 1]; o_ = np.argsort(prz); rb = lambda z: np.interp(z, prz[o_], pr[o_, 0]); nz, na = {0: (30, 56), 1: (12, 24), 2: (7, 12)}[k.d]
+    Z = np.interp(np.linspace(0, 1, nz), [0, .1, .25, .5, .75, .92, 1], [-.35, -.6, -1.3, -3., -5., -6.6, -7.]); O = np.interp(np.linspace(0, 1, nz), [0, .1, .25, .5, .75, .92, 1], [.01, .4, 1., 1.75, 2.5, 1.5, .05])   # an earth bank wrapped round the outside of the bell only
+    A = np.linspace(0, 2 * pi, na + 1)[:-1]; A = np.r_[A, A[0]]; r_ = np.where(Z > -4.1, rb(Z), np.interp(Z, [-7, -4.1], [0., rb(-4.1)]))[:, None] + O[:, None]; r_ = r_ * (1 + .12 * np.abs(np.cos(A))[None]); W_ = np.stack([r_ * np.cos(A), 1.55 + r_ * np.sin(A) * .96, np.repeat(Z[:, None], na + 1, 1)], -1); W_ = W_ + (fbm(W_ * .8, 4) * .5 * np.minimum(1, O[:, None] * 1.2))[..., None] * nrm(W_ * V(1, 1, 0) - V(0, 1.55, 0) + 1e-6)
+    k.grid(W_, 'turf', damp=.7, flip=W_ - V(0, 1.55, -3.8), closed=False)
     for sg in (-1, 1):
         for _ in range(12 if k.d == 0 else 5): q = R(0, 1); k.stone((sg * (2.45 + q * 1.1 + R(-.2, .3)), .15 + (1 - q) * R(0, .9), .1 - q * 1.6 - R(0, 1.4)), (R(.5, 1.1), R(.35, .7), R(.5, .9)), 'stone', R(0, 3), n=6, damp=.85, rough=.13)
         P = smooth([(sg * 2.75, -.6, .5), (sg * 2.95, 1.4, .35), (sg * 2.75, 3.4, .1), (sg * 1.7, 4.9, -.1), (0, 5.35, -.2)], 18 if k.d == 0 else 8); k.beam(P, V(0, 0, 1), np.linspace(.34, .2, len(P)), np.linspace(.36, .22, len(P)), 'pale', c=.035, damp=dampy(.9, .2))

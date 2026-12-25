@@ -39,7 +39,13 @@ def patchwork(k, x, y, w, h, kind, zf):
         for i in range(n): v = (i + .5) / n * h; xs = np.linspace(-w / 2, w / 2, 9 if k.d == 0 else 3); k.tube([P(q, v, .24 + (.05 * (-1) ** (i + j) if k.d == 0 else 0)) for j, q in enumerate(xs)], .045 if k.d == 0 else h / n * .5, 'wood', 5 if k.d == 0 else 3, rnd=R())
         for q in np.linspace(-w / 2, w / 2, 5): k.tube([P(q, -.2, .24), P(q, h + .25, .24)], .035, 'pale', 5 if k.d == 0 else 3)
     else:
-        n = {0: 11, 1: 5, 2: 2}[k.d]; u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, n), indexing='ij'); Q = np.stack([P(a * w / 2 * (1 - .08 * np.sin(b * pi)), b * h - .12 * (1 - a * a) * b, .3 + .07 * np.sin(a * 7 + b * 3)) for a, b in zip(u.ravel(), v.ravel())]).reshape(n, n, 3); k.grid(Q, 'sail', flip=V(0, 0, 1), rnd=R(), uv=np.stack([u * w / 2, v * h], -1) / .9)
+        n = {0: 11, 1: 5, 2: 2}[k.d]; u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, n), indexing='ij'); Q = np.stack([P(a * w / 2 * (1 - .08 * np.sin(b * pi)), b * h - .12 * (1 - a * a) * b, .3 + .07 * np.sin(a * 7 + b * 3)) for a, b in zip(u.ravel(), v.ravel())]).reshape(n, n, 3); k.grid(Q, 'sail', flip=V(0, 0, 1), rnd=R(.18, .5), uv=np.stack([u * w / 2, v * h], -1) / .9)
+        def at(a, b):   # on the woven grid itself, so the paint never sinks through a fold
+            i, j = (a + 1) / 2 * (n - 1), b * (n - 1); i0, j0 = min(int(i), n - 2), min(int(j), n - 2); f, g = i - i0, j - j0; return Q[i0, j0] * (1 - f) * (1 - g) + Q[i0 + 1, j0] * f * (1 - g) + Q[i0, j0 + 1] * (1 - f) * g + Q[i0 + 1, j0 + 1] * f * g + V(0, 0, .02)
+        def stroke(L, q):   # the traders' balance, painted on every sail they give the wall
+            L = np.array(L, float); g_ = np.gradient(L, axis=0); n_ = np.stack([-g_[:, 1], g_[:, 0]], 1); n_ /= np.linalg.norm(n_, axis=1)[:, None] + 1e-9; k.grid([[at(*(p_ - e_ * q)), at(*(p_ + e_ * q))] for p_, e_ in zip(L, n_)], 'sail', flip=V(0, 0, 1), rnd=.7)
+        stroke([(x_, .7 - .03 * abs(x_)) for x_ in np.linspace(-.6, .6, 9)], .026); stroke([(0, y_) for y_ in np.linspace(.22, .8, 6)], .03); stroke([(-.22, .21), (0, .21), (.22, .21)], .02)
+        for x_ in (-.55, .55): stroke([(x_ + np.cos(q) * .2, .42 - np.sin(q) * .1) for q in np.linspace(0, pi, 9)], .024); stroke([(x_ - .2, .42), (x_, .66)], .01); stroke([(x_ + .2, .42), (x_, .66)], .01)
         for a in (-1, 1):
             for b in (0, 1): k.rope(P(a * w / 2, b * h, .3), P(a * (w / 2 + .5), b * h + .35, .15), .015, .01, 4)
 def saltdrip(k, a, b, n):
