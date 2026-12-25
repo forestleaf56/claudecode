@@ -3,12 +3,15 @@
 An original third-person open-world dark-fantasy RPG in Three.js (WebGL2).
 
 ## Identity (binding on every module)
-- Hero: Isaura Venn, a bell-warden. Woman in her late thirties, weathered brown skin, long copper-red
-  braid, waxed ochre hooded cloak over a slate-blue quilted coat, one bearded axe, a round shield, and a
-  rune-lantern on the hip.
+- Hero: Isaura Venn, a bell-warden and former bell-founder. Woman in her late thirties, weathered brown skin, dark umber hair
+  going grey, coiled and pinned up under a founder's leather cap band: no braid, no loose face strands. Waxed ochre hooded cloak
+  with the wardens' cast-ring mark on the back, slate-blue quilted coat, a wooden bell-yoke across the shoulders with a coil of
+  rope and one small bronze bell. Weapon: the Clapper, a long-hafted axe with a bell-clapper as its counterweight. Shield: a tall
+  curved segment of a broken bronze bell, green at the rim. Rune-lantern on the hip. The bell must read first at any distance.
 - Magic is bell tones: Toll (shockwave), Ember (fire), Stillness (slow field).
 - World: the Sallow Reach, a drowned fen rising through birch and fir to highland crags. Villages use
-  turf roofs, tarred planks, whalebone-like arched ridge beams and bell-posts.
+  turf roofs, tarred planks, whalebone-like arched ridge beams and bell-posts. Gables end in small bell-frames, never crossed
+  horns. Marks are cast rings and tally notches, never spirals or runic knotwork.
 - Enemies: mire-stag (antlered bog giant), husks (reed-bound drowned), gale-hounds.
 - Everything is ours: names, story, characters, HUD layout, icons, music. Do not imitate any existing
   game's characters, props, places, HUD, quests or text. Reference screenshots measure rendering quality only.

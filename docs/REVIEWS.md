@@ -8,3 +8,10 @@ Scores are out of 10, where 10 is indistinguishable from a current AAA release. 
 - Worst defects: cloned forest over bare ground; coarse tufted grass; painted-looking ruts; blown-out sun and hard cloud edges;
   black gable ends; repeated houses; eel racks blocking the ferry view; smooth far banks; collapsed phone grass; crushed phone blacks.
 - Next round: include people and animals in frame.
+
+## Round 2 (hero, new places, forest, phone; open review without references)
+- Overall 5.3 full tier, 3.5 phone. Best: saltmarket dusk, lowreach, blackmere at 6.5. Hero 4 to 5, hair 3.
+- Originality: nothing copied, but the hero's braid, axe and round shield came close to characters from other games at a distance.
+  Decision: redesign her around the bell (see the contract). Crossed gable horns and the spiral disc are replaced as well.
+- Worst defects: slab hair, black bands on the horizon, eyes and skin, oversized leaves, phone grass, the parish gate, fire pits,
+  quarry basalt, blocky stone, torn cloud edges, cloak finish, repeated cargo and empty places.
