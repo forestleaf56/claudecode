@@ -32,11 +32,12 @@ const resize = () => {
 };
 addEventListener('resize', resize); resize();
 const bar = document.getElementById('load');
+const steps = { sky: 'Lighting the sky', terrain: 'Raising the hills', water: 'Filling the river', vegetation: 'Growing the forest', village: 'Building Harrowmere', input: 'Waking Isaura', creatures: 'Stirring the fen', npcs: 'Gathering the villagers', quests: 'Opening the journal', audio: 'Tuning the bells', post: 'Finishing the light' };
 ctx.ground = await loadHeightfield();
 for (const [i, name] of order.entries()) {
   const load = modules[`./${name}.js`], id = name.split('/')[1];
   if (!load || (only && !only.includes(id))) continue;
-  bar.style.setProperty('--p', i / order.length);
+  bar.style.setProperty('--p', (i + 1) / (order.length + 1)); window.bootNote?.(steps[id] ?? 'Loading');
   try {
     const m = await load(), make = Object.entries(m).find(([k]) => k.startsWith('create'))?.[1];
     ctx.systems[id] = await make(ctx);

@@ -5,10 +5,23 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0c0f10;color:#d9cfb8;font-family:Georgia,serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #app canvas{display:block;touch-action:none}
-#load{position:fixed;inset:0;display:grid;place-content:center;gap:18px;background:#0c0f10;letter-spacing:.35em;font-size:34px;transition:opacity 1s;z-index:9;text-align:center}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:18px;background:#0c0f10;letter-spacing:.35em;font-size:clamp(24px,7vw,34px);transition:opacity 1s;z-index:9;text-align:center}
 #load::after{content:"";height:2px;background:linear-gradient(90deg,#c57b32 calc(var(--p,0)*100%),#2a2f30 0)}
+#load span{display:block;padding-left:.35em}
+#load p{order:1;margin:0 auto;max-width:32ch;padding:0 20px;font-size:16px;line-height:1.5;letter-spacing:0;color:#a89f8b}
 .ready #load{opacity:0;pointer-events:none}
 </style>
 </head>
-<body><div id="app"></div><div id="load">THORNWAKE</div><script type="module" src="/src/main.js"></script></body>
+<body><div id="app"></div><div id="load"><span>THORNWAKE</span><p id="note" role="status">Loading</p></div>
+<script>
+// Classic script on purpose: it must run even where modules cannot, such as a page opened as a file on a phone.
+(() => {
+  const note = document.getElementById('note');
+  window.bootNote = (text, stop) => { if (note.dataset.stop) return; note.textContent = text; if (stop) note.dataset.stop = 1; };
+  if (!/^https?:$/.test(location.protocol)) return bootNote('This page was opened as a file, so the game cannot load its world. Open the game from its web link instead.', true);
+  const fail = why => { if (!window.__ready) bootNote('The game could not start: ' + why + '. Reload to try again.', true); };
+  addEventListener('error', e => fail(e.target?.src ? 'a game file did not load' : e.message || 'unknown error'), true);
+  addEventListener('unhandledrejection', e => fail(e.reason?.message || 'unknown error'));
+})();
+</script><script type="module" src="/src/main.js"></script></body>
 </html>
