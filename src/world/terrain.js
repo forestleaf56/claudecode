@@ -193,7 +193,7 @@ function createStones(ctx, shared, low) {
     const i0 = Math.floor(cx / C), j0 = Math.floor(cz / C); if (i0 === ci && j0 === cj) return; ci = i0; cj = j0; let n = 0;
     for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) for (let k = 0; k < PER && n < CAP; k++) {
       const x = (i + rnd(i, j, k * 5)) * C, z = (j + rnd(i, j, k * 5 + 1)) * C, r = rnd(i, j, k * 5 + 2), y = ground.heightAt(x, z), road = ground.roadAt(x, z), lvl = ctx.waterHeightAt?.(x, z) ?? null, near = lvl ?? (ground.wetAt(x, z) > 0.5 && y < WATER_LEVEL + 0.7 ? WATER_LEVEL : null); let s = 0;
-      if (road > 0.08 && lvl === null) s = r < (road < 0.8 ? 0.75 : 0.22) ? 0.022 + 0.085 * rnd(i, j, k * 5 + 3) ** 3 : 0; else if (near !== null && Math.abs(y - near) < 0.6 && r < 0.85) s = 0.06 + 0.52 * rnd(i, j, k * 5 + 3) ** 4; else if (near === null && y < 170 && r < 0.5 && bareAt(x, z) > 0.63) s = 0.025 + 0.16 * rnd(i, j, k * 5 + 3) ** 3; if (!s) continue;
+      if (road > 0.08 && lvl === null) s = r < (road < 0.8 ? 0.75 : 0.22) ? 0.022 + 0.085 * rnd(i, j, k * 5 + 3) ** 3 : 0; else if (near !== null && Math.abs(y - near) < 0.6 && r < 0.85) s = 0.06 + 0.52 * rnd(i, j, k * 5 + 3) ** 4; else if (near === null && y < 170 && r < 0.7 && bareAt(x, z) > 0.60) s = 0.05 + 0.34 * rnd(i, j, k * 5 + 3) ** 3; if (!s) continue;
       q.setFromEuler(e.set(0.35 * (r - 0.5), r * 40, 0.3 * (rnd(i, j, k + 900) - 0.5))); mesh.setMatrixAt(n, M.compose(v.set(x, y + s * 0.12, z), q, sc.set(s * (0.8 + 0.6 * rnd(i, j, k + 700)), s, s))); wet.array[n++] = near ?? -99; }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = wet.needsUpdate = true;
   };
