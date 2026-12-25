@@ -31,7 +31,7 @@ export const HEART_GAINS = { serve: 3, servePerfect: 5, lovedTag: 2, favorite: 6
 
 // Recipe mastery: xp total for each star (index = stars). One serve = 1, a perfect serve = 2.
 export const MASTERY_XP = [0, 10, 30, 70, 140, 250];
-export const MASTERY_PRICE = 0.06;           // +6% price per mastery star
+export const MASTERY_PRICE = 0.04;           // +4% price per mastery star
 
 // XP for serving a dish of tier t, before quality (x0.7 .. x1.4) and bonuses.
 export const xpForServe = (tier) => 3 + tier * 3;

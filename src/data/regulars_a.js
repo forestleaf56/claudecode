@@ -319,7 +319,7 @@ export const REGULARS_A = {
     look: { body: 'stout', skin: '#f4c19a', hair: { style: 'braids', color: '#c9472f' }, outfit: { style: 'pinafore', colors: ['#c9503f', '#f7e6c4', '#3b4a66'] }, accessories: ['headscarf', 'earrings'], face: face('almond', '#3f7a5a', 'thick', 'small', 'wide', { blush: 'freckles' }), seed: 106 },
     personality: 'Haggles for sport. Loud, generous, allergic to being thanked.',
     bio: 'Learned to bake at Odalys’s elbow, left at twenty-five with a slammed door, and opened a grocer’s thirty paces away. Close enough to keep an eye on things.',
-    loves: ['savory', 'fresh', 'hearty'], favorite: 'applePocket', dislikes: ['bitter'], gifts: ['tomato', 'leek', 'cardamom'],
+    loves: ['savory', 'fresh', 'hearty'], favorite: 'potatoSkillet', dislikes: ['bitter'], gifts: ['tomato', 'leek', 'cardamom'],
     schedule: { hours: [11, 15] }, unlock: { type: 'level', level: 2 },
     ties: { odalys: 'Her apprentice for eight years. The door in question still has the mark.', henrik: 'Buys all his honey at a price they both call robbery.', marisol: 'Professional rival, personal favourite.' },
     chapters: [

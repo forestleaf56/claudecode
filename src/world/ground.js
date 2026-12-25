@@ -14,7 +14,7 @@ export function splat(houses) {
     const D = 'rgb(20,0,0)', S = 'rgb(255,0,0)'; rect(-30, 12.6, 44, 20.1, D); rect(-18.5, -7, 0.5, 14, D); soft([[-9, -4], [-9, -22], [-4, -40]], 4.5, D); soft([[-14, 15], [-40, 17]], 7, D); soft([[-2, -9], [16, -9.5], [36, -7]], 3.6, D, 8); soft([[24, 13], [31, 0], [34, -12]], 3.6, D); rect(11.5, 8.5, 21, 15, D); rect(-1, 8.6, 13, 15, D);
     rect(-34, 14.0, 46, 18.3, S, 5); rect(-17.6, -5.4, -1.6, 14, S, 7); soft([[-9, -4], [-9, -22], [-4, -40]], 3.1, S, 6); soft([[-3, -9.2], [16, -9.6], [36, -7]], 1.6, 'rgb(150,30,0)', 8); rect(4.6, 13.2, 7.4, 14.6, S, 4); rect(-1.2, 0, 0, 9, 'rgb(120,120,0)', 6);
     // worn patches of dirt and grass inside the paving
-    for (let i = 0; i < 260; i++) { const st = r() < 0.6, x = st ? -30 + r() * 72 : -18 + r() * 17, z = st ? 13.8 + r() * 4.8 : -6 + r() * 19, R = 0.4 + r() * 1.3, e = st ? Math.min(Math.abs(z - 14), Math.abs(z - 18.4)) : 1; spot(x, z, R, r() < 0.5 ? `rgba(0,0,0,${(0.5 + r() * 0.4) * (e < 0.9 ? 1.2 : 0.75)})` : `rgba(40,200,0,${0.3 + r() * 0.55})`); }
+    for (let i = 0; i < 190; i++) { const st = r() < 0.55, x = st ? -30 + r() * 72 : -18 + r() * 17, z = st ? 13.8 + r() * 4.8 : -6 + r() * 19, R = 0.35 + r() * 1.05, e = st ? Math.min(Math.abs(z - 14), Math.abs(z - 18.4)) : 1; spot(x, z, R, r() < 0.5 ? `rgba(0,0,0,${(0.5 + r() * 0.4) * (e < 0.9 ? 1.2 : 0.75)})` : `rgba(40,200,0,${0.3 + r() * 0.55})`); }
     for (let i = 0; i < 330; i++) { const x = -34 + r() * 78, z = r() < 0.5 ? 13.9 - r() * 0.5 : 18.5 + r() * 1.2; if (z < 14 && x > 4.2 && x < 7.8) continue; spot(x, z, 0.3 + r() * 0.8, `rgba(0,230,0,${0.4 + r() * 0.5})`); }
     for (let i = 0; i < 160; i++) spot(-40 + r() * 90, -45 + r() * 78, 1 + r() * 3, `rgba(10,${r() < 0.5 ? 120 : 255},0,.35)`);
     // stream banks
@@ -40,7 +40,7 @@ export function buildGround(parent, houses) {
     base *= 1. - .35 * smoothstep(.34, .46, gE) * (1. - kg); gra *= uGrassC * mix(vec3(.72,.82,.8), vec3(1.16,1.1,.85), nb) ; base = mix(base, gra, kg);
     base *= 1. - .55 * sp.b;
     float up = smoothstep(.6, .8, vWN.y);
-    float trod = smoothstep(2.6, .6, abs(w.y - 16.3) + (n - .5) * 2.2) * .85; float sn = uSnow * up * smoothstep(.12, .3, 1.15 - trod - kc * .12 + (n - .5) * .5 - sp.b * .3); base = mix(base, mix(vec3(.74,.82,.97), vec3(.97,.98,1.), smoothstep(.3,.7,n)), sn);
+    float trod = smoothstep(2.6, .6, abs(w.y - 16.3) + (n - .5) * 2.2) * .5; float sn = uSnowfall * up * smoothstep(.12, .3, 1.15 - trod - kc * .12 + (n - .5) * .5 - sp.b * .3); base = mix(base, mix(vec3(.74,.82,.97), vec3(.97,.98,1.), smoothstep(.3,.7,n)), sn);
     diffuseColor.rgb = base; }` });
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.name = 'world:ground'; mesh.matrixAutoUpdate = false; parent.add(mesh);
   return { mesh, uniforms, Y };

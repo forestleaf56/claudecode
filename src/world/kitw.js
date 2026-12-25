@@ -9,7 +9,7 @@ export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const R0 = rng('world-kit');
 
 /* ---------- uniforms shared by every world material ---------- */
-export const U = { uGlowK: { value: 0 }, uGlow: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowC: { value: new THREE.Color(1.0, 0.56, 0.22) }, uGreen: { value: 0 } };
+export const U = { uGlowK: { value: 0 }, uGlow: { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowC: { value: new THREE.Color(1.0, 0.56, 0.22) }, uGreen: { value: 0 } };
 export const NOISE = /* glsl */`
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`;
 const VPARS = 'varying vec3 vWN;';
@@ -25,7 +25,7 @@ const WORLD_FRAG = /* glsl */`
   diffuseColor.rgb *= mix(vec3(.86, .85, .93), vec3(1.12, 1.07, .97), smoothstep(.3, .7, q1.g * .6 + q2.g * .4)); }`;
 /** Fake local lamp light on scenery (characters get real lights from the render rig). */
 const GLOW_FRAG = /* glsl */`
-if (uGlowK > .01) { float gl = 0.; for (int i = 0; i < 10; i++) { vec3 dv = uGlow[i].xyz - vWPos; float r = uGlow[i].w; float a = max(0., 1. - dot(dv, dv) / (r * r)); gl += a * a * (.45 + .55 * max(0., dot(normalize(dv), normalize(vWN)))); }
+if (uGlowK > .01) { float gl = 0.; for (int i = 0; i < 14; i++) { vec3 dv = uGlow[i].xyz - vWPos; float r = uGlow[i].w; float a = max(0., 1. - dot(dv, dv) / (r * r)); gl += a * a * (.45 + .55 * max(0., dot(normalize(dv), normalize(vWN)))); }
  gl = min(gl, 1.3); gl = mix(gl, floor(gl * 4. + .5) / 4., .3); totalEmissiveRadiance += diffuseColor.rgb * uGlowC * gl * uGlowK; }
 #include <emissivemap_fragment>`;
 
@@ -35,9 +35,9 @@ export function patch(m, id, { uniforms = {}, pars = '', frag = WORLD_FRAG, noFl
   m.onBeforeCompile = (s, r) => {
     prev.call(m, s, r); Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VPARS}`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VAPPLY}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VPARS} uniform float uGlowK; uniform vec3 uGlowC; uniform vec4 uGlow[10];\n${NOISE}\n${pars}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VPARS} uniform float uGlowK; uniform vec3 uGlowC; uniform vec4 uGlow[14];\n${NOISE}\n${pars}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${frag}`).replace('#include <emissivemap_fragment>', GLOW_FRAG)
-      .replace('float sn = uSnow * outdoor', 'float sn = uSnow * outdoor * (wP.x > 12. && wP.x < 18.05 && wP.z > .0 && wP.z < 9. && wP.y < 3. ? 0. : 1.)'); // no snow under glass
+      .replace('float sn = uSnowfall * outdoor', 'float sn = uSnowfall * outdoor * (wP.x > 12. && wP.x < 18.05 && wP.z > .0 && wP.z < 9. && wP.y < 3. ? 0. : 1.)'); // no snow under glass
     if (noFlip) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
   };
   m.customProgramCacheKey = () => `${pk()}|w|${id}`;
@@ -51,7 +51,7 @@ export const MATS = {};
 export function defMat(name, opts, { cast = true, receive = true, wind = false, order = 0, noFlip = false } = {}) {
   let m = opts.isMaterial ? opts : toon({ mode: 'paint', vertexColors: true, key: `w:${name}`, ...opts, ...(wind ? { windAttr: true, wind: 1 } : {}) });
   if (!opts.isMaterial) m = patch(m, noFlip ? 'nf' : 'std', { noFlip });
-  MATS[name] = { mat: m, cast, receive, wind, order }; return m;
+  MATS[name] = { mat: m, cast, receive, wind, order, cull: m.side === THREE.FrontSide }; if (cast) m.shadowSide = THREE.DoubleSide; return m;
 }
 
 /* ---------- raw geometry accumulator ---------- */
@@ -77,7 +77,8 @@ export class Geo {
 }
 const W1 = [1, 1, 1];
 /** Hand-hewn timber along X, centred. Chamfers carry a lighter "worn edge" vertex colour. */
-export function beam(L, w, h, { seg = 2, c = Math.min(w, h) * 0.13, wob = 0.012, r = R0, bow = 0, edge = 1.28, end = 1.2, taper = 1 } = {}) {
+export function beam(L, w, h, { seg = 2, c = Math.min(w, h) * 0.13, wob = 0.012, r = R0, bow = 0, edge = 1.28, end = 1.2, taper = 1, lite = false } = {}) {
+  if (lite || Math.max(w, h) < 0.105) return stick(L, w, h, { seg: Math.min(seg, bow || L > 1.6 ? 2 : 1), wob, r, bow, taper });
   const G = new Geo(), ou = r() * 7, ov = r() * 7; c = Math.min(c, w * 0.4, h * 0.4, L * 0.3);
   const sec = (k, t, sh) => { const W = w * k / 2 - sh, H = h * k / 2 - sh, dy = (r() - 0.5) * wob + Math.sin(t * Math.PI) * bow, dz = (r() - 0.5) * wob, j = () => (r() - 0.5) * wob * 0.6; return [[H, W - c], [H, -W + c], [H - c, -W], [-H + c, -W], [-H, -W + c], [-H, W - c], [-H + c, W], [H - c, W]].map(([y, z]) => [y + dy + j(), z + dz + j()]); };
   const xs = [0]; for (let i = 0; i <= seg; i++) xs.push(c + (L - 2 * c) * i / seg); xs.push(L);
@@ -92,6 +93,13 @@ export function beam(L, w, h, { seg = 2, c = Math.min(w, h) * 0.13, wob = 0.012,
   const ec = [end, end * 0.93, end * 0.8];
   for (let j = 1; j < 7; j++) { const uv = (q) => [q[1] + ou, q[2] + ov], A = S[0], B = S.at(-1); G.tri(A[0], A[j + 1], A[j], uv(A[0]), uv(A[j + 1]), uv(A[j]), ec); G.tri(B[0], B[j], B[j + 1], uv(B[0]), uv(B[j]), uv(B[j + 1]), ec); }
   return swapWinding(G.build());
+}
+/** Thin laths, muntins, pickets: four sides are enough, the chamfer would be under a pixel. */
+function stick(L, w, h, { seg, wob, r, bow, taper }) {
+  const G = new Geo(), ou = r() * 7, ov = r() * 7, S = []; for (let i = 0; i <= seg; i++) { const t = i / seg, k = 1 + (taper - 1) * t, dy = (r() - 0.5) * wob + Math.sin(t * Math.PI) * bow, dz = (r() - 0.5) * wob, x = (t - 0.5) * L; S.push([[h, w], [h, -w], [-h, -w], [-h, w]].map(([y, z]) => [x, y * k / 2 + dy, z * k / 2 + dz])); }
+  const per = [0, w, w + h, w * 2 + h, (w + h) * 2]; for (let i = 0; i < seg; i++) for (let j = 0; j < 4; j++) { const n = (j + 1) % 4, a = S[i][j], b = S[i + 1][j], q = S[i + 1][n], d = S[i][n], k = j === 0 ? 1.16 : 1; G.quad(a, b, q, d, [[a[0] + ou, per[j] + ov], [b[0] + ou, per[j] + ov], [q[0] + ou, per[j + 1] + ov], [d[0] + ou, per[j + 1] + ov]], [k, k, k * 0.97]); }
+  const uv = (q) => [q[1] + ou, q[2] + ov], A = S[0], B = S.at(-1), e = [1.12, 1.05, 0.92]; G.quad(A[0], A[3], A[2], A[1], [A[0], A[3], A[2], A[1]].map(uv), e); G.quad(B[0], B[1], B[2], B[3], B.map(uv), e);
+  const g = G.build(), p = g.attributes.position, m = g.attributes.normal; if (m.getY(0) < 0) { for (const k of Object.keys(g.attributes)) { const a = g.attributes[k], q = a.itemSize; for (let i = 0; i < p.count; i += 3) for (let z = 0; z < q; z++) { const t = a.array[(i + 1) * q + z]; a.array[(i + 1) * q + z] = a.array[(i + 2) * q + z]; a.array[(i + 2) * q + z] = t; } } for (let i = 0; i < m.array.length; i++) m.array[i] *= -1; } return g;
 }
 // make sure faces look outward from the axis (cheap robust check on the first triangle)
 function swapWinding(g) {
@@ -109,6 +117,7 @@ export function beamTo(a, b, w, h, o) {
 export const cbox = (w, h, d, o = {}) => { const g = beam(w, d, h, { seg: 1, wob: 0.008, c: 0.02, ...o }); g.translate(0, h / 2, 0); return g; };
 /** Rounded field stone. */
 export function rock(w, h, d, { r = R0, round = 0.45, n = 2, wob = 0.12, uv = true } = {}) {
+  if (Math.max(w, h, d) < 0.16) n = 1;
   const g = new THREE.BoxGeometry(1, 1, 1, n, n, n).toNonIndexed(), p = g.attributes.position, s = r() * 100, v = V(0, 0, 0), nn = [];
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); const l = v.length() || 1, f = 0.5 / Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) ; const sph = v.clone().multiplyScalar(0.62 / l); v.lerp(sph, round * (f ? 1 : 1));
@@ -140,6 +149,12 @@ export class Batch {
   }
   point(x, y, z) { return V(x, y, z).applyMatrix4(this.st.at(-1)); }
 }
+/** The camera yaw is fixed (~0.5 rad), so faces that no play or title view can ever see are dropped. Shadows are rendered double-sided to compensate. */
+const VIEW = []; for (const a of [-0.12, 0.2, 0.5, 0.8, 1.12]) for (const e of [0.12, 0.45, 0.95]) VIEW.push([Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]);
+function cullAway(g) {
+  const p = g.attributes.position.array, n = p.length / 9, keep = []; for (let i = 0; i < n; i++) { const o = i * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; for (const v of VIEW) if (x * v[0] + y * v[1] + z * v[2] > 1e-9) { keep.push(i); break; } }
+  if (keep.length === n) return g; const out = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) { const a = g.attributes[k], q = a.itemSize * 3, d = new Float32Array(keep.length * q); keep.forEach((i, j) => d.set(a.array.subarray(i * q, i * q + q), j * q)); out.setAttribute(k, new THREE.BufferAttribute(d, a.itemSize)); } return out;
+}
 function concat(list, wind) {
   let n = 0; list.forEach((g) => { n += g.attributes.position.count; }); const out = new THREE.BufferGeometry();
   const mk = (k, s) => { const a = new Float32Array(n * s); let o = 0; for (const g of list) { const at = g.attributes[k]; if (at) a.set(at.array, o); o += g.attributes.position.count * s; } out.setAttribute(k, new THREE.BufferAttribute(a, s)); };
@@ -152,7 +167,7 @@ export class Parts {
   constructor(parent) { this.parent = parent; this.defs = new Map(); this.built = new Map(); this.meshes = new Map(); this.sig = new Map(); this.active = new Set(); }
   def(name, fn) { this.defs.set(name, fn); return this; }
   invalidate(name) { this.built.delete(name); this.ver = (this.ver || 0) + 1; this.vers ??= {}; this.vers[name] = this.ver; }
-  part(name) { if (!this.built.has(name)) { const b = new Batch(); this.defs.get(name)(b); const o = new Map(); b.m.forEach((l, k) => o.set(k, concat(l, true))); this.built.set(name, o); } return this.built.get(name); }
+  part(name) { if (!this.built.has(name)) { const b = new Batch(); this.defs.get(name)(b); const o = new Map(); b.m.forEach((l, k) => { const g = concat(l.map((q) => (MATS[k]?.cull ? cullAway(q) : q)).filter((q) => q.attributes.position.count), true); if (g.attributes.position.count) o.set(k, g); }); this.built.set(name, o); } return this.built.get(name); }
   compose(names) {
     const by = new Map(); this.active = new Set(names);
     for (const n of names) { if (!this.defs.has(n)) continue; this.part(n).forEach((g, k) => { if (!by.has(k)) by.set(k, []); by.get(k).push([n, g]); }); }

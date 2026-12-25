@@ -56,7 +56,7 @@ export class AdaptiveScale {
 export class CameraRig {
   constructor(camera) {
     this.camera = camera; this.yaw = 0.5; this.pitch = 0.62; this.dist = 21; this.pos = new THREE.Vector3(6, 0.8, 5);
-    this.to = { pos: this.pos.clone(), dist: 21, yaw: 0.5, pitch: 0.62 }; this.bounds = { x: [-2, 20], z: [-1, 16] }; this.shake = 0; this.dofRange = 4; this.aspect = 1.6; this.stiff = 4; this.t = 0;
+    this.to = { pos: this.pos.clone(), dist: 21, yaw: 0.5, pitch: 0.62 }; this.bounds = { x: [-10, 26], z: [-6, 16] }; this.shake = 0; this.dofRange = 4; this.aspect = 1.6; this.stiff = 4; this.t = 0;
   }
   look(x, z, { y = 0.8, dist, yaw, pitch, snap = false } = {}) {
     this.to.pos.set(clamp(x, ...this.bounds.x), y, clamp(z, ...this.bounds.z)); if (dist) this.to.dist = dist; if (yaw !== undefined) this.to.yaw = yaw; if (pitch !== undefined) this.to.pitch = pitch;

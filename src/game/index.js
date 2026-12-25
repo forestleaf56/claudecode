@@ -54,6 +54,8 @@ export function createGame({ bus } = {}) {
     get cozy() { return G.cozy; }, get cozyNorm() { return G.cozyNorm; }, get cozyParts() { return G.cozyParts; }, get cozyTier() { return Math.min(10, Math.floor(G.cozyNorm * 11)); }, get capacity() { return G.world.seats.filter((q) => q.ok).length; }, get seated() { return G.world.seats.filter((q) => q.who).length; }, get reputation() { return G.s.stars; }, get demand() { return Math.round(G.demand()); }, get dirty() { return G.dirtyCount(); },
     get menuSlots() { return G.menuSlots(); }, get menuCount() { return Object.values(G.s.recipes).filter((r) => r.onMenu).length; }, get carryCap() { return G.carryCap(); }, get pantryCap() { return G.pantryCap(); }, get closeAt() { return G.closeAt(); }, get festival() { return G.festivalToday(); }, get xpNext() { return G.levelTotal(G.s.level + 1); }, get xpPrev() { return G.levelTotal(G.s.level); }, get minutesPerSecond() { return MIN_PER_SEC; }, get staffSlots() { return G.staffSlots(); },
   };
+  // ids that would hit Object.prototype instead of a data table are refused before any lookup
+  for (const [k, f] of Object.entries(G.act)) G.act[k] = (...a) => (a.some((x) => typeof x === 'string' && x in Object.prototype) ? G.no('Unknown') : f(...a));
   const game = { update, newGame, load, serialize, act: G.act, query, derived, entities: E, canPlace: G.canPlace, snap: G.snap, get state() { return G.s; }, get jobs() { return G.s.jobs; }, get nearest() { return G.nearest; }, get minigame() { return G.minigame; }, get scene() { return G.scene; }, get lastReport() { return G.lastReport; }, get world() { return G.world; }, get dirt() { return G.dirt; }, get seats() { return G.world.seats; }, _G: G };
   newGame({ seed: 20240 }); return game;
 }

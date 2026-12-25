@@ -6,6 +6,7 @@ import { rng } from '../core/rng.js';
 import { toon } from '../render/toon.js';
 import { addOutline } from '../render/outline.js';
 import { map } from './paint.js';
+import { sprite, tex } from '../art/textures.js';
 export { THREE };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const PI = Math.PI, TAU = PI * 2;
@@ -76,7 +77,7 @@ export function lathe(profile, seg = 14, o = {}) {
 }
 /** Swept tube with tapered radius, closed rounded ends. r = number | (t)=>r */
 export function tube(points, r = 0.02, o = {}) {
-  const pts = points.map((p) => (p.isVector3 ? p : V(...p))), seg = o.seg ?? Math.max(1, (pts.length - 1) * 4), rad = Math.min(o.rad ?? 6, typeof r === 'number' ? (r < 0.0125 ? 4 : r < 0.02 ? 5 : 12) * DET : 12), closed = !!o.closed;
+  const pts = points.map((p) => (p.isVector3 ? p : V(...p))), seg = o.seg ?? Math.max(1, (pts.length - 1) * 4), rad = Math.max(3, Math.round(Math.min(o.rad ?? 6, typeof r === 'number' ? (r < 0.0125 ? 4 : r < 0.02 ? 5 : 12) * Math.max(1, DET) : 12))), closed = !!o.closed;
   const cv = pts.length === 2 ? new THREE.LineCurve3(...pts) : new THREE.CatmullRomCurve3(pts, closed, 'centripetal'), fr = cv.computeFrenetFrames(seg, closed), rf = typeof r === 'function' ? r : () => r, L = cv.getLength(), pos = [], nor = [], uv = [], cc = [], ou = rnd(0, 3);
   const ring = (i) => { const t = i / seg, p = cv.getPointAt(t), rr = rf(t); return Array.from({ length: rad + 1 }, (_, k) => { const a = (k / rad) * TAU + (o.spin ? o.spin * t : 0), n = V().addScaledVector(fr.normals[i], Math.cos(a)).addScaledVector(fr.binormals[i], Math.sin(a)); return { p: p.clone().addScaledVector(n, rr), n, u: t * L + ou, v: (k / rad) * TAU * rr }; }); };
   const rs = Array.from({ length: seg + 1 }, (_, i) => ring(i)), put = (q, n = q.n, k = 1) => { pos.push(q.p.x, q.p.y, q.p.z); nor.push(n.x, n.y, n.z); uv.push(q.u, q.v ?? 0); cc.push(k, k, k); };
@@ -88,7 +89,7 @@ export function crease(g, a = 0.7) { return toCreasedNormals(g.index ? g.toNonIn
 /** Bevelled extrusion of a closed 2D outline [[x,y]..] | THREE.Shape. Centred in z. */
 export function slab(shape, depth, o = {}) {
   let s = shape; if (Array.isArray(shape)) { s = new THREE.Shape(); if (o.smooth) { s.moveTo(...shape[0]); s.splineThru([...shape.slice(1), shape[0]].map((p) => new THREE.Vector2(...p))); } else s.setFromPoints(shape.map((p) => new THREE.Vector2(...p))); }
-  const b = o.b ?? 0.012; let g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, depth - 2 * b), bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: o.bs ?? 1, curveSegments: o.seg ?? 8, steps: 1 });
+  const b = o.b ?? 0.012; let g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, depth - 2 * b), bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: o.bs ?? 1, curveSegments: o.seg ?? (o.smooth ? 2 : 8), steps: 1 });
   g.translate(0, 0, -(depth - 2 * b) / 2); const flat = g.attributes.normal.clone(); g = crease(g, o.crease ?? 0.8);
   const p = g.attributes.position, uv = [], cc = [], ou = rnd(0, 3); for (let i = 0; i < p.count; i++) { const nz = Math.abs(flat.getZ(i)); let u = p.getX(i), v = p.getY(i); if (nz < 0.4) { v = p.getZ(i); u = Math.abs(flat.getX(i)) > Math.abs(flat.getY(i)) ? p.getY(i) : u; } o.rot ? uv.push(v + ou, u) : uv.push(u + ou, v); const k = nz > 0.2 && nz < 0.95 ? (o.edge ?? EDGE) : 1; cc.push(k, k, k); }
   return geo([...p.array], [...g.attributes.normal.array], uv, cc);
@@ -154,7 +155,7 @@ export function paint(g, c = '#ffffff', o = {}) {
 export const lampLevel = { value: 0.6 };
 const mats = new Map();
 export function material(name) {
-  if (mats.has(name)) return mats.get(name); let m; const [kind, arg] = name.split(':');
+  if (mats.has(name)) return mats.get(name); let m; const ci = name.indexOf(':'), kind = ci < 0 ? name : name.slice(0, ci), arg = ci < 0 ? undefined : name.slice(ci + 1);
   const P = (o) => toon({ mode: 'paint', vertexColors: true, ...o });
   if (kind === 'wood') m = P({ map: map('grain'), rim: 0.12, shade: '#c9b4e0' }); else if (kind === 'cloth') m = P({ map: map(arg || 'weave'), rim: 0.14 }); else if (kind === 'stone') m = P({ map: map('stone'), rim: 0.1 });
   else if (kind === 'cel') m = toon({ mode: 'cel', vertexColors: true, rim: 0.3, spec: 0.12, gloss: 18 }); else if (kind === 'shine') m = toon({ mode: 'cel', vertexColors: true, rim: 0.42, spec: 1, gloss: 46 });
@@ -162,6 +163,7 @@ export function material(name) {
   else if (kind === 'tintglass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.72, depthWrite: true, rim: 0.8, spec: 1, gloss: 50 });
   else if (kind === 'glow') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.userData.lamp = true; } else if (kind === 'fire') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.color.setScalar(1.55); }
   else if (kind === 'art') m = toon({ mode: 'cel', map: map(arg), vertexColors: true, rim: 0.05 }); else if (kind === 'rug') m = P({ map: map(arg), rim: 0.02 }); else if (kind === 'cut') m = P({ map: map(arg), alphaTest: 0.5, side: 2 });
+  else if (kind === 'spr') { const [n, q] = arg.split('|'); m = P({ map: sprite(n, q ? JSON.parse(q) : {}), alphaTest: 0.4, rim: 0.02 }); } else if (kind === 'tex') { const [n, v] = arg.split('|'); m = P({ map: tex(n, v ? { variant: v } : {}), rim: 0.1 }); }
   m.name = 'prop-' + name; mats.set(name, m); return m;
 }
 let lampSet = -1;
@@ -169,7 +171,7 @@ export function setLamp(v = 0.6) { lampLevel.value = v; if (Math.abs(v - lampSet
 setLamp(0.6);
 
 // ---------- builder ----------
-const NOINK = new Set(['glow', 'fire', 'glass', 'tintglass', 'rug', 'cut']);
+const NOINK = new Set(['spr', 'glow', 'fire', 'glass', 'tintglass', 'rug', 'cut']);
 export class Builder {
   constructor(name = 'root', parent = null, pos = [0, 0, 0]) { this.name = name; this.parent = parent; this.pos = pos; this.b = new Map(); this.ink = []; this.nodes = parent ? parent.nodes : []; this.root = parent ? parent.root : this; this.X = null; if (!parent) { this.anchors = {}; this.setup = []; } this.nodes.push(this); }
   /** Everything added inside fn is transformed by (x,y,z,rx,ry,rz,s). */
@@ -177,7 +179,7 @@ export class Builder {
   add(mat, g, c = '#ffffff', x, y, z, rx, ry, rz, s, o = {}) {
     if (Array.isArray(g)) g = join(g); if (o.ao || o.fn) paint(g, c, o); else paint(g, c);
     if (x !== undefined || rx) at(g, x, y, z, rx, ry, rz, s); if (this.X) { g.applyMatrix4(this.X); if (this.X.determinant() < 0) flip(g); xs(g, this.X); }
-    const k = mat.split(':')[0]; if (!this.b.has(mat)) this.b.set(mat, []); this.b.get(mat).push(g); if (!NOINK.has(k) && o.ink !== false) this.ink.push(g); return g;
+    const k = mat.split(':')[0]; if (!this.b.has(mat)) this.b.set(mat, []); this.b.get(mat).push(g); if ((!NOINK.has(k) || o.ink) && o.ink !== false) this.ink.push(g); return g;
   }
   w(g, c, ...a) { return this.add('wood', g, c, ...a); } c(g, c, ...a) { return this.add('cel', g, c, ...a); } m(g, c, ...a) { return this.add('shine', g, c, ...a); } f(g, c, ...a) { return this.add('cloth', g, c, ...a); }
   l(g, c, ...a) { return this.add('leaf', g, c, ...a); } s(g, c, ...a) { return this.add('stone', g, c, ...a); }

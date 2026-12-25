@@ -44,7 +44,7 @@ export const FESTIVALS = {
     greeting: say(`
       noor neutral | (I’ve brought spoiled pages for anyone who hasn’t any regrets handy.)
       jasper sad | I’ve brought two hundred and six.`),
-    recipe: 'boatSundae', supplies: { cream: 4, blueberry: 4, orange: 4 }, bonus: [{ key: 'customers', value: 0.2 }], music: 'river',
+    recipe: 'boatSundae', supplies: { cream: 4, blueberry: 4, orange: 4, sugar: 4 }, bonus: [{ key: 'customers', value: 0.2 }], music: 'river',
     goal: { type: 'serve', tag: 'cold', n: 8, label: 'Serve 8 cold treats on the riverbank' }, reward: { money: 200, gems: 2, items: { pinwheels: 1 } }, farewell: 'The last boat goes round the bend at midnight, listing a little, in good spirits.',
   },
   lanternNight: {

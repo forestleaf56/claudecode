@@ -1,1 +1,132 @@
-export const STATS = {}; export const ACHIEVEMENTS = {};
+// Keys the sim keeps in state.stats. Counters only go up; `best*`, level, cozy, stars and staffLevel hold the highest value seen.
+export const STATS = {
+  served: 'Dishes served', customers: 'Customers welcomed', heroServed: 'Dishes you carried yourself', perfect: 'Perfect dishes served', perfectCrafts: 'Perfect turns at the station', cooked: 'Dishes made',
+  earned: 'Money earned', spent: 'Money spent', donated: 'Given to the town', bestDay: 'Best day’s takings', bestServed: 'Most dishes in one day', greatDays: 'Great days', spotlessDays: 'Spotless days', days: 'Days lived', daysOpen: 'Days open', lost: 'Customers who gave up waiting',
+  recipes: 'Recipes known', discoveries: 'Recipes discovered', experiments: 'Experiments tried', mastered: 'Recipes mastered', masteryStars: 'Mastery stars',
+  met: 'Regulars met', hearts: 'Hearts gained', bestFriends: 'Best friends', chapters: 'Story chapters', talks: 'Chats', gifts: 'Gifts given',
+  quests: 'Quests finished', orders: 'Requests fulfilled', projects: 'Town projects finished', stages: 'Project stages', festivals: 'Festivals attended', festivalWins: 'Festival goals met', events: 'Odd days',
+  hired: 'Staff hired', staffLevels: 'Staff levels gained', staffLevel: 'Highest staff level', upgrades: 'Upgrades bought', stationUpgrades: 'Stations improved', itemsBought: 'Furniture bought', placed: 'Things placed', restyles: 'Walls and floors changed', zones: 'Rooms opened',
+  planted: 'Seeds planted', watered: 'Beds watered', harvested: 'Ingredients harvested', pets: 'Pets adopted', pats: 'Pets patted', gems: 'Thistledown found', level: 'Level', cozy: 'Highest cosiness', stars: 'Highest rating',
+};
+
+const cats = {};
+const rows = (cat, list) => { for (const [id, name, desc, stat, target, gems = 1, extra = {}] of list) cats[id] = { id, name, desc, cat, stat, target, reward: { gems, ...(extra.money ? { money: extra.money } : {}) }, ...(extra.hidden ? { hidden: true } : {}) }; };
+const hidden = { hidden: true };
+
+rows('kitchen', [
+  ['firstCup', 'It’s Hot, It’s Here', 'Serve your first dish.', 'served', 1],
+  ['served100', 'A Hundred Plates', 'Serve 100 dishes.', 'served', 100],
+  ['served500', 'Elbow Deep', 'Serve 500 dishes.', 'served', 500, 2],
+  ['served2000', 'The Sink Has Feelings', 'Serve 2,000 dishes.', 'served', 2000, 3],
+  ['served10000', 'Four Hundred and Twelve, Many Times Over', 'Serve 10,000 dishes.', 'served', 10000, 8],
+  ['perfect10', 'Not a Fluke', 'Serve 10 perfect dishes.', 'perfect', 10],
+  ['perfect100', 'Not a Hair Out', 'Serve 100 perfect dishes.', 'perfect', 100, 2],
+  ['perfect1000', 'What Does It Want? Nothing.', 'Serve 1,000 perfect dishes.', 'perfect', 1000, 6],
+  ['crafts25', 'Good Hands', 'Finish 25 perfect turns at a station.', 'perfectCrafts', 25],
+  ['crafts200', 'Cold Hands, Hard Heart', 'Finish 200 perfect turns at a station.', 'perfectCrafts', 200, 3],
+  ['cooked250', 'Something in the Oven', 'Make 250 dishes.', 'cooked', 250],
+  ['cooked3000', 'Something in Every Oven', 'Make 3,000 dishes.', 'cooked', 3000, 4],
+]);
+rows('recipes', [
+  ['recipes10', 'Ten Pages', 'Know 10 recipes.', 'recipes', 10],
+  ['recipes30', 'A Proper Book', 'Know 30 recipes.', 'recipes', 30, 2],
+  ['recipes60', 'It No Longer Closes Flat', 'Know 60 recipes.', 'recipes', 60, 3],
+  ['recipes100', 'Volume Two', 'Know 100 recipes.', 'recipes', 100, 5],
+  ['recipes131', 'Receipts, Complete', 'Know every recipe in the Hollow.', 'recipes', 131, 15],
+  ['disc1', 'What If', 'Discover a recipe by experimenting.', 'discoveries', 1],
+  ['disc10', 'More Nerve, Less Vinegar', 'Discover 10 recipes.', 'discoveries', 10, 3],
+  ['disc25', 'C. Would Be Insufferable', 'Discover all 25 experimental recipes.', 'discoveries', 25, 8],
+  ['exp50', 'It’s All Data', 'Try 50 experiments.', 'experiments', 50, 2],
+  ['master1', 'By Heart', 'Fully master a recipe.', 'mastered', 1, 2],
+  ['master15', 'Eyes Closed', 'Fully master 15 recipes.', 'mastered', 15, 4],
+  ['master50', 'The Book Reads You', 'Fully master 50 recipes.', 'mastered', 50, 10],
+  ['mstars60', 'A Small Constellation', 'Earn 60 mastery stars.', 'masteryStars', 60, 3],
+  ['mstars300', 'The Lesser Spoon', 'Earn 300 mastery stars.', 'masteryStars', 300, 8],
+]);
+rows('business', [
+  ['earn1k', 'Not Nothing', 'Earn 1,000.', 'earned', 1000],
+  ['earn25k', 'It Balances', 'Earn 25,000.', 'earned', 25000, 2],
+  ['earn250k', 'It More Than Balances', 'Earn 250,000.', 'earned', 250000, 5],
+  ['earn1m', 'Gus Is Speechless', 'Earn 1,000,000.', 'earned', 1000000, 10],
+  ['spend50k', 'Money Is for Moving About', 'Spend 50,000.', 'spent', 50000, 2],
+  ['day500', 'A Good Day', 'Take 500 in one day.', 'bestDay', 500],
+  ['day3000', 'A Very Good Day', 'Take 3,000 in one day.', 'bestDay', 3000, 3],
+  ['day12000', 'A Day They’ll Mention', 'Take 12,000 in one day.', 'bestDay', 12000, 6],
+  ['rush30', 'Standing Room', 'Serve 30 dishes in one day.', 'bestServed', 30],
+  ['rush100', 'The Noon Coach and the Six O’Clock', 'Serve 100 dishes in one day.', 'bestServed', 100, 4],
+  ['great10', 'On a Roll', 'Have 10 great days.', 'greatDays', 10, 2],
+  ['spotless10', 'You Could Eat Off It', 'Have 10 spotless days.', 'spotlessDays', 10, 2],
+  ['stars4', 'Adequate, Says Maud', 'Reach a 4 star rating.', 'stars', 4, 2],
+  ['stars48', 'Extra Dish on the House', 'Reach a 4.8 star rating.', 'stars', 4.8, 5],
+  ['cust1000', 'Lift, Then Push', 'Welcome 1,000 customers.', 'customers', 1000, 3],
+  ['upg10', 'Small Improvements', 'Buy 10 upgrades.', 'upgrades', 10, 2],
+  ['upg80', 'Nothing Left to Oil', 'Buy 80 upgrades.', 'upgrades', 80, 8],
+]);
+rows('friends', [
+  ['met5', 'Familiar Faces', 'Meet 5 regulars.', 'met', 5],
+  ['met15', 'The Rounds', 'Meet 15 regulars.', 'met', 15, 2],
+  ['met24', 'Everyone Is Here', 'Meet all 24 regulars.', 'met', 24, 6],
+  ['hearts25', 'On First-Name Terms', 'Gain 25 hearts.', 'hearts', 25, 2],
+  ['hearts100', 'Known Associate', 'Gain 100 hearts.', 'hearts', 100, 5],
+  ['best1', 'The Window Table', 'Reach 10 hearts with somebody.', 'bestFriends', 1, 4],
+  ['best12', 'A Longer Table', 'Reach 10 hearts with 12 regulars.', 'bestFriends', 12, 10],
+  ['best24', 'Four Hundred and Twelve, Plus One', 'Reach 10 hearts with everyone.', 'bestFriends', 24, 25],
+  ['chap20', 'Good Listener', 'Hear 20 story chapters.', 'chapters', 20, 3],
+  ['chap126', 'No Letters Left Undelivered', 'Hear every story in town.', 'chapters', 126, 20],
+  ['talk100', 'Twenty Minutes and No Powder', 'Chat 100 times.', 'talks', 100, 2],
+  ['talk1000', 'The Second Cup', 'Chat 1,000 times.', 'talks', 1000, 6],
+  ['gift25', 'Happy Heron', 'Give 25 gifts.', 'gifts', 25, 2],
+  ['gift200', 'Forty-One Jars', 'Give 200 gifts.', 'gifts', 200, 5],
+]);
+rows('town', [
+  ['proj1', 'When, Not If', 'Finish a town project.', 'projects', 1, 3],
+  ['proj5', 'Un-Closing Things', 'Finish 5 town projects.', 'projects', 5, 6],
+  ['proj10', 'It’ll Still Be Here', 'Finish all 10 town projects.', 'projects', 10, 20],
+  ['donate10k', 'Four Hundred Wishes', 'Give 10,000 to the town.', 'donated', 10000, 2],
+  ['donate300k', 'The Long Column', 'Give 300,000 to the town.', 'donated', 300000, 8],
+  ['quest10', 'Turning Pages', 'Finish 10 story quests.', 'quests', 10, 2],
+  ['quest40', 'Yours', 'Finish the main story.', 'quests', 40, 15],
+  ['order10', 'Happy to Help', 'Fulfil 10 requests.', 'orders', 10, 2],
+  ['order100', 'Can’t Say No', 'Fulfil 100 requests.', 'orders', 100, 6],
+  ['fest1', 'Something in the Air', 'Spend a festival at the café.', 'festivals', 1, 2],
+  ['fest8', 'All the Way Round', 'See 8 festivals.', 'festivals', 8, 5],
+  ['festwin12', 'Life and Soul', 'Meet the goal at 12 festivals.', 'festivalWins', 12, 6],
+  ['event25', 'It’s Always Something', 'Live through 25 odd days.', 'events', 25, 2],
+]);
+rows('home', [
+  ['buy10', 'Somewhere to Sit', 'Buy 10 pieces of furniture.', 'itemsBought', 10],
+  ['buy150', 'Bram Has Stopped Asking', 'Buy 150 pieces of furniture.', 'itemsBought', 150, 4],
+  ['place100', 'Bit Left. There.', 'Place things 100 times.', 'placed', 100, 2],
+  ['restyle5', 'The Right Yellow', 'Change your walls or floors 5 times.', 'restyles', 5],
+  ['cozy200', 'Slippers Under the Counter', 'Reach 200 cosiness.', 'cozy', 200, 2],
+  ['cozy600', 'Nobody Wants to Go Home', 'Reach 600 cosiness.', 'cozy', 600, 4],
+  ['cozy1500', 'It Is Home', 'Reach 1,500 cosiness.', 'cozy', 1500, 8],
+  ['zone3', 'Every Room', 'Open the garden, terrace and conservatory.', 'zones', 3, 5],
+  ['kit8', 'New for Old', 'Improve a station 8 times.', 'stationUpgrades', 8, 3],
+  ['hire1', 'Two Pairs of Hands', 'Hire someone.', 'hired', 1],
+  ['hire8', 'We’re Going to Need More Hooks', 'Hire 8 people.', 'hired', 8, 4],
+  ['staff10', 'Hm. Good.', 'Train someone to level 10.', 'staffLevel', 10, 4],
+]);
+rows('garden', [
+  ['plant10', 'Tucked In', 'Plant 10 crops.', 'planted', 10],
+  ['plant150', 'Terrence Is a Grandfather', 'Plant 150 crops.', 'planted', 150, 3],
+  ['harvest100', 'Dirt Under the Nails', 'Harvest 100 ingredients.', 'harvested', 100, 2],
+  ['harvest1500', 'More Than You Can Carry', 'Harvest 1,500 ingredients.', 'harvested', 1500, 5],
+  ['water200', 'Slowly, Slowly', 'Water 200 times.', 'watered', 200, 2],
+]);
+rows('small', [
+  ['pet1', 'You Have Been Chosen', 'Adopt a pet.', 'pets', 1, 2],
+  ['pet6', 'Not a Zoo, Officially', 'Adopt 6 pets.', 'pets', 6, 4],
+  ['pet12', 'All Right, It’s a Zoo', 'Adopt all 12 pets.', 'pets', 12, 10],
+  ['pat50', 'It Is Her Linen Now', 'Pat your pets 50 times.', 'pats', 50, 2],
+  ['level10', 'Double Figures', 'Reach level 10.', 'level', 10, 2],
+  ['level25', 'Halfway up the Stairs', 'Reach level 25.', 'level', 25, 4],
+  ['level50', 'Lift. Push.', 'Reach level 50.', 'level', 50, 15],
+  ['days56', 'Once Round the Sun', 'Spend a whole year in the Hollow.', 'days', 56, 4],
+  ['days112', 'Twice Round the Sun', 'Spend two years in the Hollow.', 'days', 112, 6],
+  ['gems100', 'Pocket Full of Fluff', 'Find 100 thistledown.', 'gems', 100, 3],
+  ['lost25', 'They’ll Be Back', 'Let 25 customers get tired of waiting.', 'lost', 25, 1, hidden],
+  ['exp200', 'Oh, Fitz', 'Try 200 experiments.', 'experiments', 200, 5, hidden],
+  ['staffl50', 'Greta Smiled', 'Gain 50 staff levels in all.', 'staffLevels', 50, 5, hidden],
+]);
+export const ACHIEVEMENTS = cats;

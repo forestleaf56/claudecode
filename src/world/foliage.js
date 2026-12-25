@@ -27,12 +27,12 @@ export function card(G, x, y, z, w, h, cell, { face = CAM, n = face, roll = 0, c
   G.quad(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), cellUV(cell, flip), [c0, c0, c, c], [n.x, n.y, n.z], [w0, w0, wind, wind]);
 }
 /** Leafy ellipsoid shell: outward shaded normals give clean cel bands over individually drawn leaves. */
-export function blob(G, r, [cx, cy, cz], [rx, ry, rz], n, size, cell, pl, { wind = 0.12, core = true, low = -0.75, alt = null, altP = 0, dark = 1 } = {}) {
+export function blob(G, r, [cx, cy, cz], [rx, ry, rz], n, size, cell, pl, { wind = 0.12, core = true, low = -0.75, alt = null, altP = 0, dark = 1, rough = 0.2 } = {}) {
   n = Math.round(n * (0.55 + 0.45 * quality.foliage)); const d = V(0, 0, 0), f = V(0, 0, 0), nn = V(0, 0, 0);
   if (core) { const m = Math.max(4, Math.round(n * 0.22)); for (let i = 0; i < m; i++) { d.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); f.copy(CAM).multiplyScalar(0.8).add(d.clone().multiplyScalar(0.5)).normalize(); const k = mixc(pl[0], [0, 0, 0], 0.25); card(G, cx + d.x * rx * 0.55, cy + d.y * ry * 0.55, cz + d.z * rz * 0.55, size * 1.35, size * 1.35, cell, { face: f, n: d, roll: r() * 6.28, c: k, wind: wind * 0.7 }); } }
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n, y = 1 - t * (1 - low), q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + r() * 0.5; d.set(Math.cos(a) * q, y, Math.sin(a) * q); if (d.dot(CAM) < -0.45) continue;
-    const s = size * (0.75 + r() * 0.5), k = 0.86 + r() * 0.2; f.copy(CAM).multiplyScalar(0.62).addScaledVector(d, 0.62).add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.5)).normalize(); nn.copy(d).add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.55)).normalize();
+    const s = size * (0.75 + r() * 0.5), k = 0.96 - rough / 2 + r() * rough; f.copy(CAM).multiplyScalar(0.62).addScaledVector(d, 0.62).add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.5)).normalize(); nn.copy(d).add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.55)).normalize();
     const L = Math.min(1, Math.max(0, d.dot(SUN) * 0.55 + 0.42 + (r() - 0.5) * 0.42)), c = L < 0.45 ? mixc(pl[0], pl[1], L / 0.45) : mixc(pl[1], pl[2], (L - 0.45) / 0.55), u = alt && r() < altP;
     const cc = u ? [1, 1, 1] : c.map((v) => v * dark); card(G, cx + d.x * rx * k, cy + d.y * ry * k, cz + d.z * rz * k, s, s, u ? alt : cell, { face: f, n: nn, roll: u ? (r() - 0.5) * 0.6 : r() * 6.28, c: cc, c0: cc.map((v) => v * 0.8), wind, w0: wind * 0.8 });
   }
@@ -43,11 +43,11 @@ export function tree(b, x, z, { h = 4.5, s = 1, kind = 'oak', season = 0, seed =
   b.at(x, y, z, r() * 6.28 * 0, () => {
     const trunkPts = [[0, -0.1, 0], [lean * 0.2 + 0.05, T * 0.5, 0.03], [lean * 0.6, T, 0]]; bark(b, trunkPts, th * 1.25, th * 0.75, r);
     for (let i = 0; i < 5; i++) { const a = i * 1.257 + r() * 0.6; bark(b, [[Math.cos(a) * th * 0.6, 0.28 * s, Math.sin(a) * th * 0.6], [Math.cos(a) * th * 1.5, 0.08, Math.sin(a) * th * 1.5], [Math.cos(a) * th * 2.6, -0.06, Math.sin(a) * th * 2.6]], th * 0.5, th * 0.2, r); }
-    const M = []; const top = [lean * 0.6, T, 0]; const N = bare ? 8 : 6;
-    for (let i = 0; i < N; i++) { const a = i * 2.4 + r(), q = i === 0 ? 0 : (0.75 + r() * 0.4) * s, yy = i === 0 ? h * 0.84 : T + (0.24 + r() * 0.38) * (h - T), p = [top[0] + Math.cos(a) * q * 1.15, yy, top[2] + Math.sin(a) * q * 1.05]; M.push(p); bark(b, [top.map((v, k) => v - (k === 1 ? r() * T * 0.3 : 0)), [(top[0] + p[0]) / 2 + (r() - 0.5) * 0.2, (top[1] + p[1]) / 2 - 0.08, (top[2] + p[2]) / 2], p], th * 0.5, th * 0.16, r); }
+    const M = []; const top = [lean * 0.6, T, 0]; const N = 8;
+    for (let i = 0; i < N; i++) { const a = i * 2.4 + r(), q = i === 0 ? 0.15 : (0.7 + (i % 3) * 0.28 + r() * 0.2) * s, yy = i === 0 ? h * 0.88 : T + (0.16 + (i % 2) * 0.24 + r() * 0.24) * (h - T), p = [top[0] + Math.cos(a) * q * 1.15, yy, top[2] + Math.sin(a) * q * 1.05]; M.push(p); bark(b, [top.map((v, k) => v - (k === 1 ? r() * T * 0.3 : 0)), [(top[0] + p[0]) / 2 + (r() - 0.5) * 0.2, (top[1] + p[1]) / 2 - 0.08, (top[2] + p[2]) / 2], p], th * 0.5, th * 0.16, r); }
     const G = new Geo();
     if (bare) M.forEach((p) => { for (let k = 0; k < 7; k++) card(G, p[0] + (r() - 0.5) * 0.7 * s, p[1] + (r() - 0.3) * 0.7 * s, p[2] + (r() - 0.5) * 0.7 * s, 1.35 * s, 1.35 * s, 'twig', { roll: r() * 6.28, c: mixc([0.42, 0.3, 0.24], [0.95, 0.97, 1], r() < 0.25 ? 0.8 : 0.1), wind: 0.05 }); });
-    else M.forEach((p, i) => { const R = (i === 0 ? 1.0 : 0.78 + r() * 0.24) * s; blob(G, r, p, [R, R * 0.78, R], Math.round(105 * leaves), 0.56 * Math.sqrt(s), kind === 'cherry' && season === 0 ? 'blossom' : kind === 'teal' ? 'point' : 'broad', kind === 'cherry' && season === 0 ? [[0.75, 0.55, 0.62], [0.95, 0.85, 0.88], [1.15, 1.08, 1.05]] : pl, { wind: 0.1 }); });
+    else M.forEach((p, i) => { const R = (i === 0 ? 0.86 : 0.5 + r() * 0.3) * s, bl = kind === 'cherry' && season === 0, hi = (p[1] - T) / (h - T); blob(G, r, p, [R * 1.1, R * 0.74, R], Math.round((bl ? 74 : 92) * leaves * Math.max(0.6, R / s)), (bl ? 0.74 : 0.6) * Math.sqrt(s), kind === 'cherry' && season === 0 ? 'blossom' : kind === 'teal' ? 'point' : 'broad', kind === 'cherry' && season === 0 ? [[0.66, 0.42, 0.55], [0.95, 0.82, 0.87], [1.2, 1.12, 1.08]] : pl, { wind: 0.1, rough: 0.4, dark: 0.74 + 0.34 * Math.min(1, hi) }); });
     b.add('leaf', G);
   });
 }
@@ -71,7 +71,7 @@ export function tuftGeo(blades = 9, seed = 3) {
     const a = i / blades * 6.283 + r(), R = 0.05 + r() * 0.07, x = Math.cos(a) * R, z = Math.sin(a) * R, h = 0.6 + r() * 0.45, b = 0.1 + r() * 0.26, dx = Math.cos(a) * b, dz = Math.sin(a) * b, w = 0.024 + r() * 0.014, f = 0.5 + (r() - 0.5) * 1.6, wx = Math.cos(f) * w, wz = -Math.sin(f) * w;
     const n = V(dx * 0.6 - 0.15, 0.85, dz * 0.6 + 0.35).normalize(), N = [n.x, n.y, n.z], v = 0.85 + r() * 0.3, c0 = [0.24 * v, 0.33 * v, 0.2 * v], c1 = [0.72 * v, 0.76 * v, 0.6 * v], c2 = [1.12 * v, 1.12 * v, 0.95 * v], q = [[0, 0], [1, 0], [1, 1], [0, 1]];
     const p = (t, k) => [x + dx * t * t + wx * k, h * t, z + dz * t * t + wz * k];
-    G.quad(p(0, -1), p(0, 1), p(0.45, 0.95), p(0.45, -0.95), q, [c0, c0, c1, c1], N); G.quad(p(0.45, -0.95), p(0.45, 0.95), p(0.8, 0.55), p(0.8, -0.55), q, [c1, c1, c2, c2], N); G.tri(p(0.8, -0.55), p(0.8, 0.55), p(1, 0), q[0], q[1], q[2], [c2, c2, c2], N);
+G.quad(p(0, -1), p(0, 1), p(0.62, 0.85), p(0.62, -0.85), q, [c0, c0, c2, c2].map((v, i) => (i > 1 ? mixc(c1, c2, 0.5) : v)), N); G.tri(p(0.62, -0.85), p(0.62, 0.85), p(1, 0), q[0], q[1], q[2], [mixc(c1, c2, 0.5), mixc(c1, c2, 0.5), c2], N);
   }
   const g = G.build(); g.deleteAttribute('aWind'); return g;
 }

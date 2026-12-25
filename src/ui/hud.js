@@ -18,7 +18,7 @@ export function createHud(U) {
   const { bus, input, root, world } = U; let S = null, vis = false, t = 0, slow = 0, wasNear = '', camT = 0;
   const md = medal(1, 0), money = roller('num', 0), gems = h('span.num', '0'), stars = h('span.row', { style: 'gap:.2rem' });
   const purse = h('div.purse.s-plank', h('div.money', icon('coin'), money), h('div.sub', stars, h('span.row', { style: 'gap:.15rem' }, icon('gem'), gems)));
-  const dial = h('div.clock', { html: `<svg class="dial" viewBox="0 0 172 98"><defs><clipPath id="ck"><path d="M12 88C10 42 40 12 86 12S162 42 160 88z"/></clipPath></defs><path d="M6 94C2 38 36 5 86 5S170 38 166 94z" fill="${INK}"/><path d="M9 91C6 40 38 8 86 8S166 40 163 91z" fill="#c98d52"/><path d="M160 60C163 70 163 80 163 91H9V84H156z" fill="#8a5530"/><path d="M12 88C10 42 40 12 86 12S162 42 160 88z" fill="${INK}"/><g clip-path="url(#ck)"><rect class="sky" x="14" y="14" width="144" height="80"/><g class="hill"><path d="M8 92C30 66 62 70 86 78S140 62 170 80V98H8z" fill="#7ea243"/><path d="M8 96C40 78 80 86 110 86S150 78 170 88V98H8z" fill="#5d8238"/></g><g class="orb"></g></g></svg>` }), time = h('div.t.num.ink-t'), date = h('div.d.s-ribbon-teal'); dial.append(time, date);
+  const dial = h('div.clock', { html: `<svg class="dial" viewBox="0 0 172 98"><defs><clipPath id="ck"><path d="M12 88C10 42 40 12 86 12S162 42 160 88z"/></clipPath></defs><path d="M6 94C2 38 36 5 86 5S170 38 166 94z" fill="${INK}"/><path d="M9 91C6 40 38 8 86 8S166 40 163 91z" fill="#c98d52"/><path d="M160 60C163 70 163 80 163 91H9V84H156z" fill="#8a5530"/><path d="M12 88C10 42 40 12 86 12S162 42 160 88z" fill="${INK}"/><g clip-path="url(#ck)"><rect class="sky" x="14" y="14" width="144" height="80"/><g class="hill"><path d="M8 92C30 66 62 70 86 78S140 62 170 80V98H8z" fill="#7ea243"/><path d="M8 96C40 78 80 86 110 86S150 78 170 88V98H8z" fill="#5d8238"/></g><g class="orb"></g></g></svg>` }), time = h('div.t.num.ink-t'), date = h('div.d.s-chip'); dial.append(time, date);
   const orb = dial.querySelector('.orb'), sky = dial.querySelector('.sky'); orb.innerHTML = `<g class="sn" stroke-linejoin="round">${cel(circ(0, 0, 9), '#f8c33e', { w: 2.6 })}</g><g class="mn" stroke-linejoin="round">${cel('M3 -9C-8 -8 -10 7 5 9C-4 13 -12 6 -11 -1C-10 -8 -4 -11 3 -9z', '#fdf0c0', { w: 2.4 })}</g>`;
   const speeds = ['pause', 'play', 'fast', 'faster'].map((ic, i) => h('button', { 'aria-label': ['Pause time', 'Normal speed', 'Fast', 'Faster'][i], onclick: () => U.do('setSpeed', i) }, icon(ic))), speed = h('div.speed.s-plankdark', speeds);
   const sign = h('button.sign.btn', { onclick: () => doSign() }), signWrap = h('div', sign);
@@ -33,13 +33,13 @@ export function createHud(U) {
   const saver = h('div.saver', icon('feather'), h('span.hand', 'saved')); U.topEl.append(saver);
   const bubs = new Map(), jobs = new Map(), tickets = new Map();
 
-  const doSign = () => { const p = U.s.time.phase; if (p === 'prep') U.do('openCafe'); else if (p === 'open') U.confirm({ title: 'Close early?', text: 'Guests already seated will finish up, and nobody new will come in.', yes: 'Close up', icon: 'closed', on: () => U.do('closeCafe') }); else if (p === 'evening') U.do('nextDay'); };
+  const doSign = () => { const p = U.s.time.phase; if (p === 'prep') U.book.opening(); else if (p === 'open') U.confirm({ title: 'Close early?', text: 'Guests already seated will finish up, and nobody new will come in.', yes: 'Close up', icon: 'closed', on: () => U.do('closeCafe') }); else if (p === 'evening') U.do('nextDay'); };
   let signK = '';
   function paintSign() {
     const p = S.time.phase, k = p; if (k === signK) return; signK = k; const [txt, ic, col] = { prep: ['Open up', 'open', 'green'], open: ['Open', 'open', 'cream'], closing: ['Closing', 'wait', 'cream'], evening: ['End the day', 'moon', 'plum'] }[p] || ['', 'open', 'cream'];
     sign.className = `sign btn s-btn-${col} ${p === 'open' || p === 'closing' ? 'sm' : ''}`; fill(sign, icon(ic), h('span', txt), p === 'prep' || p === 'evening' ? U.glyph('select') : null); pop(sign);
   }
-  let starK = '', goalK = '', dateK = '', heldK = '';
+  let starK = '', goalK = '', dateK = '', heldK = null;
   function paintGoal() {
     let q = null; const list = U.q('questList'); if (list?.length) q = list.find((x) => x.ready) || list[0]; const k = q ? q.id + JSON.stringify(q.goals.map((g) => [g.n, g.done])) + q.ready : ''; if (k === goalK) return; const old = goalK; goalK = k; goal.hidden = !q; if (!q) return;
     goal.classList.toggle('ready', !!q.ready); fill(goal, h('h4', icon(q.ready ? 'gift' : 'quest'), h('span.grow', q.quest?.name || q.name || 'Goal')), q.ready ? h('p.hand', { style: 'font-size:1.2rem;color:#2f8577' }, 'Done! Open the book to claim.') : q.goals.map((g) => h('p', { cls: g.done ? 'done' : '' }, g.target > 1 ? h('span.n.num', `${Math.min(g.n, g.target)}/${g.target}`) : null, g.label))); if (old) bump(goal, 1.08);
@@ -56,7 +56,7 @@ export function createHud(U) {
     for (const [id, tk] of tickets) if (!seen.has(id)) { tickets.delete(id); const c = tk.el; anim(c, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-60px) rotate(-14deg)', opacity: 0 }], { duration: 240, easing: 'ease-in', fill: 'forwards' }); setTimeout(() => c.remove(), 230); }
     void extra;
   }
-  function paintHeld() { const held = U.game.entities?.hero?.held || [], k = held.map((x) => x.recipe + x.quality).join(); if (k === heldK) return; const more = k.length > heldK.length; heldK = k; tray.hidden = !held.length; fill(tray, held.map((x) => foodIcon(x))); if (more && held.length) bump(tray.lastChild, 1.5); }
+  function paintHeld() { const held = U.game.entities?.hero?.held || [], k = held.map((x) => x.recipe + x.quality).join(); if (k === heldK) return; const more = k.length > (heldK || '').length; heldK = k; tray.hidden = !held.length; fill(tray, held.map((x) => foodIcon(x))); if (more && held.length) bump(tray.lastChild, 1.5); }
   function paintPrompt() {
     const n = U.game.nearest, k = n ? n.kind + n.id + n.label : ''; if (k === wasNear) return; wasNear = k; action.classList.toggle('idle', !n); fill(action.querySelector('.in'), icon(n ? VERB[n.kind] || 'hand' : 'hand')); prompt.classList.toggle('off', !n); if (n) { fill(prompt, input.device === 'touch' ? icon(VERB[n.kind] || 'hand') : U.glyph('interact'), h('span', n.label)); anim(prompt, [{ transform: 'translateX(-50%) scale(.94)' }, { transform: 'translateX(-50%) scale(1.03)' }, { transform: 'translateX(-50%)' }], { duration: 190, easing: 'ease-out' }); }
   }
@@ -87,6 +87,7 @@ export function createHud(U) {
   let hold = 0;
   function gameInput(dt) {
     const s = U.s, G = U.game; U.act.moveInput?.(input.move.x, input.move.z);
+    const V = U.view; if (input.zoom) { V?.zoomBy?.(input.zoom); input.zoom = 0; } if (input.panX || input.panY) { V?.panBy?.(input.panX, input.panY); input.panX = input.panY = 0; } if (input.device === 'gamepad' && Math.hypot(input.stick2.x, input.stick2.y) > 0.2) { V?.panBy?.(-input.stick2.x * 620 * dt, -input.stick2.y * 620 * dt); }
     if (input.consume('interact')) { const n = G.nearest; if (n) U.do('interact'); }
     if (input.consume('menu')) { if (input.device === 'gamepad') U.scenes.pause(); else U.book.open(); return; } if (input.consume('back')) { if (input.device === 'gamepad' && (G.entities?.hero?.held || []).length) U.do('putAway'); else if (input.device !== 'gamepad') U.scenes.pause(); return; }
     if (input.consume('x') || input.consume('recipes')) { U.book.open('recipes'); return; } if (input.consume('y') || input.consume('build')) { U.build.enter(); return; } if (input.consume('pantry')) { U.book.open('pantry'); return; } if (input.consume('journal')) { U.book.open('journal'); return; }
@@ -111,7 +112,7 @@ export function createHud(U) {
     el, input: gameInput, float, medal: md, doSign,
     show(v) { if (vis === v) return; vis = v; el.classList.toggle('off', !v); world.style.opacity = v || U.layers?.at(-1)?.hud ? 1 : 0; if (!v) { U.act.moveInput?.(0, 0); if (action.classList.contains('down')) press(false); } },
     saved(ok) { if (!ok) { U.toast('The café could not be saved on this device.', 'save', 'bad'); return; } saver.classList.add('on'); clearTimeout(saver._t); saver._t = setTimeout(() => saver.classList.remove('on'), 1900); },
-    rebuild() { S = U.s; starK = goalK = dateK = heldK = signK = ''; wasNear = '?'; if (S) { money.set(S.money, true); slow = 0; } },
+    rebuild() { S = U.s; starK = goalK = dateK = signK = ''; heldK = null; wasNear = '?'; if (S) { money.set(S.money, true); slow = 0; } },
     update(dt) {
       t += dt; S = U.s; const j = input.joy; joy.classList.toggle('on', !!j && vis); if (j) { joy.style.left = j.x + 'px'; joy.style.top = j.y + 'px'; joy.querySelector('.kn').setAttribute('transform', `translate(${((j.dx || 0) * 0.85).toFixed(1)} ${((j.dy || 0) * 0.85).toFixed(1)})`); } else { const f = input.device === 'touch' && vis && t < 14; joy.classList.toggle('hint', f); if (f) { joy.style.left = (input.leftHanded ? innerWidth - 100 : 96) + 'px'; joy.style.top = innerHeight - 96 + 'px'; } }
       if (!S || !U.ctx.playing) { if (bubs.size || jobs.size) { world.textContent = ''; bubs.clear(); jobs.clear(); } return; } if (!vis && !U.layers.at(-1)?.hud) return;
@@ -120,7 +121,7 @@ export function createHud(U) {
       const sk = (Math.round(S.stars * 4) / 4).toFixed(2); if (sk !== starK) { starK = sk; fill(stars, icon('star'), h('span.num', S.stars.toFixed(1))); }
       const m = S.time.minutes; time.textContent = clock(m); let i = SKY.findIndex((k) => k[0] > m); i = Math.max(1, i < 0 ? SKY.length - 1 : i); const a = SKY[i - 1], b = SKY[i], f = (m - a[0]) / (b[0] - a[0]); sky.setAttribute('fill', mixc(a[1], b[1], Math.max(0, Math.min(1, f)))); const day = m > 360 && m < 1170, u = day ? (m - 360) / 810 : ((m < 360 ? m + 1440 : m) - 1170) / 630, an = Math.PI * (1 - u); orb.setAttribute('transform', `translate(${(86 + Math.cos(an) * 58).toFixed(1)} ${(84 - Math.sin(an) * 56).toFixed(1)})`); orb.firstChild.style.display = day ? '' : 'none'; orb.lastChild.style.display = day ? 'none' : '';
       const sd = U.db.eco.SEASON_DAYS || 14, dk = S.time.day + S.time.weather; if (dk !== dateK) { dateK = dk; const se = SEASONS[S.time.season || 0]; fill(date, icon(se.id), h('span', `${se.name} ${((S.time.day - 1) % sd) + 1}`), icon(hasIcon(S.time.weather) ? S.time.weather : 'sunny')); }
-      speeds.forEach((b2, k) => b2.classList.toggle('on', k === (S.time.speed ?? 1))); paintSign(); paintGoal(); paintTickets(); paintHeld(); const claims = U.book?.badges?.() || 0; if (bBook._n !== claims) { bBook._n = claims; bBook.querySelector('.badge')?.remove(); if (claims) bBook.append(h('span.badge', String(claims))); }
+      speeds.forEach((b2, k) => b2.classList.toggle('on', k === (S.time.speed ?? 1))); paintSign(); paintGoal(); paintTickets(); paintHeld(); const claims = Object.values(U.book?.badges?.() || {}).reduce((a, b2) => a + b2, 0); if (bBook._n !== claims) { bBook._n = claims; bBook.querySelector('.badge')?.remove(); if (claims) bBook.append(h('span.badge', String(claims))); }
     },
   };
 }

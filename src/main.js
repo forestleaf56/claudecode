@@ -43,7 +43,7 @@ async function boot() {
   addEventListener('pagehide', store); document.addEventListener('visibilitychange', () => { if (document.hidden) store(); });
 
   const step = (dt) => {
-    input.update?.(dt); ui.update(dt);
+    input.update?.(dt); ui.update(dt); view.control?.(input);
     if (ctx.playing && !ui.paused) game.update(dt);
     if (dirty) { dirty = false; env.applyState(game.state); }
     const s = game.state, t = s.time, light = engine.lighting.env;

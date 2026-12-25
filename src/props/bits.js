@@ -57,7 +57,7 @@ export function potProfile(r, h, c, band, style = 0) { return style === 1 ? [[0,
 export function pot(b, x, y, z, r, h, c, band = '#efd9ab', o = {}) { b.m(lathe(potProfile(r, h, c, o.plain ? c : band, o.style || 0), o.seg ?? 14), '#fff', x, y, z); if (o.saucer) b.m(lathe([[0, 0, dark(c, 0.2)], [r * 0.95, 0], [r * 1.12, 0.03, c], [r * 1.0, 0.035, dark(c, 0.2)], [0, 0.02]], 14), '#fff', x, y, z);
   if (o.motif) for (let i = 0; i < o.motif; i++) { const a = (i / o.motif) * TAU + 0.3; const q = r * 0.86; b.d(slab([[0, 0.05], [0.035, 0], [0, -0.05], [-0.035, 0]], 0.014, { b: 0.003 }), o.motifC || dark(c, 0.3), x + Math.sin(a) * q, y + h * 0.47, z + Math.cos(a) * q, 0, a, 0, r * 4.5); } }
 export function flower(b, x, y, z, r, c, o = {}) { // small faceted flower facing up, tilted
-  const n = o.n ?? 5, list = []; for (let i = 0; i < n; i++) list.push(at(leaflet(r, r * (o.w ?? 0.85), 0.2), 0, 0, 0, 1.15, 0, 0), at(list.pop(), 0, 0, 0, 0, i * TAU / n, 0)); list.shift && 0;
+  const list = daisyGeo(r, o.n ?? 5, o.w ?? 0.85);
   b.group([x, y, z, o.rx || 0, o.ry || 0, o.rz || 0], () => { b.l(list, c); b.l(ball(r * 0.3, { nu: 6, nv: 4, sy: 0.7 }), o.eye || '#f0b83c', 0, r * 0.12, 0); }); }
 export const daisyGeo = (r, n = 5, w = 0.85, tilt = 1.1) => join(Array.from({ length: n }, (_, i) => at(at(leaflet(r, r * w, 0.2), 0, 0, 0, tilt, 0, 0), 0, 0, 0, 0, i * TAU / n, 0)));
 /** scatter flowers over an ellipsoid shell */

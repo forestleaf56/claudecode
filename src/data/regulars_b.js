@@ -63,7 +63,7 @@ export const REGULARS_B = {
     look: { body: 'adult', skin: '#b0714a', hair: { style: 'highPony', color: '#2c2430' }, outfit: { style: 'hoodie', colors: ['#e07a4a', '#fff4de', '#2f8f86'] }, accessories: ['backpack', 'headband'], face: face('wide', '#5a3a28', 'thick', 'small', 'wide', { blush: 'rosy' }), seed: 114 },
     personality: 'Talks the way she rides: fast, downhill, no hands.',
     bio: 'Delivers to six villages the long way round because of the bridge. Eleven extra miles a day. She has calculated how many times round the world that makes and is annoyed about it.',
-    loves: ['fresh', 'cold', 'light'], favorite: 'icedHollow', dislikes: ['bitter', 'hearty'], gifts: ['orange', 'sparklingWater', 'tomato'],
+    loves: ['fresh', 'cold', 'light'], favorite: 'icedHollow', dislikes: ['creamy', 'hearty'], gifts: ['orange', 'sparklingWater', 'tomato'],
     schedule: { hours: [8, 12] }, unlock: { type: 'level', level: 8 },
     ties: { maud: 'Maud times her with a stopwatch.', fitz: 'Tests his bicycle improvements. Has the scars.', linus: 'He ferries her over when she is late, which is always.' },
     chapters: [
@@ -641,7 +641,7 @@ export const REGULARS_B = {
     look: { body: 'elder', skin: '#b0714a', hair: { style: 'balding', color: '#f4f0ea' }, outfit: { style: 'scholar', colors: ['#e0a03a', '#fff4de', '#7a4630'] }, accessories: ['bowtie'], face: face('calm', '#7b5130', 'bushy', 'long', 'smile', { beard: 'moustache', glasses: 'halfmoon', blush: 'soft' }), seed: 124 },
     personality: 'Courtly, precise, grieving. Winds things when he is nervous: watches, music boxes, once a fork.',
     bio: 'The other half of the sign. He crossed the bridge one spring morning with a quarrel unfinished and a part for the clock on order, and by evening there was no bridge.',
-    loves: ['comforting', 'floral', 'fancy'], favorite: 'hillTea', dislikes: ['spicy'], gifts: ['blackTea', 'rose', 'honeyflower'],
+    loves: ['warm', 'comforting', 'floral'], favorite: 'hillTea', dislikes: ['spicy'], gifts: ['blackTea', 'rose', 'honeyflower'],
     schedule: { hours: [15, 18] }, unlock: { type: 'quest', quest: 'm36' },
     ties: { odalys: 'Tea at ten past four, for twenty-six years.', maud: 'Received, at last, one letter. Late. Intact.', hazel: 'Has the other half of the page, and of the story.', fitz: 'His new apprentice. The workshop now has a bucket of sand.' },
     chapters: [

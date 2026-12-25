@@ -14,7 +14,7 @@ import { createMinigames } from './mini.js';
 import { createScenes } from './scenes.js';
 import { createThumbs } from './thumbs.js';
 
-const GLYPH = { interact: ['padA', 'keyE', 'tap'], confirm: ['padA', 'keySpace', 'tap'], back: ['padB', 'keyEsc'], x: ['padX', 'keyX'], y: ['padY', 'keyR'], rotate: ['padX', 'keyR'], tabL: ['padLB'], tabR: ['padRB'], menu: ['padStart', 'keyTab'], build: ['padY', 'keyB'], recipes: ['padX', 'keyM'], select: ['padSelect', 'keyJ'], move: ['padStick', 'keyWASD', 'joystick'], mix: ['padStick', 'mouse', 'tap'], hit: ['padA', 'keySpace', 'tap'] };
+const GLYPH = { interact: ['padA', 'keyE', 'tap'], confirm: ['padA', 'keySpace', 'tap'], back: ['padB', 'keyEsc'], x: ['padX', 'keyX'], x2: ['padY', 'keyX'], rotate: ['padX', 'keyR'], tabL: ['padLB'], tabR: ['padRB'], menu: ['padStart', 'keyTab'], build: ['padY', 'keyB'], recipes: ['padX', 'keyM'], select: ['padSelect', 'keyO'], move: ['padStick', 'keyWASD', 'joystick'], mix: ['padStick', 'mouse', 'tap'], hit: ['padA', 'keySpace', 'tap'] };
 
 export function createUI(ctx) {
   const { bus, input } = ctx, root = document.getElementById('ui'); buildArt(); root.textContent = '';
@@ -32,7 +32,7 @@ export function createUI(ctx) {
     glyph(a, cls = '') { const g = GLYPH[a] || []; return (g[0] ? icon(g[0], 'glyph g-pad ' + cls) : '') + (g[1] ? icon(g[1], 'glyph g-key ' + cls) : '') + (g[2] ? icon(g[2], 'glyph g-touch ' + cls) : ''); },
     btn(o) { return h('button.btn', { cls: `s-btn-${o.color || 'red'} ${o.cls || ''}`, onclick: o.on, 'data-first': o.first, 'aria-label': o.aria || o.label, 'aria-disabled': o.off ? 'true' : undefined }, o.icon ? icon(o.icon) : null, o.html || (o.label ? h('span', o.label) : null), o.key ? U.glyph(o.key) : null); },
     portrait(look, face = 'neutral', cls = '') { const el = h('div.portrait', { cls }); U.paintPortrait(el, look, face); return el; },
-    paintPortrait(el, look, face) { let v = null; try { v = ctx.view?.portrait?.(look, face); } catch { v = null; } if (v instanceof Node) { if (el.firstChild !== v || el.childNodes.length > 1) el.replaceChildren(v.parentNode ? cloneImg(v) : v); } else if (typeof v === 'string') el.innerHTML = `<img alt="" src="${v}">`; else el.innerHTML = portraitSvg(look || {}, face); },
+    paintPortrait(el, look, face) { el.classList.toggle('mys', !!look?.mystery); let v = null; try { v = ctx.view?.portrait?.(look, face); } catch { v = null; } if (v instanceof Node) { if (el.firstChild !== v || el.childNodes.length > 1) el.replaceChildren(v.parentNode ? cloneImg(v) : v); } else if (typeof v === 'string') el.innerHTML = `<img alt="" src="${v}">`; else el.innerHTML = portraitSvg(look || {}, face); },
     stars(n, max = 5, cls = '') { let s = ''; for (let i = 0; i < max; i++) s += icon(n >= i + 0.75 ? 'star' : 'starEmpty'); return h('span.stars', { cls, html: s }); },
     hearts(n, max = 10) { let s = ''; for (let i = 0; i < max; i++) s += icon(i < n ? 'heart' : 'heartEmpty'); return h('span.hearts', { html: s }); },
     price(n, cls = '') { return h('span.row.num', { cls, style: 'gap:.2rem;display:inline-flex' }, icon('coin'), String(Math.round(n).toLocaleString('en-US'))); },
@@ -57,7 +57,7 @@ export function createUI(ctx) {
     if (animate) anim(el, [{ transform: 'translateY(46px) scale(.93) rotate(-.6deg)', opacity: 0 }, { transform: 'translateY(-5px) scale(1.012)', opacity: 1, offset: 0.65 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'ease-out' });
     sync(); return L;
   }
-  function sync() { const cap = layers.length > 0; input.capture = cap; hud.show(ctx.playing && !layers.some((l) => !l.hud)); hudHost.style.pointerEvents = 'none'; }
+  function sync() { const cap = layers.length > 0; root.classList.toggle('modal', layers.some((l) => !l.hud)); root.classList.toggle('talking', layers.some((l) => l.id === 'dialogue')); input.capture = cap; hud.show(ctx.playing && !layers.some((l) => !l.hud)); hudHost.style.pointerEvents = 'none'; }
 
   function confirm({ title, text, yes = 'Yes', no = 'Not yet', color = 'red', icon: ic = 'question', on }) {
     const el = h('div.board.s-board', { style: 'width:min(27rem,100%)' }, h('div.ribbon.s-ribbon-' + (color === 'red' ? 'red' : 'teal'), title), h('div.row', { style: 'gap:1rem;margin:.4rem 0 1.1rem' }, h('div', { html: icon(ic), style: 'font-size:2.2rem' }), h('p', { style: 'margin:0;font-size:1.15rem' }, text)), h('div.row', { style: 'justify-content:center;gap:.8rem' }, U.btn({ label: no, color: 'cream', first: true, on: () => L.close() }), U.btn({ label: yes, color, on: () => { L.close(); on(); } })));
@@ -69,7 +69,7 @@ export function createUI(ctx) {
   function toast(text, ic = 'info', tone = 'info') {
     if (typeof text === 'object') ({ text, icon: ic = 'info', tone = 'info' } = text); if (!text) return;
     if ([...toasts.children].some((t) => t.dataset.t === text)) return; while (toasts.children.length > 2) toasts.firstChild.remove();
-    const el = h('div.toast.s-note', { 'data-t': text }, icon(hasIcon(ic) ? ic : tone === 'bad' ? 'warn' : 'sparkle'), h('span', text)); toasts.append(el); pop(el);
+    const el = h('div.toast.s-note', { 'data-t': text }, icon(hasIcon(ic) ? ic : ic === 'crate' ? 'box' : tone === 'bad' ? 'warn' : 'sparkle'), h('span', text)); toasts.append(el); pop(el);
     setTimeout(() => { anim(el, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-12px)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' }); setTimeout(() => el.remove(), 220); }, 2400 + text.length * 28);
   }
 
@@ -99,7 +99,7 @@ export function createUI(ctx) {
   function persistSettings() { const o = ctx.save?.read?.(); if (o?.data) { o.data.settings = { ...U.s.settings }; ctx.save.write(o.data); } }
   addEventListener('resize', applySettings); bus.on('settings', applySettings); bus.on('state:replaced', applySettings);
   bus.on('toast', (t) => toast(t)); bus.on('save', ({ ok }) => hud.saved(ok));
-  function setPlaying(v) { ctx.playing = v; rootEl.classList.toggle('playing', v); input.clear(); if (v) hud.rebuild(); sync(); }
+  function setPlaying(v) { ctx.playing = v; bus.emit(v ? 'ui:close' : 'ui:open', { id: 'title', quiet: true }); rootEl.classList.toggle('playing', v); input.clear(); if (v) hud.rebuild(); sync(); }
 
   root.addEventListener('click', (e) => { const b = e.target.closest?.('button,[role=slider]'); if (!b) return; bus.emit('ui:click', { id: b.dataset.id }); input.vibrate('tick'); if (e.detail) b.blur?.(); }, true);
   root.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -108,7 +108,7 @@ export function createUI(ctx) {
   const hud = (U.hud = createHud(U)); const thumbs = (U.thumbs = createThumbs(U)); const scenes = (U.scenes = createScenes(U)); const book = (U.book = createBook(U)); const build = (U.build = createBuild(U)); const mini = (U.mini = createMinigames(U)); scenes.loading(0, 'Opening the shutters');
 
   function route(dt) {
-    const L = layers.at(-1); focus.show(input.device === 'gamepad' || (input.device === 'kbm' && !!input.lastKey));
+    const L = layers.at(-1); focus.show(L?.id !== 'mini' && (input.device === 'gamepad' || (input.device === 'kbm' && !!input.lastKey)));
     if (input.consume('fullscreen')) fullscreen();
     if (!L) { if (ctx.playing) hud.input(dt); input.taps.length = 0; return; }
     if (L.onInput?.(input, dt)) return;
