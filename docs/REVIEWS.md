@@ -15,3 +15,12 @@ Scores are out of 10, where 10 is indistinguishable from a current AAA release. 
   Decision: redesign her around the bell (see the contract). Crossed gable horns and the spiral disc are replaced as well.
 - Worst defects: slab hair, black bands on the horizon, eyes and skin, oversized leaves, phone grass, the parish gate, fire pits,
   quarry basalt, blocky stone, torn cloud edges, cloak finish, repeated cargo and empty places.
+
+## Round 3 (fresh critic; four crops against references, then nine open views)
+- Blind pairs: 0 won, 4 lost, all "clearly" (one near "slightly"); none "far" this time. Only weakly blind: the critic knew three references and our bells.
+- Overall 6.3 full tier (5.3 last round), 5.5 phone (3.5). Village 6.5, forest 6.5, meadow 5, square 7, face 6, upper body 6, back 6.5, belfry 7.
+- Originality: no blocker, nothing traced to another game.
+- Worst defects: uniform meadow ground; clay-like skin and loose cap band; shield too flat, no grip; smeared foliage and drooping birches;
+  stiff villagers and smooth repeated roofs; blurry Smooth tier with dark lines on the road; hard-edged clouds and sparse tree lines.
+- Not a defect: the keyboard prompts in the phone view came from the test script pressing a key.
+- Protect: the bell identity, the yoke seen from behind, and the low-sun atmosphere.
