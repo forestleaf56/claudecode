@@ -49,6 +49,11 @@ const swap = (k, a, b) => { if (!C[k].includes(a)) throw new Error(`chunk ${k} c
 swap('lights_pars_begin', 'void getPointLightInfo(', `vec3 twLamp( vec3 c ) { float l = dot( c, vec3( 0.3, 0.55, 0.15 ) ); c = mix( c, l * vec3( 1.22, 0.96, 0.70 ), 0.36 ); return c / ( 1.0 + 0.10 * l ); }
 	void getPointLightInfo(`);
 swap('lights_pars_begin', 'light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );', 'light.color = twLamp( light.color * getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay ) );');
+// Lamps that are off or out of reach have no colour left here: skip their full material evaluation. Worth most on phones, by day.
+{
+  const s = C.lights_fragment_begin, i = s.indexOf('getPointLightInfo( pointLight'), j = s.indexOf('RE_Direct(', i), k = s.indexOf(';', j);
+  if (i < 0 || j < 0 || k < 0) throw new Error('chunk lights_fragment_begin changed'); C.lights_fragment_begin = s.slice(0, j) + 'if ( directLight.color.r + directLight.color.g > 1e-4 ) ' + s.slice(j, k) + s.slice(k);
+}
 C.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying vec3 vTwRel;\n#endif\n';
 C.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tvTwRel = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;\n#endif\n';
 // Half precision for the varying would band the haze on phones, hence highp.

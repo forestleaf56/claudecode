@@ -35,7 +35,7 @@ export function createRoofGrass(ctx, kit, items) {
   return { update(cam) { for (const im of list) { const d = c.copy(im.boundingSphere.center).distanceTo(cam) - im.boundingSphere.radius; im.count = Math.floor(im.userData.n * (d >= far ? 0 : d < near ? 1 : Math.min(1, (near / d) ** 1.9) * Math.min(1, (far - d) / (far * .3)))); im.visible = im.count > 0; } }, dispose() { g.dispose(); m.dispose(); list.forEach(i => i.dispose()); group.removeFromParent(); } };
 }
 export function createSmoke(ctx, sources) {
-  const n = ctx.quality === 'low' ? 9 : 22, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), src = [], sd = []; g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+  const n = ctx.lite ? 5 : ctx.quality === 'low' ? 9 : 22, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), src = [], sd = []; g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
   for (const s of sources) for (let i = 0; i < n; i++) { src.push(...s); sd.push(i / n, hash(i + s[0]), hash(i * 3 + s[2]), hash(s[0] * 3)); }
   g.setAttribute('aSrc', new THREE.InstancedBufferAttribute(new Float32Array(src), 3)); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(sd), 4)); g.instanceCount = sd.length / 4;
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...uniforms, uSun: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(.5, .55, .6) } },
@@ -57,7 +57,7 @@ export function createSmoke(ctx, sources) {
 }
 // lamps: [{x,y,z,kind}], a handful of real lights follow whichever lamps matter most to the camera.
 export function createLamps(ctx, lamps) {
-  const n = ctx.quality === 'low' ? 2 : ctx.quality === 'medium' ? 3 : 5, lights = [], sp = new Float32Array(lamps.length * 3), sz = new Float32Array(lamps.length);
+  const n = ctx.lite ? 1 : ctx.quality === 'low' ? 2 : ctx.quality === 'medium' ? 3 : 5, lights = [], sp = new Float32Array(lamps.length * 3), sz = new Float32Array(lamps.length);
   for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffc08a, 0, 9.5, 2); l.castShadow = false; ctx.scene.add(l); lights.push({ l, lamp: null }); }
   lamps.forEach((p, i) => { sp.set([p.x, p.y, p.z], i * 3); sz[i] = (p.size ?? 1) * (p.fire ? .28 : 1); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sp, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sz, 1));

@@ -3,7 +3,7 @@
 // ctx.terrain = { mesh (near), group, material, wetness: uniform 0..1, heightTexture, farHeightAt(x, z), woodsAt(x, z), layers, normals, noise }.
 import { GRID, HALF, WATER_LEVEL } from './heightfield.js';
 const FAR = 5120, FN = 1281, ROOT = 2048, LAYERS = ['grass', 'forest', 'mud', 'road', 'cliff', 'scree', 'snow', 'bed'];
-const TIERS = { low: { cells: 32, k: 1.2, tex: 512, layers: 2 }, medium: { cells: 64, k: 1.25, tex: 1024, layers: 3 }, high: { cells: 64, k: 1.35, tex: 1024, layers: 3 }, ultra: { cells: 64, k: 2.4, tex: 1024, layers: 3 } };
+const TIERS = { smooth: { cells: 32, k: 0.9, tex: 512, layers: 1 }, low: { cells: 32, k: 1.2, tex: 512, layers: 2 }, medium: { cells: 64, k: 1.25, tex: 1024, layers: 3 }, high: { cells: 64, k: 1.35, tex: 1024, layers: 3 }, ultra: { cells: 64, k: 2.4, tex: 1024, layers: 3 } };
 const base = './assets/terrain/';
 const bitmap = async f => { const r = await fetch(base + f); if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
 async function pixels(f, size) { const b = await bitmap(f), c = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), { width: size, height: size }) : new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data; }
@@ -179,7 +179,7 @@ function createStones(ctx, shared, low) {
 }
 
 export async function createTerrain(ctx) {
-  const { THREE, ground, renderer } = ctx, low = ctx.quality === 'low', tier = TIERS[ctx.quality] ?? TIERS.high, sfx = low ? '-low' : '', S = tier.tex, L = LAYERS.length;
+  const { THREE, ground, renderer } = ctx, low = ctx.quality === 'low', tier = TIERS[ctx.tier ?? ctx.quality] ?? TIERS.high, sfx = low ? '-low' : '', S = tier.tex, L = LAYERS.length;
   const buf = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return r.arrayBuffer(); });
   const arrC = new Uint8Array(S * S * 4 * L), arrN = new Uint8Array(S * S * 4 * L);
   const layer = async (name, l) => { const [c, n, h] = await Promise.all(['c', 'n', 'h'].map(k => pixels(`${name}_${k}${sfx}.webp`, S))), o = l * S * S * 4; for (let k = 0; k < S * S * 4; k += 4) c[k + 3] = h[k]; arrC.set(c, o); arrN.set(n, o); };

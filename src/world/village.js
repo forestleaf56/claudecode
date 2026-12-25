@@ -9,7 +9,7 @@ const modules = import.meta.glob('./build/sites/*.js', { eager: true });
 const READY = new Set(['harrowmere', 'sunken-belfry', 'crag-shrine', 'saltmarket', 'tarnhold', 'parish', 'lowreach', 'rookery', 'glassquarry', 'windstair', 'oxbow', 'eelweirs', 'blackmere', 'kilns']), WIP = new URLSearchParams(location.search).has('wip');
 const FAR = { harrowmere: 1.9, 'sunken-belfry': 1.5, 'crag-shrine': 1.1, tarnhold: 1.3 };
 export async function createVillage(ctx) {
-  const low = ctx.quality === 'low', base = low ? 260 : ctx.quality === 'medium' ? 400 : 520, meta = await (await fetch('./assets/build/kit.json')).json(), mats = await createMaterials(ctx), places = {};
+  const low = ctx.quality === 'low', base = ctx.lite ? 170 : low ? 260 : ctx.quality === 'medium' ? 400 : 520, meta = await (await fetch('./assets/build/kit.json')).json(), mats = await createMaterials(ctx), places = {};
   for (const s of ctx.ground.layout.sites) {
     const build = modules[`./build/sites/${s.id}.js`]?.default; if (!build || !(WIP || READY.has(s.id))) continue; const p = new Place(ctx, meta, mats, s.id, s.x, s.z, s.radius); p.range = base * (FAR[s.id] ?? 1) + s.radius;
     try { build(p, s); p.register(); places[s.id] = p; } catch (e) { console.error(`[place ${s.id}]`, e); ctx.errors.push(`${s.id}: ${e.message}`); }

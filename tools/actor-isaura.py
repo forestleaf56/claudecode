@@ -192,30 +192,31 @@ for q in (0, -1): r = place(lathe([(0, .010), (.012, .008), (.016, .004), (.022,
 
 hood_cut(ck, .055); hood_cut(bal, .05)
 # ---------- bell-yoke, rope and bell ----------
-back_ = tree([hood, ck, coat]); shy = J['upperarm.L'][1]; yk = shy + .030; BR = 0x86683f
+def grain(m): m.uv = m.uv[:, ::-1].copy(); return m  # wood runs along the pole, not round it
+back_ = tree([hood, ck, coat]); shy = J['upperarm.L'][1]; yk = shy + .072; BR = 0x86683f
 def behind(x, y): h = back_.ray_cast(Vector((x, y, -.7)), Vector((0, 0, 1)), .8); return h[0][2] if h[0] is not None else -.12
-zy = min(behind(x, y) for x in np.linspace(-.17, .17, 13) for y in (yk - .03, yk, yk + .03)) - .024; xs = np.linspace(-1, 1, 25); beam = np.stack([xs * .335, yk - .030 * xs ** 2 + .012 * xs ** 4, zy + .045 * xs ** 2], 1); chestw = lambda m: m.rigid('chest', ALL)
-parts.append(chestw(mat(tube(beam, np.interp(np.abs(xs), [0, .5, .9, 1], [.0225, .0195, .0170, .0175]), 10, squash=.82), 'wood', 0x6d5136, .6)))
+zy = min(behind(x, y) for x in np.linspace(-.17, .17, 13) for y in (yk - .03, yk, yk + .03)) - .024; xs = np.linspace(-1, 1, 25); beam = np.stack([xs * .47, yk - .020 * xs ** 2 + .030 * xs, zy + .070 * xs ** 2], 1); chestw = lambda m: m.rigid('chest', ALL)
+parts.append(chestw(mat(grain(tube(beam, np.interp(np.abs(xs), [0, .5, .9, 1], [.0300, .0265, .0215, .0225]), 10, squash=.82)), 'wood', 0x6d5136, .6)))
 for e_ in (-1, 1):
-    c = beam[0 if e_ < 0 else -1]; parts.append(chestw(mat(tube(np.array([c - [e_ * .026, -.002, 0], c + [e_ * .004, 0, 0], c + [e_ * .010, 0, 0]]), np.array([.0205, .0205, .0150]), 12, squash=.85), 'iron', 0x6f6a63, .7)))
-    for q in (.56, .60, .64, .68): z_ = beam[int(round((e_ * q + 1) * 12))] if False else np.array([e_ * q * .335, np.interp(e_ * q, xs, beam[:, 1]), np.interp(e_ * q, xs, beam[:, 2])]); n_ = box(.0045, .012, .010, .001); n_.p += z_ + [0, .014, -.012]; parts.append(chestw(mat(n_, 'wood', 0x2a1d13)))  # tally notches
+    c = beam[0 if e_ < 0 else -1]; parts.append(chestw(mat(tube(np.array([c - [e_ * .026, -.002, 0], c + [e_ * .004, 0, 0], c + [e_ * .010, 0, 0]]), np.array([.0265, .0265, .0190]), 12, squash=.85), 'iron', 0x6f6a63, .7)))
+    for q in (.56, .60, .64, .68): z_ = beam[int(round((e_ * q + 1) * 12))] if False else np.array([e_ * q * .47, np.interp(e_ * q, xs, beam[:, 1]), np.interp(e_ * q, xs, beam[:, 2])]); n_ = box(.0045, .012, .010, .001); n_.p += z_ + [0, .019, -.015]; parts.append(chestw(mat(n_, 'wood', 0x2a1d13)))  # tally notches
     # rope harness: over the shoulder and down to the brooch
     x0 = e_ * .118; bro = P[0] if P[0][0] * e_ > 0 else P[-1]; path = [beam[12] + [x0, -.012, .012]]; fr_ = tree([hood, ck, coat, bal])
     for t_ in np.linspace(0, 1, 16)[1:]:
         z_ = zy + .02 + (bro[2] - zy - .03) * t_; x_ = x0 * (1 - t_) + bro[0] * 1.12 * t_; h = fr_.ray_cast(Vector((x_, shy + .3, z_)), Vector((0, -1, 0)), .6)
         if h[0] is not None and h[0][1] > bro[1]: path.append([x_, h[0][1] + .008, z_])
     path.append(bro + np.array([e_ * .006, .010, .012])); rp = spline(np.array(path), 40); rp = np.vstack([rp[:1], (rp[:-2] + rp[1:-1] * 2 + rp[2:]) / 4, rp[-1:]]); rp_ = tube(rp, .0068, 8); rp_.w = b.weights(rp_.p) * .15; rp_.w[:, B('chest')[0]] += .85; parts.append(mat(rp_, 'boucle', 0x7d6a48, .3))
-    for k in range(4): a_ = np.linspace(0, 2 * np.pi, 15); parts.append(chestw(mat(tube(np.stack([np.full(15, x0 + (k - 1.5) * .011), beam[12][1] + np.cos(a_) * .0255, zy + np.sin(a_) * .0225], 1), .0058, 6, cap=False), 'boucle', 0x7d6a48, .3)))
-cx = -.165; cyy = yk - .150; cz_ = min(behind(cx + d, cyy + e) for d in (-.06, 0, .06) for e in (-.09, 0, .09)) - .020
+    for k in range(4): a_ = np.linspace(0, 2 * np.pi, 15); parts.append(chestw(mat(tube(np.stack([np.full(15, x0 + (k - 1.5) * .011), beam[12][1] + np.cos(a_) * .0335, zy + np.sin(a_) * .0300], 1), .0058, 6, cap=False), 'boucle', 0x7d6a48, .3)))
+cx = .345; yc = float(np.interp(cx, beam[:, 0], beam[:, 1])); zc = float(np.interp(cx, beam[:, 0], beam[:, 2])); cyy = yc - .165; cz_ = zc - .012
 for k in range(8):
     a_ = np.linspace(0, 2 * np.pi, 33); w_, h_ = .062 + rng.uniform(-.008, .010), .118 + rng.uniform(-.010, .012); parts.append(chestw(mat(tube(np.stack([cx + np.sin(a_) * w_ + rng.normal(0, .004), cyy + np.cos(a_) * h_ + (.118 - h_), cz_ - .010 * (k % 3) - .004 * np.cos(a_ * 2 + k)], 1), .0066, 6, cap=False), 'boucle', 0x86724e, .4)))
 for k in range(5): a_ = np.linspace(0, 2 * np.pi, 15); parts.append(chestw(mat(tube(np.stack([cx + np.sin(a_) * .030, np.full(15, cyy + .100 - k * .0115), cz_ - .010 + np.cos(a_) * .026], 1), .0060, 6, cap=False), 'boucle', 0x86724e, .4)))
-parts.append(chestw(mat(tube(np.array([[cx, cyy + .10, cz_ - .012], [cx, yk - .02, zy - .018], [cx, yk + .016, zy]]), .0066, 7), 'boucle', 0x86724e, .4)))
-bx = .135; bz = min(min(behind(bx + d, yk - e) for d in (-.06, 0, .06) for e in (.06, .12, .17)) - .092, zy); extra['bell'][:] = [bx, yk - .030, bz]; bw = lambda m: m.rigid('bell', ALL); o_ = extra['bell']
+parts.append(chestw(mat(tube(np.array([[cx, cyy + .10, cz_ - .012], [cx, yc - .02, zc - .022], [cx, yc + .025, zc]]), .0066, 7), 'boucle', 0x86724e, .4)))
+bx = -.405; yb = float(np.interp(bx, beam[:, 0], beam[:, 1])); bz = float(np.interp(bx, beam[:, 0], beam[:, 2])); extra['bell'][:] = [bx, yb - .040, bz]; bw = lambda m: m.rigid('bell', ALL); o_ = extra['bell']
 prof = [(0, -.020), (.017, -.020), (.030, -.024), (.036, -.034), (.0385, -.050), (.0390, -.051), (.0402, -.054), (.0398, -.057), (.0415, -.085), (.0450, -.110), (.0458, -.1105), (.0470, -.114), (.0470, -.117), (.0540, -.134), (.0635, -.147), (.0650, -.152), (.0630, -.156), (.0575, -.153), (.0480, -.132), (.040, -.105), (.036, -.055), (0, -.034)]
-prof = [(a * 1.3, b_ * 1.3 + .006) for a, b_ in prof]; bl = lathe(prof, 32); gr = np.clip((-.148 - bl.p[:, 1]) / .04, 0, 1) * .55; bl.p += o_; bl = mat(bl, 'brass', BR, .5); bl.tint = bl.tint * (1 - gr[:, None]) + lin(0x4f7a66) * gr[:, None]; parts.append(bw(bl)); a_ = np.linspace(0, 2 * np.pi, 17)
-parts.append(bw(mat(tube(np.stack([o_[0] + np.sin(a_) * .012, o_[1] - .010 + np.cos(a_) * .013, np.full(17, o_[2])], 1), .0040, 7, cap=False), 'brass', BR, .5))); parts.append(bw(mat(tube(np.array([o_ + [0, -.05, 0], o_ + [0, -.190, 0], o_ + [0, -.212, 0]]), np.array([.003, .007, .014]), 8), 'iron', 0x5b5650, .5)))
-hk = spline([[bx, yk + .021, zy - .004], [bx, yk + .012, zy - .026], [bx, yk - .004, (zy + bz) / 2 - .012], o_ + np.array([0, .004, 0])], 14); parts.append(chestw(mat(tube(hk, .0045, 7), 'iron', 0x5b5650, .6)))
+prof = [(a * 1.95, b_ * 1.75 + .012) for a, b_ in prof]; bl = lathe(prof, 32); gr = np.clip((-.215 - bl.p[:, 1]) / .05, 0, 1) * .55; bl.p += o_; bl = mat(bl, 'brass', BR, .5); bl.tint = bl.tint * (1 - gr[:, None]) + lin(0x4f7a66) * gr[:, None]; parts.append(bw(bl)); a_ = np.linspace(0, 2 * np.pi, 17)
+parts.append(bw(mat(tube(np.stack([o_[0] + np.sin(a_) * .012, o_[1] - .010 + np.cos(a_) * .013, np.full(17, o_[2])], 1), .0040, 7, cap=False), 'brass', BR, .5))); parts.append(bw(mat(tube(np.array([o_ + [0, -.06, 0], o_ + [0, -.255, 0], o_ + [0, -.288, 0]]), np.array([.004, .010, .021]), 8), 'iron', 0x5b5650, .5)))
+hk = spline([[bx, yb - .005, bz + .026], [bx, yb + .024, bz], [bx, yb - .005, bz - .026], [bx, yb - .034, bz - .012], o_ + np.array([0, .004, 0])], 20); parts.append(chestw(mat(tube(hk, .0062, 8), 'iron', 0x5b5650, .6)))
 
 # ---------- hair ----------
 def hairline_el(y): return np.interp(abs(y), [0, 18, 36, 48, 58, 70, 84, 104, 125, 150, 180], [47, 47, 40, 22, 2, -9, 1, -10, -24, -33, -36])
@@ -231,7 +232,7 @@ def route(y, el):
 # An opaque painted cap lies under everything, so no gap between cards can ever show skin.
 nc, nr_ = 128, 16; CP, CN = [], []
 for k in range(nc + 1):
-    y = -180 + 360 * k / nc; el = hairline_el(y) + 2.5; c, N = sc.arc(sc.dir(y, min(el, 88)), gdL, nr_, .0012, .0040, route(y, el)); CP.append(c); CN.append(N)
+    y = -180 + 360 * k / nc; el = hairline_el(y) + 2.5 + 4.5 * math.exp(-((abs(y) - 66) / 16) ** 2); c, N = sc.arc(sc.dir(y, min(el, 88)), gdL, nr_, .0012, .0040, route(y, el)); CP.append(c); CN.append(N)
 CP, CN = np.array(CP), np.array(CN); f, uv = [], []; I = lambda i, j: i * nr_ + j
 for i in range(nc):
     for j in range(nr_ - 1): f.append([I(i, j), I(i + 1, j), I(i + 1, j + 1), I(i, j + 1)]); t_ = i % 8; uv.append(np.array([[.01 + t_ * .028, .05 + j * .045], [.01 + (t_ + 1) * .028, .05 + j * .045], [.01 + (t_ + 1) * .028, .05 + (j + 1) * .045], [.01 + t_ * .028, .05 + (j + 1) * .045]]))
@@ -289,7 +290,7 @@ def hand_frame(s):
     return palm, ax, fd, nrm
 palm, ax, fd, nr = hand_frame('R'); grip = palm + nr * .030 + fd * .012; print('grip', grip, ax, nr)
 AX = []  # the Clapper: a founder's hewing axe on a long haft, balanced by the clapper of a bell
-hd = spline([[0, -.47, -.004], [0, -.25, 0], [0, 0, .002], [0, .30, .003], [0, .553, -.002]], 34); AX.append(mat(tube(hd, np.interp(np.linspace(0, 1, 34), [0, .1, .45, .6, .95, 1], [.0165, .0150, .0142, .0150, .0138, .013]), 12, squash=.78), 'wood', 0x5c4530, .6))
+hd = spline([[0, -.47, -.004], [0, -.25, 0], [0, 0, .002], [0, .30, .003], [0, .553, -.002]], 34); AX.append(mat(grain(tube(hd, np.interp(np.linspace(0, 1, 34), [0, .1, .45, .6, .95, 1], [.0165, .0150, .0142, .0150, .0138, .013]), 12, squash=.78)), 'wood', 0x5c4530, .6))
 for lo_, n_ in ((-.075, 44), (.17, 18)): AX.append(mat(tube(np.array([[math.cos(k * 1.9) * .0150 * .80, lo_ + k * .0043, math.sin(k * 1.9) * .0156] for k in range(n_)]), .0024, 5), 'hide', 0x33231a, .5))
 cl = lathe([(0, -.655), (.013, -.655), (.0165, -.648), (.0145, -.640), (.012, -.632), (.021, -.618), (.036, -.598), (.0425, -.575), (.0415, -.553), (.033, -.533), (.0215, -.515), (.0175, -.495), (.0195, -.488), (.0195, -.455), (.0165, -.450)], 24); AX.append(mat(cl, 'iron', 0x6d6760, .55)); [AX.append(mat(tube(np.stack([np.sin(a_) * r_, np.full(25, y_), np.cos(a_) * r_], 1), .0026, 6, cap=False), 'brass', 0x857050, .5)) for a_ in [np.linspace(0, 2 * np.pi, 25)] for r_, y_ in ((.0425, -.572), (.0200, -.484), (.0200, -.462))]
 def blade():
@@ -361,3 +362,8 @@ cards.sort(key=lambda x: -len(x.p)); step = max(1, len([x for x in cards if len(
 low = dict(skin=decimate(sk_, .15), eyes=decimate(ey, .3), hair=hlow, outfit=decimate(outfit, 10300 / len(outfit.tri)), cloak=decimate(cloak, 2100 / len(cloak.tri)), gear=decimate(gear, 2400 / len(gear.tri)))
 
 tot = sum(len(m_.tri) for m_ in low.values()); print('low total', tot); write_glb(OUT + 'isaura_low.glb', JT, PAR, low, ALL, meta)
+# The 'lite' tier: about 9k triangles in four draws; cloth, cloak and gear share one mesh and one material.
+sl = [x for x in cards if len(x.p) == 36]; hl = join([decimate(pad(ft), .4)] + [thin(x, 3.0) for x in sl[::max(1, len(sl) // 30)]] + [decimate(x, .14 if len(x.tri) > 3000 else .09) for x in tubes]); kd_ = tree([hair]); ao(hl, T_, 12, .16); hl.mat[:, 1] = .35 + .65 * hl.mat[:, 1]
+cut = lambda m, n: decimate(m, n / len(m.tri))
+lite = dict(skin=cut(sk_, 1250), eyes=cut(ey, 70), hair=hl, outfit=join([cut(outfit, 4500), cut(cloak, 900), cut(gear, 1300)]))
+print('lite total', sum(len(m_.tri) for m_ in lite.values())); write_glb(OUT + 'isaura_lite.glb', JT, PAR, lite, ALL, meta)

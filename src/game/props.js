@@ -28,7 +28,14 @@ export function makeProps(ctx) {
     const kept = [], fold2 = o => kept.push(o); for (const c of [...root.children]) walk(c); for (const k of kept) if (k.parent !== root) root.attach(k); for (const o of gone) o.removeFromParent(); for (const c of [...root.children]) if (!kept.includes(c)) root.remove(c);
     for (const [m, list] of by) root.add(new THREE.Mesh(list.length > 1 ? mergeGeometries(list) : list[0], m)); return root;
   }
-  const place = (g, x, z, yaw = 0, sink = 0) => { fold(g); g.position.set(x, ground.heightAt(x, z) - sink, z); g.rotation.y = yaw; g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); scene.add(g); return g; };
+  // Props and herbs lie all over the world: draw only those near the camera. Props switch camera layer 0, because quests own `visible`.
+  const placed = [], herbSets = [], seen = new THREE.Vector3(1e9, 0, 0), REACH = ctx.lite ? 90 : ctx.quality === 'low' ? 150 : 320, HERB_REACH = ctx.lite ? 32 : ctx.quality === 'low' ? 50 : 110;
+  function cull(eye) {
+    if (seen.distanceToSquared(eye) < 25) return; seen.copy(eye);
+    for (let i = placed.length - 1; i >= 0; i--) { const g = placed[i]; if (!g.parent) { placed.splice(i, 1); continue; } const near = Math.hypot(g.position.x - eye.x, g.position.z - eye.z) < REACH; if (g.userData.near === near) continue; g.userData.near = near; g.traverse(o => { if (near) o.layers.enable(0); else o.layers.disable(0); }); }
+    for (const [mesh, own] of herbSets) { let n = 0; for (const h of own) if (!h.gone && Math.hypot(h.x - eye.x, h.z - eye.z) < HERB_REACH) mesh.setMatrixAt(n++, h.m); mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; }
+  }
+  const place = (g, x, z, yaw = 0, sink = 0) => { fold(g); g.position.set(x, ground.heightAt(x, z) - sink, z); g.rotation.y = yaw; g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); scene.add(g); placed.push(g); seen.x = 1e9; return g; };
   function bell(r) { // lathe profile with a sound-bow, inscription band and crown
     const p = [[0, 1.5], [0.3, 1.5], [0.46, 1.42], [0.52, 1.24], [0.55, 1.05], [0.57, 1.03], [0.57, 0.97], [0.56, 0.95], [0.6, 0.7], [0.66, 0.45], [0.75, 0.25], [0.86, 0.1], [0.94, 0.02], [0.96, 0], [0.9, 0], [0.82, 0.08], [0.7, 0.3], [0.58, 0.7], [0.48, 1.3], [0, 1.4]].map(([a, b]) => new THREE.Vector2(a * r, b * r));
     const g = new THREE.Group(), m = new THREE.Mesh(new THREE.LatheGeometry(p, 48), M.bronze); g.add(m); for (const a of [0, 1.05, 2.1]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.17 * r, 0.05 * r, 8, 18, Math.PI), M.bronze); t.position.y = 1.48 * r; t.rotation.y = a; g.add(t); } return g;
@@ -105,10 +112,9 @@ export function makeProps(ctx) {
         if (k === 'bogbean' ? wet < 0.2 || y > 22 : k === 'sallowbark' ? y > 45 || wet > 0.6 : k === 'kindlecap' ? z > 60 : y < 40 && (z < 500 || r() > 0.2)) continue;
         pos.set(x, y - 0.02, z); const s = 0.85 + r() * 0.6; mesh.setMatrixAt(n, m4.compose(pos, q.setFromAxisAngle(up, r() * 6.28), sc.setScalar(s))); list.push({ id: `${k}${n}`, kind: k, x, y, z, mesh, i: n, m: m4.clone(), gone: false }); n++;
       }
-      mesh.count = n; scene.add(mesh);
+      mesh.count = 0; scene.add(mesh); herbSets.push([mesh, list.filter(h => h.mesh === mesh)]);
     });
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    return { list, show(h, on) { if (h.gone === !on) return; h.gone = !on; h.mesh.setMatrixAt(h.i, on ? h.m : zero); h.mesh.instanceMatrix.needsUpdate = true; } };
+    return { list, show(h, on) { if (h.gone === !on) return; h.gone = !on; seen.x = 1e9; } };
   }
-  return { M, bell, frame, lamp, cart, ferry, planks, board, doorframe, waypost, person, herbs, place };
+  return { M, bell, frame, lamp, cart, ferry, planks, board, doorframe, waypost, person, herbs, place, cull };
 }

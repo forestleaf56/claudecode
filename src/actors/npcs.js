@@ -70,6 +70,7 @@ export async function createNpcs(ctx) {
   const used = {}; let taken = 0; for (const s of spots) { if (s.id || low && taken >= 7 || jobs.some(j => hypot(j.x - s.x, j.z - s.z) < 1.4)) continue; const kind = s.activity === 'greet' || !JOBS[s.activity] ? 'yoke' : s.activity; let model = JOB_OF[kind] ?? EXTRAS[taken % EXTRAS.length]; if (jobs.some(j => j.model === model && hypot(j.x - s.x, j.z - s.z) < 14)) model = EXTRAS.reduce((a, b) => (used[a] ?? 0) <= (used[b] ?? 0) && !jobs.some(j => j.model === a && hypot(j.x - s.x, j.z - s.z) < 14) ? a : b); const u = used[model] = (used[model] ?? 0) + 1; taken++; jobs.push({ model, name: 'Villager', x: s.x, z: s.z, yaw: s.yaw, job: kind, tint: TINTS[(u - 1) % 4], to: kind === 'yoke' ? [s.x + sin(s.yaw) * 22, s.z + cos(s.yaw) * 22] : null }); }
   const roomy = (x, z) => { const p = { x, z, y: phys.height(x, z) }; phys.collide(p, .4, p.y); return p; };
   for (const [x, z, yaw, job, model, tint, to, load] of HANDS.slice(0, low ? 5 : HANDS.length)) { if (jobs.some(j => hypot(j.x - x, j.z - z) < 1)) continue; const p = roomy(x, z); jobs.push({ model, name: 'Villager', x: p.x, z: p.z, yaw, job, tint, to, load }); }
+  const lit = m => { if (ctx.lite) m.castShadow = false; }; // the lightest tier keeps only Isaura's shadow among people
   async function person(j) {
     const [near, far] = await Promise.all([low ? null : loadActor('folk_' + j.model), loadActor(`folk_${j.model}_far`)]), rig = new Rig(near ?? far), M = near ? rig.meshes : null, F = near ? rig.addLevel(far) : rig.meshes, [skin, eye] = await Promise.all([skinOf(rig.meta.skin), eyesOf(rig.meta.eye)]);
     for (const [L, n] of [[M, 1], [F, 0]]) { if (!L) continue; L.skin.material = skin; L.hair.material = hair; L.hair.customDepthMaterial = hairD; L.outfit.material = cloth(j.tint); if (L.eyes) { L.eyes.material = eye; L.eyes.castShadow = false; } if (n) L.hair.castShadow = false; }
@@ -79,7 +80,7 @@ export async function createNpcs(ctx) {
     const held = j.load ?? J.load; if (held) { const L = LOADS[held]; let g = tools.get(held); if (!g) tools.set(held, g = mergeGeometries(L.g())); const t = new THREE.Mesh(g, cloth(0xffffff)); t.position.fromArray(L.at); t.castShadow = true; rig.bones.chest.add(t); }
     if (j.to) { n.route = [{ x: j.x, z: j.z }, { x: j.to[0], z: j.to[1] }]; n.leg = 1; n.pause = Math.random() * 3; n.pace = .95 + Math.random() * .25; if (ctx.view) { const k = Math.random() * .4; m.root.x += (j.to[0] - j.x) * k; m.root.z += (j.to[1] - j.z) * k; } }
     if (J.seat && !(ctx.colliders ?? []).some(c => hypot(c.x - j.x, c.z - j.z) < .9)) stools.push([j.x - sin(j.yaw) * .06, y, j.z - cos(j.yaw) * .06, j.yaw]);
-    (ctx.colliders ??= []).push(col); list.push(n); return n;
+    (ctx.colliders ??= []).push(col); list.push(n); rig.root.traverse(lit); return n;
   }
   /** Add someone after load: { id, name, x, z, yaw, model, tint, job }. Resolves to the npc object once its model has arrived. */
   ctx.addNpc = o => person({ yaw: 0, job: 'greet', tint: 0xffffff, name: 'Villager', ...o, model: [...EXTRAS, ...Object.keys(cast)].includes(o.model) ? o.model : 'fisher' });
@@ -93,14 +94,14 @@ export async function createNpcs(ctx) {
   async function arrive(x, z) { const a = away.find(o => o.todo.length && hypot(o.x - x, o.z - z) < o.r); if (!a) return false; const j = a.todo.shift(); await person(j).catch(e => { console.error('[npcs]', e); ctx.errors.push('people of ' + j.place + ': ' + e.message); }); return true; }
   { const s = ctx.view ? { x: ctx.view.pos[0], z: ctx.view.pos[2] } : ctx.player?.position ?? ctx.ground.layout.spawn; while (await arrive(s.x, s.z)); }
   const wild = await createWildlife(ctx, A, phys).catch(e => { console.error('[wildlife]', e); ctx.errors.push('wildlife: ' + e.message); return null; });
-  const cam = new THREE.Vector3(), NEAR = low ? 0 : 9, FAR = low ? 70 : 130, v = new THREE.Vector3(); let frame = 0;
+  const cam = new THREE.Vector3(), NEAR = low ? 0 : 9, FAR = ctx.lite ? 30 : low ? 70 : 130, v = new THREE.Vector3(); let frame = 0;
   function level(n, l) { if (n.level === l) return; n.level = l; n.group.visible = l >= 0; if (n.M) for (const m of Object.values(n.M)) m.visible = l === 1; if (n.M || l < 0) for (const m of Object.values(n.F)) m.visible = l === 0; else for (const m of Object.values(n.F)) m.visible = true; }
   return {
     update(dt) {
       wild?.update(dt); ctx.camera.getWorldPosition(cam); frame++; const pl = ctx.player?.position; if (!coming && frame % 20 === 0) { coming = true; arrive(cam.x, cam.z).then(() => { coming = false; }); }
       for (let i = 0; i < list.length; i++) {
         const n = list[i], m = n.motion, d = hypot(cam.x - m.root.x, cam.z - m.root.z); level(n, n.pin && n.M ? 1 : d > FAR ? -1 : d < (n.level === 1 ? NEAR + 1.5 : NEAR) ? 1 : 0); if (n.level < 0) continue;
-        n.wake += dt; const every = d < 18 ? 1 : d < 45 ? 2 : 5; if (m.t0 !== undefined && (frame + i) % every) continue; const h = min(n.wake, .2); n.wake = 0; m.t0 = 1;
+        n.wake += dt; const every = ctx.lite ? (d < 15 ? 1 : 3) : d < 18 ? 1 : d < 45 ? 2 : 5; if (m.t0 !== undefined && (frame + i) % every) continue; const h = min(n.wake, .2); n.wake = 0; m.t0 = 1;
         // People stop work, turn and meet your eye when you come close.
         const J = JOBS[n.job] ?? JOBS.greet, pd = pl ? hypot(pl.x - m.root.x, pl.z - m.root.z) : 99, tgt = n.look ?? (pd < 4.5 ? pl : null), heed = n.talking || pd < 2.6 && !J.seat; n.busy += ((heed ? 0 : 1) - n.busy) * (1 - exp(-h * 3)); m.talk = n.talking ? max(0, sin(m.t * .9) + .45) : n.job === 'talk' ? .5 * max(0, sin(m.t * .6)) : 0;
         let pace = 0; if (n.route && !heed) { const g = n.route[n.leg], gx = g.x - m.root.x, gz = g.z - m.root.z; if (hypot(gx, gz) < .5) { n.leg = 1 - n.leg; n.pause = 3 + Math.random() * 5; } if ((n.pause -= h) < 0) { const e = wrap(atan2(gx, gz) - m.yaw); n.home = wrap(atan2(gx, gz)); pace = n.pace * clamp(1.2 - abs(e)); } }

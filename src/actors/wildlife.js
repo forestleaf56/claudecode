@@ -21,6 +21,7 @@ export async function createWildlife(ctx, A, phys) {
   for (const [x, z, yaw] of HERONS) { let bx = x, bz = z; for (let i = 0; i < 60; i++) { const a = i * .7, r = i * .28, d = phys.depth(x + sin(a) * r, z + cos(a) * r); if (d > .08 && d < .26) { bx = x + sin(a) * r; bz = z + cos(a) * r; break; } } birds.push(Object.assign(rigged('heron'), { x: bx, z: bz, y: phys.height(bx, bz), yaw, size: 1, fly: 0, t: Math.random() * 20 })); }
   for (const b of birds) { b.rig.root.scale.setScalar(b.size); b.rig.root.position.set(b.x, b.y, b.z); b.rig.root.rotation.y = b.yaw; b.wing = 0; group.add(b.rig.root); }
   function lod(a, d) { const N = a.kind === 'crow' ? 5 : 9, F = (a.kind === 'crow' ? 60 : 110) * (low ? .6 : 1), l = d > F ? -1 : a.M && d < N ? 1 : 0; if (l === a.lod) return l; a.lod = l; a.rig.root.visible = l >= 0; if (a.M) for (const m of Object.values(a.M)) m.visible = l === 1; for (const m of Object.values(a.F)) m.visible = l === 0; return l; }
+  if (ctx.lite) group.traverse(o => { o.castShadow = false; });
   return { animals, birds, update(dt) {
     ctx.camera.getWorldPosition(cam); const pl = ctx.view && ctx.view !== undefined && !ctx.player?.group.visible ? null : ctx.player?.position;
     for (const a of animals) {

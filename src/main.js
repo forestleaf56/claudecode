@@ -8,26 +8,32 @@ const order = ['world/sky', 'world/terrain', 'world/water', 'world/vegetation', 
 const modules = import.meta.glob('./{world,core,actors,game,ui,audio,render}/*.js');
 const q = new URLSearchParams(location.search), view = views[q.get('view')], only = q.get('only')?.split(',');
 // URL beats the saved setting, which beats the device default. Still views ignore saved settings so shots are repeatable.
-const TIERS = ['low', 'medium', 'high', 'ultra'];
+// 'smooth' is the low tier with everything heavy cut back: ctx.quality stays 'low' and ctx.lite is true.
+const TIERS = ['smooth', 'low', 'medium', 'high', 'ultra'];
 function pickQuality() {
-  let saved = null;
+  let saved = null, auto = null;
   if (!view) try { saved = JSON.parse(localStorage.getItem('thornwake.settings'))?.quality; } catch { /* private mode or damaged data */ }
-  return [q.get('q'), saved].find(v => TIERS.includes(v)) ?? platform.defaultQuality;
+  if (!view) try { auto = localStorage.getItem('thornwake.auto'); } catch { /* private mode */ }
+  // Low was the lightest choice before smooth existed, so on a weak phone an old saved 'low' means 'as light as possible'.
+  if (!view && saved === 'low' && platform.weak) try { if (!localStorage.getItem('thornwake.tiers')) saved = 'smooth'; } catch { /* private mode */ }
+  if (!view) try { localStorage.setItem('thornwake.tiers', '2'); } catch { /* private mode */ }
+  return [q.get('q'), saved, auto].find(v => TIERS.includes(v)) ?? platform.defaultQuality;
 }
 const platform = createPlatform({ still: !!view });
+const tier = pickQuality(), lite = tier === 'smooth';
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.getElementById('app').append(renderer.domElement);
 const ctx = {
   THREE, renderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(55, 1, 0.1, 6000),
-  events: createEvents(), quality: pickQuality(), platform, view, headless: !!view,
+  events: createEvents(), quality: lite ? 'low' : tier, tier, lite, platform, view, headless: !!view,
   time: { hour: view?.hour ?? 8.5, dayLength: 1440 }, wind: { dir: new THREE.Vector2(0.8, 0.6), strength: 0.5 },
   sun: null, systems: {}, errors: [], render: null, timeScale: 1, inputLocked: false,
 };
 window.__game = ctx;
 const resize = () => {
-  renderer.setPixelRatio(ctx.headless ? 1 : Math.min(devicePixelRatio, platform.maxPixelRatio)); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(ctx.headless ? 1 : Math.min(devicePixelRatio, lite ? 0.85 : platform.maxPixelRatio)); renderer.setSize(innerWidth, innerHeight);
   ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.events.emit('resize', { width: innerWidth, height: innerHeight });
 };
 addEventListener('resize', resize); resize();
@@ -59,5 +65,14 @@ function step(dt) {
   ctx.render ? ctx.render(dt) : renderer.render(ctx.scene, ctx.camera);
 }
 if (view) { for (let i = 0; i < 6; i++) step(1 / 30); }
-else renderer.setAnimationLoop(now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); });
+else {
+  // Slow frames must not slow the world down: time keeps real pace down to 8 frames a second.
+  let n = 0, sum = 0;
+  renderer.setAnimationLoop(now => {
+    const raw = (now - last) / 1000; last = now; step(Math.min(0.125, raw));
+    // A phone that cannot hold 20 frames a second on 'low' starts in 'smooth' next time, unless the player chose a quality.
+    if (tier !== 'low' || !platform.touch || raw > 0.5) return;
+    sum += raw; if (++n === 600) { if (sum / n > 0.05) try { localStorage.setItem('thornwake.auto', 'smooth'); } catch { /* private mode */ } n = sum = 0; }
+  });
+}
 ctx.step = step; document.body.classList.add('ready'); window.__ready = true;

@@ -18,13 +18,14 @@ const G = (tile, r0, r1, fade, density, segs, w, len, grow) => ({ tile, r0, r1, 
 const K = (...a) => ({ ...G(...a), card: true });
 const TIERS = {
   low: { low: true, lods: [9, 21], geo: [1, 2], caps: [60, 260], band: 3, shadowR: 20, rock: [9, 260, 60], plantR: 20, plantL: 0, aniso: 2, grass: [K(4, 0, 11, 4, 40, 2, .12, .84, .02), K(8, 11, 38, 10, 7.5, 1, .19, .95, .018), K(16, 38, 120, 45, .55, 1, .55, 1.0, .010)] },
+  smooth: { low: true, lods: [5, 12], geo: [2, 2], caps: [30, 90], band: 2, shadowR: 14, rock: [6, 110, 34], plantR: 12, plantL: 0, aniso: 1, grass: [K(4, 0, 9, 3, 20, 1, .17, .84, .02), K(8, 9, 28, 9, 4, 1, .26, .95, .018), K(16, 28, 70, 28, .4, 1, .62, 1.0, .010)] },
   medium: { lods: [9, 24, 48], geo: [0, 1, 2], caps: [60, 200, 600], band: 4, shadowR: 26, rock: [16, 600, 110], plantR: 30, plantL: 5, aniso: 4, grass: [G(3, 0, 8, 4, 170, 3, .0052, 1.05, .05), K(4, 0, 20, 8, 17, 2, .15, .72, .02), K(8, 20, 75, 14, 4.5, 1, .22, .95, .016)] },
   high: { lods: [11, 28, 72], geo: [0, 1, 2], caps: [100, 300, 900], band: 5, shadowR: 26, rock: [15, 1000, 170], plantR: 38, plantL: 5, plantShadow: true, aniso: 8, grass: [G(3, 0, 12, 6, 300, 3, .0042, 1.08, .055), K(4, 0, 26, 9, 34, 2, .15, .70, .014), K(12, 26, 115, 22, 6, 1, .20, .95, .015)] },
 };
 const GUST = { storm: 2, overcast: 1.3, mist: .5 };
 TIERS.ultra = { ...TIERS.high, lods: [20, 50, 100], caps: [200, 600, 1800] };
 export async function createVegetation(ctx) {
-  const { scene, camera, ground } = ctx, Q = { ...(TIERS[ctx.quality] ?? TIERS.high) }, B = createBiome(ground), tex = textures(Q.low, Q.aniso), clears = createClears();
+  const { scene, camera, ground } = ctx, Q = { ...(TIERS[ctx.tier ?? ctx.quality] ?? TIERS.high) }, B = createBiome(ground), tex = textures(Q.low, Q.aniso), clears = createClears();
   U.tWind.value = windTexture(); opts.taa = !Q.low; const { trees, rocks } = placeAll(ground, B); decorate(trees, ground); decorate(rocks, ground);
   const [tp, pp] = await Promise.all([loadParts('trees'), loadParts('props')]), group = new THREE.Group(); group.name = 'vegetation';
   const parts = await Promise.all([createTrees(ctx, tp, tex, trees, Q), createRocks(ctx, pp, tex, rocks, Q), createPlants(ctx, pp, tex, B, Q, clears)]); parts.push(createGrass(ctx, groundTextures(ground, B), Q, clears));

@@ -175,6 +175,7 @@ export async function createQuests(ctx) {
   let tick = 0, hum = 3, regrow = 0;
   return {
     update(dt, t) {
+      props.cull(ctx.camera.position);
       const p = P(), sdt = ctx.paused ? 0 : dt; if (!marrow.userData.stopped && S.data.ending !== 'break') marrow.userData.pivot.rotation.x = Math.sin(t * 1.1) * 0.05;
       for (let i = beats.length - 1; i >= 0; i--) if ((beats[i].t -= dt) <= 0) beats.splice(i, 1)[0].f();
       const night = ctx.time.hour > 18.2 || ctx.time.hour < 6.5; let bl = null, bd = 90;

@@ -61,9 +61,9 @@ def shield():
     ham = noise(26) * .5 + noise(11) * .35; pit = np.clip(noise(2.2) - 1.7, 0, 1) * np.clip(noise(30) + .3, 0, 1); crack = np.abs(x - .73 - .05 * np.sin(y * 9) - .012 * np.sin(y * 41)); crack = g(crack, .0028) * (y < .47)
     h = bands * 9 + rings * 7 - notch * 8 + ham * 1.0 - pit * 4 - crack * 7; n = normal(h, .8); low = np.clip(blur(h, 7) - h, 0, 4) / 4
     edge = np.maximum(np.clip((y - .80) / .16, 0, 1), np.maximum(np.clip((np.abs(x - .5) - .41) / .09, 0, 1), np.clip((.055 - y) / .05, 0, 1))); run = np.repeat(noise(9)[:1], N, 0) * .22 + noise(34) * .28 + noise(7) * .20
-    green = np.clip((edge * .95 + low * 1.7 + crack * .9 + run - .62) * 2.0, 0, 1); rub = np.clip((bands + rings) * .8 + ham * .12, 0, 1) * (1 - green)
-    dark, mid, hi = np.array([.085, .050, .024]), np.array([.225, .132, .058]), np.array([.50, .325, .155]); t = np.clip(.45 + .22 * ham + .10 * noise(4), 0, 1)[..., None]; c = dark * (1 - t) + mid * t; c = c * (1 - rub[..., None]) + hi * rub[..., None]
-    gt = np.clip(.5 + .3 * noise(6), 0, 1)[..., None]; vg = np.array([.040, .066, .050]) * (1 - gt) + np.array([.098, .138, .106]) * gt; c = c * (1 - green[..., None]) + vg * green[..., None]; c *= (1 - .55 * low - .7 * crack)[..., None]
+    green = np.clip((edge * .72 + low * 1.8 + crack * .9 + run - .62) * 2.0, 0, 1); rub = np.clip((bands + rings) * .8 + ham * .12, 0, 1) * (1 - green)
+    dark, mid, hi = np.array([.085, .050, .024]), np.array([.300, .178, .080]), np.array([.66, .44, .215]); t = np.clip(.45 + .22 * ham + .10 * noise(4), 0, 1)[..., None]; c = dark * (1 - t) + mid * t; c = c * (1 - rub[..., None]) + hi * rub[..., None]
+    gt = np.clip(.5 + .3 * noise(6), 0, 1)[..., None]; vg = np.array([.038, .052, .036]) * (1 - gt) + np.array([.082, .098, .068]) * gt; c = c * (1 - green[..., None]) + vg * green[..., None]; c *= (1 - .55 * low - .7 * crack)[..., None]
     save(np.stack([n[..., 0] * .5 + .5, n[..., 1] * .5 + .5, np.clip(1 - low * .8 - crack * .5, 0, 1)], -1), 'n_shield', 92); save(tos(c), 's_shield', 92)
 def skin(name, layers, tint=(1, 1, 1), sat=1.0, weather=0.0, n=2048, freckle=0.0, seed=1, marks=None):
     """Blend MakeHuman CC0 skins in linear light, then add sun, blotches and freckles. The alpha channel is unused."""
