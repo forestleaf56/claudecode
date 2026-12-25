@@ -21,7 +21,7 @@ export function makeLiving(ctx, o) {
     m.position.copy(V(x, z)); m.rotation.y = yaw; m.traverse(q => { q.castShadow = true; }); ctx.scene.add(m); return { position: m.position, height: kid ? 1.2 : 1.68, mesh: m, remove() { m.removeFromParent(); m.traverse(q => q.geometry?.dispose()); } };
   }
   // ---- townsfolk of the far settlements. Harrowmere has its own.
-  const crowd = (o.spots ?? []).map((s, i) => ({ ...s, i, who: null })), MOST = ctx.quality === 'low' ? 4 : ctx.quality === 'medium' ? 8 : 14, FAR = ctx.quality === 'low' ? 75 : 130, FOLK = ['fisher', 'nell', 'peatman', 'wren'];
+  const crowd = (o.spots ?? []).map((s, i) => ({ ...s, i, who: null })), MOST = ctx.lite ? 2 : ctx.quality === 'low' ? 4 : ctx.quality === 'medium' ? 8 : 14, FAR = ctx.lite ? 50 : ctx.quality === 'low' ? 75 : 130, FOLK = ['fisher', 'nell', 'peatman', 'wren'];
   function townsfolk(p) { // one comes or goes at a time
     let n = 0, next = null, nd = FAR; for (const s of crowd) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (s.who) { n++; if (d > FAR + 30) { s.who.remove(); s.who = null; return; } } else if (d < nd) { nd = d; next = s; } }
     if (next && n < MOST) next.who = person({ model: FOLK[next.i % 4], job: next.activity, name: 'Villager' }, next.x, next.z, next.yaw, next.i);

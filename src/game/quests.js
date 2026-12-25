@@ -17,7 +17,8 @@ export async function createQuests(ctx) {
   const fade = (fn, text) => ctx.ui?.fade ? ctx.ui.fade(fn, text) : Promise.resolve(fn());
   const V = (x, z) => new THREE.Vector3(x, ground.heightAt(x, z), z);
   // Dry, level, open ground at or nearest to a point: sites are still being built, and nobody should stand in a wall or a river.
-  const clear = (x, z, r = 0.5) => ground.heightAt(x, z) > 0.55 && ground.waterAt(x, z) < 0.3 && ground.slopeAt(x, z) < 0.75 && !(ctx.colliders ?? []).some(c => c.kind !== 'person' && c.r && Math.hypot(c.x - x, c.z - z) < c.r + r);
+  const solid = (c, x, z, r) => { if (c.kind === 'person') return false; const dx = x - c.x, dz = z - c.z; if (c.r) return dx * dx + dz * dz < (c.r + r) ** 2; if (!c.hx) return false; const k = Math.cos(c.yaw ?? 0), q = Math.sin(c.yaw ?? 0); return Math.abs(dx * k - dz * q) < c.hx + r && Math.abs(dx * q + dz * k) < c.hz + r; };
+  const clear = (x, z, r = 0.5) => ground.heightAt(x, z) > 0.55 && ground.waterAt(x, z) < 0.3 && ground.slopeAt(x, z) < 0.75 && !(ctx.colliders ?? []).some(c => solid(c, x, z, r));
   function stand(x, z, r) { if (clear(x, z, r)) return [x, z]; for (let d = 1.5; d < 60; d += 1.5) for (let i = 0, n = Math.ceil(d * 3); i < n; i++) { const a = i / n * 6.2832, u = x + Math.cos(a) * d, v = z + Math.sin(a) * d; if (clear(u, v, r)) return [u, v]; } return [x, z]; }
   // ---- people. The village or the npc module may know better than the cast sheet where somebody stands.
   const folk = {}, npcOf = id => { const n = ctx.npcs; return Array.isArray(n) ? n.find(o => o.id === id) : n?.[id] ?? n?.get?.(id); };
@@ -40,7 +41,7 @@ export async function createQuests(ctx) {
   const thrush = props.place(props.frame(2.3, 2.3, 0.42), ...places.thrush, 1.2);
   const cart = props.place(props.cart(), ...places.cart, 0.5), farm = props.place(props.doorframe(), ...places.farm, 0.5), lamps = places.lamps.map(([x, z], i) => props.place(props.lamp(), x, z, i * 2.1));
   const posts = waypoints.map(w => props.place(props.waypost(), ...w.at, facing(...w.at, 0, 0))), herbs = props.herbs();
-  const lampLight = new THREE.PointLight(0xffa552, 0, 18, 1.7); ctx.scene.add(lampLight);
+  const lampLight = ctx.lite ? null : new THREE.PointLight(0xffa552, 0, 18, 1.7); if (lampLight) ctx.scene.add(lampLight); // phones pay for every light, lit or not
   const lamps2 = [];
   // ---- quest state and conversation
   const E = await makeEngine(ctx, {
@@ -97,6 +98,7 @@ export async function createQuests(ctx) {
     if (f.hp || f.name || f.traits) list.forEach((c, i) => S.foes.arm(c, { hp: f.hp && (f.extra ? (i < f.extra ? f.hp * 1.6 : Math.max(0.8, f.hp * 0.5)) : f.hp), name: i < (f.extra ?? f.n) ? f.name : null, traits: f.traits, scale: f.scale ?? (f.extra && f.name && i < f.extra ? 1.25 : undefined) }));
     const q = { id, list, o, n: f.n }; groups.push(q); return q;
   }
+  let calm = null; // the last quiet ground she stood on: where she gets up after a death
   const dismiss = q => { if (!groups.includes(q)) return; for (const c of q.list) if (live(c)) c.remove?.(); groups.splice(groups.indexOf(q), 1); };
   const ownAmbient = (ctx.creatures?.length ?? 0) > 0;
   function encounters() {
@@ -163,11 +165,11 @@ export async function createQuests(ctx) {
     g, where: posOf, get posts() { return [...waypoints, ...L.posts()]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
     get prompt() { return near && !ctx.inputLocked ? near.text : ''; }, get playing() { return playing; },
     begin() { S.reset(); start(); ctx.time.hour = 7.6; }, resume(key) { if (!S.load(key)) return false; start(); return true; },
-    living: L, at, folk, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
+    living: L, at, folk, ferries: { west: farBank, east: [places.landing[0] + 3, places.landing[1] + 3] }, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
     track(id) { if (id === 'hunt' ? S.data.hunt : g.active(id)) { S.data.tracked = id; events.emit('quest', { id, stage: g.stage(id), kind: 'track' }); } },
     list: E.list, engine: E, stand,
     travel(id) { const w = Q.foundPosts().find(k => k.id === id); if (!w || ctx.combat?.engaged || P().dead) return false; fade(() => { clearFoes(); S.teleport(w.at[0] + 1.6, w.at[1] + 1.6, facing(...w.at, ...places.belfry)); ctx.time.hour = (ctx.time.hour + 0.6) % 24; }, w.name); return true; },
-    respawn() { let best = waypoints[0], bd = 1e9; for (const w of waypoints) if (S.data.found.includes(w.id)) { const d = Math.hypot(w.at[0] - P().position.x, w.at[1] - P().position.z); if (d < bd) { bd = d; best = w; } } clearFoes(); ctx.combat?.reset(); P().health = S.stats.maxHealth; P().stamina = S.stats.maxStamina; S.teleport(best.at[0] + 1.6, best.at[1] + 1.6, 0); P().play?.('revive', { duration: 1 }); S.lock('dead', false); },
+    respawn() { let best = waypoints[0], bd = 1e9; for (const w of waypoints) if (S.data.found.includes(w.id)) { const d = Math.hypot(w.at[0] - P().position.x, w.at[1] - P().position.z); if (d < bd) { bd = d; best = w; } } let [bx, bz] = [best.at[0] + 1.6, best.at[1] + 1.6]; if (calm && Math.hypot(calm[0] - P().position.x, calm[1] - P().position.z) < bd) [bx, bz] = stand(calm[0], calm[1]); if (!S.count('redthread')) { S.give('redthread', 1, true); events.emit('notice', { text: 'Somebody has left you a dose of Redthread.', kind: 'note' }); } clearFoes(); ctx.combat?.reset(); P().health = S.stats.maxHealth; P().stamina = S.stats.maxStamina; S.teleport(bx, bz, Math.atan2(P().position.x - bx, P().position.z - bz)); P().play?.('revive', { duration: 1 }); S.lock('dead', false); },
   };
   function start() { playing = true; cine.on = null; S.lock('title', false); ctx.combat?.reset(); keepSafe(true); }
   let tick = 0, hum = 3, regrow = 0;
@@ -177,11 +179,11 @@ export async function createQuests(ctx) {
       for (let i = beats.length - 1; i >= 0; i--) if ((beats[i].t -= dt) <= 0) beats.splice(i, 1)[0].f();
       const night = ctx.time.hour > 18.2 || ctx.time.hour < 6.5; let bl = null, bd = 90;
       for (let i = 0, n = lamps.length + lamps2.length; i < n; i++) { const l = lamps[i] ?? lamps2[i - lamps.length], on = i >= lamps.length || S.data.flags['lamp' + i] !== false; l.userData.glass.emissiveIntensity = on ? (night ? 7 : 2) * (0.92 + Math.sin(t * 9 + i) * 0.04 + Math.sin(t * 23) * 0.03) : 0; const d = l.position.distanceTo(ctx.camera.position); if (on && d < bd) { bd = d; bl = l; } }
-      if (bl) { lampLight.position.copy(bl.userData.light).applyAxisAngle(THREE.Object3D.DEFAULT_UP, bl.rotation.y).add(bl.position); lampLight.intensity = (night ? 26 : 5) * (0.94 + Math.sin(t * 9) * 0.05); } else lampLight.intensity = 0;
+      if (lampLight) if (bl) { lampLight.position.copy(bl.userData.light).applyAxisAngle(THREE.Object3D.DEFAULT_UP, bl.rotation.y).add(bl.position); lampLight.intensity = (night ? 26 : 5) * (0.94 + Math.sin(t * 9) * 0.05); } else lampLight.intensity = 0;
       if (still) return;
       if (playing && !ctx.inputLocked) {
         if ((tick -= dt) <= 0) {
-          tick = 0.2; encounters(); arrive(p.position); if ((safeT -= 0.2) <= 0) { safeT = 4; if (!ctx.combat?.engaged) keepSafe(); }
+          tick = 0.2; if (!ctx.combat?.engaged && !P().dead && !P().swimming && S.nearest > 30) calm = [P().position.x, P().position.z]; encounters(); arrive(p.position); if ((safeT -= 0.2) <= 0) { safeT = 4; if (!ctx.combat?.engaged) keepSafe(); }
           for (const w of waypoints) if (!S.data.found.includes(w.id) && Math.hypot(w.at[0] - p.position.x, w.at[1] - p.position.z) < 26) { S.data.found.push(w.id); S.xp(20); events.emit('discover', w); sfx('discover'); }
           let hb = 1.9; herbSpot.h = null; for (const h of herbs.list) if (!h.gone) { const dx = h.x - p.position.x, dz = h.z - p.position.z; if (Math.abs(dx) < hb && Math.abs(dz) < hb) { const d = Math.hypot(dx, dz); if (d < hb) { hb = d; herbSpot.h = h; } } }
           if ((regrow += 0.2) > 20) { regrow = 0; for (const h of herbs.list) if (h.gone && S.data.played - (S.data.taken[h.id] ?? 0) > 900 && Math.hypot(h.x - p.position.x, h.z - p.position.z) > 60) { delete S.data.taken[h.id]; herbs.show(h, true); } }

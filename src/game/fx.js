@@ -72,8 +72,8 @@ export function makeFx(ctx) {
   const au = { uK: { value: 0 } }, arc = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.75, 40, 1, 0, 2.5), mat('varying float vA,vR; void main(){ vA=atan(position.y,position.x)/2.5; vR=length(position.xy)-.75; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     `varying float vA,vR; uniform float uK; void main(){ float d=uK*1.5-vA; float a=smoothstep(0.,.04,d)*(1.-smoothstep(0.,.55,d))*pow(clamp(vR,0.,1.),1.8)*(1.-smoothstep(.94,1.,vR))*.34*(1.-smoothstep(.7,1.,uK)); gl_FragColor=vec4(.8,.86,.9,1.);\n${OUT} gl_FragColor=vec4(gl_FragColor.rgb*a,a*.3); }`, au));
   arc.visible = false; arc.renderOrder = 21; arc.rotation.order = 'YXZ'; scene.add(arc); let arcT = 1, arcDur = 1;
-  const lights = Array.from({ length: low ? 1 : 2 }, () => { const l = new THREE.PointLight(0xffffff, 0, 24, 1.8); scene.add(l); return { l, t: 1, dur: 1, peak: 0 }; });
-  let ln = 0; const flash = (pos, color, peak, dur, y = 1.2) => { const L = lights[ln++ % lights.length]; L.l.color.set(color); L.l.position.set(pos.x, pos.y + y, pos.z); L.peak = peak; L.dur = dur; L.t = 0; };
+  const lights = Array.from({ length: ctx.lite ? 0 : low ? 1 : 2 }, () => { const l = new THREE.PointLight(0xffffff, 0, 24, 1.8); scene.add(l); return { l, t: 1, dur: 1, peak: 0 }; });
+  let ln = 0; const flash = (pos, color, peak, dur, y = 1.2) => { if (!lights.length) return; const L = lights[ln++ % lights.length]; L.l.color.set(color); L.l.position.set(pos.x, pos.y + y, pos.z); L.peak = peak; L.dur = dur; L.t = 0; };
   const fx = {
     put, flash,
     ring(pos, radius, dur, color) { const r = rings[0].t / rings[0].dur > rings[1].t / rings[1].dur ? rings[0] : rings[1]; r.pos.copy(pos); r.radius = radius; r.dur = dur; r.t = 0; r.m.material.uniforms.uC.value.set(color); r.m.visible = true; },

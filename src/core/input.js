@@ -23,7 +23,9 @@ const DEAD_IN = 0.16, DEAD_OUT = 0.94, PAD_YAW = 3.1, PAD_PITCH = 2.1, MOUSE = 0
 
 export async function createInput(ctx) {
   const all = [...GAME, ...MENU], isMenu = new Set(MENU), canvas = ctx.renderer.domElement;
-  const keys = new Set(), pad = new Set(), virtual = new Set(), pending = new Set(), muted = new Set();
+  const keys = new Set(), pad = new Set(), virtual = new Set(), pending = new Set(), again = new Set(), muted = new Set();
+  // One new press. A second one in the same frame waits for the next, so quick taps count on a slow phone.
+  const edge = a => { (pending.has(a) ? again : pending).add(a); };
   const now = Object.create(null), before = Object.create(null), fire = Object.create(null), timer = Object.create(null);
   for (const a of all) { now[a] = before[a] = fire[a] = false; timer[a] = 0; }
   let mode = 'game', wasUi = false, padSprint = false, padIndex = -1, mouseX = 0, mouseY = 0, touchX = 0, touchY = 0, moveId = null, lookId = null, lookPX = 0, lookPY = 0, wheel = 0;
@@ -32,7 +34,7 @@ export async function createInput(ctx) {
   const inUi = () => mode === 'ui' || ctx.inputLocked === true;
   const setDevice = d => { if (input.device !== d) { input.device = d; ctx.events.emit('inputdevice', { device: d }); } };
   const releaseAll = () => {
-    keys.clear(); pad.clear(); virtual.clear(); pending.clear(); padSprint = false; moveId = lookId = null;
+    keys.clear(); pad.clear(); virtual.clear(); pending.clear(); again.clear(); padSprint = false; moveId = lookId = null;
     input.stick.active = false; input.stick.dx = input.stick.dy = 0; mouseX = mouseY = touchX = touchY = wheel = 0;
     input.move.x = input.move.y = input.look.x = input.look.y = 0;
   };
@@ -44,7 +46,7 @@ export async function createInput(ctx) {
     setMode(m) { mode = m; },
     held: a => now[a] === true, pressed: a => fire[a] === true, released: a => before[a] === true && !now[a],
     // pending keeps a tap shorter than one frame from being lost.
-    setVirtual(a, down) { if (down) { virtual.add(a); pending.add(a); setDevice('touch'); } else virtual.delete(a); },
+    setVirtual(a, down) { if (down) { if (!virtual.has(a)) edge(a); virtual.add(a); setDevice('touch'); } else virtual.delete(a); },
     label: (a, d = input.device) => LABELS[d]?.[a] ?? '',
     rumble(strong = 0.5, weak = 0.5, ms = 120) {
       if (input.device === 'gamepad') navigator.getGamepads?.()[padIndex]?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {});
@@ -52,7 +54,7 @@ export async function createInput(ctx) {
     },
     releaseAll,
   };
-  const press = c => { if (keys.has(c)) return; keys.add(c); if (KEYS[c]) for (const a of KEYS[c]) pending.add(a); };
+  const press = c => { if (keys.has(c)) return; keys.add(c); if (KEYS[c]) for (const a of KEYS[c]) edge(a); };
   const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable;
   addEventListener('keydown', e => {
     if (typing(e) || e.metaKey || !KEYS[e.code]) return;
@@ -147,10 +149,10 @@ export async function createInput(ctx) {
         on = padSprint || virtual.has(a) || keys.has('ShiftLeft') || keys.has('ShiftRight');
       }
       if (ui ? !isMenu.has(a) : nav) on = false;
-      now[a] = on; fire[a] = on && !before[a];
+      now[a] = on; fire[a] = on && (!before[a] || pending.has(a)); // a fresh press fires even if the last one ended only a frame ago
       if (REPEAT.has(a)) { if (!on) timer[a] = 0; else if ((timer[a] += dt) > 0.42) { fire[a] = true; timer[a] -= 0.11; } }
     }
-    pending.clear();
+    pending.clear(); for (const a of again) pending.add(a); again.clear();
     let x = 0, y = 0;
     if (!ui) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) y++; if (keys.has('KeyS') || keys.has('ArrowDown')) y--;

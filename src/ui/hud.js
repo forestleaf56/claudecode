@@ -86,7 +86,7 @@ export async function createHud(ctx) {
   }
   function labels() { for (let i = 0; i < 3; i++) bells[i].querySelector('.key').textContent = label('tone' + (i + 1)) || (NAMES[i] === ctx.combat?.tone ? label('cast') : ''); prompt.querySelector('.key').textContent = label('interact'); root.classList.toggle('touch', ctx.input?.device === 'touch'); root.toggleAttribute('data-pad', ctx.input?.device === 'gamepad'); }
   events.on('inputdevice', labels); apply(); labels(); ctx.quest.g.S.shakeScale = settings.shake;
-  let bossName = '', vialKey = '', toneSel = '', promptText = '', idle = 0;
+  let sipWas = 0, bossName = '', vialKey = '', toneSel = '', promptText = '', idle = 0;
   if (still) { S.data.quests.main = { stage: 'belfry' }; tell(999); } else menus.title();
   return {
     menus,
@@ -98,6 +98,7 @@ export async function createHud(ctx) {
       drawStrip(); drawGauge(dt, t); if (wind > 0) wind -= dt; hurtK = Math.max(0, hurtK - dt * 1.4); const lowHp = Math.max(0, 0.3 - ctx.player.health / S.stats.maxHealth) * 2.2; hurtEl.style.opacity = Math.min(1, hurtK + lowHp * (0.75 + Math.sin(t * 4) * 0.25)).toFixed(3);
       const sel = ctx.combat?.tone ?? 'toll'; if (sel !== toneSel) { toneSel = sel; labels(); }
       for (let k = 0; k < 3; k++) { const s = ctx.combat ? ctx.combat.toneState(NAMES[k]) : 1; bells[k].className = `${s < 0 ? 'none' : ''} ${NAMES[k] === sel ? 'sel' : ''} ${bells[k].classList.contains('ping') ? 'ping' : ''}`; fills[k].setAttribute('y', (34 - 31 * Math.max(0, s)).toFixed(1)); fills[k].setAttribute('opacity', s >= 1 ? 0.62 : 0.3); }
+      const sipK = Math.max(0, ctx.combat?.drinking ?? 0); if (sipK !== sipWas) { sipWas = sipK; for (const e of [$('.vials'), pads.querySelector('[data-v=heal]')]) e.style.setProperty('--sip', sipK.toFixed(2)); }
       const vk = `${S.count('redthread')}|${Object.keys(S.buffs).join()}|${i?.device}`; if (vk !== vialKey) { vialKey = vk; healN.textContent = S.count('redthread'); $('.vials').innerHTML = `<i>${icon('redthread')}${S.count('redthread')}</i><span class="key">${label('heal')}</span>${S.buffs.wind ? icon('longwind') : ''}${S.buffs.edge ? icon('coldedge') : ''}`; }
       const pt = still ? '' : Q.prompt; if (pt !== promptText) { promptText = pt; if (pt) { prompt.lastChild.textContent = pt; prompt.querySelector('.key').textContent = label('interact'); } prompt.classList.toggle('on', !!pt); }
       idle = ctx.player.state === 'idle' ? idle + dt : 0; if (idle > 25) { idle = -60; tell(6); } if (capT > 0) capT -= dt; caption.classList.toggle('on', capT > 0 && !ctx.combat?.engaged);

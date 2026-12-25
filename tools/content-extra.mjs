@@ -28,4 +28,42 @@ export default async function ({ load, bad, D, placeOk, count, world, makeEngine
     for (const n of Object.keys(e.nodes)) if (!reached.has(n)) bad(`${w}: node ${n} is never said`);
   }
   console.log(`${bells.length} bells, ${named.length} named hunts, ${seen.size} of 3000 slips distinct, ${events.length} road events`);
+  await taps(bad);
+  console.log(`${await frames(bad)} fight timings tried at 8 to 60 frames a second`);
+}
+// The same fight at 60, 30, 20 and 8 frames a second: a slow phone must not change what a well-timed press does.
+export async function frames(bad) {
+  const THREE = await import('three'), { createEvents } = await import('../src/core/events.js'), { createCombat } = await import('../src/game/combat.js'); let n = 0;
+  for (const lite of [false, true]) for (const fps of [60, 30, 20, 8]) {
+    const dt = 1 / fps, at = `${fps} frames a second${lite ? ', smooth' : ''}`, store = {}; globalThis.localStorage ??= { getItem: k => store[k] ?? null, setItem(k, v) { store[k] = v; }, removeItem(k) { delete store[k]; } };
+    const down = new Set(), hit = new Set(), input = { held: a => down.has(a) || hit.has(a), pressed: a => hit.has(a), move: { x: 0, y: 0 }, rumble() {} };
+    const ctx = { THREE, events: createEvents(), scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), quality: 'low', lite, headless: true, view: null, time: { hour: 12, dayLength: 1440 }, wind: { dir: new THREE.Vector2(1, 0), strength: 0.5 }, ground: { heightAt: () => 1, waterAt: () => 0, slopeAt: () => 0, layout: { spawn: { x: 0, z: 0, yaw: 0 } } }, systems: {}, creatures: [], input, timeScale: 1, inputLocked: false,
+      player: { position: new THREE.Vector3(0, 1, 0), yaw: 0, health: 100, stamina: 100, maxHealth: 100, maxStamina: 100, blocking: false, lockTarget: null, dead: false, play() {} } };
+    ctx.combat = null; const C = await createCombat(ctx), S = ctx.game, p = ctx.player, G = ctx.combat; const run = s => { for (let t = 0; t < s - 1e-6; t += dt) { C.update(dt); hit.clear(); } }, tap = a => hit.add(a), check = (ok, what) => { n++; if (!ok) bad(`${what} at ${at}`); }, fresh = () => { G.reset(); down.clear(); hit.clear(); p.health = p.stamina = 100; ctx.creatures.length = 0; run(0.5); };
+    const foe = { x: 0, z: 1 }; const husk = () => { const c = { kind: 'husk', health: 60, maxHealth: 60, position: new THREE.Vector3(0, 1, 1.6), radius: 0.45, state: 'chase', slow: 1 }; ctx.creatures.push(c); return c; };
+    { let lights = 0; ctx.scene.traverse(o => { if (o.isPointLight) lights++; }); check(lights === (lite ? 0 : 1), `${lights} fighting lights`); }
+    for (const [a, reach] of [['attack', 0.5], ['heavy', 1]]) { fresh(); const c = husk(); tap(a); run(reach + 0.1); check(c.health < 60, `${a} lands`); const h = c.health; run(0.6); check(c.health === h, `${a} lands once`); }
+    fresh(); down.add('block'); run(0.1); check(G.damagePlayer(10, foe) === 'parried', 'a guard raised just before the blow parries');
+    fresh(); down.add('block'); run(0.6); check(G.damagePlayer(10, foe) === 'blocked', 'a guard held for long only blocks');
+    fresh(); tap('dodge'); run(0.17); check(G.damagePlayer(10, foe) === 'dodged', 'a dodge just before the blow avoids it'); fresh(); tap('dodge'); run(0.62); check(G.damagePlayer(10, foe) === 'hit', 'an old dodge does not');
+    fresh(); S.data.items.redthread = 2; p.health = 40; tap('heal'); run(1); check(p.health === 40 && G.drinking > 0, 'a drink takes time'); run(0.6); check(p.health === 95 && S.count('redthread') === 1, `a drink heals once (${p.health}, ${S.count('redthread')})`);
+    fresh(); S.data.items.redthread = 2; p.health = 60; tap('heal'); run(0.5); G.damagePlayer(5, foe); run(1.5); check(p.health < 60 && S.count('redthread') === 1, 'a blow spills the dose'); fresh(); S.data.items.redthread = 2; p.health = 60; tap('heal'); run(0.4); tap('dodge'); run(1.6); check(p.health === 60 && S.count('redthread') === 2, 'a dodge saves the dose');
+    fresh(); { const c = husk(); tap('tone1'); run(0.3); check(c.health < 60, 'the Toll strikes'); }
+    fresh(); { S.data.level = 5; S.refresh(); const c = husk(); c.kind = 'stag'; c.maxHealth = c.health = 9999; c.K = { wind: 1, reach: 4, speed: 6.6 }; S.foes.arm(c, { level: 5 }); let warn = 0, go = 0, wait = 0, t = 0; ctx.events.on('charge:warn', () => { warn = t; }); ctx.events.on('charge', () => { go = t; }); for (; t < 14 && !go; t += dt) { if (warn && c.K.speed > 0 && !wait) { wait = t; c.state = 'attack'; } S.foes.tick(c, dt); } check(go - warn > 0.9, `the bellow comes ${(go - warn).toFixed(2)} s before the charge`); check(Math.abs(c.K.wind - 2) < 1e-6, 'and the wind-up is twice as long'); p.health = S.stats.maxHealth; G.damagePlayer(26, foe, c); const lost = (S.stats.maxHealth - p.health) / S.stats.maxHealth; check(lost > 0.45 && lost < 0.55, `the charge takes ${(lost * 100).toFixed(0)}%`); c.state = 'chase'; S.foes.tick(c, dt); check(c.K.wind === 1 && c.K.reach === 4 && c.K.speed === 6.6, 'and the stag is itself again'); }
+  }
+  return n;
+}
+
+// Every tap counts, however long the frame: once each, in order, and never for a button that is only held.
+export async function taps(bad) {
+  const on = {}, node = () => ({ addEventListener() {}, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1, height: 1 }) }), old = {}; const put = (k, v) => { old[k] = Object.getOwnPropertyDescriptor(globalThis, k); Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); };
+  put('addEventListener', (k, f) => { (on[k] ??= []).push(f); }); put('document', { ...node(), hidden: false, pointerLockElement: null, hasFocus: () => true, body: node(), documentElement: node() }); put('innerHeight', 360); put('innerWidth', 740); put('navigator', { getGamepads: () => [] });
+  try {
+    const { createInput } = await import('../src/core/input.js'), { createEvents } = await import('../src/core/events.js'), ctx = { events: createEvents(), renderer: { domElement: node() }, platform: { touch: true }, inputLocked: false, headless: true }, sys = await createInput(ctx), i = ctx.input;
+    const frame = () => { sys.update(0.125, 0); return i.pressed('attack') ? 1 : 0; }, tap = () => { i.setVirtual('attack', true); i.setVirtual('attack', false); }, want = (got, n, what) => { if (got !== n) bad(`input: ${what}: ${got} presses, not ${n}`); };
+    frame(); tap(); want(frame() + frame() + frame(), 1, 'one tap'); let n = 0; for (let k = 0; k < 4; k++) { tap(); n += frame(); } want(n + frame(), 4, 'a tap in each of four frames'); tap(); tap(); want(frame() + frame() + frame(), 2, 'two taps in one frame');
+    i.setVirtual('attack', true); n = 0; for (let k = 0; k < 6; k++) { i.setVirtual('attack', true); n += frame(); } i.setVirtual('attack', false); want(n + frame(), 1, 'a held button');
+    const key = (t, repeat = false) => { for (const f of on[t] ?? []) f({ code: 'KeyF', key: 'f', repeat, preventDefault() {} }); }; n = 0; for (let k = 0; k < 3; k++) { key('keydown'); key('keydown', true); key('keyup'); sys.update(0.125, 0); n += i.pressed('heavy') ? 1 : 0; } want(n, 3, 'a key struck in each of three frames');
+    tap(); ctx.inputLocked = true; frame(); ctx.inputLocked = false; want(frame() + frame(), 0, 'a tap that a menu swallowed');
+  } finally { for (const k in old) old[k] ? Object.defineProperty(globalThis, k, old[k]) : delete globalThis[k]; }
 }

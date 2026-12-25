@@ -70,9 +70,9 @@ export function makeState(ctx) {
       const r = recipes.find(q => q.id === id); if (!r || (r.smith && !smith) || !S.canCraft(r)) return false;
       for (const [k, n] of Object.entries(r.needs)) S.take(k, n); S.give(id); events.emit('sfx', { name: 'craft' }); return true;
     },
-    use(id) {
+    use(id, now = false) {
       const it = items[id], p = ctx.player; if (it?.kind !== 'tincture' || !S.count(id)) return false;
-      if (it.use === 'heal') { if (!p || p.health >= S.stats.maxHealth) { say('You are not hurt.'); return false; } p.health = Math.min(S.stats.maxHealth, p.health + it.amount); }
+      if (it.use === 'heal') { if (!now && ctx.combat?.engaged) return ctx.combat.drink(); if (!p || p.health >= S.stats.maxHealth) { say('You are not hurt.'); return false; } p.health = Math.min(S.stats.maxHealth, p.health + it.amount); }
       else if (it.use === 'tones') events.emit('tones:reset'); else S.buffs[it.use] = it.time;
       S.take(id); events.emit('sfx', { name: 'drink' }); events.emit('used', id); return true;
     },

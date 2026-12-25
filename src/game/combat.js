@@ -16,7 +16,7 @@ export async function createCombat(ctx) {
   if (!ctx.player) standInPlayer(ctx);
   if (!ctx.creatures) standInCreatures(ctx);
   const cd = { toll: 0, ember: 0, stillness: 0 }, dir = new THREE.Vector3(), v = new THREE.Vector3(), fwd = new THREE.Vector3();
-  let free = 0, act = null, buffer = null, bufferT = 0, blockAt = -9, now = 0, regenWait = 0, stop = 0, trauma = 0, tone = 0, field = null, comboT = 0, combo = 0, answer = 0, stubborn = 0, dead = false, wasBlocking = false, engaged = 0;
+  let free = 0, act = null, buffer = null, bufferT = 0, blockAt = -9, now = 0, regenWait = 0, stop = 0, trauma = 0, tone = 0, field = null, comboT = 0, combo = 0, answer = 0, stubborn = 0, dead = false, wasBlocking = false, engaged = 0, slack = 0; // slack: what a slow frame steals from a well-timed press
   const burning = new Map(), seen = new WeakSet(), pushes = [], P = () => ctx.player;
   const alive = c => c.health > 0 && c.state !== 'dead';
   const sfx = (name, position, gain = 1) => events.emit('sfx', { name, position, gain });
@@ -74,24 +74,31 @@ export async function createCombat(ctx) {
     }
     return true;
   }
+  // Drinking takes time and room. A blow that lands during it knocks the dose away; dodging, guarding or swinging puts it back.
+  let sip = null, warned = false;
+  events.on('charge', ({ creature: c }) => { fx.dust(c.position, 26, 1.6); shake(0.2); sfx('hooves', c.position); });
+  events.on('charge:warn', ({ creature: c }) => { fx.ring(c.position, 5, 1.1, 0xe0a050); fx.dust(c.position, 18, 1.4); shake(0.35); sfx('bellow', c.position); events.emit('creature:voice', { kind: c.kind, type: 'alert', position: c.position }); if (!warned) { warned = true; events.emit('notice', { text: 'It bellows before it charges. Step aside late, not early.', kind: 'note' }); } });
+  const drink = () => { if (sip || dead) return false; if (!S.count('redthread')) { events.emit('notice', { text: 'No Redthread left.', kind: 'note' }); return false; } if (P().health >= S.stats.maxHealth) { events.emit('notice', { text: 'You are not hurt.', kind: 'note' }); return false; } if (act) return false; sip = { t: 0, dur: S.foes.drink }; P().play?.('drink', { duration: sip.dur }); sfx('uncork', P().position); return true; };
+  const spill = () => { sip = null; S.take('redthread'); sfx('spill', P().position); fx.dust(P().position, 5, 0.4); events.emit('spilled'); events.emit('notice', { text: 'The dose is spilled.', kind: 'note' }); };
   function hurt(amount, flinch) {
+    if (sip && flinch) spill();
     const p = P(), n = amount * (1 - S.stats.armour); p.health -= n; events.emit('hurt', n);
     if (flinch) { shake(0.45); stop = Math.max(stop, 0.06); sfx('hurt', p.position); p.play?.('hurt', { duration: 0.35 }); ctx.input?.rumble?.(0.7, 0.4, 160); }
     if (p.health > 0) return;
     if (S.has('g4b') && stubborn <= 0) { stubborn = 90; p.health = 25; fx.toll(p.position, 4); sfx('toll', p.position); events.emit('notice', { text: 'The flame holds.', kind: 'note' }); return; }
-    p.health = 0; dead = p.dead = true; act = null; p.blocking = false; p.play?.('die', { duration: 1.6 }); sfx('death', p.position); setLock(null); events.emit('death');
+    sip = null; p.health = 0; dead = p.dead = true; act = null; p.blocking = false; p.play?.('die', { duration: 1.6 }); sfx('death', p.position); setLock(null); events.emit('death');
   }
   ctx.combat = {
-    fx, cooldowns: cd, cast, shake, spendStamina: spend, strike, hitStop: t => { stop = Math.max(stop, t); },
+    fx, cooldowns: cd, cast, drink, get drinking() { return sip ? sip.t / (sip.dur * 0.82) : -1; }, shake, spendStamina: spend, strike, hitStop: t => { stop = Math.max(stop, t); },
     get act() { return act?.name ?? null; }, get tone() { return TONES[tone]; }, get field() { return field; }, get dead() { return dead; }, get engaged() { return engaged > 0; },
     toneState: n => S.data.tones.includes(n) ? 1 - cd[n] / (tones[n].cooldown * S.stats.recharge) : -1, // -1 unlearned, 0..1 recharge
     damagePlayer(amount, from, attacker) {
       const p = P(); if (dead || ctx.inputLocked) return 'dodged'; amount = S.foes.blow(attacker, amount);
-      if (act?.name === 'dodge' && act.t > DODGE.a && act.t < DODGE.b) { if (S.perk('dodgeback')) p.stamina = Math.min(S.stats.maxStamina, p.stamina + 18); events.emit('dodged'); return 'dodged'; }
+      if (act?.name === 'dodge' && act.t > DODGE.a - slack && act.t < DODGE.b + slack) { if (S.perk('dodgeback')) p.stamina = Math.min(S.stats.maxStamina, p.stamina + 18); events.emit('dodged'); return 'dodged'; }
       const dx = (from?.x ?? p.position.x) - p.position.x, dz = (from?.z ?? p.position.z) - p.position.z, d = Math.hypot(dx, dz) || 1; forward(fwd);
       if (p.blocking && (fwd.x * dx + fwd.z * dz) / d > 0.1) {
         v.set(p.position.x + dx / d * 0.7, p.position.y + 1.25, p.position.z + dz / d * 0.7);
-        if (now - blockAt < PARRY * (S.has('g2a') ? 1.5 : 1)) {
+        if (now - blockAt < PARRY * (S.has('g2a') ? 1.5 : 1) + slack) {
           fx.sparks(v, 40); sfx('parry', v); shake(0.35); stop = 0.14; answer = S.has('g4a') ? 4 : 0; p.play?.('parry', { duration: 0.35 }); p.stamina = Math.min(S.stats.maxStamina, p.stamina + 15); ctx.input?.rumble?.(0.8, 0.6, 120);
           if (attacker && alive(attacker)) { strike(attacker, 4, { x: dx / d, z: dz / d }, { stagger: true, source: 'parry' }); push(attacker, dx / d, dz / d, 0.8); } if (S.perk('parrytoll')) { fx.toll(p.position, 4.5); sfx('toll', p.position, 0.5); for (const c of [...ctx.creatures]) if (alive(c) && !c.passive && Math.hypot(c.position.x - p.position.x, c.position.z - p.position.z) < 4.5) strike(c, 12 * S.stats.toneDamage, { x: dx / d, z: dz / d }, { stagger: true, source: 'toll' }); }
           events.emit('parry'); return 'parried';
@@ -102,7 +109,7 @@ export async function createCombat(ctx) {
       }
       if (act && act.name !== 'cast' && act.name !== 'heavy') act = null; hurt(amount, true); push(p, -dx / d, -dz / d, 0.35); return 'hit';
     },
-    reset() { act = buffer = field = null; fx.stillFade(0); burning.clear(); pushes.length = 0; dead = P().dead = false; stop = trauma = engaged = 0; setLock(null); for (const c of ctx.creatures) c.slow = 1; },
+    reset() { act = buffer = field = sip = null; fx.stillFade(0); burning.clear(); pushes.length = 0; dead = P().dead = false; stop = trauma = engaged = 0; setLock(null); for (const c of ctx.creatures) c.slow = 1; },
   };
   S.foes.api.burning = c => burning.has(c); S.foes.api.call = (c, n) => { events.emit('creature:voice', { kind: c.kind, type: 'alert', position: c.position }); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, m = ctx.spawnCreature?.(c.kind === 'stag' ? 'hound' : c.kind, c.position.x + Math.cos(a) * 9, c.position.z + Math.sin(a) * 9); if (m) { S.foes.arm(m, { level: Math.max(1, c.foe.level - 3), hp: 0.55, xp: 0.3 }); m.caller = c; events.emit('called', m); } } };
   events.on('tones:reset', () => { for (const k in cd) cd[k] = 0; });
@@ -114,9 +121,10 @@ export async function createCombat(ctx) {
     const step = (i.pressed('toneNext') ? 1 : 0) - (i.pressed('tonePrev') ? 1 : 0); if (step) { tone = (tone + step + 3) % 3; sfx('tick'); }
     if (i.pressed('cast') && !act) cast(TONES[tone]);
     if (i.pressed('tone1')) { tone = 0; if (!act) cast('toll'); } if (i.pressed('tone2')) { tone = 1; if (!act) cast('ember'); } if (i.pressed('tone3')) { tone = 2; if (!act) cast('stillness'); }
-    if (i.pressed('heal')) { if (!S.count('redthread')) events.emit('notice', { text: 'No Redthread left.', kind: 'note' }); else if (S.use('redthread')) p.play?.('drink', { duration: 0.8 }); }
+    if (i.pressed('heal')) { drink(); }
+    if (sip && (buffer || i.held('block'))) sip = null;
     if (i.pressed('lockon')) setLock(p.lockTarget ? null : nearest(24, c => { v.copy(c.position).project(ctx.camera); return v.z < 1 && Math.abs(v.x) < 1; }) ?? nearest(10));
-    const b = i.held('block') && !act; if (b && !wasBlocking) { blockAt = now; sfx('raise', p.position, 0.5); } p.blocking = wasBlocking = b;
+    const b = i.held('block') && !act; if (b && (!wasBlocking || i.pressed('block'))) { blockAt = now; sfx('raise', p.position, 0.5); } p.blocking = wasBlocking = b;
     if (buffer && (bufferT -= dt) <= 0) buffer = null;
     if (!buffer) return; const s = act && SWINGS[act.name];
     if (!act || (buffer === 'dodge' && act.name !== 'dodge' && act.t > 0.08 && !(s && act.t > act.a && act.t < act.b)) || (s && buffer !== 'dodge' && act.t > act.b + 0.06)) {
@@ -138,9 +146,9 @@ export async function createCombat(ctx) {
   }
   return {
     update(dt) {
-      const p = P(); now += dt; const frozen = !!ctx.paused;
+      const p = P(); now += dt; slack = Math.max(0, dt - 1 / 30); const frozen = !!ctx.paused;
       if (stop > 0) stop -= dt; ctx.timeScale = frozen ? 0 : stop > 0 ? 0.05 : dead ? 0.35 : 1; const sdt = dt * ctx.timeScale;
-      input(sdt); swing(sdt); if (!frozen) { S.update(sdt); if (stubborn > 0) stubborn -= sdt; if (answer > 0) answer -= sdt; }
+      input(sdt); swing(sdt); if (sip && (sip.t += sdt) >= sip.dur * 0.82) { sip = null; S.use('redthread', true); } if (!frozen) { S.update(sdt); if (stubborn > 0) stubborn -= sdt; if (answer > 0) answer -= sdt; }
       if (comboT > 0) comboT -= sdt; for (const k in cd) if (cd[k] > 0 && (cd[k] = Math.max(0, cd[k] - sdt)) === 0 && S.data.tones.includes(k)) events.emit('toneready', k);
       if (regenWait > 0) regenWait -= sdt; else if (!dead) p.stamina = Math.min(S.stats.maxStamina, p.stamina + 30 * sdt * S.stats.regen * (S.buffs.wind ? 2 : 1) * (p.blocking ? 0.4 : 1));
       for (let i = pushes.length - 1; i >= 0; i--) { const q = pushes[i], k = Math.min(q.left, (q.left * 9 + 0.4) * sdt); q.c.position.x += q.x * k; q.c.position.z += q.z * k; if ((q.left -= k) < 0.02) pushes.splice(i, 1); }
