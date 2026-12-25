@@ -89,7 +89,7 @@ const CODEC = '#ifdef ENCODE\n#define RD( c ) ( ( c ) * ( c ) * 10.0 )\n#define 
 const DOWN = /* glsl */`
 ${CODEC}uniform sampler2D t, tExp; uniform vec2 uPx; uniform float uFirst, uExpCpu;
 // The first level keeps only what is brighter than display white, with a soft knee: haze and pale sky do not bloom
-vec3 s( float x, float y ) { vec3 c = min( RD( textureLod( t, uv + vec2( x, y ) * uPx, 0.0 ).rgb ), vec3( 60.0 ) ); if ( uFirst > 0.5 ) { float e = uExpCpu > 0.0 ? uExpCpu : texelFetch( tExp, ivec2( 0 ), 0 ).r, l = dot( c, vec3( 0.3, 0.55, 0.15 ) ) * e, q = max( 0.0, l - 1.1 ); c *= q * q / ( q + 1.2 ) / max( l, 1e-3 ); } return c; }
+vec3 s( float x, float y ) { vec3 c = min( RD( textureLod( t, uv + vec2( x, y ) * uPx, 0.0 ).rgb ), vec3( BMAX ) ); if ( uFirst > 0.5 ) { float e = uExpCpu > 0.0 ? uExpCpu : texelFetch( tExp, ivec2( 0 ), 0 ).r, l = dot( c, vec3( 0.3, 0.55, 0.15 ) ) * e, q = max( 0.0, l - 1.1 ); c *= min( q * q / ( q + 1.2 ), BMAX * 0.2 ) / max( l, 1e-3 ); } return c; }
 float k( vec3 c ) { return uFirst > 0.5 ? 1.0 / ( 1.0 + max( c.r, max( c.g, c.b ) ) * 0.6 ) : 1.0; }
 void main() {
 	#ifdef CHEAP
@@ -121,6 +121,11 @@ vec3 agx( vec3 c ) {
 	c = B * max( c, 0.0 ); return pow( max( c, 0.0 ), vec3( 2.2 ) );
 }
 float h12( vec2 p ) { vec3 q = fract( p.xyx * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+#ifdef CHEAP
+// Small bloom levels stretch over many pixels: a wide tent hides their texels
+vec3 tent( sampler2D m, vec2 p ) { vec2 e = 1.0 / vec2( textureSize( m, 0 ) ); vec3 r = RD( textureLod( m, p, 0.0 ).rgb ) * 4.0; r += ( RD( textureLod( m, p + vec2( e.x, 0.0 ), 0.0 ).rgb ) + RD( textureLod( m, p - vec2( e.x, 0.0 ), 0.0 ).rgb ) + RD( textureLod( m, p + vec2( 0.0, e.y ), 0.0 ).rgb ) + RD( textureLod( m, p - vec2( 0.0, e.y ), 0.0 ).rgb ) ) * 2.0;
+	return ( r + RD( textureLod( m, p + e, 0.0 ).rgb ) + RD( textureLod( m, p - e, 0.0 ).rgb ) + RD( textureLod( m, p + vec2( e.x, -e.y ), 0.0 ).rgb ) + RD( textureLod( m, p + vec2( -e.x, e.y ), 0.0 ).rgb ) ) / 16.0; }
+#endif
 void main() {
 	#ifdef CPUEXP
 	E = uExpCpu;
@@ -139,7 +144,7 @@ void main() {
 	#endif
 	c = I( c );
 	#ifdef CHEAP
-	vec3 bl = ( RD( textureLod( tB0, uv, 0.0 ).rgb ) * 0.25 + RD( textureLod( tB1, uv, 0.0 ).rgb ) * 0.35 + RD( textureLod( tB2, uv, 0.0 ).rgb ) * 0.4 ) * E;
+	vec3 bl = ( RD( textureLod( tB0, uv, 0.0 ).rgb ) * 0.25 + tent( tB1, uv ) * 0.35 + tent( tB2, uv ) * 0.4 ) * E;
 	#else
 	vec3 bl = textureLod( tB0, uv, 0.0 ).rgb * E;
 	#endif
@@ -161,7 +166,7 @@ export async function createPost(ctx) {
   for (let i = 0; i < tier.bloom; i++) { R.mips.push(rt(4, 4)); if (!cheap && i < tier.bloom - 1) R.ups.push(rt(4, 4)); }
   const D = { tDepth: V(depthTexture), uProj: V(new THREE.Vector4()), uNF: V2() }, res = V2(), aoRes = V2(), rep = V(new THREE.Matrix4()), enc = hdr ? {} : { ENCODE: 1 };
   const M = {
-    down: pass(DOWN, { t: V(null), tExp: V(null), uPx: V2(), uFirst: V(0), uExpCpu: V(0) }, { defines: { ...enc, ...(cheap ? { CHEAP: 1 } : {}) } }), expo: pass(EXPO, { t: V(null), tPrev: V(null), uK: V(1), uBias: V(1) }, { defines: enc }),
+    down: pass(DOWN, { t: V(null), tExp: V(null), uPx: V2(), uFirst: V(0), uExpCpu: V(0) }, { defines: { ...enc, BMAX: cheap ? '14.0' : '60.0', ...(cheap ? { CHEAP: 1 } : {}) } }), expo: pass(EXPO, { t: V(null), tPrev: V(null), uK: V(1), uBias: V(1) }, { defines: enc }),
     out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(.11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, ...(cheap ? { CHEAP: 1, FXAA: 1 } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
   };
   if (!cheap) {
@@ -169,7 +174,7 @@ export async function createPost(ctx) {
     M.comp = pass(COMP, { ...D, tScene: V(null), tAO: V(null), tShaft: V(null), uShaftPx: V2(), uAO: V(1) }, { defines: { ...(useAO ? { USE_AO: 1 } : {}), ...(useShaft ? { USE_SHAFT: 1 } : {}) } });
     M.taa = pass(TAA, { tCur: V(null), tHist: V(null), tDepth: D.tDepth, uRes: res, uJit: V2(), uRep: rep, uBlend: V(1), uClip: V(1.25), uExp: V(1) });
     if (useAO) { M.ao = pass(AO, { ...D, uRes: aoRes, uFull: res, uL: V(new THREE.Vector3()), uRadius: V(2.1) }, { defines: { SLICES: tier.aoSlices, STEPS: tier.aoSteps } }); M.aoBlur = pass(AOBLUR, { ...D, tAO: V(null), uRes: aoRes }); }
-    if (useShaft) M.shaft = pass(SHAFT, { ...D, tShadow: V(null), tFar: V(null), uSM: V(ctx.sun.shadow._mats), uSC: V(ctx.sun.shadow._cascadeData), uCam: V(camera.matrixWorld), uEye: V(camera.position), uDust: V(.0005) }, { defines: { CASC: casc, SSTEPS: tier.shafts } });
+    if (useShaft) M.shaft = pass(SHAFT, { ...D, tShadow: V(null), tFar: V(null), uSM: V(ctx.sun.shadow._mats), uSC: V(ctx.sun.shadow._cascadeData), uCam: V(camera.matrixWorld), uEye: V(camera.position), uDust: V(.0003) }, { defines: { CASC: casc, SSTEPS: tier.shafts } });
   }
   const post = ctx.post = { scale: 1, exposure: 1, bias: 1, motionBlur: false, grain: M.out.uniforms.uGrain.value, frameMs: 0, dynamic: !still, reset() { frames = 0; } };
   let W = 0, H = 0, frames = 0, histI = 0, expI = 0, tick = 0, lost = false, time = 0, resizeAt = 0, pending = false;

@@ -18,6 +18,8 @@ async function loadPiece(n, low) {
     g.scene.traverse(o => { if (!o.isMesh) return; let q = o; while (q.parent && q.parent !== g.scene) q = q.parent; const i = +(q?.name.match(/_(\d)$/)?.[1] ?? 0); (lods[i] ??= {})[o.material.name] = plain(o.geometry, o.matrixWorld); o.geometry.dispose(); }); }
     const b = new THREE.Box3(); for (const x of Object.values(lods[0] ?? lods[1])) { x.computeBoundingBox(); b.union(x.boundingBox); } lods.reach = Math.min(2.6, Math.max(1, 5200 / Object.values(lods[1] ?? lods[0]).reduce((a, g) => a + g.index.count / 3, 0))); lods.size = b.getSize(new THREE.Vector3()).length(); return lods;
 }
+// Metres within which the low tier keeps a landmark's middle detail level, so it never turns to boxes where people stand.
+const HERO = [[/^tower/, 110], [/^(nave|windgate|adit|undercroft|mootbell|lamphouse)/, 62], [/^hold_/, 40], [/^hold/, 26], [/^sallow/, 24]], hero = k => HERO.find(h => h[0].test(k))?.[1] ?? 0;
 const p = new THREE.Vector3(), last = new THREE.Vector3();
 export class Site {
   constructor(ctx, kit, mats, sway) { Object.assign(this, { ctx, kit, mats, sway, items: [], batches: new Map(), last: new THREE.Vector3(1e9, 0, 0), group: new THREE.Group() }); }
@@ -37,7 +39,7 @@ export class Site {
   update(cam) {
     if (this.last.distanceToSquared(cam) < 4) return; this.last.copy(cam); const low = this.ctx.quality === 'low', q = low ? .45 : this.ctx.quality === 'medium' ? .75 : 1;
     for (const it of this.items) {
-      const reach = low ? 1 : this.kit[it.kind].reach, d = it.pos.distanceTo(cam) - it.size * .4, s = it.size; const big = it.kind === 'tower' || it.kind[0] === 'c' && s > 6; let l = d < (6 + s * 1.05) * q * (big ? 2.4 : 1) ? 0 : d < (low ? (s > 7 ? 3 + s * 1.1 : 2.5) : 16 + s * 3.6) * q * reach ? 1 : d < (low ? 12 + s * 70 : 30 + s * 75) * q ? 2 : 3; if (low && l === 0) l = 1; if (l === it.lod) continue; it.lod = l;
+      const reach = low ? 1 : this.kit[it.kind].reach, d = it.pos.distanceTo(cam) - it.size * .4, s = it.size; const big = it.kind === 'tower' || it.kind[0] === 'c' && s > 6; let l = d < (6 + s * 1.05) * q * (big ? 2.4 : 1) ? 0 : d < (low ? (s > 7 ? 3 + s * 1.1 : 2.5) : 16 + s * 3.6) * q * reach ? 1 : d < (low ? 12 + s * 70 : 30 + s * 75) * q ? 2 : 3; if (low && (l === 0 || l === 2 && d < (it.hero ??= hero(it.kind)))) l = 1; if (l === it.lod) continue; it.lod = l;
       for (const { b, h, id } of it.ids) { const g = id.get(it.kind + l); if (g === undefined) b.setVisibleAt(h, false); else { b.setGeometryIdAt(h, g); b.setVisibleAt(h, true); } }
     }
   }

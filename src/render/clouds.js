@@ -123,7 +123,7 @@ in vec3 vRay; uniform sampler2D tPanoA, tPanoB, tPanoE; uniform sampler3D tShape
 vec4 pano( sampler2D t, vec3 v, vec2 drift ) {
 	vec3 q = v; q.xz += drift * v.y / uBaseH; q = normalize( q );
 	vec2 p = vec2( atan( q.z, q.x ) / 6.2831853, sqrt( max( 0.0, asin( clamp( q.y, 0.0, 1.0 ) ) ) / 1.5707963 ) ); vec4 c = textureLod( t, vec2( fract( p.x ), p.y ), 0.0 ); c.rgb = PDEC( c.rgb );
-	#ifdef SOFT
+	#ifndef COARSE
 	// Dissolves the march's jitter without a separate blur pass
 	vec2 e = 0.75 / vec2( textureSize( t, 0 ) ); vec4 s = textureLod( t, vec2( p.x + e.x, p.y + e.y * 0.4 ), 0.0 ) + textureLod( t, vec2( p.x - e.x, p.y - e.y * 0.4 ), 0.0 ) + textureLod( t, vec2( p.x - e.x * 0.4, p.y + e.y ), 0.0 ) + textureLod( t, vec2( p.x + e.x * 0.4, p.y - e.y ), 0.0 ); c = mix( c, s * 0.25, 0.8 );
 	#endif
@@ -196,10 +196,10 @@ export async function createClouds(ctx, { width, height, steps, lsteps, tilePixe
   const farRT = rt(hdr ? farSize : 1, hdr ? farSize : 1), farMat = pass(FAR, { ...shared, tHeight: { value: tHeight }, uLight: mu.uLight, uHalf: { value: 1024 }, uCloudShade: { value: .85 } });
   const du = { ...shared, tPanoA: { value: A.texture }, tPanoB: { value: B.texture }, tPanoE: { value: E.texture }, tWind: shared.uWind, uGain: { value: new THREE.Vector2(1, 1) }, uMix: { value: 1 }, uEnv: { value: 0 }, uStars: { value: 0 }, uTime: { value: 0 }, uBaseH: { value: 1800 }, uPixel: { value: .001 }, uPano: { value: new THREE.Vector4() },
     uSunDisc: { value: new THREE.Color() }, uMoonLit: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uDriftA: { value: new THREE.Vector2() }, uDriftB: { value: new THREE.Vector2() } };
-  const domeMat = u => new THREE.ShaderMaterial({ uniforms: u, defines: hdr && width > 1600 ? { ...defines, SOFT: 1 } : defines, vertexShader: DOME_V, fragmentShader: DOME_F, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, toneMapped: false, fog: false });
+  const domeMat = (u, more = {}) => new THREE.ShaderMaterial({ uniforms: u, defines: { ...defines, ...more, ...(hdr && width > 1600 ? { SOFT: 1 } : {}) }, vertexShader: DOME_V, fragmentShader: DOME_F, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, toneMapped: false, fog: false });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const mkDome = m => { const d = new THREE.Mesh(geo, m); d.frustumCulled = false; d.renderOrder = 1000; d.name = 'sky'; d.raycast = () => {}; return d; };
-  const dome = mkDome(domeMat(du)), envScene = new THREE.Scene(), envDome = mkDome(domeMat({ ...du, uEnv: { value: 1 } })); envDome.material.side = dome.material.side = THREE.DoubleSide; envScene.add(envDome);
+  const dome = mkDome(domeMat(du)), envScene = new THREE.Scene(), envDome = mkDome(domeMat({ ...du, uEnv: { value: 1 } }, { COARSE: 1 })); envDome.material.side = dome.material.side = THREE.DoubleSide; envScene.add(envDome);
   let tile = 0, order = null, primed = false, eager = false; const size = Math.max(32, Math.round(Math.sqrt(tilePixels) / 32) * 32), cols = Math.ceil(width / size), rows = Math.ceil(height / size);
   const drawTile = (t, x, y, w, h, m = march) => { t.viewport.set(x, y, w, h); t.scissor.set(x, y, w, h); t.scissorTest = true; mu.uTile.value.set(x / t.width, y / t.height, w / t.width, h / t.height); drawPass(renderer, m, t); };
   const wind = shared.uWind.value;

@@ -245,14 +245,15 @@ export async function createTerrain(ctx) {
   // Woodland mask (0..1) the forest floor is painted from: the planting rule itself.
   const woodsAt = (x, z) => forest(x, z);
   ctx.terrain = { mesh: meshes.near, group, material: meshes.near.material, wetness, heightTexture: nearH, farHeightTexture: sets.far.tH.value, surfaceTexture: sets.near.tSurf.value, layers: shared.tC.value, normals: shared.tN.value, noise, woodsAt, farHeightAt: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < HALF ? ground.heightAt(x, z) : sample(x, z) };
-  return {
-    mesh: meshes.near,
-    update() {
-      const cam = ctx.camera; cam.updateMatrixWorld(); uCam.value.set(cam.position.x, cam.position.z); wetness.value = ctx.sky?.wetness ?? 0;
-      frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); count.near = count.far = casters = 0;
+  // Patches are chosen for the camera a frame is drawn with, not the one it was updated with: systems that move the camera run after this one.
+  const drawn = new THREE.Matrix4().makeScale(0, 0, 0);
+  function select() {
+      const cam = ctx.camera; cam.updateMatrixWorld(); pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (drawn.equals(pv)) return; drawn.copy(pv); uCam.value.set(cam.position.x, cam.position.z);
+      frustum.setFromProjectionMatrix(pv); count.near = count.far = casters = 0;
       for (const r of roots) visit(r[0], r[1], ROOT, r[2], cam.position.x, cam.position.z);
       stones(cam.position.x, cam.position.z);
       for (const q of ['near', 'far']) { meshes[q].geometry.instanceCount = count[q]; meshes[q].visible = count[q] > 0; data[q].clearUpdateRanges(); data[q].addUpdateRange(0, count[q] * 4); data[q].needsUpdate = true; }
-    },
-  };
+  }
+  const before = ctx.scene.onBeforeRender; ctx.scene.onBeforeRender = function (...a) { before.apply(this, a); select(); };
+  return { mesh: meshes.near, update() { wetness.value = ctx.sky?.wetness ?? 0; select(); } };
 }

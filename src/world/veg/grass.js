@@ -1,7 +1,7 @@
 // Meadow grass. Tiles of blades follow the camera; every blade reads ground height, slope, roads and cover in the vertex shader.
 import * as THREE from 'three';
 import { GRID, HALF, CELL } from '../heightfield.js';
-import { U, WIND, TRANS } from './shader.js';
+import { U, WIND, TRANS, FACING } from './shader.js';
 import { ss } from './biome.js';
 import { grassCards } from './cards.js';
 const sphere = new THREE.Sphere();
@@ -99,8 +99,8 @@ export function createGrass(ctx, tex, Q, clears) {
 	 vegAlb *= mix( 1.16, 0.94, smoothstep( 0.0, 0.35, rib ) ) * mix( 0.86, 1.12, vG.z );
 	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.85, 0.6, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 ); vegAo = mix( mix( 0.46, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * 0.35; reflectedLight.directSpecular *= vegAo * 0.55;');
-    }; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CARD_FAT = Q.low ? '0.20' : '0.36'; mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
+        .replace('#include <aomap_fragment>', FACING + 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * vegNv * GLOSS * 0.35; reflectedLight.directSpecular *= vegAo * vegNv * GLOSS * 0.5;');
+    }; mat.defines.GLOSS = Q.low ? '0.35' : '1.0'; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CARD_FAT = Q.low ? '0.20' : '0.36'; mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
     const blades = Math.round(c.tile * c.tile * c.density), base = tileGeometry(blades, c.segs, 77 + i, c.card), per = (c.segs * 2 - (c.card ? 0 : 1)) * 3, cap = Math.ceil((2 * c.r1 / c.tile + 3) ** 2 * .8);
     const parts = Q.low || c.card ? [.5, 1] : [.25, .5, .68, .84, 1]; for (const [pi, part] of parts.entries()) { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setDrawRange(0, Math.ceil(blades * part) * per); const it = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', it); g.instanceCount = 0;
       const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; group.add(m); rings.push({ c, part, prev: parts[pi - 1] ?? .015, g, it, cap, m }); }

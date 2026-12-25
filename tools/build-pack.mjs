@@ -27,7 +27,7 @@ if (want('kit')) {
       }
       scene.addChild(doc.createNode(`${man.name}_${i}`).setMesh(mesh));
     });
-    await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
+    await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 11, quantizeGeneric: 8, quantizeColor: 8 }));
     await io.write(file, doc); console.log(man.name, part, (fs.statSync(file).size / 1024 | 0) + 'K'); }
   }
   fs.writeFileSync(`${out}/kit.json`, JSON.stringify(metas));

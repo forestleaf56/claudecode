@@ -83,7 +83,7 @@ class Kit:
         s.beam(P, up, w, h, mat, plank=(mat == 'tar'), twist=R(-1, 1) * bow * 1.6 if s.d == 0 else 0, **k)
     # Rounded stone: superellipsoid with low-frequency noise.
     def stone(s, ctr, dim, mat='stone', yaw=0, k=5., n=4, rough=.09, damp=.4, tilt=0, fn=None, oct=2, fr=1.3, rnd=None):
-        n = max(1, {0: n, 1: max(2, n // 3), 2: max(1, n // 8)}[s.d]); g = np.linspace(-1, 1, n + 1); A, B = np.meshgrid(g, g, indexing='ij'); O = np.ones_like(A)
+        n0 = n if n < 4 or n > 9 else n - 1 if n < 7 else n - 2; n = max(1, {0: n0, 1: max(2, n // 3), 2: max(1, n // 8)}[s.d]); g = np.linspace(-1, 1, n + 1); A, B = np.meshgrid(g, g, indexing='ij'); O = np.ones_like(A)
         fs = [(O, A, B), (-O, A, B), (A, O, B), (A, -O, B), (A, B, O), (A, B, -O)]; C = np.stack([np.stack(f, -1).reshape(-1, 3) for f in fs])
         Q = C / (np.abs(C) ** k).sum(-1, keepdims=True) ** (1 / k); off = R(0, 90, 3); dim = np.asarray(dim, float); half = dim / 2
         W = Q * half; q = W / dim.mean() * fr * 2 + off
@@ -115,7 +115,7 @@ class Kit:
         P = np.asarray(pts, float); n = len(P); r = np.broadcast_to(r, n); T = nrm(np.gradient(P, axis=0)); ref = V(0, 1, 0) if abs(T[0][1]) < .9 else V(1, 0, 0)
         U = nrm(ref - T[0] * (T[0] @ ref)); fr = []
         for i in range(n): U = nrm(U - T[i] * (T[i] @ U)); fr.append(U)
-        U = np.array(fr); S = np.cross(T, U); sides = max(4, sides if s.d == 0 else sides // 2); a = np.linspace(0, 2 * np.pi, sides + 1)
+        U = np.array(fr); S = np.cross(T, U); sides = max(4, (min(sides, 5) if r.max() < .03 else sides) if s.d == 0 else sides // 2); a = np.linspace(0, 2 * np.pi, sides + 1)
         N = np.cos(a)[None, :, None] * U[:, None] + np.sin(a)[None, :, None] * S[:, None]; Q = P[:, None] + N * r[:, None, None]
         L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; uv = np.stack([np.repeat((a / (2 * np.pi))[None] * max(.05, float(np.max(r))) * 6.3, n, 0), np.repeat(L[:, None], sides + 1, 1)], -1) / TILE[mat] + R(0, 1, 2)
         G = np.arange(n * (sides + 1)).reshape(n, sides + 1); p, q, t, w = G[:-1, :-1].ravel(), G[1:, :-1].ravel(), G[:-1, 1:].ravel(), G[1:, 1:].ravel(); g = np.full((n, sides + 1), .5) if edge is None else np.repeat(np.broadcast_to(edge, n)[:, None], sides + 1, 1)

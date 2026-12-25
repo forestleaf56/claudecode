@@ -15,7 +15,20 @@ def noticeboard(k, m):
 def bellw(t):
     """Half-width of the bell outline at height fraction t (0 at the lip, 1 at the crown)."""
     return np.interp(t, [0, .06, .2, .45, .75, .9, 1], [1., .84, .68, .58, .5, .34, 0])
-def wall(k, a, b, h, th=.7, ops=(), top=None, damp=dampy(.75, .22), y0=-.5, mat='stone', course=None):
+def slab(k, p, e, o, th, hh, mat, damp, rnd, both=True, c=.022):
+    """One coursed stone: dressed face, arris and returns only. The hidden back is left out unless `both` sides can be seen."""
+    p, e = np.asarray(p, float), np.asarray(e, float); T = nrm(e - p); L = float(np.linalg.norm(e - p)); m = (p + e) / 2; U = nrm(np.cross(o, T)); U = U if U[1] > 0 else -U; c = 0 if k.d else min(c, L * .3, hh * .3); off = R(0, 1, 2); tl = B.TILE[mat]
+    P, N, UV, D, Q, F = [], [], [], [], [], []
+    def quad(pts, n, g, oo):
+        b = len(P) * 4; pts = np.array(pts); P.append(pts); N.append(np.repeat(nrm(n)[None], 4, 0)); x, y, z = (pts - m) @ T, (pts - m) @ U, (pts - m) @ oo; UV.append(np.stack([x + z * abs(n @ T), y + z * abs(n @ U)], 1) / tl + off); dm = damp(pts) if callable(damp) else np.full(4, damp); D.append(np.stack([np.ones(4), np.full(4, g), np.clip(dm, 0, 1), np.full(4, rnd)], 1)); Q.append(m + ((pts - m) @ T)[:, None] * T * .5 + ((pts - m) @ U)[:, None] * U * .5 + oo * th / 2); F.extend([(b, b + 1, b + 2), (b, b + 2, b + 3)])
+    for sg in ((1, -1) if both else (1,)):
+        oo = o * sg; S = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; ring = lambda q, z: [m + T * a * (L / 2 - q) + U * b_ * (hh / 2 - q) + oo * z for a, b_ in S]; A, B_, C_ = ring(c, th / 2), ring(0, th / 2 - c), ring(0, 0 if both else th / 2 - .17); quad(A, oo, .5, oo)
+        for i, n in enumerate((-U, T, U, -T)):
+            j = (i + 1) % 4
+            if c: quad([A[i], A[j], B_[j], B_[i]], oo + n, .92, oo)
+            if i and (k.d < 2 or both): quad([B_[i], B_[j], C_[j], C_[i]], n, .5, oo)
+    k.add(mat, np.concatenate(P), np.concatenate(N), np.concatenate(UV), np.concatenate(D), F, np.concatenate(Q))
+def wall(k, a, b, h, th=.7, ops=(), top=None, damp=dampy(.75, .22), y0=-.5, mat='stone', course=None, both=True):
     """Coursed rubble wall between two ground points. ops: (centre, width, sill, height, bell-headed?). top(s) gives a broken upper edge."""
     a, b = V(*a), V(*b); d = nrm(b - a); L = float(np.linalg.norm(b - a)); out = V(-d[2], 0, d[0]) * 1.; y = y0; c = 0
     def hole(s, yc):
@@ -23,12 +36,12 @@ def wall(k, a, b, h, th=.7, ops=(), top=None, damp=dampy(.75, .22), y0=-.5, mat=
             if sill < yc < sill + hh and abs(s - o) < (w / 2 * bellw((yc - sill) / hh) + .16 if bh else w / 2): return True
         return False
     while y < h:
-        hh = (R(.2, .42) if course is None else course) if k.d == 0 else R(.3, .48) if k.d == 1 else 1.5; hh = min(hh, h - y + .02); yc = y + hh / 2; s = 0 if c % 2 else -.0
+        hh = (R(.2, .42) if course is None else course) if k.d == 0 else R(.3, .48) if k.d == 1 else .78; hh = min(hh, h - y + .02); yc = y + hh / 2; s = 0 if c % 2 else -.0
         first = True
         while s < L - .04:
-            l = min((R(.32, .98) * (.55 if first and c % 2 else 1)) if k.d == 0 else R(.55, 1.2) if k.d == 1 else 3., L - s); l = L - s if L - s - l < .22 else l; first = False
+            l = min((R(.32, .98) * (.55 if first and c % 2 else 1)) if k.d == 0 else R(.55, 1.2) if k.d == 1 else 1.7, L - s); l = L - s if L - s - l < .22 else l; first = False
             if not hole(s + l / 2, yc) and (top is None or yc < top(s + l / 2)):
-                jy = R(-.018, .018) if k.d < 2 else 0; q = R(-.055, .065) if k.d == 0 else R(-.03, .04) if k.d == 1 else 0; p = a + d * s + out * q; e = a + d * (s + l) + out * q; k.beam([p + UP * (y + hh / 2 + jy) - d * .006, e + UP * (y + hh / 2 + jy + (R(-.02, .02) if k.d == 0 else 0)) + d * .006], UP, th + R(-.05, .07), hh + .012, mat, c=.022, damp=damp, rnd=R())
+                jy = R(-.018, .018) if k.d < 2 else 0; q = R(-.055, .065) if k.d == 0 else R(-.03, .04) if k.d == 1 else 0; p = a + d * s + out * q; e = a + d * (s + l) + out * q; slab(k, p + UP * (y + hh / 2 + jy) - d * .006, e + UP * (y + hh / 2 + jy) + d * .006, out, th + R(-.05, .07), hh + .012, mat, damp, R(), both)
             s += l
         y += hh; c += 1
     for o, w, sill, hh, bh in ops if k.d < 2 else ():   # dressed surround
@@ -78,12 +91,12 @@ def holdribs(k, b, xs, stone=True, ruin=0):
 def hold(k, m, L, hw, E, H, front=(), back=(), left=(), right=(), ruin=0., rib=2.8, sd=1., chim=None, low=(1.2, 4.), roof=True, F=.35):
     b = Hbody(L, hw + .55, F=F, E=E, H=H, sag=.35 if not ruin else .8, bow=0, rib=rib, prow=.5); w = L / 2 - .5; top = (lambda l, q: broken(l, low[0], low[1], sd + q)) if ruin else (lambda l, q: None); dm = dampy(.7, .16)
     # ops are given as (centre from the left seen from outside, width, sill, height, bell-headed)
-    wall(k, (-w, 0, hw), (w, 0, hw), F + E, .7, front, top(2 * w, 0), dm); wall(k, (w, 0, -hw), (-w, 0, -hw), F + E, .7, back, top(2 * w, 3), dm)
-    gt = lambda q: (lambda s: min(b.ytop(w, s - hw - .35, -.3), 99 if not ruin else broken(2 * hw, low[0], low[1] + 2, sd + q)(s))); wall(k, (w, 0, hw + .35), (w, 0, -hw - .35), H + F, .7, right, gt(5), dm); wall(k, (-w, 0, -hw - .35), (-w, 0, hw + .35), H + F, .7, left, gt(8), dm)
+    wall(k, (-w, 0, hw), (w, 0, hw), F + E, .7, front, top(2 * w, 0), dm, both=bool(ruin)); wall(k, (w, 0, -hw), (-w, 0, -hw), F + E, .7, back, top(2 * w, 3), dm, both=bool(ruin))
+    gt = lambda q: (lambda s: min(b.ytop(w, s - hw - .35, -.3), 99 if not ruin else broken(2 * hw, low[0], low[1] + 2, sd + q)(s))); wall(k, (w, 0, hw + .35), (w, 0, -hw - .35), H + F, .7, right, gt(5), dm, both=bool(ruin)); wall(k, (-w, 0, -hw - .35), (-w, 0, hw + .35), H + F, .7, left, gt(8), dm, both=bool(ruin))
     for sx in (-1, 1):   # corner stones, long and short by turns
         for sz in (-1, 1):
             y = -.4; c = 0
-            while y < (F + E if not ruin else low[0] + .5) - .1 and k.d < 2: h_ = R(.26, .4); l1, l2 = (.95, .55) if c % 2 else (.55, .95); k.stone((sx * (w + .02 - l1 / 2 + .36), y + h_ / 2, sz * (hw + .02 - l2 / 2 + .36)), (l1, h_ + .02, l2), 'stone', R(-.02, .02), n=5, k=9, rough=.045, damp=float(np.clip(.7 - y * .16, 0, 1))); y += h_; c += 1
+            while y < (F + E if not ruin else low[0] + .5) - .1 and k.d < 2: h_ = R(.26, .4); l1, l2 = (.95, .55) if c % 2 else (.55, .95); k.stone((sx * (w + .02 - l1 / 2 + .36), y + h_ / 2, sz * (hw + .02 - l2 / 2 + .36)), (l1, h_ + .02, l2), 'stone', R(-.02, .02), n=3, k=9, rough=.045, damp=float(np.clip(.7 - y * .16, 0, 1))); y += h_; c += 1
     n = max(2, round((L - 1) / rib) + 1); xs = np.linspace(-w, w, n);
     up_ = holdribs(k, b, xs, ruin=ruin * .75)
     if roof: clinker(k, b, up_ if ruin else None)
@@ -352,7 +365,7 @@ def windgate(k, m):
             while y < 6.7 * s:
                 hh = R(.07, .22) if k.d == 0 else R(.22, .4) if k.d == 1 else 1.2; t = np.clip(y / (6.7 * s), 0, .97); x = 2.2 * s * float(np.interp(t, [0, .3, .6, .8, .92, .97], [1, .88, .74, .52, .28, .1])) + R(-.05, .08); x1 = (4.7 - max(y, 0) * .27) * s + R(-.3, .4); slot = full and 2.2 < y < 4.6 and int(y / .42) % 3 == 0
                 while x < x1 - .1:
-                    l = min(R(.6, 1.9) if k.d < 2 else 3, x1 - x); g = R(.18, .4) if slot and R() < .5 else 0; zz = z + R(-.12, .12); k.beam([(sg * x, y + hh / 2 + R(-.01, .01), zz), (sg * (x + l * .5), y + hh / 2, zz + R(-.05, .05)), (sg * (x + l + .02), y + hh / 2 + R(-.012, .012), zz)], UP, dp + R(-.25, .2), hh + .008, 'stone', c=.012, damp=dampy(.7, .1), rnd=R()); x += l + g
+                    l = min(R(.6, 1.9) if k.d < 2 else 3, x1 - x); g = R(.18, .4) if slot and R() < .5 else 0; zz = z + R(-.12, .12); slab(k, V(sg * x, y + hh / 2 + R(-.01, .01), zz), V(sg * (x + l + .02), y + hh / 2 + R(-.012, .012), zz), V(0, 0, 1.), dp + R(-.25, .2), hh + .008, 'stone', dampy(.7, .1), R(), True, .012); x += l + g
                 y += hh
         k.stone((R(-.1, .1), 7.05 * s, z), (5.6 * s, 1.2 * s, dp + .5), 'lichen', R(-.04, .04), n=14, k=6, rough=.1, oct=4, damp=.5, tilt=R(-.03, .03))
     jaw(1.1, 1., 1.5); jaw(-2., .84, 1.2, False)

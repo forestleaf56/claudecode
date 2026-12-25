@@ -30,20 +30,24 @@ export async function createTrees(ctx, parts, tex, list, Q) {
     const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('normal', quad.attributes.normal); g.setAttribute('uv', quad.attributes.uv); const n = items.length, a = new Float32Array(n * 4), b = new Float32Array(n * 4), d = new Float32Array(n * 4), box = new THREE.Box3(), v = new THREE.Vector3();
     items.forEach((o, i) => { a.set([o.x, o.y, o.z, o.s], i * 4); b.set([o.cos, o.sin, o.tint, o.seed], i * 4); const f = info[o.t]; d.set([f.first, f.h, f.cy, 0], i * 4); box.expandByPoint(v.set(o.x, o.y, o.z)); });
     g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 4)); g.setAttribute('iD', new THREE.InstancedBufferAttribute(d, 4)); g.instanceCount = n; box.expandByScalar(9); box.max.y += 14; g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const rec = { g, items, n }; const m = new THREE.Mesh(g, im); m.matrixAutoUpdate = false; m.castShadow = true; m.receiveShadow = false; m.customDepthMaterial = im.userData.depth; m.onBeforeShadow = (r, o, c, sc) => { g.instanceCount = sc.right >= NEAR ? rec.n : 0; }; m.onAfterShadow = () => { g.instanceCount = rec.n; }; group.add(m); chunkMeshes.push(rec);
+    const rec = { g, items, n }; const m = new THREE.Mesh(g, im); m.matrixAutoUpdate = false; m.castShadow = !low; m.receiveShadow = false; m.customDepthMaterial = im.userData.depth; m.onBeforeShadow = (r, o, c, sc) => { g.instanceCount = sc.right >= NEAR ? rec.n : 0; }; m.onAfterShadow = () => { g.instanceCount = rec.n; }; group.add(m); chunkMeshes.push(rec);
   }
+  // Phones: one compact draw of sun-facing cards for the trees nearby, in place of whole chunks.
+  let sq = null; const SQ = 92; if (low) { const cap = 1400, g = new THREE.InstancedBufferGeometry(), at = ['iA', 'iB', 'iD'].map(n => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }); g.index = quad.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, quad.attributes[k]);
+    g.instanceCount = 0; const m = new THREE.Mesh(g, im); m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = true; m.customDepthMaterial = im.userData.depth; sq = { g, at, n: 0, cap }; m.onBeforeShadow = (r, o, c, sc) => { g.instanceCount = sc.right >= NEAR ? sq.n : 0; }; m.onAfterShadow = () => { g.instanceCount = 0; }; group.add(m); }
+  const pushQuad = o => { if (sq.n >= sq.cap) return; const i = sq.n++ * 4, [a, b, d] = sq.at, f = info[o.t]; a.array[i] = o.x; a.array[i + 1] = o.y; a.array[i + 2] = o.z; a.array[i + 3] = o.s; b.array[i] = o.cos; b.array[i + 1] = o.sin; b.array[i + 2] = o.tint; b.array[i + 3] = o.seed; d.array[i] = f.first; d.array[i + 1] = f.h; d.array[i + 2] = f.cy; };
   const all = [...Object.values(sets).flat(), ...Object.values(shA)];
   return { group, count: list.length, recleared() {
     for (const c of chunkMeshes) { let k = 0; const A = ['iA', 'iB', 'iD'].map(n => c.g.attributes[n]); c.items = c.items.filter((o, i) => { if (o.dead) return false; if (k !== i) for (const a of A) a.array.copyWithin(k * 4, i * 4, i * 4 + 4); k++; return true; }); if (k !== c.n) { c.n = c.g.instanceCount = k; for (const a of A) a.needsUpdate = true; } }
   }, refresh(eye, fr) {
     for (const s of all) s.n = 0; const sd = ctx.sun?.position, sl = sd ? Math.hypot(sd.x, sd.y, sd.z) || 1 : 1, sx = sd ? sd.x / sl : 0, sz = sd ? sd.z / sl : 0;
-    cells.each(eye, Math.max(last, S) + 4, fr, (c, seen, d) => {
-      if (!seen && d > S) return;
+    if (sq) sq.n = 0; cells.each(eye, Math.max(last, S, sq ? SQ : 0) + 4, fr, (c, seen, d) => {
+      if (!seen && d > (sq ? SQ : S)) return;
       for (const o of c.items) { if (o.dead) continue; const q = Math.hypot(o.x - eye.x, o.z - eye.z);
         if (seen) for (let i = 0; i < pre.length; i++) if (q < pre[i].d + 2 && (i === 0 || q > pre[i - 1].d - Q.band - 2)) sets[o.t][i].push(o);
         // Casters reach further towards the sun, where long shadows come from.
-        const w = q - Math.max(0, ((o.x - eye.x) * sx + (o.z - eye.z) * sz)) * .5; if (w < S) shA[o.t].push(o); }
+        const w = q - Math.max(0, ((o.x - eye.x) * sx + (o.z - eye.z) * sz)) * .5; if (w < S) shA[o.t].push(o); if (sq && w < SQ) pushQuad(o); }
     });
-    for (const s of all) s.flush();
+    for (const s of all) s.flush(); if (sq) for (const a of sq.at) { a.clearUpdateRanges(); if (sq.n) { a.addUpdateRange(0, sq.n * 4); a.needsUpdate = true; } }
   } };
 }

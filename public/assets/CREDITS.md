@@ -18,3 +18,9 @@ Poly Haven, CC0 - models: wine_barrel_01, wooden_crate_01, wooden_axe_03, wooden
 ## Terrain and water (public/assets/terrain, tools/bake-terrain.mjs, tools/build-terrain-textures.mjs)
 - Ground scans from Poly Haven, CC0: forrest_ground_01, forest_leaves_03, brown_mud_03, rocky_trail, marble_cliff_02, rocks_ground_09, snow_02, river_small_rocks. Regraded, flattened and resized.
 - Heightfields, masks, normals, noise and wave textures: generated for Thornwake in code.
+
+## Actors (`assets/actors/`)
+
+- Human base mesh, body and face shapes, rig, skin weights, skin photographs, eyes, eyebrows and eyelashes: MakeHuman project, base and system assets, CC0. Reshaped, combined and repainted here.
+- Cloth, leather, metal, wood and moss scans: Poly Haven (`rough_linen`, `caban`, `wool_boucle`, `brown_leather`, `curly_teddy_natural`), CC0; ambientCG (`Leather014`, `Metal056B`, `Metal048C`, `Wood060`, `Bark012`, `Moss002`, `Fabric030`), CC0.
+- Isaura Venn, her clothes, the Clapper, the bell shard, the yoke and bell, the villagers' clothes, boots, hair and tools, all animals and all creatures, their rigs and every animation: made for this game by the scripts in `tools/actor-*`.

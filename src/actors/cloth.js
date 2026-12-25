@@ -1,7 +1,6 @@
 // Simulated cloak, hanging lantern and the bell on her yoke. Particles live in world space, so running, turning and wind all act on them.
 import * as THREE from 'three';
 const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Quaternion(), qi = new THREE.Quaternion(), qy = new THREE.Quaternion(), m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
-const NONE = [];
 export class Dangles {
   constructor(rig, motion, phys, wind) {
     this.rig = rig; this.motion = motion; this.phys = phys; this.wind = wind; const [NV, NU] = rig.meta.cloak, R = rig.rest; this.NV = NV; this.NU = NU; this.t = 0; this.fresh = true; this.acc = 0;
@@ -14,7 +13,7 @@ export class Dangles {
     this.bell = rig.bones.bell ? { bone: rig.bones.bell, rest: R.bell, p: new THREE.Vector3(), o: new THREE.Vector3(), q: new THREE.Quaternion() } : null;
     this.lan = { bone: rig.bones.lantern, rest: R.lantern, p: new THREE.Vector3(), o: new THREE.Vector3(), q: new THREE.Quaternion() };
     // [from joint, to joint, radius a, radius b] body shapes the cloth rests on.
-    this.caps = [['hips', 'spine2', .165, .155], ['spine2', 'chest', .155, .165], ['clavicleL', 'upperarmL', .10, .088], ['clavicleR', 'upperarmR', .10, .088], ['upperarmL', 'forearmL', .080, .070], ['upperarmR', 'forearmR', .080, .070], ['hips', 'thighL', .17, .165], ['hips', 'thighR', .17, .165], ['thighL', 'calfL', .165, .115], ['thighR', 'calfR', .165, .115], ['calfL', 'footL', .10, .07], ['calfR', 'footR', .10, .07], ['forearmL', 'handL', .066, .05], ['forearmR', 'handR', .066, .05]].map(([x, y, r, s]) => ({ x, y, r, s, a: new THREE.Vector3(), d: new THREE.Vector3(), l2: 1 }));
+    this.caps = [['hips', 'spine2', .165, .155], ['spine2', 'chest', .155, .165], ['clavicleL', 'upperarmL', .092, .066], ['clavicleR', 'upperarmR', .092, .066], ['upperarmL', 'forearmL', .064, .058], ['upperarmR', 'forearmR', .064, .058], ['hips', 'thighL', .17, .165], ['hips', 'thighR', .17, .165], ['thighL', 'calfL', .165, .115], ['thighR', 'calfR', .165, .115], ['calfL', 'footL', .10, .07], ['calfR', 'footR', .10, .07], ['forearmL', 'handL', .066, .05], ['forearmR', 'handR', .066, .05]].map(([x, y, r, s]) => ({ x, y, r, s, a: new THREE.Vector3(), d: new THREE.Vector3(), l2: 1 }));
   }
   frame(P, i, out) {
     const { NU, NV } = this, r = Math.floor(i / NU), k = i % NU, l = k > 0 ? i - 1 : i, h = k < NU - 1 ? i + 1 : i, u = r > 0 ? i - NU : i, d = r < NV - 1 ? i + NU : i;
@@ -24,7 +23,7 @@ export class Dangles {
   update(dt, speed) {
     const M = this.motion, { p, o, NU, n } = this; qy.setFromAxisAngle(UP, M.yaw); this.t += dt;
     for (const k of this.caps) { k.a.copy(M.pos[k.x]).applyQuaternion(qy).add(M.root); k.d.copy(M.pos[k.y]).applyQuaternion(qy).add(M.root).sub(k.a); k.l2 = k.d.lengthSq() || 1; }
-    if (this.bell) { const y0 = this.bell.rest, L = this.load ??= [[y0.x, 0, 0, .052], [-.165, 0, .025, .050]].map(([x, , z, r]) => ({ r, s: r, a: new THREE.Vector3(), d: new THREE.Vector3(), l2: 1, p: new THREE.Vector3(x, y0.y - .02, y0.z + z), e: new THREE.Vector3(x, y0.y - .17, y0.z + z) })); for (const k of L) { this.toWorld(k.a, k.p, 'chest'); this.toWorld(k.d, k.e, 'chest').sub(k.a); k.l2 = k.d.lengthSq(); } }
+    if (this.bell) { (this.fwd ??= new THREE.Vector3()).set(0, 0, 1).applyQuaternion(this.motion.world.chest).applyQuaternion(qy); const y0 = this.bell.rest, L = this.load ??= [[y0.x, 0, 0, .052], [-.165, 0, .025, .050]].map(([x, , z, r]) => ({ r, s: r, a: new THREE.Vector3(), d: new THREE.Vector3(), l2: 1, p: new THREE.Vector3(x, y0.y - .02, y0.z + z), e: new THREE.Vector3(x, y0.y - .21, y0.z + z) })); for (const k of L) { this.toWorld(k.a, k.p, 'chest'); this.toWorld(k.d, k.e, 'chest').sub(k.a); k.l2 = k.d.lengthSq(); } }
     if (this.rig.meta.shield) this.board();
     a.fromArray(p, 0); if (this.fresh || a.distanceToSquared(M.root) > 16) { this.reset(); for (let i = 0; i < 90; i++) this.step(1 / 60, .5); this.fresh = false; }
     this.acc = Math.min(this.acc + dt, .05); while (this.acc >= 1 / 72) { this.step(1 / 60 * (60 / 72), 1); this.acc -= 1 / 72; } this.write();
@@ -42,7 +41,9 @@ export class Dangles {
     const e = (d + .05) * .7 * f; p[k] -= n.x * e; p[k + 1] -= n.y * e; p[k + 2] -= n.z * e;
   }
   push(x, y, z, pad, out) {
-    for (const set of [this.caps, this.load ?? NONE]) for (const k of set) { const dx = x - k.a.x, dy = y - k.a.y, dz = z - k.a.z, t = Math.max(0, Math.min(1, (dx * k.d.x + dy * k.d.y + dz * k.d.z) / k.l2)), ex = dx - k.d.x * t, ey = dy - k.d.y * t, ez = dz - k.d.z * t, r = k.r + (k.s - k.r) * t + pad, d2 = ex * ex + ey * ey + ez * ez; if (d2 < r * r && d2 > 1e-9) { const f = r / Math.sqrt(d2) - 1; x += ex * f; y += ey * f; z += ez * f; } }
+    for (const k of this.caps) { const dx = x - k.a.x, dy = y - k.a.y, dz = z - k.a.z, t = Math.max(0, Math.min(1, (dx * k.d.x + dy * k.d.y + dz * k.d.z) / k.l2)), ex = dx - k.d.x * t, ey = dy - k.d.y * t, ez = dz - k.d.z * t, r = k.r + (k.s - k.r) * t + pad, d2 = ex * ex + ey * ey + ez * ez; if (d2 < r * r && d2 > 1e-9) { const f = r / Math.sqrt(d2) - 1; x += ex * f; y += ey * f; z += ez * f; } }
+    // The bell and coil press the cloak in against her back, never out to the side.
+    if (this.load) for (const k of this.load) { const dx = x - k.a.x, dy = y - k.a.y, dz = z - k.a.z, t = Math.max(0, Math.min(1, (dx * k.d.x + dy * k.d.y + dz * k.d.z) / k.l2)), f = this.fwd, ex = dx - k.d.x * t, ey = dy - k.d.y * t, ez = dz - k.d.z * t, s = ex * f.x + ey * f.y + ez * f.z, r = k.r + pad * .4, side = ex * ex + ey * ey + ez * ez - s * s; if (side < r * r) { const e = Math.sqrt(r * r - side) - s; if (e > 0 && s > -r * 3) { x += f.x * e; y += f.y * e; z += f.z * e; } } }
     return out.set(x, y, z);
   }
   step(h, windK) {
