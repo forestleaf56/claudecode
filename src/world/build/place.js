@@ -85,12 +85,15 @@ export class Place {
   register() { const { ctx } = this; for (const l of this.lamps) l.fire = this.props.some(q => q.name === 'stone_fire_pit' && Math.hypot(q.matrix.elements[12] - l.x, q.matrix.elements[14] - l.z) < 1.5); this.solid(); (ctx.decks ??= []).push(...this.decks); for (const d of this.dirt) this.clear(d.x, d.z, Math.min(d.rx, d.rz) * .62); const c = ctx.vegetation?.clear; if (c) for (const q of this.clears) c(...q); }
   // Swaps this place's colliders for the ones that match its rooms. Physics notices by length, so an even swap adds one far away.
   solid() { const all = this.ctx.colliders ??= [], n = all.length; if (this.live) { const old = new Set(this.live); let j = 0; for (const c of all) if (!old.has(c)) all[j++] = c; all.length = j; } this.live = this.colliders.filter(c => this.shown(c)); if (this.pad) this.live.push(this.pad); all.push(...this.live); if (all.length === n) { this.pad = this.pad ? null : { x: 9e4, z: 9e4, r: .1 }; if (this.pad) { this.live.push(this.pad); all.push(this.pad); } else { all.splice(all.indexOf(this.live.pop()), 1); } } for (const e of [...this.lamps, ...this.doors]) e.off = !this.shown(e); }
-  async restore(room, on = true) {
-    if (!(room in this.rooms)) throw new Error(`${this.id} has no ${room}`); if (!on) { console.warn('a rebuilt room stays rebuilt'); return; } if (this.rooms[room] === on) return; this.rooms[room] = on; this.solid();
-    await this.pending; if (this.state !== 'live') return; const old = this.parts; this.state = 'idle'; await this.load(); old.forEach(p => p.dispose());
+  // Raises a room, or with on = false returns it to its ruin. Safe to repeat, and to call again before an earlier change has finished.
+  async restore(room, on = true) { if (!(room in this.rooms)) throw new Error(`${this.id} has no ${room}`); on = !!on; if (this.rooms[room] !== on) { this.rooms[room] = on; this.solid(); } return this.rebuild(); }
+  // Redraws the place until what stands matches its rooms. Calls made meanwhile share the same run; an unloaded place simply loads right later.
+  rebuild() {
+    const key = () => JSON.stringify(this.rooms);
+    return this.changing ??= (async () => { for (;;) { await this.pending; if (this.state !== 'live' || this.drawn === key()) return; const old = this.parts; this.state = 'idle'; await this.load(); old.forEach(p => p.dispose()); } })().finally(() => { this.changing = null; });
   }
   async load() {
-    if (this.state !== 'idle') return this.pending; this.state = 'loading';
+    if (this.state !== 'idle') return this.pending; this.state = 'loading'; this.drawn = JSON.stringify(this.rooms);
     return this.pending = (async () => {
       const { ctx, mats } = this, pick = k => this[k].filter(e => this.shown(e)), items = pick('items'), roofs = pick('roofs'), smoke = pick('smoke'), props = pick('props'), kit = await loadKit([...new Set(items.map(i => i[0]))], this.low), site = new Site(ctx, kit, mats, SWAY); for (const [k, m] of items) site.add(k, m); if (!ctx.headless) await frame();
       site.build(); const parts = [site, createDirt(ctx, mats, pick('dirt'))]; if (!ctx.headless) await frame();
