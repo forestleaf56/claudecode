@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 def mod(n, f): s = importlib.util.spec_from_file_location(n, os.path.join(os.path.dirname(os.path.abspath(__file__)), f)); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
 L = mod('L', 'veg-lib.py'); A = mod('A', 'veg-atlas.py'); M = L.M; out = {}; rng = np.random.default_rng(9)
-CELLS = ['fern_02', 'nettle_plant', 'dandelion_01', 'celandine_01', 'shrub_01', 'shrub_02', 'shrub_03', 'shrub_04', 'grass_medium_01', 'grass_medium_02', 'weed_plant_02', 'flower_heliophila', 'daisy', 'reed']
+CELLS = ['fern_02', 'nettle_plant', 'dandelion_01', 'celandine_01', 'shrub_01', 'shrub_02', 'shrub_03', 'shrub_04', 'grass_medium_01', 'grass_medium_02', 'weed_plant_02', 'flower_heliophila', 'daisy', 'reed', 'dry_branches_medium_01', 'litter']
 def to_cell(m, cell): i = CELLS.index(cell); c, r = i % 4, i // 4; m.uv = np.c_[(np.clip(m.uv[:, 0], .003, .997) + c) / 4, (np.clip(m.uv[:, 1], .003, .997) + 3 - r) / 4]; return m
 def imp(a): bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=glob.glob(f'{L.PH}/{a}/*.gltf')[0]); return {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
 def clusters(ob, cell=.03):
@@ -55,6 +55,10 @@ def atlas():
         elif c == 'reed':
             g = f'{L.ACG}/Foliage001/Foliage001_2K-JPG_'; d, a, n = A.load(g + 'Color.jpg', size=S), A.load(g + 'Opacity.jpg', 'L', S), A.load(g + 'NormalGL.jpg', size=S)
             k = int(.95 * S); ns = rng.normal(size=(k, S - k, 1)); d[:k, k:] = np.array([.26, .155, .08]) * (1 + .22 * ns); a[:k, k:] = 1; d[k:, :] = np.array([.36, .42, .20]) * (1 + .08 * rng.normal(size=(S - k, S, 1))); a[k:] = 1
+        elif c == 'litter': # fallen birch leaves, browned
+            g = f'{L.ACG}/LeafSet024/' ; d, a, n = [A.load(glob.glob(g + '*_' + k + '.jpg')[0], *(['L'] if k == 'Opacity' else []), size=S) for k in ('Color', 'Opacity', 'NormalGL')]; lu = d.mean(2, keepdims=True); d = A.dilate(d, (a > .85) * 1.); lu = d.mean(2, keepdims=True); d = lu * np.array([1.05, .84, .60]) * .92
+        elif c == 'dry_branches_medium_01':
+            t = f'{L.PH}/{c}/textures/'; d = A.load(glob.glob(t + '*_diff_2k.jpg')[0], size=S); a = np.ones((S, S)); n = A.load(glob.glob(t + '*nor_gl_2k*')[0], size=S)
         else:
             t = f'{L.PH}/{c}/textures/'; d = A.load(glob.glob(t + '*_diff_2k.jpg')[0], size=S); a = A.load(t + 'X_Alpha.png', 'L', S); n = A.load(glob.glob(t + '*nor_gl_2k*')[0], size=S); d = A.dilate(d, (a > .85) * 1.)
             if c == 'grass_medium_01': w = np.clip((d[..., :1] / np.maximum(.02, d[..., 1:2]) - .98) * 5, 0, 1); lu = d.mean(2, keepdims=True); d = d * (1 - w) + w * np.array([.60, .50, .30]) * (.45 + 1.5 * lu)
@@ -90,6 +94,15 @@ if __name__ == '__main__':
     o = imp('grass_medium_02'); plant('tussock', 'grass_medium_02', o, [('grass_medium_02_e', 0, 0, 0, 1), ('grass_medium_02_d', .06, .04, 2, 1.2), ('grass_medium_02_e', -.05, .06, 2.6, .85)], 1.9, (800, 170))
     o = imp('weed_plant_02'); k = sorted(o); plant('dock', 'weed_plant_02', o, [(k[i % len(k)], .16 * math.cos(i * 2.4), .16 * math.sin(i * 2.4), i * 1.4, 1) for i in range(4)], 1.5, (600, 130))
     o = imp('flower_heliophila'); plant('bluet', 'flower_heliophila', o, [('flower_heliophila_medium', 0, 0, 0, 1)], 1.15, (900, 260))
+    # Forest floor: fallen branches, and drifts of dead leaves lying almost flat.
+    o = imp('dry_branches_medium_01'); k = sorted(o); print(k); plant('twigs', 'dry_branches_medium_01', o, [(k[i % len(k)], .28 * math.cos(i * 2.4) * (i / 3) ** .5, .28 * math.sin(i * 2.4) * (i / 3) ** .5, i * 1.9, 1) for i in range(min(4, max(2, len(k))))], 1.0, (900, 260))
+    P, N_, U, F = [], [], [], []
+    for i in range(34):
+        r_ = .62 * rng.random() ** .6; th = rng.random() * 6.28; c0 = np.array([math.cos(th) * r_, math.sin(th) * r_, .045 + .03 * rng.random()]); yw = rng.random() * 6.28; sz = rng.uniform(.028, .048); e1 = np.array([math.cos(yw), math.sin(yw), rng.normal() * .3]); e2 = np.array([-math.sin(yw), math.cos(yw), rng.normal() * .3]); cu, cv = rng.integers(3) * .333 + .012, rng.integers(1, 3) * .333 + .01; b_ = len(P)
+        for x_, y_ in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)): P.append(c0 + (e1 * x_ + e2 * y_) * sz); N_.append([0, 0, 1.]); U.append([cu + .31 * (x_ + .5), cv + .32 * (y_ + .5)])
+        F += [[b_, b_ + 1, b_ + 2], [b_, b_ + 2, b_ + 3]]
+    lit = to_cell(M(np.array(P), np.array(N_), np.array(U), np.ones((len(P), 4)), F), 'litter'); out['litter_0'] = [('plants', plantshade(lit))]; out['litter_1'] = [('plants', plantshade(lit.faces(np.arange(len(lit.f)) < 40)))]
+    for k_ in ('twigs_0', 'twigs_1', 'litter_0', 'litter_1'): m_ = out[k_][0][1]; m_.c[:, 1] = 0; m_.c[:, 0] = .85
     # Ox-eye daisies: scanned flower heads on thin stems.
     heads = [(.055, .57), (.40, .55), (.70, .59), (.03, .17), (.38, .20), (.70, .20)]; hw = .30; ms = []
     for i in range(9):

@@ -92,7 +92,7 @@ export class Place {
   async load() {
     if (this.state !== 'idle') return this.pending; this.state = 'loading';
     return this.pending = (async () => {
-      const { ctx, mats } = this, pick = k => this[k].filter(e => this.shown(e)), items = pick('items'), roofs = pick('roofs'), smoke = pick('smoke'), props = pick('props'), kit = await loadKit([...new Set(items.map(i => i[0]))]), site = new Site(ctx, kit, mats, SWAY); for (const [k, m] of items) site.add(k, m); if (!ctx.headless) await frame();
+      const { ctx, mats } = this, pick = k => this[k].filter(e => this.shown(e)), items = pick('items'), roofs = pick('roofs'), smoke = pick('smoke'), props = pick('props'), kit = await loadKit([...new Set(items.map(i => i[0]))], this.low), site = new Site(ctx, kit, mats, SWAY); for (const [k, m] of items) site.add(k, m); if (!ctx.headless) await frame();
       site.build(); const parts = [site, createDirt(ctx, mats, pick('dirt'))]; if (!ctx.headless) await frame();
       if (roofs.length) parts.push(createRoofGrass(ctx, kit, roofs)); if (smoke.length) parts.push(createSmoke(ctx, smoke)); if (!ctx.headless) await frame();
       parts.push(await createProps(ctx, this.low ? props.filter(p => !/nettle/.test(p.name)) : props)); this.parts = parts; this.state = 'live'; for (const p of parts) p.update?.(ctx.camera.position);

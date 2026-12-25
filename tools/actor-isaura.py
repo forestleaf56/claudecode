@@ -9,7 +9,7 @@ b = Body(sex=0.06, age=0.60, muscle=0.66, weight=0.47, height=0.56, race=(.34, .
   'nose/nose-hump-incr': .38, 'nose/nose-scale-vert-incr': .28, 'nose/nose-point-width-decr': .25, 'nose/nose-flaring-incr': .15, 'cheek/?-cheek-bones-incr': .75, 'cheek/?-cheek-volume-decr': .55, 'cheek/?-cheek-inner-decr': .3,
   'chin/chin-width-incr': .22, 'chin/chin-prominent-incr': .35, 'chin/chin-bones-incr': .5, 'chin/chin-cleft-incr': .2, 'mouth/mouth-scale-horiz-incr': .28, 'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-upperlip-volume-incr': .15, 'mouth/mouth-laugh-lines-in': .45,
   'mouth/mouth-angles-down': .16, 'eyes/?-eye-eyefold-down': .3, 'eyes/?-eye-bag-incr': .35, 'eyes/?-eye-scale-incr': .12, 'eyes/?-eye-height2-decr': .22, 'eyebrows/eyebrows-trans-down': .3, 'eyebrows/eyebrows-angle-up': .2, 'forehead/forehead-temple-decr': .25,
-  'neck/neck-scale-horiz-decr': .1, 'breast/breast-volume-vert-up': .1} if True else {})
+  'neck/neck-scale-horiz-decr': .75, 'neck/neck-scale-depth-decr': .5, 'neck/neck-scale-vert-incr': .55, 'head/head-scale-horiz-decr': .30, 'head/head-scale-vert-decr': .16, 'torso/torso-vshape-incr': .25, 'breast/breast-volume-vert-up': .1} if True else {})
 J = b.joint; print('height', J['headtop'][1]); waist = J['spine1'][1] + .035; hipy = J['thigh.L'][1]; knee = J['calf.L'][1]; cz = J['spine1'][2]
 arm = lambda W: W[:, B('forearm.L', 'forearm.R', 'twist.L', 'twist.R', 'hand.L', 'hand.R')].sum(1)
 def along(v, s, a='forearm', c='hand'): p, q = J[f'{a}.{s}'], J[f'{c}.{s}']; d = q - p; return ((v - p) @ d) / (d @ d)
@@ -89,8 +89,8 @@ P = C + (P - C) / np.linalg.norm(P - C, axis=1, keepdims=True) * (R + .003)[:, N
 
 # ---------- standing collar ----------
 ny = J['neck'][1]; nb = BVHTree.FromPolygons([Vector(p) for p in b.v], [q for q in b.body if (b.w[q][:, B('neck', 'head', 'chest')].sum(1) > .8).all()]); rows = []
-for i, (dy, off) in enumerate(((-.012, .022), (.012, .015), (.034, .013), (.05, .016))):
-    a, r = outline(nb, ny + .012 + dy, 48, (0, J['neck'][2] + .01), .3, 6); r = np.minimum(r, .105); yy = ny + dy + .012 + .022 * (1 - np.cos(a)) * .5; rows.append(np.stack([np.sin(a) * (r + off), yy, np.cos(a) * (r + off) + J['neck'][2] + .01], 1))
+for i, (dy, off) in enumerate(((-.012, .018), (.012, .010), (.034, .008), (.052, .010))):
+    a, r = outline(nb, ny + .012 + dy, 48, (0, J['neck'][2] + .01), .3, 6); r = np.minimum(r, .092); yy = ny + dy + .012 + .022 * (1 - np.cos(a)) * .5; rows.append(np.stack([np.sin(a) * (r + off), yy, np.cos(a) * (r + off) + J['neck'][2] + .01], 1))
 rows = np.array(rows)[:, np.r_[0:48, 0]]; P = rows.reshape(-1, 3); f, uv = [], []
 for i in range(3):
     for j in range(48): f.append([i * 49 + j, i * 49 + j + 1, (i + 1) * 49 + j + 1, (i + 1) * 49 + j]); uv.append(np.array([[j, i * 2.8], [j + 1, i * 2.8], [j + 1, i * 2.8 + 2.8], [j, i * 2.8 + 2.8]]) * .0085)
@@ -147,19 +147,42 @@ def cloth_all(v, f, uv, W, hem, thick):  # same turned hem, full bone set
     global b; keepw = b.weights; r = cloth(b, v, f, uv, hem, thick, W, 0); return r
 ck = cloth_all(v, f, uv, Wk, .03, .006); d = -ck.p[:, 1] + top; mat(ck, 'waxed', OCHRE); ck.mat[:, 2] = np.clip((LEN - .22 - d) / -.25, 0, 1) * .95; ck.tint *= (1 - .18 * np.clip((d - LEN * .5) / LEN, 0, 1))[:, None]
 # ---------- hood, worn down ----------
-nphi, ns = 120, 44; phi = np.linspace(0, 2 * np.pi, nphi + 1)[:-1]; back = ((1 - np.cos(phi)) / 2) ** 1.3; H = np.zeros((ns, nphi, 3)); cN = np.array([0, ny + .012, J['neck'][2] + .010]); bag = np.exp(-((phi - np.pi) / .62) ** 2); wide = np.exp(-((phi - np.pi) / 1.25) ** 2)
-# A thick roll round the neck that opens behind into the emptied hood: mouth on top, point hanging between the shoulder blades.
+nphi, ns = 150, 56; phi = np.linspace(0, 2 * np.pi, nphi + 1)[:-1]; back = ((1 - np.cos(phi)) / 2) ** 1.3; H = np.zeros((ns, nphi, 3)); cN = np.array([0, ny + .006, J['neck'][2] + .010]); bag = np.exp(-((phi - np.pi) / .50) ** 2); wide = np.exp(-((phi - np.pi) / 1.15) ** 2); crest = np.zeros((ns, nphi))
+# A narrow turned collar in front that opens behind into the emptied hood, its cloth hanging in swags from shoulder to shoulder.
 for i, q in enumerate(np.linspace(0, 1, ns)):
-    kp = [0, .16, .32, .46, .62, .80, 1]; out_ = np.interp(q, kp, [.004, .010, .032, .046, .044, .036, .022]) + wide * np.interp(q, kp, [.020, .045, .085, .110, .105, .078, .030]) ; up_ = np.interp(q, kp, [-.012, .026, .040, .024, -.010, -.034, -.046]) + wide * np.interp(q, kp, [.0, .012, .020, -.010, -.060, -.105, -.110]) + bag * np.interp(q, kp, [0, 0, .004, -.012, -.055, -.115, -.150])
-    fold = np.sin(phi * 9 + 4 * np.sin(q * 5) + 1) * .0045 * np.sin(q * np.pi) ** .7 + np.sin(phi * 17 + q * 9) * .002 * np.sin(q * np.pi) - .010 * np.exp(-((q - .40 - .05 * np.sin(phi * 3)) / .05) ** 2) * wide; R0 = .079 + .006 * back; rr = R0 + out_ + fold
-    H[i] = np.stack([np.sin(phi) * rr * (1.10 + .10 * wide), cN[1] + up_ - .030 * (1 - back) + fold * .5 * np.cos(phi * 5), np.cos(phi) * rr + cN[2]], 1)
+    kp = [0, .14, .30, .46, .62, .80, 1]; out_ = np.interp(q, kp, [.002, .006, .016, .025, .029, .031, .032]) + wide * np.interp(q, kp, [.012, .040, .076, .096, .099, .098, .094]); up_ = np.interp(q, kp, [-.010, .012, .017, .006, -.010, -.024, -.036]) + wide * np.interp(q, kp, [.0, .012, .020, -.012, -.066, -.118, -.160]) + bag * np.interp(q, kp, [0, 0, .002, -.010, -.034, -.062, -.096])
+    # Folds are explicit: each is a soft-crested ridge that starts at a shoulder, sags across the back and dies out at the other.
+    fold = 0.
+    for q0, sag, w_, amp, c0, half in ((.24, .10, .038, .0085, np.pi, 1.7), (.40, .17, .044, .0110, np.pi + .12, 1.5), (.57, .20, .046, .0105, np.pi - .16, 1.25), (.73, .16, .040, .0080, np.pi + .1, 1.0), (.46, -.06, .050, .0060, .55, .9), (.50, -.08, .050, .0065, 2 * np.pi - .6, .9), (.70, .05, .045, .0050, 1.45, .7), (.66, .06, .045, .0055, 2 * np.pi - 1.5, .75)):
+        dphi = (phi - c0 + np.pi) % (2 * np.pi) - np.pi; x = np.clip(np.abs(dphi) / half, 0, 1); e = (q - (q0 + sag * (1 - x ** 2) - sag * .5)) / w_; r_ = np.exp(-np.abs(e) ** 1.5) - .55 * np.exp(-((np.abs(e) - 1.9) / .8) ** 2); fold = fold + amp * r_ * (1 - x ** 2) ** .8; crest[i] += r_ * (1 - x ** 2)
+    fold = fold * min(1, q / .10, (1 - q) / .06); R0 = .072 + .006 * back; rr = R0 + out_ + fold * .8
+    H[i] = np.stack([np.sin(phi) * rr * (1.08 + .12 * wide), cN[1] + up_ - .034 * (1 - back) + fold * .75, np.cos(phi) * rr + cN[2]], 1)
 v = H.reshape(-1, 3); f, uv = [], []
 for i in range(ns - 1):
     for j in range(nphi): k = (j + 1) % nphi; f.append([i * nphi + j, i * nphi + k, (i + 1) * nphi + k, (i + 1) * nphi + j]); uv.append(np.array([[j, i], [j + 1, i], [j + 1, i + 1], [j, i + 1]]) * [.0066, .007])
 f = [q[::-1] for q in f]; uv = [q[::-1] for q in uv]; pin = np.zeros((ns, nphi)); pin[:6] = 1; pin[6:] = np.linspace(.5, .10, ns - 6)[:, None]; hb = tree([ck, coat]); e_ = edges_of(f)
-for _ in range(6): v = push(smooth(v, e_, 1, .3, pin.reshape(-1)), hb, .007)
-W = b.weights(v) * .25; W[:, B('chest')[0]] += .6; W[:, B('neck')[0]] += .15
-hood = cloth(b, v, f, uv, .012, .006, W); mat(hood, 'waxed', OCHRE); hood_v, hood_f = v, f
+q_ = np.repeat(np.linspace(0, 1, ns), nphi); wd_ = np.tile(wide, ns)
+def lift(v, clear):
+    # Raise the hood along its own broad normals until it clears the cloak and coat, spreading each push so no edge shows.
+    G_ = smooth(v, e_, 25, .5).reshape(ns, nphi, 3); a = np.roll(G_, -1, 1) - np.roll(G_, 1, 1); c = np.gradient(G_, axis=0); n = np.cross(a, c).reshape(-1, 3); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+    if (n[ns // 2 * nphi + nphi // 2] @ np.array([0, .3, -1])) < 0: n = -n
+    need = np.zeros(len(v))
+    for i, p in enumerate(v):
+        if q_[i] < .10: continue
+        h = hb.ray_cast(Vector(p + n[i] * .16), Vector(-n[i]), .30)
+        if h[0] is not None: need[i] = max(0, .16 - h[3] + clear[i])
+    need = np.minimum(need, .075); d = need.copy()
+    for _ in range(30): d = np.maximum(smooth(d[:, None], e_, 1, .5)[:, 0], need * .92)
+    return v + n * d[:, None]
+v = lift(v, .007 + .006 * q_ + .006 * wd_ * q_); v = smooth(v, e_, 1, .2)
+from mathutils.kdtree import KDTree
+kc = KDTree(len(ck.p)); [kc.insert(Vector(p), i) for i, p in enumerate(ck.p)]; kc.balance(); Wc_ = np.zeros((len(v), len(ALL)))
+for i, p in enumerate(v):
+    for _, r_, d_ in kc.find_n(Vector(p), 12): Wc_[i] += ck.w[r_] / (d_ + .01)
+Wc_ /= Wc_.sum(1, keepdims=True); Wn = np.zeros_like(Wc_); Wn[:, :len(BONES)] = b.weights(v) * .25; Wn[:, B('chest')[0]] += .6; Wn[:, B('neck')[0]] += .15
+r_ = np.clip((q_ - .12) / .40, 0, 1) * np.clip(np.tile(back, ns) * 2.2 - .35, 0, 1); r_ = (r_ * r_ * (3 - 2 * r_))[:, None]; W = Wn * (1 - r_) + Wc_ * r_  # behind, it rides on the cloak's own cloth
+hood = cloth(b, v, f, uv, .012, .006, W, 10); mat(hood, 'waxed', OCHRE); hood_v, hood_f = v, f; 
+kd_ = KDTree(len(v)); [kd_.insert(Vector(p), i) for i, p in enumerate(v)]; kd_.balance(); cr = np.clip(crest.reshape(-1)[[kd_.find(Vector(p))[1] for p in hood.p]], -.6, 1); hood.tint *= (1 + .22 * np.clip(cr, 0, 1) - .50 * np.clip(-cr, 0, 1))[:, None]  # wax rubs off the crests and gathers in the troughs
 # brooch strap closing the cloak
 p0, p1 = G[2, 2], G[2, n - 3]; print('cloak corners', p0, p1); mid = (p0 + p1) / 2; fr = tree([coat, hood, bal]); P = []
 for k in np.linspace(0, 1, 15):
@@ -173,12 +196,12 @@ hp = []; gd = sc.dir(178, -24); gdL = (gather - sc.c) / np.linalg.norm(gather - 
 def strand_tint(): return COPPER * rng.choice([.5, .72, .95, 1.2, 1.5], p=[.18, .27, .30, .18, .07]) * rng.uniform(.85, 1.15) * np.array([1, rng.uniform(.9, 1.15), rng.uniform(.85, 1.2)])
 def add_card(c, N, w0, w1, col, v0=0., v1=1., opaque=0.0, bone='head'):
     m = card(c, N, w0, w1, col, v0, v1); m.tint[:] = np.clip(strand_tint(), 0, 1); m.mat[:, 3] = opaque; m.rigid(bone, ALL); hp.append(m)
-for layer, (cnt, lift, dy, wd) in enumerate(((58, .0035, 0, .030), (52, .0065, 9, .027), (46, .0095, 22, .024), (34, .012, 38, .022))):
+for layer, (cnt, lift, dy, wd) in enumerate(((58, .0025, 0, .030), (52, .0045, 9, .027), (46, .0062, 22, .024), (34, .0078, 38, .022))):
     for k in range(cnt):
         y = (k + .5) / cnt * 340 - 170 + rng.normal(0, 1.5); el = hairline_el(y) + rng.normal(0, 1.8 if abs(y) < 90 else 1) - (1.0 if layer == 0 else 0); el2 = el + dy * (1 if abs(y) < 95 else .4); top_ = 88
         a = sc.dir(y, min(el2, top_)); via = None
         if abs(y) < 60: via = sc.dir(math.copysign(max(abs(y), 6) * .9 + 62 + abs(y) * .5, y), 62 - abs(y) * .3) if abs(y) > 20 else sc.dir(y * 2, 88)
-        c, N = sc.arc(a, gdL, 14, lift * .25 + (.0006 if layer == 0 else 0), lift + .007, via); c += np.sin(np.linspace(0, np.pi, 14))[:, None] * N * rng.uniform(0, .004); add_card(c, N, wd * rng.uniform(.8, 1.2), .011, 0 if layer < 2 else rng.integers(0, 2), 0 if layer == 0 else rng.uniform(0, .06), .97)
+        c, N = sc.arc(a, gdL, 14, lift * .25 + (.0006 if layer == 0 else 0), lift + .0045, via); c += np.sin(np.linspace(0, np.pi, 14))[:, None] * N * rng.uniform(0, .004); add_card(c, N, wd * rng.uniform(.8, 1.2), .011, 0 if layer < 2 else rng.integers(0, 2), 0 if layer == 0 else rng.uniform(0, .06), .97)
 for k in range(150):  # short fine hairs breaking the hairline
     y = rng.uniform(-100, 100); a = sc.dir(y, hairline_el(y) - rng.uniform(-3, 4.5)); e = sc.dir(y * rng.uniform(1.05, 1.3), min(hairline_el(y) + rng.uniform(9, 26), 86)); c, N = sc.arc(a, e, 6, .0012, .007); add_card(c, N, .014, .008, 3, 0, .9)
 for y0, el0, pts, w in ((46, 40, [(.014, -.03, .012), (.027, -.075, .012), (.026, -.125, .006), (.032, -.165, .0)], .009), (56, 31, [(.010, -.03, .010), (.012, -.07, .006), (.004, -.11, .006)], .007), (-50, 37, [(-.014, -.035, .012), (-.022, -.085, .010), (-.013, -.14, .004)], .008), (-62, 27, [(-.008, -.03, .008), (-.004, -.075, .008)], .006)):
@@ -277,6 +300,6 @@ def thin(m, k):  # fewer, wider, shorter-sampled cards for the phone tier
     return Mesh(P.reshape(-1, 3), m.n[i], m.uv[i], q, m.w[i], m.tint[i], m.mat[i])
 cards = [x for x in hp if x.mat[:, 3].max() < .9]; tubes = [x for x in hp if x.mat[:, 3].max() >= .9]
 hlow = join([decimate(pad(ft), .5)] + [thin(x, 1.75) for q, x in enumerate(cards) if q % 5 in (0, 2)] + [decimate(x, .22) for x in tubes]); kd_ = tree([hair]); ao(hlow, T_, 12, .16); hlow.mat[:, 1] = .35 + .65 * hlow.mat[:, 1]
-low = dict(skin=decimate(sk_, .20), eyes=decimate(ey, .3), hair=hlow, outfit=decimate(outfit, .12), cloak=decimate(cloak, .17), gear=decimate(gear, .17))
+low = dict(skin=decimate(sk_, .20), eyes=decimate(ey, .3), hair=hlow, outfit=decimate(outfit, .106), cloak=decimate(cloak, .17), gear=decimate(gear, .17))
 
 tot = sum(len(m_.tri) for m_ in low.values()); print('low total', tot); write_glb(OUT + 'isaura_low.glb', JT, PAR, low, ALL, meta)

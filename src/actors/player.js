@@ -10,7 +10,7 @@ const { sin, cos, exp, hypot, max, min, abs, atan2, PI } = Math, WALK = 1.65, RU
 // How far she is carried by each clip and when: [metres, start, end].
 const LUNGE = { light1: [.75, .16, .46], light2: [.70, .16, .46], light3: [.95, .22, .52], heavy: [1.35, .30, .60], parry: [.18, 0, .3], hurt: [-.35, 0, .4], cast: [.10, .2, .5] };
 // Standing easy: weight on the left leg, right knee loose, shoulders dropped, axe hanging by her side.
-const EASE = [['px', .050], ['py', -.012], ['prol', -5.5], ['srol', 8], ['hrol', -4], ['pyaw', -7], ['syaw', 6], ['spit', 1.5], ['hpit', 2], ['rclav', -5], ['lclav', -4], ['rx', -.15], ['ry', -.03], ['rz', -.15], ['rsx', -.34], ['rsy', -.42], ['rsz', -.12], ['lx', .03], ['ly', -.15], ['lz', -.20]].map(([k, x]) => [P[k], x]);
+const EASE = [['px', .074], ['py', -.020], ['pz', .010], ['prol', -8], ['srol', 12], ['hrol', -6], ['pyaw', -13], ['syaw', 10], ['hyaw', 9], ['spit', 2], ['hpit', 2], ['rclav', -6], ['lclav', -2], ['rx', -.15], ['ry', -.03], ['rz', -.15], ['rsx', -.34], ['rsy', -.42], ['rsz', -.12], ['lx', .02], ['ly', -.19], ['lz', -.27]].map(([k, x]) => [P[k], x]);
 export async function createPlayer(ctx) {
   const low = ctx.quality === 'low', A = await actorAssets(ctx), scene = await loadActor(low ? 'isaura_low' : 'isaura'), rig = new Rig(scene, { share: false }), M = rig.meshes, phys = makePhysics(ctx);
   const [skin, skinN, eye] = await Promise.all([A.tex('skin_isaura', true), A.tex('skinn_isaura', false), A.tex('eye_brownlight', true)]);
@@ -79,7 +79,7 @@ export async function createPlayer(ctx) {
     motion.root.copy(pos); motion.yaw = player.yaw; const sp = hypot(real.x, real.z), dodge = action?.name === 'dodge', eff0 = dodge ? min(sp, 3.6) : sp; player.speed = sp; const c = cos(-player.yaw), s = sin(-player.yaw), lx = sp > .05 ? (real.x * c + real.z * s) / sp : 0, lz = sp > .05 ? (-real.x * s + real.z * c) / sp : 1;
     const saved = v.copy(vel); vel.copy(real); const lunge = action && LUNGE[action.name] && action.t < action.dur * .8, left = lunge ? (LUNGE[action.name][0] - action.done) * .92 : 0; motion.advance = lunge ? adv.set(sin(player.yaw) * left, 0, cos(player.yaw) * left) : null; const eff = lunge ? 0 : eff0; motion.feet(dt, eff, grounded && swim < .5, motion.pose); vel.copy(saved); motion.locomotion(buf, dt, grounded ? eff : 0, lx, lz, CARRY);
     combatIdle += ((ctx.combat?.engaged || lock ? 1 : 0) - combatIdle) * (1 - exp(-dt * 5)); guard = combatIdle * (1 - sm((eff - 3.4) / 1.6)); block += ((player.blocking ? 1 : 0) - block) * (1 - exp(-dt * 20));
-    const ease = (1 - clamp(eff / .5)) * (1 - guard) * (1 - block) * (grounded ? 1 : 0); if (ease > .01) for (const [k, x] of EASE) buf[k] += x * ease;
+    const ease = (1 - clamp(eff / .5)) * (1 - guard) * (1 - block) * (grounded ? 1 : 0); motion.easy = ease > .5 && eff < .1 ? 1 : 0; if (ease > .01) for (const [k, x] of EASE) buf[k] += x * ease;
     if (guard > .01) blendFrom(buf, GUARD, guard * .92); if (block > .01) blendFrom(buf, BLOCK, block);
     airW += ((grounded ? 0 : 1) - airW) * (1 - exp(-dt * 14)); if (airW > .01) { const f = sm((-vy + 1.5) / 6); for (let k = 0; k < SIZE; k++) act[k] = JUMP_UP[k] + (FALL[k] - JUMP_UP[k]) * f; motion.overlay(buf, act, airW); }
     landing *= exp(-dt * 7); buf[P.py] -= landing * .17; buf[P.spit] += landing * 16; buf[P.hpit] -= landing * 6;

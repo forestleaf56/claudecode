@@ -10,7 +10,7 @@ export function groundTextures(ground, B) {
   const m = new THREE.DataTexture(ground.mask, GRID, GRID); m.magFilter = m.minFilter = THREE.LinearFilter; m.needsUpdate = true;
   // r: grass cover, g: forest shade, b: length, a: dryness. 4 m cells.
   const n = 513, d = new Uint8Array(n * n * 4); for (let j = 0, p = 0; j < n; j++) for (let i = 0; i < n; i++, p += 4) { const x = i * 4 - HALF, z = j * 4 - HALF, y = ground.heightAt(x, z), f = B.forest(x, z, y), hi = ss(100, 190, y), v = B.villageAt(x, z), wet = B.wetAt(x, z); let rd = B.roadAt(x, z); for (let k = 0; k < 6; k++) rd = Math.max(rd, B.roadAt(x + 3.6 * Math.cos(k * 1.047), z + 3.6 * Math.sin(k * 1.047)) * .8); const a = B.noise(x / 23, z / 23), b = B.noise(x / 57 + 9, z / 57);
-    d[p] = 255 * (1 - .28 * f) * (1 - .55 * hi * (.6 + .4 * a)) * (1 - ss(185, 245, y)) * (1 - .12 * ss(.4, .9, v)); d[p + 1] = 255 * f; d[p + 2] = 255 * Math.min(1, Math.max(.12, (.60 + .24 * b + .16 * a) * (1 - .5 * hi) * (1 - .30 * f) * (1 - .38 * ss(.1, .8, rd)) * (1 - .30 * ss(.2, .8, v)) * (1 + .25 * wet))); d[p + 3] = 255 * Math.min(1, Math.max(0, .34 + .42 * b + .2 * a + .45 * hi - .35 * wet - .2 * f)); }
+    d[p] = 255 * (1 - .50 * f) * (1 - .55 * hi * (.6 + .4 * a)) * (1 - ss(185, 245, y)) * (1 - .12 * ss(.4, .9, v)); d[p + 1] = 255 * f; d[p + 2] = 255 * Math.min(1, Math.max(.12, (.60 + .24 * b + .16 * a) * (1 - .5 * hi) * (1 - .30 * f) * (1 - .38 * ss(.1, .8, rd)) * (1 - .30 * ss(.2, .8, v)) * (1 + .25 * wet))); d[p + 3] = 255 * Math.min(1, Math.max(0, .34 + .42 * b + .2 * a + .45 * hi - .35 * wet - .2 * f)); }
   const c = new THREE.DataTexture(d, n, n); c.magFilter = c.minFilter = THREE.LinearFilter; c.needsUpdate = true; return { h, m, c };
 }
 const rnd = s => () => { s = Math.imul(s ^ (s >>> 15), 1 | s); s = (s + Math.imul(s ^ (s >>> 7), 61 | s)) ^ s; return ((s ^ (s >>> 14)) >>> 0) / 4294967296; };
@@ -76,7 +76,7 @@ const VM = /* glsl */`
 	} }
 `;
 export function createGrass(ctx, tex, Q, clears) {
-  const group = new THREE.Group(), rings = [], cards = grassCards(Q.low ? 128 : 256);
+  const group = new THREE.Group(), rings = [], cards = grassCards();
   for (const [i, c] of Q.grass.entries()) {
     const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (c.r0 ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tClear: { value: clears.tex }, tCard: { value: cards }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!c.r0) own.uRing.value.y = -99;
     mat.onBeforeCompile = s => {
@@ -84,7 +84,7 @@ export function createGrass(ctx, tex, Q, clears) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vG, vH, vB; varying vec3 vS; varying vec2 vU; uniform sampler2D tCard; varying vec3 vUp; vec3 vegAlb; float vegAo;').replace('#include <map_fragment>', /* glsl */`
 	float cs1 = 0.5, cs2 = 0.0;
 	#ifdef GRASS_CARD
-		vec4 cd = texture2D( tCard, vU ); { vec2 cz = vU * vec2( 1024.0, 256.0 ); float cl = 0.5 * log2( max( max( dot( dFdx( cz ), dFdx( cz ) ), dot( dFdy( cz ), dFdy( cz ) ) ), 1.0 ) ); if ( cd.a * ( 1.0 + cl * 0.42 ) < 0.42 ) discard; } cs1 = cd.r; cs2 = cd.b;
+		vec4 cd = texture2D( tCard, vU ); { vec2 cz = vU * vec2( textureSize( tCard, 0 ) ); float cl = 0.5 * log2( max( max( dot( dFdx( cz ), dFdx( cz ) ), dot( dFdy( cz ), dFdy( cz ) ) ), 1.0 ) ); if ( cd.a * ( 1.0 + cl * 0.42 ) < 0.42 ) discard; } cs1 = cd.r; cs2 = cd.b;
 	#endif
 	{ float t = vG.x, dry = saturate( vH.x + ( vG.w - 0.5 ) * 0.35 + ( vG.z - 0.5 ) * 0.4 ), straw = step( 0.90, fract( vG.w * 7.7 ) ) * 0.85 + vH.w * 0.7;
 	vec3 lush = mix( vec3( 0.040, 0.082, 0.013 ), vec3( 0.112, 0.190, 0.034 ), t ), mid = mix( vec3( 0.075, 0.092, 0.019 ), vec3( 0.185, 0.222, 0.052 ), t ), hay = mix( vec3( 0.13, 0.105, 0.04 ), vec3( 0.42, 0.335, 0.155 ), t );

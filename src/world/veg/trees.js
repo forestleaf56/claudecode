@@ -11,8 +11,8 @@ export async function createTrees(ctx, parts, tex, list, Q) {
   const group = new THREE.Group(), low = Q.low, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d), pre = Q.lods.map((l, i) => ({ d: l, fade: V4(i ? Q.lods[i - 1] - Q.band : -2, i ? Q.lods[i - 1] : -1, l - Q.band, l) }));
   const [firD, firN, leafD, leafN, birchD, birchN, barkD, barkN, impD, impN] = await Promise.all([tex('fir_d', 1), tex('fir_n'), tex('leaf_d', 1), tex('leaf_n'), tex('birch_d', 1, 1), tex('birch_n', 0, 1), tex('bark_d', 1, 1), tex('bark_n', 0, 1), tex('imp_d', 1), tex('imp_n')]);
   const cache = new Map(), mat = (m, lod, sh) => { const k = m + lod + !!sh; if (cache.has(k)) return cache.get(k); const fade = sh ? V4(0, 0, 0, 0) : pre[lod].fade; let r;
-    if (m === 'fir') r = vegMaterial('leaf', { map: firD, nrm: firN, fade, amp: [.0011, .16, .012], trans: [.42, .52, .2], tint: [.92, 1, .92], cover: .26, normalScale: .7, autumn: .3 });
-    else if (m === 'leaf') r = vegMaterial('leaf', { map: leafD, nrm: leafN, fade, amp: [.0015, .30, .035], trans: [.46, .54, .18], tint: [.54, .63, .50], cover: .18, normalScale: .8 });
+    if (m === 'fir') r = vegMaterial('leaf', { map: firD, nrm: firN, fade, amp: [.0011, .16, .012], trans: [.42, .52, .2], tint: [.92, 1, .92], cover: .20, normalScale: .7, autumn: .3 });
+    else if (m === 'leaf') r = vegMaterial('leaf', { map: leafD, nrm: leafN, fade, amp: [.0015, .30, .035], trans: [.46, .54, .18], tint: [.54, .63, .50], cover: .10, normalScale: .8 });
     else if (m === 'birch') r = vegMaterial('wood', { map: birchD, nrm: birchN, fade, amp: [.0015, .30, 0], normalScale: .9 }); else if (m === 'bark') r = vegMaterial('wood', { map: barkD, nrm: barkN, fade, amp: [.0015, .30, 0] });
     else r = vegMaterial('wood', { map: barkD, nrm: barkN, bark: barkD, barkN, fade, amp: [.0011, .16, 0], normalScale: 1.4, tint: [1.45, 1.36, 1.25] }); cache.set(k, r); return r; };
   // Uniform buffers differ per LOD, so each LOD needs its own material instance; programs are shared.

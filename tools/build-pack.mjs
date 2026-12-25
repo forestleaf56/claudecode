@@ -13,8 +13,11 @@ if (want('kit')) {
   const metas = {}, files = fs.readdirSync(`${C}/kit`).filter(f => f.endsWith('.json')), only = what.filter(w => files.includes(w + '.json'));
   for (const f of files) {
     const man = JSON.parse(fs.readFileSync(`${C}/kit/${f}`)); metas[man.name] = man.meta; if (only.length && !only.includes(man.name)) continue;
-    const bin = fs.readFileSync(`${C}/kit/${man.name}.bin`), doc = new Document().setLogger(quiet), buf = doc.createBuffer(), scene = doc.createScene(), mats = {};
+    // The nearest LOD is a file of its own, so phones never fetch it.
+    for (const part of ['hi', 'lo']) {
+    const file = `${out}/${man.name}${part === 'hi' ? '.hi' : ''}.glb`, bin = fs.readFileSync(`${C}/kit/${man.name}.bin`), doc = new Document().setLogger(quiet), buf = doc.createBuffer(), scene = doc.createScene(), mats = {};
     man.lods.forEach((L, i) => {
+      if ((part === 'hi') !== (i === 0)) return;
       const mesh = doc.createMesh(`${man.name}_${i}`);
       for (const [m, { nv, ni, off }] of Object.entries(L)) {
         const cut = (a, n, T) => new T(bin.buffer.slice(bin.byteOffset + a, bin.byteOffset + a + n * T.BYTES_PER_ELEMENT)); let o = off;
@@ -25,7 +28,7 @@ if (want('kit')) {
       scene.addChild(doc.createNode(`${man.name}_${i}`).setMesh(mesh));
     });
     await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8 }));
-    await io.write(`${out}/${man.name}.glb`, doc); console.log(man.name, (fs.statSync(`${out}/${man.name}.glb`).size / 1024 | 0) + 'K');
+    await io.write(file, doc); console.log(man.name, part, (fs.statSync(file).size / 1024 | 0) + 'K'); }
   }
   fs.writeFileSync(`${out}/kit.json`, JSON.stringify(metas));
 }

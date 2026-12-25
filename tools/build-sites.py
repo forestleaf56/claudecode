@@ -187,18 +187,24 @@ def stall_b(k, m):
 @piece()
 def stall_c(k, m): frame4(k, 4.4, 2.6, 2.6, 2.1, .12); awning(k, (0, 0, 0), 4.7, 3.1, 2.7, 2.18, .4); counter(k, 4., .9, 'cuts'); [k.stone((-1.6 + i * .6, .28, -.5 + .2 * (i % 2)), (.52, .56, .5), 'peat' if i % 3 else 'salt', R(0, 3), n=6, k=2.6, rough=.1) for i in range(6)]; m['box'] = [[0, .9, 2.1, .5]]
 @piece()
-def wagon(k, m):
+def wagon(k, m, salt=True):
     for sg in (-1, 1): wheel(k, (0, .92, sg * 1.02), .92, 12); k.beam([(-3.5, .72, sg * .42), (-1.4, 1.02, sg * .6), (1.6, 1.05, sg * .62)], UP, .1, .13, 'pale', c=.02)
     k.tube([(0, .92, -1.1), (0, .92, 1.1)], .06, 'iron', 8); x = -1.35
     while x < 1.55: w = R(.2, .28) if k.d < 2 else .7; k.board((x + w / 2, 1.14, -.75), (x + w / 2, 1.14, .75), UP, w - .012, .04, 'wood', seg=1, damp=.3, rnd=R()); x += w
     for sg in (-1, 1):
         for x in np.arange(-1.3, 1.55, .4 if k.d < 2 else 1.4): k.beam([(x, 1.1, sg * .74), (x * 1.04, 2., sg * .98)], V(1, 0, 0), .05, .06, 'pale', c=.01)
         for y, z in ((1.45, .83), (1.95, .97)): k.beam([(-1.45, y, sg * z), (1.6, y, sg * z)], UP, .05, .09, 'wood', c=.01)
-    for r in range(2):
+    if not salt:   # a farm cart: cordwood and cut turves instead of salt
+        for r in range(3):
+            for j in range(5 - r):
+                y, z = 1.3 + r * .25, (j - (4 - r) / 2) * .28; k.tube([(-1.2 + R(-.1, .1), y, z), (1.35 + R(-.1, .15), y, z)], R(.11, .14), 'wood', 7 if k.d < 2 else 4)
+    for r in range(2 if salt else 0):
         for i in range(6):
             for j in range(3 if k.d < 2 else 1):
                 if R() > r * .35: block(k, (-1.15 + i * .46, 1.34 + r * .33, (-.46 + j * .46) if k.d < 2 else 0), (.43, .33, .43 if k.d < 2 else 1.3), R(-.06, .06))
     k.beam([(-3.2, -.05, .1), (-3.15, .78, 0)], V(0, 0, 1), .08, .08, 'wood'); m['box'] = [[0, 0, 1.7, 1.2]]
+@piece()
+def cart(k, m): wagon(k, m, False)
 @piece(dist=1.4)
 def tent(k, m):
     """Trader's sleeping tent: cloth over three bent ribs, open at the front."""

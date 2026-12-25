@@ -25,8 +25,10 @@ export async function createQuests(ctx) {
   for (const [id, c] of Object.entries({ ...cast, ...people })) {
     const s = spotOf(id), at0 = id in people ? stand(c.x, c.z) : null, sp = s?.position ?? s ?? (at0 && { x: at0[0], z: at0[1] }), f = folk[id] = { id, position: V(sp?.x ?? c.x, sp?.z ?? c.z), yaw: s?.yaw ?? c.yaw, name: c.name, height: c.build.height };
     if (sp?.y != null) f.position.y = sp.y;
-    if (!npcOf(id)) { f.mesh = props.person(c.build); f.mesh.position.copy(f.position); f.mesh.rotation.y = f.yaw; f.mesh.traverse(o => { o.castShadow = true; }); ctx.scene.add(f.mesh); }
+    if (id in people && ctx.addNpc) f.due = c; else if (!npcOf(id)) { f.mesh = props.person(c.build); f.mesh.position.copy(f.position); f.mesh.rotation.y = f.yaw; f.mesh.traverse(o => { o.castShadow = true; }); ctx.scene.add(f.mesh); }
   }
+  // The later cast is brought in as the player comes near, so that a phone never holds more figures than it needs.
+  function arrive(p) { for (const id in folk) { const f = folk[id], c = f.due; if (!c || Math.hypot(f.position.x - p.x, f.position.z - p.z) > 150) continue; f.due = null; Promise.resolve(ctx.addNpc({ id, name: c.name, x: f.position.x, z: f.position.z, yaw: f.yaw, model: c.model, tint: c.tint, job: c.job })).catch(e => { console.error('[people]', e); f.due = c; }); break; } }
   const posOf = id => npcOf(id)?.position ?? folk[id].position;
   // ---- places
   const farBank = (() => { let [x, z] = places.landing; while (x > -200 && !(ground.waterAt(x, z) > 0.5)) x -= 2; while (x > -200 && (ground.waterAt(x, z) > 0.02 || ground.heightAt(x, z) < 0.8)) x -= 2; return x > -200 ? [x - 4, z] : places.farBank; })();
@@ -70,7 +72,7 @@ export async function createQuests(ctx) {
   if (tower && ctx.decks) { // the break in the belfry causeway: boards to cross by, and a way back up for whoever misses them
     const ux = -0.907, uz = -0.421, along = q => [-246.6 + ux * q, 424.8 + uz * q], [x, z] = along(29.6), yaw = Math.atan2(-uz, ux), top = q => { const [a, b] = along(q); let y = -9; for (const d of ctx.decks) if (Math.hypot(d.x - a, d.z - b) < 3.9) y = Math.max(y, (d.y0 + d.y1) / 2); return y > -9 ? y : 1.46; }, y0 = top(25), y1 = top(34);
     const m = props.place(props.planks(5), x, z, yaw); m.position.y = (y0 + y1) / 2 + 0.05; m.rotation.set(0, yaw, Math.atan2(y1 - y0, 7), 'YXZ'); ctx.decks.push({ x, z, hx: 2.5, hz: 0.55, yaw, y0: m.position.y - (y1 - y0) * 0.36 + 0.02, y1: m.position.y + (y1 - y0) * 0.36 + 0.02 });
-    const climb = new THREE.Vector3(); spot(() => { const p = P().position, q = Math.min(50, Math.max(3, (p.x + 246.6) * ux + (p.z - 424.8) * uz)), [a, b] = along(q); return climb.set(a, 1.5, b); }, 4, () => P().swimming ? 'Climb onto the stones' : '', () => { S.teleport(climb.x, climb.z, Math.atan2(ux, uz)); sfx('gather', climb); });
+    const climb = new THREE.Vector3(); spot(() => { const p = P().position, q = Math.min(50, Math.max(3, (p.x + 246.6) * ux + (p.z - 424.8) * uz)), [a, b] = along(q); return climb.set(a, 1.5, b); }, 4, () => P().swimming ? 'Climb onto the stones' : '', () => { S.teleport(climb.x, climb.z, Math.atan2(ux, uz)); sfx('gather', climb); }, { climb: true });
   }
   const herbSpot = { r: 1.9, label: () => herbSpot.h ? `Gather ${items[herbSpot.h.kind].name}` : '', pos: () => herbSpot.h, act() { const h = herbSpot.h, n = 1 + (Math.random() < 0.4 ? 1 : 0); S.give(h.kind, n); S.data.taken[h.id] = Math.round(S.data.played); herbs.show(h, false); ctx.fx?.pickup(h); sfx('gather', h); herbSpot.h = null; } };
   const drops = [];
@@ -109,11 +111,11 @@ export async function createQuests(ctx) {
     });
   }
   let focus = null; const L = makeLiving(ctx, { E, props, stand, spawnGroup, dismiss, live, sfx, lights: lamps2, get beats() { return beats; }, focus(p, height) { focus = { position: p, height: height ?? 0 }; near0.pos = p; } });
-  events.on('called', c => { const q = groups[0]; if (q) q.list.push(c); });
+  events.on('called', c => { const q = groups.find(k => k.list.includes(c.caller)); if (q) q.list.push(c); else groups.push({ id: 'called', list: [c], o: c.position, n: 1 }); });
   const clearFoes = () => { while (groups.length) dismiss(groups[0]); drops.length = 0; };
   // ---- camera for talk, title and ending. Runs after the player's own camera.
   const cine = { on: null, t: 0, from: new THREE.Vector3(), look: new THREE.Vector3() }, a = new THREE.Vector3(), b = new THREE.Vector3(), side = new THREE.Vector3();
-  function faceTalk(id) { const n = posOf(id), p = P().position, y = facing(p.x, p.z, n.x, n.z); P().yaw = y; P().faceYaw = y; const f = folk[id]; if (f.mesh) f.mesh.rotation.y = y + Math.PI; const o = npcOf(id); if (o) { o.talking = true; o.lookAt?.(P().position); talker = o; } }
+  function faceTalk(id) { const n = posOf(id), p = P().position, y = facing(p.x, p.z, n.x, n.z); P().yaw = y; P().faceYaw = y; const f = folk[id]; if (f?.mesh) f.mesh.rotation.y = y + Math.PI; const o = npcOf(id); if (o) { o.talking = true; o.lookAt?.(P().position); talker = o; } }
   function camera(dt) {
     const cam = ctx.camera, p = P().position; cine.t += dt;
     if (cine.on === 'title') { // the drowned tower at dusk from the reeds, drifting a hand's breadth at a time
@@ -176,7 +178,7 @@ export async function createQuests(ctx) {
       if (still) return;
       if (playing && !ctx.inputLocked) {
         if ((tick -= dt) <= 0) {
-          tick = 0.2; encounters(); if ((safeT -= 0.2) <= 0) { safeT = 4; if (!ctx.combat?.engaged) keepSafe(); }
+          tick = 0.2; encounters(); arrive(p.position); if ((safeT -= 0.2) <= 0) { safeT = 4; if (!ctx.combat?.engaged) keepSafe(); }
           for (const w of waypoints) if (!S.data.found.includes(w.id) && Math.hypot(w.at[0] - p.position.x, w.at[1] - p.position.z) < 26) { S.data.found.push(w.id); S.xp(20); events.emit('discover', w); sfx('discover'); }
           let hb = 1.9; herbSpot.h = null; for (const h of herbs.list) if (!h.gone) { const dx = h.x - p.position.x, dz = h.z - p.position.z; if (Math.abs(dx) < hb && Math.abs(dz) < hb) { const d = Math.hypot(dx, dz); if (d < hb) { hb = d; herbSpot.h = h; } } }
           if ((regrow += 0.2) > 20) { regrow = 0; for (const h of herbs.list) if (h.gone && S.data.played - (S.data.taken[h.id] ?? 0) > 900 && Math.hypot(h.x - p.position.x, h.z - p.position.z) > 60) { delete S.data.taken[h.id]; herbs.show(h, true); } }
@@ -185,7 +187,7 @@ export async function createQuests(ctx) {
           near = null; let nd = 1e9; if (!p.dead) for (const s of spots) { const q = s.pos(), d = Math.hypot(q.x - p.position.x, q.z - p.position.z); if (d < s.r && d < nd) { const text = s.label(); if (text) { near = s; near.text = text; nd = d; near0.pos = q; } } }
           if ((!near || near === ask) && !p.dead && !near) near = dropSpot.d ? dropSpot : herbSpot.h ? herbSpot : null; if (near) near.text ??= '', near.label && (near.text = near.label());
           if (near && ctx.combat?.engaged && near.npc && g.stage('main') !== 'landing') near = null;
-          const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && w.d < nd) { ask.w = w.w; near = ask; near.text = w.w.label; nd = w.d; }
+          const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && (w.d < nd || near?.climb)) { ask.w = w.w; near = ask; near.text = w.w.label; nd = w.d; }
           const l = !p.dead && !ctx.combat?.engaged && L.nearest(p.position); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } L.tick(0.2);
         }
         if (near && ctx.input?.pressed('interact')) { const s = near; near = null; tick = 0.3; s.act(); }

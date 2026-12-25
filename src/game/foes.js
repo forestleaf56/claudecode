@@ -24,6 +24,8 @@ export const traits = {
     struck: (c, o, api) => o.field || !api.kin(c) ? 1.2 : 0.55 },
 };
 export const traitIds = Object.keys(traits);
+// Weight of each kind against a player of its own level, set from `playtest --part fair`: [health, harm].
+const HEFT = { husk: [1.1, 1.45], hound: [1.35, 1.7], stag: [1, 0.8] };
 export function makeFoes(ctx, S) {
   const day = () => ctx.time.hour > 6.5 && ctx.time.hour < 18.5;
   const api = { burning: () => false, call() {}, kin: c => ctx.creatures.some(o => o !== c && o.health > 0 && o.foe?.pack && o.foe.pack === c.foe.pack && Math.hypot(o.position.x - c.position.x, o.position.z - c.position.z) < 14) };
@@ -34,9 +36,10 @@ export function makeFoes(ctx, S) {
     arm(c, o = {}) {
       const D = DIFFICULTY[S.data.difficulty] ?? DIFFICULTY[1], level = Math.max(1, Math.round(o.level ?? S.data.level + (o.over ?? 0))), ring = S.data.cycle ?? 0, list = [...(o.traits ?? [])];
       if (ring && !list.length && Math.random() < 0.25 + ring * 0.1) list.push(traitIds[Math.floor(Math.random() * traitIds.length)]);
-      const hp = (1 + (level - 1) * 0.085) * D.hp * (o.hp ?? 1) * (1 + ring * 0.25), base = list.reduce((n, t) => n * (traits[t].speed ?? 1), 1) * (o.speed ?? 1);
-      c.foe = { level, name: o.name ?? null, traits: list, hurt: (1 + (level - 1) * 0.042) * D.hurt * (o.hurt ?? 1) * (1 + ring * 0.12), xp: (1 + (level - 1) * 0.1) * (o.xp ?? 1), base, speed: base, pack: o.pack ?? null, hunt: o.hunt ?? null, drop: o.drop ?? null };
-      c.maxHealth = Math.round((c.maxHealth ?? c.health) * hp); c.health = c.maxHealth; if (o.scale) { c.group?.scale?.multiplyScalar(o.scale); if (c.K?.reach) c.K.reach *= 0.4 + 0.6 * o.scale; if (c.height) c.height *= o.scale; c.radius = (c.radius ?? 0.45) * o.scale; } return c;
+      const [bulk, bite] = HEFT[c.kind] ?? [1, 1], hp = (1 + (level - 1) * 0.085) * D.hp * bulk * (o.hp ?? 1) * (1 + ring * 0.25), base = list.reduce((n, t) => n * (traits[t].speed ?? 1), 1) * (o.speed ?? 1);
+      c.foe = { level, name: o.name ?? null, traits: list, hurt: (1 + (level - 1) * 0.042) * D.hurt * bite * (level < 2 ? 0.8 : 1) * (o.hurt ?? 1) * (1 + ring * 0.12), xp: (1 + (level - 1) * 0.1) * (o.xp ?? 1), base, speed: base, pack: o.pack ?? null, hunt: o.hunt ?? null, drop: o.drop ?? null };
+      const left = c.health / (c.maxHealth ?? c.health); c.maxHealth = Math.round((c.maxHealth ?? c.health) * hp); c.health = c.maxHealth * left; // a blow may land before this does
+      if (o.scale) { c.group?.scale?.multiplyScalar(o.scale); if (c.K?.reach) c.K.reach *= 0.4 + 0.6 * o.scale; if (c.height) c.height *= o.scale; c.radius = (c.radius ?? 0.45) * o.scale; } return c;
     },
     struck(c, n, o) { if (!c.foe) return n; o.day = day(); for (const t of c.foe.traits) { const m = traits[t].struck?.(c, o, api) ?? 1; if (m < 0.6 || c.foe.bite) know(c, t); n *= m; } return n; },
     blow(c, n) { if (!c?.foe) return n; for (const t of c.foe.traits) { const m = traits[t].blow?.(c, day()) ?? 1; if (m > 1.2) know(c, t); n *= m; } return n * c.foe.hurt; },

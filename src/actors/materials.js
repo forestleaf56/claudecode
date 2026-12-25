@@ -64,7 +64,7 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
       base = mix(base, vec3(0.088, 0.066, 0.045) * mix(0.7, 1.2, sTex.g), mudLine * 0.8);
       float wet = smoothstep(0.10, -0.03, vRest.y - uWet - (grime - 1.0) * 0.1); base *= mix(1.0, 0.45, wet * (1.0 - isMetal));
       float isWax = step(11.5, layer) * step(layer, 12.5); vec3 worn = texture(uSrf, vec3(vU * 0.41 + 0.13, 12.0)).xyz; float crease = smoothstep(0.55, 0.85, worn.g) * isWax, stain = smoothstep(0.52, 0.25, big.g) * isWax;
-      base = mix(base, base * 1.45 + vec3(0.012, 0.010, 0.007), crease * 0.55); base *= 1.0 - stain * 0.5;
+      base = mix(base, base * 1.3 + vec3(0.008, 0.007, 0.005), crease * 0.4); base *= 1.0 - stain * 0.28;
       if (layer > 15.5) { base = pow(sTex, vec3(2.2)); metalMask = 0.0; mudLine = 0.0; }
       diffuseColor.rgb = base; float actorAO = vMat.y * mix(1.0, nTex.b, 0.9);`);
     swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5 ? 0.62 : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);`);

@@ -41,7 +41,7 @@ export async function createCombat(ctx) {
   }
   // Every blow the player lands goes through here.
   function strike(c, amount, d, opt = {}) {
-    if (!alive(c)) return; let n = amount; const source = opt.source ?? 'axe', first = c.health >= (c.maxHealth ?? c.health);
+    if (!alive(c)) return; if (!c.foe) S.foes.arm(c); let n = amount; const source = opt.source ?? 'axe', first = c.health >= (c.maxHealth ?? c.health);
     if (source === 'axe') {
       if (S.buffs.edge) n *= 1.3; if (opt.heavy && S.has('e2b')) n *= 1.35;
       combo = comboT > 0 ? combo + 1 : 0; comboT = 3; if (S.has('e4a')) n *= 1 + Math.min(5, combo) * 0.06; if (S.has('e4b') && first) n *= 2;
@@ -104,7 +104,7 @@ export async function createCombat(ctx) {
     },
     reset() { act = buffer = field = null; fx.stillFade(0); burning.clear(); pushes.length = 0; dead = P().dead = false; stop = trauma = engaged = 0; setLock(null); for (const c of ctx.creatures) c.slow = 1; },
   };
-  S.foes.api.burning = c => burning.has(c); S.foes.api.call = (c, n) => { events.emit('creature:voice', { kind: c.kind, type: 'alert', position: c.position }); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, m = ctx.spawnCreature?.(c.kind === 'stag' ? 'hound' : c.kind, c.position.x + Math.cos(a) * 9, c.position.z + Math.sin(a) * 9); if (m) { S.foes.arm(m, { level: Math.max(1, c.foe.level - 3), hp: 0.55, xp: 0.3 }); m.called = true; events.emit('called', m); } } };
+  S.foes.api.burning = c => burning.has(c); S.foes.api.call = (c, n) => { events.emit('creature:voice', { kind: c.kind, type: 'alert', position: c.position }); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, m = ctx.spawnCreature?.(c.kind === 'stag' ? 'hound' : c.kind, c.position.x + Math.cos(a) * 9, c.position.z + Math.sin(a) * 9); if (m) { S.foes.arm(m, { level: Math.max(1, c.foe.level - 3), hp: 0.55, xp: 0.3 }); m.caller = c; events.emit('called', m); } } };
   events.on('tones:reset', () => { for (const k in cd) cd[k] = 0; });
   S.refresh(); P().health ??= S.stats.maxHealth; P().stamina ??= S.stats.maxStamina;
   function input(dt) {

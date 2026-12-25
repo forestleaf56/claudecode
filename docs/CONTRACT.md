@@ -50,3 +50,5 @@ An original third-person open-world dark-fantasy RPG in Three.js (WebGL2).
   the village, which calls it up to about 900 times at load, so calls only record circles and the rebuild happens once.
 - `ctx.decks = [{ x, z, hx, hz, yaw, y0, y1 }]` are walkable tops (boardwalks, causeway). Height runs y0 to y1 along local +X.
   Standing height is the higher of ground and deck, unless the walker is clearly below the deck.
+- `ctx.village.restore('tarnhold', room, on)` returns a promise. Rooms: hall, forge, maproom, beds, belloft, garden, walls.
+  Saved rooms are restored at load, before the player can reach them. `ctx.village.places[id].spots` gives people positions per site.

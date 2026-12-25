@@ -28,6 +28,14 @@ FOLK = {
    detail={'nose/nose-scale-horiz-incr': .5, 'cheek/?-cheek-volume-incr': .5, 'chin/chin-width-incr': .5, 'forehead/forehead-nubian-incr': .3}),
  'wren': dict(tall=1.61, sex=.0, age=.46, muscle=.45, weight=.40, race=(.0, .35, .65), skin='fair_f', eye='green', coat=('twill', 0x553d37), sleeve=.95, hem=.50, belt=0x2c251f, apron=('linen', 0x595f5e, .6), shawl=('boucle', 0x535345, .26), head=None, hair=(.17, .115, .062), style='plait',
    detail={'nose/nose-point-up': .3, 'mouth/mouth-scale-horiz-decr': .3, 'cheek/?-cheek-bones-incr': .4, 'eyes/?-eye-scale-incr': .2}),
+ 'mower': dict(tall=1.89, sex=1.0, age=.44, muscle=.60, weight=.32, race=(.15, .1, .75), skin='fair_m', eye='brownlight', coat=('linen', 0x7a7260), sleeve=.42, hem=1.50, belt=0x3b2f25, legs=0x4a4134, head=('brim', 'linen', 0x8a764a), hair=(.10, .062, .034), style='shag', beard=.03, boots=0x3a2c20,
+   detail={'nose/nose-scale-vert-incr': .5, 'cheek/?-cheek-volume-decr': .6, 'chin/chin-prominent-incr': .4, 'neck/neck-scale-vert-incr': .6}),
+ 'carter': dict(tall=1.70, sex=.04, age=.58, muscle=.80, weight=.70, race=(.55, .1, .35), skin='tan_f', eye='brown', coat=('wool', 0x4c3431), sleeve=.45, hem=1.46, belt=0x2b211a, legs=0x34363a, vest=('hide', 0x54432f), scarf=('boucle', 0x4f5246), head=None, hair=(.016, .012, .010), style='plait', bracers=True, pouches=2,
+   detail={'nose/nose-scale-horiz-incr': .4, 'cheek/?-cheek-bones-incr': .7, 'chin/chin-width-incr': .4, 'mouth/mouth-scale-horiz-incr': .3}),
+ 'crone': dict(tall=1.52, sex=.0, age=.96, muscle=.30, weight=.42, race=(.1, .2, .7), skin='old_f', eye='grey', coat=('wool', 0x33302f), sleeve=1, hem=.20, belt=0x2c251f, hood=('wool', 0x3d3638), mantle=('wool', 0x3d3638, .56), head=None, hair=(.38, .365, .33), style='bun',
+   detail={'nose/nose-hump-incr': .7, 'nose/nose-point-down': .5, 'cheek/?-cheek-volume-decr': .9, 'chin/chin-prominent-incr': .6}),
+ 'chandler': dict(tall=1.68, sex=1.0, age=.70, muscle=.50, weight=.95, race=(.05, .15, .8), skin='old_m', eye='green', coat=('twill', 0x3e4a48), sleeve=.95, hem=.52, belt=0x4a382b, apron=('hide', 0x5c4c39, .50), head=('cap', 'fleece', 0x4a4038), hair=(.14, .12, .10), style='fringe', beard=.07, moustache=True,
+   detail={'cheek/?-cheek-volume-incr': .8, 'chin/chin-width-incr': .6, 'nose/nose-scale-horiz-incr': .5}),
 }
 
 def build(name, C):

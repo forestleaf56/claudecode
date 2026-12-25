@@ -6,7 +6,7 @@ import { Place } from './build/place.js';
 const modules = import.meta.glob('./build/sites/*.js', { eager: true });
 // How far off a place starts to load, as a multiple of the tier's base. Landmarks that own the skyline load from further away.
 // Places still being built are skipped unless the page is opened with ?wip.
-const READY = new Set(['harrowmere', 'sunken-belfry', 'crag-shrine']), WIP = new URLSearchParams(location.search).has('wip');
+const READY = new Set(['harrowmere', 'sunken-belfry', 'crag-shrine', 'saltmarket', 'tarnhold', 'parish', 'lowreach', 'rookery', 'glassquarry', 'windstair', 'oxbow', 'eelweirs', 'blackmere', 'kilns']), WIP = new URLSearchParams(location.search).has('wip');
 const FAR = { harrowmere: 1.9, 'sunken-belfry': 1.5, 'crag-shrine': 1.1, tarnhold: 1.3 };
 export async function createVillage(ctx) {
   const low = ctx.quality === 'low', base = low ? 260 : ctx.quality === 'medium' ? 400 : 520, meta = await (await fetch('./assets/build/kit.json')).json(), mats = await createMaterials(ctx), places = {};

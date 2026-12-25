@@ -1,6 +1,8 @@
 // Shared GLSL for all vegetation: instance transform, wind, LOD cross-fade, alpha coverage, translucency.
 import * as THREE from 'three';
 export const U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector4(.8, .6, .5, 0) }, uPlayer: { value: new THREE.Vector4(0, -999, 0, 0) }, uEye: { value: new THREE.Vector3() }, uFrame: { value: 0 }, tWind: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) } };
+// Set once at start: whether temporal anti-aliasing will resolve dithered edges.
+export const opts = { taa: true };
 export function windTexture() {
   const n = 128, d = new Uint8Array(n * n * 4), per = (x, y, f, s) => { x *= f / n; y *= f / n; const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, h = (a, b) => { const q = Math.sin(((a % f) * 127.1 + (b % f) * 311.7 + s * 74.7)) * 43758.5453; return q - Math.floor(q); }, U = u * u * (3 - 2 * u), V = v * v * (3 - 2 * v); return (h(i, j) * (1 - U) + h(i + 1, j) * U) * (1 - V) + (h(i, j + 1) * (1 - U) + h(i + 1, j + 1) * U) * V; };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) d[(j * n + i) * 4 + c] = 255 * (per(i, j, 6, c) * .5 + per(i, j, 13, c + 5) * .3 + per(i, j, 29, c + 11) * .2);
@@ -47,8 +49,11 @@ void RE_Direct_Veg( const in IncidentLight directLight, const in vec3 geometryPo
 `;
 const once = (s, a, b) => { if (!s.includes(a)) throw new Error('vegetation shader: missing ' + a); return s.replace(a, () => b); };
 const LEAF_UV = /* glsl */`
-	vec4 tx = texture2D( map, vMapUv ); vec2 tsz = vec2( textureSize( map, 0 ) ), tdx = dFdx( vMapUv * tsz ), tdy = dFdy( vMapUv * tsz ); float tl = 0.5 * log2( max( max( dot( tdx, tdx ), dot( tdy, tdy ) ), 1.0 ) );
+	vec4 tx = texture2D( map, vMapUv, LEAF_BIAS ); vec2 tsz = vec2( textureSize( map, 0 ) ), tdx = dFdx( vMapUv * tsz ), tdy = dFdy( vMapUv * tsz ); float tl = 0.5 * log2( max( max( dot( tdx, tdx ), dot( tdy, tdy ) ), 1.0 ) );
 	tx.a *= 1.0 + tl * COVER;
+	#ifdef VEG_DITHER
+		tx.a += ( vegIgn( gl_FragCoord.xy + 17.0 ) - 0.5 ) * 0.34 * smoothstep( 1.5, 4.0, tl );
+	#endif
 `;
 // Every tree its own tone: most mid green, some deep and bluish, a few turning.
 const TONE = 'vec3 vegTone( vec3 c, vec2 v, float k ) { c *= mix( vec3( 1.0 ), mix( vec3( 0.56, 0.76, 0.74 ), vec3( 1.0 ), smoothstep( 0.0, 0.6, v.x ) ), k ); c *= mix( vec3( 1.0 ), vec3( 1.26, 0.98, 0.52 ), k * smoothstep( 0.84, 1.0, v.x ) ); return c * mix( 0.72, 1.14, v.y ); }';
@@ -58,7 +63,7 @@ export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade
   m.shadowSide = leaf ? THREE.DoubleSide : THREE.FrontSide; const own = { uFade: { value: fade ?? new THREE.Vector4(-2, -1, 1e6, 1e6) }, uAmp: { value: new THREE.Vector3(...amp) }, tBark: { value: bark ?? null }, tBarkN: { value: barkN ?? null } }; m.userData.u = own; if (shrink) m.defines.VEG_SHRINK = '';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own); s.vertexShader = once(once(once(s.vertexShader, '#include <common>', '#include <common>\n' + VPARS(kind)), '#include <beginnormal_vertex>', `vec3 objectNormal = vegRot( normal );${kind === 'rock' ? ' objectNormal = vegTilt( objectNormal );' : ''}`), '#include <begin_vertex>', VMAIN(kind));
-    let f = once(s.fragmentShader, '#include <common>', `#include <common>\n#define COVER ${cover.toFixed(3)}\n${FADE_F} varying vec4 vC, vI; varying vec3 vObj; uniform sampler2D tBark, tBarkN; vec3 vegAlb; vec4 vegN; ${TONE}`);
+    let f = once(s.fragmentShader, '#include <common>', `#include <common>\n#define COVER ${cover.toFixed(3)}\n${kind === 'leaf' ? '#define LEAF_BIAS -1.2' + (opts.taa ? '\n#define VEG_DITHER' : '') : '#define LEAF_BIAS -0.5'}\n${FADE_F} varying vec4 vC, vI; varying vec3 vObj; uniform sampler2D tBark, tBarkN; vec3 vegAlb; vec4 vegN; ${TONE}`);
     f = once(f, '#include <map_fragment>', leaf ? `vegFade(); ${LEAF_UV} vegN = texture2D( normalMap, vMapUv ); vegAlb = tx.rgb * vec3( ${tint.map(x => x.toFixed(3)).join()} );
       ${kind === 'leaf' ? `vegAlb *= mix( 0.84, 1.14, vC.a ); vegAlb = vegTone( vegAlb, vI.xy, ${autumn.toFixed(2)} );` : 'vegAlb *= mix( vec3( 0.82, 0.9, 0.8 ), vec3( 1.16, 1.08, 0.9 ), vI.x );'}
       diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vC.r ), tx.a );` : kind === 'wood' ? `vegFade(); ${bark ? 'vec2 wu = vMapUv * vec2( 2.0, 1.7 );' : 'vec2 wu = vMapUv;'} vec4 tx = texture2D( map, wu ); vegN = texture2D( normalMap, wu );
@@ -79,7 +84,7 @@ export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade
   const d = m.userData.depth = new THREE.MeshDepthMaterial({ map: leaf ? map : null, alphaTest: leaf ? .42 : 0, side: m.shadowSide });
   d.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own); s.vertexShader = once(once(s.vertexShader, '#include <common>', '#include <common>\n' + VPARS(kind)), '#include <begin_vertex>', VMAIN(kind).replace('if ( uFade.w <= 0.0 )', ''));
-    if (leaf) s.fragmentShader = once(once(s.fragmentShader, '#include <common>', `#include <common>\n#define COVER ${cover.toFixed(3)}`), '#include <map_fragment>', LEAF_UV + 'diffuseColor.a = tx.a;');
+    if (leaf) s.fragmentShader = once(once(s.fragmentShader, '#include <common>', `#include <common>\n#define LEAF_BIAS 0.0\n#define COVER ${cover.toFixed(3)}`), '#include <map_fragment>', LEAF_UV + 'diffuseColor.a = tx.a;');
   };
   d.customProgramCacheKey = () => ['vegd', kind, cover].join('|');
   return m;

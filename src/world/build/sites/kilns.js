@@ -1,0 +1,9 @@
+// The Kilns: turf-and-clay clamps burning day and night, and the huts of the people who watch them.
+export default function (P) {
+  const { Y, rnd } = P; P.hub = { x: 501, z: -48 };
+  for (const [x, z, s] of [[488.6, -58, 1], [503.4, -65, 1.12], [518, -56, .95], [482.6, -42.6, .9], [519, -38.6, 1.05]]) { P.set('kiln', x, z, rnd(0, 6), { s, clear: 5 }); P.trodden(x, z, 501, -48, 1.6); P.lamp({ x: x + 2.9 * s, y: Y(x, z) + .7, z: z + 1.7 * s }, 1.1); }
+  for (const [x, z, yaw] of [[491, -28.4, .5], [506.4, -26, -.2], [523.6, -48, -1.6]]) { P.set('colliershut', x, z, yaw, { label: "Burner's hut" }); P.trodden(x, z, 501, -48, 1.2); }
+  for (const [k, x, z, yaw] of [['logpile', 496.4, -55, .3], ['logpile', 510.6, -57.6, -.4], ['logpile', 511.4, -46.4, 1.5], ['logpile', 489.6, -49.6, 1.2], ['logpile', 513, -31.6, .2], ['logpile', 477, -51.6, 1.6], ['cart', 499.6, -37.6, .4], ['peat', 508.6, -37.4, 0], ['bench', 503.6, -42.4, .4], ['clothline', 497.6, -24.4, .1]]) P.set(k, x, z, yaw); P.put('cloth', 497.6, -24.4, .1, 1, 1.88);
+  P.worn(501, -48, 10, 9); P.trodden(486, -18, 499, -42, 2.4); P.trodden(504, -52, 522, -72, 2.2); P.bellpost(494, -39.4, 1); P.chime(485.6, -20.6, .4); P.litter([['stone_fire_pit', 502.4, -40, 0, 1.3], ['tree_stump_01', 495.4, -46.6, 0, .9], ['wooden_axe_03', 495.4, -46.6, .8, 1, .58], ['wooden_bucket_01', 492.6, -53.6, 0, 1.2], ['wooden_bucket_02', 506.4, -60.4, 0, 1.2], ['rusted_spade_01', 514.6, -52.6, 1, 1.2], ['wicker_basket_01', 508, -50.6, 0, 1.3], ['wicker_basket_01', 509, -51.4, 1, 1.2], ['wine_barrel_01', 505.6, -36.6, 0, 1]]); P.lamp({ x: 502.4, y: Y(502.4, -40) + .6, z: -40 }, 1.6); P.boulders([[474, -48, 1], [528, -62, 1.1]]);
+  P.people([[494, -45.4, .8, 'chop'], [512, -54, 2.2, 'stack-peat'], [503.6, -42, .4, 'sit'], [491.4, -53, 3.4, 'tend'], [507, -58.6, -2.6, 'carry']]);
+}

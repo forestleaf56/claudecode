@@ -6,6 +6,7 @@ const { views } = await import('../src/core/views.js'); const cams = arg('cams',
 const server = await createServer({ logLevel: 'error', server: { port: 0, hmr: false } }); await server.listen(); await renderSlot(); const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: +arg('w', 1280), height: +arg('h', 720) } });
 page.on('console', m => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 1800)); }); page.on('pageerror', e => console.log('PAGEERR', e.message));
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?view=forest&q=${arg('q', 'high')}&only=${arg('only', 'sky,terrain,water,vegetation,post')}`); await page.waitForFunction('window.__ready', null, { timeout: 540000 }); await page.addStyleTag({ content: '#load{display:none!important}' });
+if (arg('js')) console.log('js', JSON.stringify(await page.evaluate(arg('js'))));
 for (const [n, pos, look, hour] of cams) {
   await page.evaluate(([p, l, h]) => { const g = __game; Object.assign(g.view, { pos: p, look: l, hour: h }); g.time.hour = h; for (let i = 0; i < 6; i++) g.step(1 / 30); }, [pos, look, hour]);
   const f = `${arg('out', '.shots/v')}-${n}.png`; await page.screenshot({ path: f, timeout: 300000 });

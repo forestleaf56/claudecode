@@ -47,37 +47,39 @@ def broken(L, lo, hi, sd, holes=()):
         for c, w, dp in holes: v -= dp * np.exp(-((s - c) / w) ** 2)
         return v
     return f
-def clinker(k, b, gone=None, fresh=.3, rows=13):
+def clinker(k, b, stand=None, fresh=.3, rows=13):
     """Roof laid like an upturned hull: lapped strakes along the ridge, clenched to the ribs."""
     rows = {0: rows, 1: rows, 2: 4}[k.d]; L2 = b.L / 2
     for sg in (1, -1):
         for i in range(rows):
-            t = (i + .5) / rows; seg = np.r_[-L2, np.sort(R(-L2 * .6, L2 * .6, 2 if k.d < 2 else 0)), L2]
-            for x0, x1 in zip(seg[:-1], seg[1:]):
+            t = (i + .5) / rows; seg = np.r_[-L2, np.sort(R(-L2 * .6, L2 * .6, 2 if k.d < 2 else 0)), L2]; pairs = list(zip(seg[:-1], seg[1:]))
+            if stand is not None:   # in a ruin a strake survives only where two standing ribs still carry it
+                pairs = [(a[0] - R(.05, .5), c[0] + R(.05, .5)) for a, c in zip(stand[:-1], stand[1:]) if min(a[1 + (sg < 0)], c[1 + (sg < 0)]) > t + .06 and c[0] - a[0] < 3.6 and R() < .85 - t * .7]
+            for x0, x1 in pairs:
                 xs = np.linspace(x0 + .02, x1 - .02, max(2, int((x1 - x0) / .9)) if k.d == 0 else 3); 
-                if gone and gone((x0 + x1) / 2, t, sg): continue
                 z, y = b.prof(xs, np.full(len(xs), t), .05); z2, y2 = b.prof(xs, np.full(len(xs), t), .6); up = nrm(np.stack([xs * 0, y2 - y, (z2 - z)], 1) + np.stack([xs * 0, xs * 0 + .18, xs * 0 - .0], 1)) * V(1, 1, sg); g = (b.H - b.E + b.hw) * 1.02 / rows
                 rn = R(.93, 1) if R() < fresh * .4 else R(0, .84); k.beam(np.stack([xs, y, z * sg], 1), up, g * 1.28, .05, 'tar', c=.01, damp=.35, rnd=rn)
-        if gone is None: z, y = b.prof(np.array([-L2, L2]), np.array([0., 1.]), 0)
-    if gone is None:
+    if stand is None:
         for sg in (1, -1): X, T = np.meshgrid(np.linspace(-L2, L2, 5), np.linspace(0, 1, 9), indexing='ij'); z, y = b.prof(X, T, -.06); k.grid(np.stack([X, y, z * sg], -1), 'dark', flip=V(0, -.5, -sg))
 def holdribs(k, b, xs, stone=True, ruin=0):
+    up_ = [[x, 1., 1.] for x in xs]
+    if ruin:   # one stream for the breaks, so every LOD loses the same ribs
+        g = np.random.default_rng(int(b.L * 100 + b.hw * 7)); up_ = [[x] + [1. if g.random() > ruin else float(g.uniform(.12, .6)) for _ in (0, 1)] for x in xs]
     for i, x in enumerate(xs):
         for sg in (1, -1):
-            if ruin and R() < ruin: cutt = R(.3, .6)
-            else: cutt = 1.
+            cutt = .3 + .7 * up_[i][1 if sg > 0 else 2] if up_[i][1 if sg > 0 else 2] < 1 else 1.
             t = np.linspace(.0, 1, 12); z, y = b.prof(np.full(12, x), t, .2); w = float(b.w(x)); P = [V(x, -.4, w + .95), V(x, 1.2, w + .62), V(x, b.F + b.E * .75, w + .32)] + [V(x + .08 * sg, yy, zz) for yy, zz in zip(y, z)] + [V(x + .08 * sg, y[-1] + .5, z[-1] - .5), V(x + .08 * sg, y[-1] + 1.05, z[-1] - .85)]; P = smooth(P, {0: 24, 1: 11, 2: 7}[k.d]) * V(1, 1, sg)
             m = max(3, int(len(P) * cutt)); P = P[:m]; s = np.linspace(0, cutt, m); wd = np.interp(s, [0, .3, .85, 1], [.34, .26, .17, .07]); k.beam(P, nrm(np.cross(np.gradient(P, axis=0), V(1, 0, 0))) * sg, wd * .85, wd * 1.1, 'pale', c=.035, damp=.35, rnd=R(.2, .7))
             if k.d < 2: k.stone((x, .1, sg * (w + .85)), (.8, 1.1, .9), 'stone', R(-.1, .1), n=5, k=5, damp=.6)
+    return up_
 def hold(k, m, L, hw, E, H, front=(), back=(), left=(), right=(), ruin=0., rib=2.8, sd=1., chim=None, low=(1.2, 4.), roof=True, F=.35):
     b = Hbody(L, hw + .55, F=F, E=E, H=H, sag=.35 if not ruin else .8, bow=0, rib=rib, prow=.5); w = L / 2 - .5; top = (lambda l, q: broken(l, low[0], low[1], sd + q)) if ruin else (lambda l, q: None); dm = dampy(.7, .16)
     # ops are given as (centre from the left seen from outside, width, sill, height, bell-headed)
     wall(k, (-w, 0, hw), (w, 0, hw), F + E, .7, front, top(2 * w, 0), dm); wall(k, (w, 0, -hw), (-w, 0, -hw), F + E, .7, back, top(2 * w, 3), dm)
     gt = lambda q: (lambda s: min(b.ytop(w, s - hw - .35, -.3), 99 if not ruin else broken(2 * hw, low[0], low[1] + 2, sd + q)(s))); wall(k, (w, 0, hw + .35), (w, 0, -hw - .35), H + F, .7, right, gt(5), dm); wall(k, (-w, 0, -hw - .35), (-w, 0, hw + .35), H + F, .7, left, gt(8), dm)
     n = max(2, round((L - 1) / rib) + 1); xs = np.linspace(-w, w, n); 
-    if ruin: xs = [x for x in xs if R() > .22]
-    holdribs(k, b, xs, ruin=ruin)
-    if roof: clinker(k, b, (lambda x, t, sg: R() < ruin + .25 * t) if ruin else None)
+    up_ = holdribs(k, b, xs, ruin=ruin * .75)
+    if roof: clinker(k, b, up_ if ruin else None)
     if not ruin:
         ex = L / 2 + .7; x = np.linspace(-ex, ex, 17 if k.d == 0 else 7); y = b.F + b.H + b.sag * (np.minimum(1, (2 * np.clip(x, -L / 2, L / 2) / L) ** 2) - .35) + .12 + np.clip(np.abs(x) - L / 2 + .4, 0, 9) ** 1.6 * .4; k.beam(np.stack([x, y, x * 0], 1), UP, .3, .28, 'pale', c=.05, damp=.2)
     k.grid([[(-w, F * .5, -hw), (-w, F * .5, hw)], [(w, F * .5, -hw), (w, F * .5, hw)]], 'soil' if ruin else 'tar', flip=UP, rnd=.6, damp=.5)
@@ -115,7 +117,7 @@ for nm, spec, sd in (('hall', HALL, 1.3), ('forge', FORGE, 4.1), ('maproom', MAP
 def loft(k, m, ruin):
     s = 2.6; HT = 10.5; tp = broken(2 * s, 4.6, 8.5, 2.2) if ruin else None; tw = lambda i: ((lambda q: broken(2 * s, [6., 3., 4.5, 7.][i], [9., 5.5, 7., 10.2][i], i * 3.3)(q)) if ruin else None)
     for i in range(4):
-        k.push(tr(yaw=i * pi / 2)); ops = [(s, 1.7, 7.3, 2.6, True)] + ([(s, 1.3, 0., 2.3, True)] if i == 0 else [(s, .5, 3.6, 1.3, True)]); wall(k, (-s, 0, s), (s, 0, s), HT, .8, ops, tw(i), dampy(.75, .1))
+        k.push(tr(yaw=i * pi / 2)); ops = [(s, 2.8, 7.25, 3., True)] + ([(s, 1.3, 0., 2.3, True)] if i == 0 else [(s, .5, 3.6, 1.3, True)]); wall(k, (-s, 0, s), (s, 0, s), HT, .8, ops, tw(i), dampy(.75, .1))
         if not ruin or i in (0, 3): P = smooth([(s + .75, -.4, s + .75), (s + .35, 3, s + .35), (s + .2, HT, s + .2)] + ([(s * .72, HT + 2.6, s * .72), (0.1, HT + 4.6, .1), (-.5, HT + 5.4, -.5)] if not ruin else [(s + .15, HT + .6, s + .15)]), 18 if k.d == 0 else 8); k.beam(P, V(1, 0, -1), np.linspace(.42, .1 if not ruin else .3, len(P)), np.linspace(.42, .1 if not ruin else .3, len(P)), 'pale', c=.04, damp=dampy(.6, .06))
         if not ruin and k.d < 2 and i == 0: k.push(tr(0, .1, s - .1)); H_door(k, m); k.pop()
         k.pop()
@@ -155,15 +157,12 @@ def holdwall_r(k, m): wall(k, (-2.5, 0, 0), (2.5, 0, 0), 2.9, .85, (), broken(5,
 def holdwall_s(k, m): wall(k, (-2.5, 0, 0), (2.5, 0, 0), 2.9, .85, (), broken(5, .1, 1.7, 9.4), dampy(.85, .2)); [k.stone((R(-2.4, 2.4), .12, R(-1.8, 1.8)), (R(.35, .9), .45, .6), 'stone', R(0, 3), n=5, damp=.75, tilt=R(-.4, .4)) for _ in range(18 if k.d < 2 else 4)]; m['box'] = [[0, 0, 2.5, .5]]
 def archway(k, w, h, d, n=9):
     """Free-standing gate whose opening is a bell outline."""
-    for sg in (-1, 1):
-        for i in range(n * (1 if k.d < 2 else 1)):
-            t0, t1 = i / n, (i + 1) / n; x0, x1 = w / 2 * bellw(t0), w / 2 * bellw(t1); y0, y1 = h * t0, h * t1
-            k.beam([(sg * (x0 + .42), y0 + .012, 0), (sg * (x1 + .42), y1 - .012 + (.45 if i == n - 1 else 0), 0)], V(0, 0, 1), .84 if i < n - 1 else 1.05, d * R(.95, 1.05), 'stone', c=.05, damp=dampy(.75, .12), rnd=R())
-            x = w / 2 + .84 + .2
-            if y0 < h * .82: e = w / 2 + 1.35 - y0 * .06; k.beam([(sg * (max(x0, x1) + .8), (y0 + y1) / 2, 0), (sg * e, (y0 + y1) / 2, 0)], UP, d * R(.86, .98), y1 - y0 - .02, 'stone', c=.05, damp=dampy(.75, .12), rnd=R())
+    W_ = w / 2 + 1.35; Ht = h + .5; top = lambda s: Ht + .75 * (1 - ((s - W_) / W_) ** 2); wall(k, (-W_, 0, 0), (W_, 0, 0), Ht + .8, d, ((W_, w, 0, h, True),), top, dampy(.75, .12), -.5, course=.44)
+    x = np.linspace(-W_ - .35, W_ + .35, 13 if k.d == 0 else 7); k.beam(np.stack([x, [top(np.clip(q + W_, 0, 2 * W_)) + .1 for q in x], x * 0], 1), UP, d + .34, .34, 'stone', c=.06, damp=.65, rnd=.7)
+    for sg in (-1, 1): k.beam([(sg * (W_ + .1), -.4, 0), (sg * (W_ + .02), Ht * .5, 0), (sg * (W_ - .1), Ht + .1, 0)], V(0, 0, 1), .5, d + .3, 'stone', c=.07, damp=dampy(.75, .1), rnd=.6)
 @piece(dist=1.8)
 def holdgate(k, m):
-    archway(k, 3.4, 4.2, 1.2); k.push(tr(0, 5.15, .1)); H.rings(k, .42); k.pop(); k.beam(smooth([(-3., 4.6, 0), (0, 5.6, 0), (3., 4.6, 0)], 9), UP, 1.4, .24, 'stone', c=.05, damp=.6); m['box'] = [[-2.3, 0, .8, .6], [2.3, 0, .8, .6]]
+    archway(k, 3.4, 4.2, 1.2); k.push(tr(0, 4.72, .66)); H.rings(k, .3); k.pop(); m['box'] = [[-2.3, 0, .8, .6], [2.3, 0, .8, .6]]
 
 # ------------------------------------------------------------------ Nether Sallow
 @piece(dist=1.8, ground=None)
@@ -179,7 +178,7 @@ def nave(k, m):
 @piece(dist=1.6)
 def undercroft(k, m):
     """Way down under the parish: a bell-headed arch over a stair, iron doors standing open."""
-    archway(k, 2.6, 3.3, 1.5); k.beam(smooth([(-2.6, 3.4, 0), (0, 4.6, 0), (2.6, 3.4, 0)], 9), UP, 1.9, .3, 'stone', c=.06, damp=.75); k.push(tr(0, 4.0, .85)); H.rings(k, .36); k.pop()
+    archway(k, 2.6, 3.3, 1.5); k.push(tr(0, 3.8, .8)); H.rings(k, .28); k.pop()
     for sg in (-1, 1): wall(k, (sg * 2.3, 0, 0) if sg < 0 else (sg * 2.3, 0, -4.4), (sg * 2.3, 0, -4.4) if sg < 0 else (sg * 2.3, 0, 0), 2.6, .8, (), broken(4.4, 1.6, 2.7, 4 + sg), dampy(.85, .2))
     for i in range(7): k.beam([(-1.4, -.12 - i * .24, .5 - i * .42), (1.4, -.12 - i * .24, .5 - i * .42)], UP, .5, .26, 'stone', c=.03, damp=.85, rnd=R())
     k.stone((0, 2.9, -2.4), (5.4, 1.4, 5.), 'turf', n=9, k=4, rough=.1, damp=.7); k.grid([[(-1.6, -2, -1.7), (-1.6, 3, -1.7)], [(1.6, -2, -1.7), (1.6, 3, -1.7)]], 'dark', flip=V(0, 0, 1))
@@ -310,14 +309,14 @@ def crane(k, m):
 def windgate(k, m):
     """The Windstair: three bell arches one behind another, stone chimes hung in each, and the dark of the hill behind."""
     for z, s in ((1.2, 1.), (-2.2, .86), (-5., .74)):
-        k.push(tr(0, 0, z, 0, s)); archway(k, 4.4, 6.4, 1.3, 10); k.beam(smooth([(-3.4, 6.5, 0), (-1.5, 7.6, 0), (0, 8.1, 0), (1.5, 7.6, 0), (3.4, 6.5, 0)], 11), UP, 1.7, .42, 'stone', c=.07, damp=.5)
+        k.push(tr(0, 0, z, 0, s)); archway(k, 4.4, 6.4, 1.3, 10);
         for i, x in enumerate((-1., -.5, 0, .5, 1.)): L = [1.6, 2.1, 2.5, 1.9, 1.4][i]; k.tube([(x, 6.5 - abs(x) * 1.6, 0), (x, 5.2 - abs(x) * 1.0, 0)], .02, 'rope', 5); k.beam([(x, 5.2 - abs(x), 0), (x, 5.2 - abs(x) - L * .6, 0)], V(0, 0, 1), .2, .14, 'lichen', c=.03)
         k.pop()
     for sg in (-1, 1): k.stone((sg * 3.6, 1.6, -3.4), (3.4, 5.4, 6.4), 'lichen', sg * .1, n=12, k=4, rough=.12, oct=4, damp=.5)
     k.stone((0, 6.2, -4.6), (7.6, 3.2, 5.4), 'lichen', 0, n=14, k=3.4, rough=.13, oct=4, damp=.6); k.grid([[(-2, -.2, -5.4), (-2, 5, -5.4)], [(2, -.2, -5.4), (2, 5, -5.4)]], 'dark', flip=V(0, 0, 1))
     for i in range(5): k.beam([(-2.7 + i * .1, .04 + i * .17 - .1, 3.6 - i * .5), (2.7 - i * .1, .04 + i * .17 - .1, 3.6 - i * .5)], UP, .6, .26, 'stone', c=.04, damp=.6, rnd=R())
     m.update(doors=[[0, .2, 1.8, 0]], out=2.6, box=[[-3.4, -2.6, 1.7, 4.2], [3.4, -2.6, 1.7, 4.2], [0, -5., 2., .5]])
-    k.push(tr(0, 7.35, 2.1)); H.rings(k, .6); k.pop()
+    k.push(tr(0, 6.95, 1.9)); H.rings(k, .36); k.pop()
 @piece()
 def stairs(k, m):   # 3 m wide flight, 4 m long along +Z falling 1.6 m
     for i in range(9): k.beam([(-1.5 + R(-.1, .1), -i * .18 - .1, -2 + i * .46), (0, -i * .18 - .1 + R(-.02, .02), -2 + i * .46), (1.5 + R(-.1, .1), -i * .18 - .1, -2 + i * .46)], UP, .56, .3, 'stone', c=.05, damp=.6, rnd=R())

@@ -39,6 +39,10 @@ def shade(m, vis, ref, wood=False, fac=None):
     if fac is not None: m.c[:, 3] = fac
     return m
 
+def stray(m, wide, H):
+    """Faces no limb could own: wider than the thickest limb, or longer than half the tree. Collapsing merges separate twigs into such shards."""
+    q = m.p[m.f]; e = np.linalg.norm(q - np.roll(q, 1, 1), axis=2).max(1); w = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / np.maximum(e, 1e-9); return (w > wide) | (e > H * .5)
+def tidy(m, wide, H): b = stray(m, wide, H); print('  stray faces dropped', int(b.sum()), 'of', len(b)); m = m.faces(~b); assert not stray(m, wide, H).any(); return m
 def lods(name, cards, wood, trunk, axisfn, mats, ref, budgets, trunkfac):
     """wood: list of branch meshes; trunk: M. budgets: per LOD (card count, trunk tris, branch tris, minimum branch size)."""
     ctr = np.array([c[3] for c in cards]) if cards else np.zeros((1, 3)); size = np.array([c[2] for c in cards]) if cards else np.zeros(1)
@@ -49,9 +53,9 @@ def lods(name, cards, wood, trunk, axisfn, mats, ref, budgets, trunkfac):
         if nc and cards:
             # Prefer large cards, but keep the canopy's shape by random order; enlarge the survivors to hold leaf area.
             score = np.argsort(np.argsort(order)) / len(cards) - .35 * (np.argsort(np.argsort(size)) / len(cards)); keep = np.zeros(len(cards), bool); keep[np.argsort(score)[:nc]] = True
-            b = min(2.6, max(1, (area.sum() / area[keep].sum()) ** .5 * (.97 if li else 1))); prims.append((mats[1], shade(cards_mesh(cards, axisfn, keep, b), vis, ref)))
+            b = min(2.6 if mats[0] == 'fbark' else (1.0, 1.35, 1.9)[li], max(1, (area.sum() / area[keep].sum()) ** .5 * (.97 if li else 1))); prims.append((mats[1], shade(cards_mesh(cards, axisfn, keep, b), vis, ref)))
         t = L.decimate(trunk, tt); t = shade(t, vis, 1e9, True, t.c[:, 3]); big = [w for w in wood if np.linalg.norm(np.ptp(w.p, axis=0)) > bs]
-        if big and bt: w = L.decimate(M.join(big), bt); q = w.p[w.f]; e = np.linalg.norm(q - np.roll(q, 1, 1), axis=2).max(1); w = w.faces(np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / e < (.16 if mats[0] == 'fbark' else 9)); t = M.join([t, shade(w, vis, ref, True, 1.0)])
+        if big and bt: w = tidy(L.decimate(M.join(big), bt), .16 if mats[0] == 'fbark' else .11, H); t = M.join([t, shade(w, vis, ref, True, 1.0)])
         prims.insert(0, (mats[0], t)); out[f'{name}_{li}'] = prims
     print(name, 'cards', len(cards), 'H %.1f' % H, [sum(len(m.f) for _, m in out[f'{name}_{i}']) for i in range(len(budgets))], flush=True)
 
@@ -121,16 +125,16 @@ def birch(name, H, lean, crown, nb, budgets, stems=1, r0=.17):
             t = .24 + .74 * ((i + rng.random() * .8) / n) ** .92; a, ax = at(tr, t)
             if rng.random() < .2: continue
             yw = i * 2.4 + rng.normal() * .3; u = (t - .24) / .76
-            ln = crown * (np.interp(u, [0, .15, .4, .7, .9, 1], [.62, .9, 1.0, .78, .46, .22])) * rng.uniform(.55, 1.28); el = .35 + u * .8 + rng.normal() * .14
-            b = bend(a, [math.cos(yw) * math.cos(el), math.sin(yw) * math.cos(el), math.sin(el)], ln, 7, .34, .07); rb = r0 * .27 * (1 - .6 * u) * (ln / crown) + .006
-            wood.append(L.tube(b, np.linspace(rb, .004, 8), 5, .25, .5)); m = max(4, int(ln * 5.2))
+            ln = crown * (np.interp(u, [0, .15, .4, .7, .9, 1], [.62, .9, 1.0, .78, .46, .22])) * rng.uniform(.55, 1.28); el = .78 + u * .55 + rng.normal() * .14
+            b = bend(a, [math.cos(yw) * math.cos(el), math.sin(yw) * math.cos(el), math.sin(el)], ln * 1.15, 7, .40, .08); rb = r0 * .27 * (1 - .6 * u) * (ln / crown) + .006
+            wood.append(L.tube(b, np.linspace(rb, .004, 8), 5, .25, .5)); m = max(4, int(ln * 6.4))
             for j in range(m):
                 q = .22 + .78 * (j + rng.random() * .5) / m; p, bx = at(b, min(q, .99)); sd = L.norm(np.cross(bx, [0, 0, 1])) * (1 if j % 2 else -1); sl = rng.uniform(.45, .95) * (1.15 - .4 * q) * min(1.2, ln / 1.7)
-                c = bend(p, bx * .7 + sd * .9 + [0, 0, .2], sl, 4, .5, .12)
+                c = bend(p, bx * .55 + sd * rng.uniform(.5, 1.1) + [0, 0, rng.uniform(-.1, .5)], sl * 1.15, 4, .85, .14)
                 if sl > .5: wood.append(L.tube(c, np.linspace(.0085, .003, 5), 3, .1, .5))
-                for g in range(4 if sl > .5 else 2):
-                    pp, cx = at(c, [.98, .55, .2, .8][g]); dr = L.norm(cx * .95 + [0, 0, -.62] + rng.normal(size=3) * .22 + sd * .2); fc = L.norm(np.r_[rng.normal(size=2), .25]); cards.append(spraycard(pp, dr, fc, rng.uniform(.5, .92), rng.integers(3), rng.uniform(-.05, .2)))
-            p, bx = at(b, .97); cards.append(spraycard(p, bx * .8 + [0, 0, -.6], L.norm(np.r_[rng.normal(size=2), .3]), .8, rng.integers(3), .15))
+                for g in range(7 if sl > .5 else 4):
+                    pp, cx = at(c, [.98, .55, .2, .8, .38, .68, .9][g]); dr = L.norm(cx * .7 + [0, 0, -.85] + rng.normal(size=3) * .22 + sd * .2); fc = L.norm(np.r_[rng.normal(size=2), .25]); cards.append(spraycard(pp, dr, fc, rng.uniform(.34, .66), rng.integers(3), rng.uniform(-.05, .2)))
+            p, bx = at(b, .97); cards.append(spraycard(p, bx * .8 + [0, 0, -.6], L.norm(np.r_[rng.normal(size=2), .3]), .6, rng.integers(3), .15))
     tr = M.join(trunks); tr.c[:, 3] = 0; ctr = np.array([0, 0, H * .58]); ax = lambda q: (q - ctr) / np.array([crown, crown, H * .42]) + [0, 0, .25]
     lods(name, cards, wood, tr, ax, ('birch', 'leaf'), crown, budgets, None)
 
@@ -147,10 +151,10 @@ def sallow(name, H, n, budgets):
 B0, B1, B2 = lambda c, t, b: (c, t, b, 0), lambda c, t, b: (c, t, b, .9), lambda c: (c, 60, 90, 1.5)
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    birch('birchA', 15.5, .05, 2.9, 40, [B0(1862, 300, 2600), B1(900, 110, 700), B2(230)])
-    birch('birchB', 12.5, .10, 2.4, 34, [B0(1500, 300, 2200), B1(760, 110, 700), B2(200)])
-    birch('birchC', 13.5, .06, 2.3, 28, [B0(2000, 560, 2700), B1(850, 240, 1000), B2(240)], stems=2, r0=.15)
-    birch('birchS', 5.2, .06, 1.15, 17, [B0(420, 200, 1500), B1(180, 90, 300), B2(70)], r0=.10)
+    birch('birchA', 15.5, .05, 2.9, 40, [B0(2300, 300, 9000), B1(1300, 110, 1200), B2(480)])
+    birch('birchB', 12.5, .10, 2.4, 34, [B0(1800, 300, 9000), B1(1050, 110, 1100), B2(400)])
+    birch('birchC', 13.5, .06, 2.3, 28, [B0(2300, 560, 9000), B1(1300, 240, 1300), B2(480)], stems=2, r0=.15)
+    birch('birchS', 5.2, .06, 1.15, 17, [B0(620, 200, 3000), B1(340, 90, 400), B2(130)], r0=.10)
     sallow('sallowA', 2.6, 13, [B0(286, 90, 1000), B1(120, 40, 300), B2(48)]); sallow('sallowB', 1.7, 9, [B0(198, 90, 700), B1(80, 40, 200), B2(36)])
     load('fir_tree_01')
     fir('fir_tree_01', 'a', 'firA', [(4400, 900, 2700, .5), B1(2000, 320, 500), B2(330)], 'trunk_a')
@@ -158,7 +162,7 @@ if __name__ == '__main__':
     fir('fir_tree_01', 'c', 'firC', [(1500, 900, 2800, .4), B1(620, 420, 900), B2(190)], 'trunk_c', snag='snag')
     fir('fir_tree_01', 'b', 'firD', [(3000, 900, 1900, .5), B1(1100, 320, 450), B2(200)], 'trunk_b', cut=.72)
     load('fir_sapling_medium')
-    birch('birchD', 14.5, .04, 1.45, 30, [B0(1100, 260, 1700), B1(560, 110, 500), B2(150)], r0=.11)
+    birch('birchD', 14.5, .04, 1.45, 30, [B0(1300, 260, 6000), B1(760, 110, 800), B2(300)], r0=.11)
     fir('fir_sapling_medium', 'a', 'sapA', [B0(1300, 260, 2200), B1(520, 90, 420), B2(170)], 'trunk_c', 2.2)
     fir('fir_sapling_medium', 'c', 'sapB', [B0(860, 200, 1300), B1(360, 70, 260), B2(130)], 'trunk_c', 1.8)
     L.write_glb(f'{L.TMP}/trees.glb', out)

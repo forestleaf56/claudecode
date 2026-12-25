@@ -4,6 +4,8 @@ import * as THREE from 'three';
 const { sin, cos, abs, min, max, PI, exp, hypot, sqrt, acos, sign } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, D = PI / 180, sm = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 // Hand positions are measured from the shoulder in arm lengths, in the turning frame of the chest. +X is her left, +Z forward.
 const NAMES = ['px', 'py', 'pz', 'pyaw', 'ppit', 'prol', 'syaw', 'spit', 'srol', 'hyaw', 'hpit', 'hrol', 'rx', 'ry', 'rz', 'rsx', 'rsy', 'rsz', 'rex', 'rey', 'rez', 'lx', 'ly', 'lz', 'lnx', 'lny', 'lnz', 'rpole', 'lpole', 'rcurl', 'lcurl', 'rclav', 'lclav', 'jaw', 'free', 'hipL', 'kneeL', 'hipR', 'kneeR', 'splay', 'lhand', 'rhand', 'foot'];
+// At rest one leg carries: [outward, forward, extra toe-out] for the free leg, then the standing one. Set motion.easy (0..1) and motion.lead (+1: left carries).
+const STANCE = [[.030, .115, .26], [-.030, -.030, -.02]];
 export const P = Object.fromEntries(NAMES.map((n, i) => [n, i])), SIZE = NAMES.length;
 export const pose = (o, from) => { const a = new Float32Array(from ?? SIZE); for (const k in o) { const v = o[k]; if (k === 'r') [a[P.rx], a[P.ry], a[P.rz]] = v; else if (k === 'rs') [a[P.rsx], a[P.rsy], a[P.rsz]] = v; else if (k === 're') [a[P.rex], a[P.rey], a[P.rez]] = v; else if (k === 'l') [a[P.lx], a[P.ly], a[P.lz]] = v; else if (k === 'ln') [a[P.lnx], a[P.lny], a[P.lnz]] = v; else if (k in P) a[P[k]] = v; else throw new Error('pose ' + k); } return a; };
 export const REST = pose({ r: [-.10, -.93, .10], rs: [0, .15, 1], re: [0, -1, .15], l: [.13, -.92, .08], ln: [1, 0, 0], rcurl: .25, lcurl: .25 });
@@ -64,9 +66,9 @@ export class HumanMotion {
     // Cadence rises with speed the way people's does: about 1.7 steps a second at a walk, 3.3 at a sprint.
     const step = (.36 + .235 * speed / S + .10 * run) * S, freq = free ? speed / (2 * max(step, .3)) : 1.1; this.freq = freq; const old = this.phase; if (free) this.phase = (this.phase + dt * freq) % 1; const T = 1 / freq;
     for (const s of 'LR') {
-      const F = this.side[s], ph = ((this.phase - (s === 'L' ? 0 : .5)) % 1 + 1) % 1, ux = F.hip.x * cy + F.hip.z * sy, uz = -F.hip.x * sy + F.hip.z * cy, narrow = 1 - .35 * run; // running feet land near the midline
-      const homeX = this.root.x + ux * narrow, homeZ = this.root.z + uz * narrow;
-      if (this.plantNow) { F.pos.set(homeX, 0, homeZ); F.yaw = this.yaw + F.k * .16; F.sw = -1; F.pitch = 0; F.lift = 0; }
+      const F = this.side[s], ph = ((this.phase - (s === 'L' ? 0 : .5)) % 1 + 1) % 1, ux = F.hip.x * cy + F.hip.z * sy, uz = -F.hip.x * sy + F.hip.z * cy, narrow = 1 - .35 * run, ease = free ? 0 : this.easy ?? 0, st = STANCE[(this.lead ?? 1) * F.k > 0 ? 1 : 0], sx = st[0] * F.k * ease * S, sz = st[1] * ease * S, toe = .16 + st[2] * ease; // running feet land near the midline
+      const homeX = this.root.x + ux * narrow + sx * cy + sz * sy, homeZ = this.root.z + uz * narrow - sx * sy + sz * cy;
+      if (this.plantNow) { F.pos.set(homeX, 0, homeZ); F.yaw = this.yaw + F.k * toe; F.sw = -1; F.pitch = 0; F.lift = 0; }
       if (!grounded) { F.sw = -1; F.pos.x = homeX; F.pos.z = homeZ; F.yaw = this.yaw + F.k * .1; F.wasAir = true; continue; }
       if (free) {
         const swing = ph > duty, k = (ph - duty) / (1 - duty);
@@ -81,9 +83,9 @@ export class HumanMotion {
         }
       } else {
         // Standing: hold the plant; step back under the body one foot at a time when it drifts or turns too far.
-        const lead = s === 'L', A = lead ? this.advance : null, dx = homeX + (A ? A.x : 0) - F.pos.x, dz = homeZ + (A ? A.z : 0) - F.pos.z, dy = wrap(this.yaw + F.k * .16 - F.yaw), other = this.side[s === 'L' ? 'R' : 'L'], spread = p[P.foot];
+        const lead = s === 'L', A = lead ? this.advance : null, dx = homeX + (A ? A.x : 0) - F.pos.x, dz = homeZ + (A ? A.z : 0) - F.pos.z, dy = wrap(this.yaw + F.k * toe - F.yaw), other = this.side[s === 'L' ? 'R' : 'L'], spread = p[P.foot];
         if (F.sw < 0 && other.sw < 0 && !this.lock && (hypot(dx, dz) > (this.advance && !lead ? .38 : .075) * S || abs(dy) > .5)) { F.sw = 0; F.from.copy(F.pos); F.fromYaw = F.yaw; F.dur = A ? .17 : .30; }
-        if (F.sw >= 0) { F.sw += dt / (F.dur || .3); const k = clamp(F.sw), e = sm(k); if (F.dur === undefined) F.dur = .3; F.pos.x = F.from.x + (homeX + (A ? A.x : 0) - F.from.x) * e; F.pos.z = F.from.z + (homeZ + (A ? A.z : 0) - F.from.z) * e; F.yaw = F.fromYaw + wrap(this.yaw + F.k * .16 - F.fromYaw) * e; F.lift = sin(PI * k) * .05 * S; F.pitch = 14 * D * sin(PI * k); if (k >= 1) { F.sw = -1; F.lift = F.pitch = 0; this.onStep?.(s, F.pos, .4); } } else { F.pitch *= exp(-dt * 14); F.lift = 0; }
+        if (F.sw >= 0) { F.sw += dt / (F.dur || .3); const k = clamp(F.sw), e = sm(k); if (F.dur === undefined) F.dur = .3; F.pos.x = F.from.x + (homeX + (A ? A.x : 0) - F.from.x) * e; F.pos.z = F.from.z + (homeZ + (A ? A.z : 0) - F.from.z) * e; F.yaw = F.fromYaw + wrap(this.yaw + F.k * toe - F.fromYaw) * e; F.lift = sin(PI * k) * .05 * S; F.pitch = 14 * D * sin(PI * k); if (k >= 1) { F.sw = -1; F.lift = F.pitch = 0; this.onStep?.(s, F.pos, .4); } } else { F.pitch *= exp(-dt * 14); F.lift = 0; }
       }
       if (F.wasAir) { F.wasAir = false; F.sw = -1; F.lift = 0; }
     }
