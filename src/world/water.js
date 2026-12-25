@@ -23,7 +23,7 @@ vec3 carried( vec2 p, vec2 flow, float scale, float rate, float t0 ) { float t =
 float froth( vec2 q ) { q += ( texture2D( tNoise, q / 13.0 ).rg - 0.5 ) * 2.4; return texture2D( tNoise, q / 11.0 ).g * 0.46 + texture2D( tNoise, q.yx / 3.7 ).b * 0.30 + texture2D( tNoise, q / 0.83 ).a * 0.24; }
 void waterSurface() {
 	vec3 V = normalize( cameraPosition - vWP ); float dist = distance( cameraPosition, vWP ); vec2 p = vWP.xz; vec4 f = texture2D( tFlow, ( p + ${HALF}.0 ) / ${HALF * 2}.0 ); vec2 flow = ( f.xy * 2.0 - 1.0 ) * 3.2 * step( max( abs( p.x ), abs( p.y ) ), ${HALF - 8}.0 ); float speed = length( flow );
-	wDepth = vWP.y - ground( p ); if ( wDepth < 0.0 && dist < 400.0 ) discard;
+	wDepth = vWP.y - ground( p ); if ( wDepth < 0.0 && dist < 400.0 ) discard; wDepth = max( wDepth, 0.0 );
 	float still = smoothstep( 0.5, 0.05, speed ), rapid = smoothstep( 0.035, 0.12, vFall.x ), gust = texture2D( tNoise, p / 170.0 - uWind * uTime * 0.012 ).r, t0 = texture2D( tNoise, p / 60.0 ).g;
 	vec2 g = vec2( 0.0 ); if ( speed > 0.03 ) { g += carried( p, flow, 0.31, 0.45, t0 ).xy * ( 0.16 + rapid * 0.55 ) + carried( p, flow * 1.25, 0.087, 0.22, t0 ).xy * ( 0.16 + rapid * 0.5 ); g *= 1.0 - still; }
 	// Fen: wind shivers the open water in patches and leaves the sheltered pools like glass.
