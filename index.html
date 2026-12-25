@@ -20,6 +20,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0c0f10;color:#d9cfb8;
   window.bootNote = (text, stop) => { if (note.dataset.stop) return; note.textContent = text; if (stop) note.dataset.stop = 1; };
   if (!/^https?:$/.test(location.protocol)) return bootNote('This page was opened as a file, so the game cannot load its world. Open the game from its web link instead.', true);
   const fail = why => { if (!window.__ready) bootNote('The game could not start: ' + why + '. Reload to try again.', true); };
+  // An update can replace the files this page still names. Fetch the new page, but only once a minute so that a real fault cannot loop.
+  addEventListener('vite:preloadError', () => {
+    if (window.__ready) return;
+    let last = Date.now(); try { last = +sessionStorage.getItem('thornwake.reload') || 0; } catch {}
+    if (Date.now() - last > 60000) { try { sessionStorage.setItem('thornwake.reload', Date.now()); } catch {} bootNote('Fetching the newest version', true); location.reload(); }
+  });
   addEventListener('error', e => fail(e.target?.src ? 'a game file did not load' : e.message || 'unknown error'), true);
   addEventListener('unhandledrejection', e => fail(e.reason?.message || 'unknown error'));
 })();

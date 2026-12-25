@@ -76,3 +76,5 @@ else {
   });
 }
 ctx.step = step; document.body.classList.add('ready'); window.__ready = true;
+// Quest chapters load when needed; fetch them early so that an update during play cannot take them away.
+setTimeout(() => { for (const load of Object.values(import.meta.glob('./game/quests/*.js'))) load().catch(() => {}); }, 8000);
