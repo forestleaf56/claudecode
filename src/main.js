@@ -33,7 +33,7 @@ const ctx = {
 };
 window.__game = ctx;
 const resize = () => {
-  renderer.setPixelRatio(ctx.headless ? 1 : Math.min(devicePixelRatio, lite ? 0.85 : platform.maxPixelRatio)); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(ctx.headless ? 1 : Math.min(devicePixelRatio, platform.maxPixelRatio)); renderer.setSize(innerWidth, innerHeight);
   ctx.camera.aspect = innerWidth / innerHeight; ctx.camera.updateProjectionMatrix(); ctx.events.emit('resize', { width: innerWidth, height: innerHeight });
 };
 addEventListener('resize', resize); resize();

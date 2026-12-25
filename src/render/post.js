@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { UBO, FOG, U, pass, drawPass } from './chunks.js';
 import { tierOf } from './tiers.js';
+import { createDynamicScale } from './dynres.js';
 const DEPTH = /* glsl */`
 uniform sampler2D tDepth; uniform vec4 uProj; uniform vec2 uNF; // uProj: 1/P00, 1/P11, P20, P21
 float lin( float d ) { return uNF.x * uNF.y / ( uNF.y - d * ( uNF.y - uNF.x ) ); }
@@ -123,8 +124,7 @@ vec3 agx( vec3 c ) {
 float h12( vec2 p ) { vec3 q = fract( p.xyx * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 #ifdef CHEAP
 // Small bloom levels stretch over many pixels: a wide tent hides their texels
-vec3 tent( sampler2D m, vec2 p ) { vec2 e = 1.0 / vec2( textureSize( m, 0 ) ); vec3 r = RD( textureLod( m, p, 0.0 ).rgb ) * 4.0; r += ( RD( textureLod( m, p + vec2( e.x, 0.0 ), 0.0 ).rgb ) + RD( textureLod( m, p - vec2( e.x, 0.0 ), 0.0 ).rgb ) + RD( textureLod( m, p + vec2( 0.0, e.y ), 0.0 ).rgb ) + RD( textureLod( m, p - vec2( 0.0, e.y ), 0.0 ).rgb ) ) * 2.0;
-	return ( r + RD( textureLod( m, p + e, 0.0 ).rgb ) + RD( textureLod( m, p - e, 0.0 ).rgb ) + RD( textureLod( m, p + vec2( e.x, -e.y ), 0.0 ).rgb ) + RD( textureLod( m, p + vec2( -e.x, e.y ), 0.0 ).rgb ) ) / 16.0; }
+vec3 tent( sampler2D m, vec2 p ) { vec2 e = 0.5 / vec2( textureSize( m, 0 ) ); return ( RD( textureLod( m, p + e, 0.0 ).rgb ) + RD( textureLod( m, p - e, 0.0 ).rgb ) + RD( textureLod( m, p + vec2( e.x, -e.y ), 0.0 ).rgb ) + RD( textureLod( m, p + vec2( -e.x, e.y ), 0.0 ).rgb ) ) * 0.25; }
 #endif
 void main() {
 	#ifdef CPUEXP
@@ -136,6 +136,11 @@ void main() {
 	#ifdef FXAA
 	vec3 m = S( uv ), a = S( uv + vec2( -e.x, e.y ) * 0.5 ), b = S( uv + e * 0.5 ), d = S( uv - e * 0.5 ), f = S( uv + vec2( e.x, -e.y ) * 0.5 ); float ym = Y( m ), ya = Y( a ), yb = Y( b ), yd = Y( d ), yf = Y( f ), lo = min( ym, min( min( ya, yb ), min( yd, yf ) ) ), hi = max( ym, max( max( ya, yb ), max( yd, yf ) ) );
 	if ( hi - lo < max( 0.02, hi * 0.09 ) ) c = m; else { vec2 dir = vec2( - ( ( ya + yb ) - ( yd + yf ) ), ( ya + yd ) - ( yb + yf ) ); float rr = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( ya + yb + yd + yf ) * 0.03, 0.0078 ) ); dir = clamp( dir * rr, -6.0, 6.0 ) * e; vec3 r1 = 0.5 * ( S( uv - dir / 6.0 ) + S( uv + dir / 6.0 ) ), r2 = r1 * 0.5 + 0.25 * ( S( uv - dir * 0.5 ) + S( uv + dir * 0.5 ) ); float y = Y( r2 ); c = y < lo || y > hi ? r1 : r2; }
+	#ifdef SHARP
+	// The frame is small and gets stretched: put back the contrast that stretching takes, from the texels already read. Strong contours
+	// get less, and the result stays near the range of its neighbours, so roofs and posts gain no halo.
+	{ vec3 lm = min( m, min( min( a, b ), min( d, f ) ) ), hm = max( m, max( max( a, b ), max( d, f ) ) ), rg = ( hm - lm ) * 0.45; c = clamp( c + ( m - ( a + b + d + f ) * 0.25 ) * uSharp / ( 1.0 + 5.0 * ( hi - lo ) ), max( lm - rg, 0.0 ), min( hm + rg, vec3( 0.995 ) ) ); }
+	#endif
 	#else
 	vec3 m = S( uv ), n = S( uv + vec2( 0.0, e.y ) ), s = S( uv - vec2( 0.0, e.y ) ), w = S( uv - vec2( e.x, 0.0 ) ), r = S( uv + vec2( e.x, 0.0 ) ); vec3 mn = min( m, min( min( n, s ), min( w, r ) ) ), mx = max( m, max( max( n, s ), max( w, r ) ) ); vec3 k = sqrt( saturate( min( mn, 1.0 - mx ) / max( mx, 1e-4 ) ) ) * uSharp; c = clamp( ( m - ( n + s + w + r ) * k ) / ( 1.0 - 4.0 * k ), mn * 0.92, mix( mx, vec3( 1.0 ), 0.04 ) );
 	#ifdef MOTION
@@ -167,7 +172,7 @@ export async function createPost(ctx) {
   const D = { tDepth: V(depthTexture), uProj: V(new THREE.Vector4()), uNF: V2() }, res = V2(), aoRes = V2(), rep = V(new THREE.Matrix4()), enc = hdr ? {} : { ENCODE: 1 };
   const M = {
     down: pass(DOWN, { t: V(null), tExp: V(null), uPx: V2(), uFirst: V(0), uExpCpu: V(0) }, { defines: { ...enc, BMAX: cheap ? '14.0' : '60.0', ...(cheap ? { CHEAP: 1 } : {}) } }), expo: pass(EXPO, { t: V(null), tPrev: V(null), uK: V(1), uBias: V(1) }, { defines: enc }),
-    out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(.11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, ...(cheap ? { CHEAP: 1, FXAA: 1 } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
+    out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(cheap ? .9 : .11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, ...(cheap ? { CHEAP: 1, FXAA: 1, ...(ctx.lite ? { SHARP: 1 } : {}) } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
   };
   if (!cheap) {
     M.up = pass(UP, { t: V(null), tBase: V(null), uPx: V2(), uW: V(.6) });
@@ -178,7 +183,8 @@ export async function createPost(ctx) {
   }
   const post = ctx.post = { scale: 1, exposure: 1, bias: 1, motionBlur: false, grain: M.out.uniforms.uGrain.value, frameMs: 0, dynamic: !still, reset() { frames = 0; } };
   let W = 0, H = 0, frames = 0, histI = 0, expI = 0, tick = 0, lost = false, time = 0, resizeAt = 0, pending = false;
-  const target = ctx.platform?.touch ? 1000 / 30 : 1000 / 60, minScale = ctx.platform?.touch ? .5 : .6;
+  // Smooth holds a quicker pace than Low. Its floor is 0.7 of a page pixel.
+  const target = ctx.lite ? 28 : ctx.platform?.touch ? 1000 / 30 : 1000 / 60, minScale = ctx.lite ? .5625 : ctx.platform?.touch ? .5 : .6;
   function allocate() {
     const w = canvas.width, h = canvas.height; W = Math.max(8, Math.round(w * post.scale)); H = Math.max(8, Math.round(h * post.scale)); res.value.set(W, H); R.scene.setSize(W, H);
     if (!cheap) { R.comp.setSize(W, H); R.hist.forEach(r => r.setSize(W, H)); if (useAO) { aoRes.value.set(Math.ceil(W * tier.ao), Math.ceil(H * tier.ao)); R.ao.forEach(r => r.setSize(aoRes.value.x, aoRes.value.y)); } if (useShaft) R.shaft.setSize(Math.ceil(W / 2), Math.ceil(H / 2)); }
@@ -186,17 +192,9 @@ export async function createPost(ctx) {
   }
   // A phone rotating or a browser bar sliding fires many resize events: only the last one reallocates
   ctx.events.on('resize', () => { pending = true; resizeAt = performance.now() + (still || !W ? 0 : 140); });
-  // Dynamic resolution. Measured in windows, quantised, slow to rise, and it gives up on steps that did not help (CPU-bound frames).
-  const dyn = { last: 0, sum: 0, n: 0, good: 0, wait: 0, hold: 0, before: 0, useless: 0, dir: 0, back: 0 };
-  function dynamic(now) {
-    const dt = now - dyn.last; dyn.last = now; if (dt <= 0 || dt > 250 || document.hidden) { dyn.sum = dyn.n = 0; return; }
-    dyn.sum += dt; if (++dyn.n < 45) return; const ms = post.frameMs = dyn.sum / dyn.n; dyn.sum = dyn.n = 0; if (!post.dynamic || now < dyn.wait) return;
-    const step = s => { const q = Math.round(Math.min(1, Math.max(minScale, s)) * 16) / 16; if (q === post.scale) return false; dyn.before = ms; post.scale = q; allocate(); dyn.wait = now + 1500; return true; };
-    if (dyn.before && dyn.dir < 0) { if (ms > dyn.before * .95) { if (++dyn.useless >= 2) { dyn.useless = 0; dyn.dir = 0; dyn.before = 0; dyn.hold = now + 30000; step(Math.min(1, post.scale + .125)); return; } } else dyn.useless = 0; dyn.before = 0; }
-    if (ms > target * 1.12 && now > dyn.hold) { if (dyn.dir > 0) dyn.back = Math.min(60000, (dyn.back || 6000) * 2); dyn.good = 0; if (step(post.scale * Math.max(.8, Math.sqrt(target / ms)))) dyn.dir = -1; }
-    else if (ms < target * 1.04 && post.scale < 1) { dyn.good ||= now; if (now - dyn.good > (dyn.back || 6000)) { dyn.good = 0; if (step(post.scale + .0625)) dyn.dir = 1; } } else dyn.good = 0;
-  }
-  const onLost = () => { lost = true; }, onRestored = () => { lost = false; sky?.restore(); W = 0; frames = 0; dyn.last = 0; };
+  const dyn = createDynamicScale({ target, min: minScale }); post.dyn = dyn;
+  function dynamic(now) { if (!post.dynamic || document.hidden) return dyn.skip(); if (dyn.frame(now)) { post.scale = dyn.scale; allocate(); } post.frameMs = dyn.ms; }
+  const onLost = () => { lost = true; }, onRestored = () => { lost = false; sky?.restore(); W = 0; frames = 0; dyn.skip(); };
   canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onRestored);
   const VP = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), inv = new THREE.Matrix4(), stable = new THREE.Matrix4(), lastPos = new THREE.Vector3(1e9, 0, 0), lastQ = new THREE.Quaternion(), pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3(); let refresh = -1, weatherKey = '';
   ctx.render = dt => {
