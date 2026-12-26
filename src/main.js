@@ -22,17 +22,17 @@ async function boot() {
   const game = createGame({ bus }), input = createInput({ bus, canvas }), audio = createAudio({ bus });
   const ctx = { game, bus, input, audio, save, hasSave: !!stored, savedAt: stored?.at, playing: false };
   const ui = createUI(ctx); ctx.ui = ui;
-  const progress = (p, label) => ui.loading?.(p, label);
-  const breathe = () => (manual ? null : new Promise((r) => setTimeout(r)));
+  let shown = 0; const progress = (p, label) => { shown = Math.min(1, Math.max(shown, p || 0)); ui.loading?.(shown, label); }; // never past the end, never backwards
+  const breathe = () => (manual ? null : new Promise((r) => { const go = () => setTimeout(r); document.hidden ? go() : requestAnimationFrame(go); })); // lets the bar repaint first
 
   progress(0.02, 'Lighting the stove'); await breathe();
   const engine = new Engine(canvas); ctx.engine = engine; if (!manual) engine.adaptive = true;
-  await warmTextures(CORE_TEXTURES, (p) => progress(0.05 + p * 0.55, 'Mixing the paints'));
-  progress(0.62, 'Laying the cobbles'); await breathe();
+  await warmTextures(CORE_TEXTURES, (done, total) => progress(0.05 + (done / Math.max(1, total)) * 0.4, 'Mixing the paints'));
+  progress(0.46, 'Laying the cobbles'); await breathe();
   const fx = createFx(engine.scene); ctx.fx = fx;
   if (stored) { try { game.load(stored.data); } catch (e) { console.error('save could not be loaded', e); game.newGame({}); ctx.hasSave = false; } } else if (!game.state) game.newGame({});
   const env = createEnvironment({ scene: engine.scene, engine, fx }); ctx.env = env;
-  progress(0.82, 'Setting the tables'); await breathe();
+  progress(0.58, 'Setting the tables'); await breathe();
   const view = createView({ game, engine, env, fx, bus }); ctx.view = view;
   let dirty = true;
   ['state:replaced', 'zone:unlock', 'project:done', 'season', 'festival:start', 'garden:plant', 'garden:water', 'garden:harvest', 'day:start', 'style'].forEach((e) => bus.on(e, () => { dirty = true; }));
@@ -58,7 +58,9 @@ async function boot() {
   window.__ctx = ctx; window.__engine = engine;
   window.__THREE_INFO = () => ({ ...engine.renderer.info.render });
   window.__advance = (sec, dt = 1 / 30) => { for (let k = 0; k < sec; k += dt) step(dt); engine.renderer.info.autoReset = false; engine.renderer.info.reset(); engine.render(); };
-  step(1 / 30); engine.render(); progress(1, 'Door is open'); ui.ready?.();
+  progress(0.68, 'Polishing the cups'); await breathe(); step(1 / 30);
+  if (!manual) { progress(0.72, 'Warming the oven'); await breathe(); await engine.precompile((p) => progress(0.72 + p * 0.22, 'Warming the oven')); }
+  progress(0.95, 'Opening the shutters'); await breathe(); engine.render(); progress(1, 'Door is open'); ui.ready?.();
   if (!manual) {
     let last = performance.now();
     const frame = (now) => { requestAnimationFrame(frame); if (document.hidden) { last = now; return; } const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); engine.render(); };
