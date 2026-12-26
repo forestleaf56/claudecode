@@ -9,14 +9,14 @@ const C = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 const COLS = ['sun', 'up', 'dn', 'room', 'bounce', 'fog', 'top', 'lift', 'gain'], NUMS = ['lamp', 'exp', 'sat', 'con', 'shaft', 'bloom', 'vig'];
 const K = (h, sun, up, dn, room, bounce, fog, top, lift, gain, lamp, exp, sat, con, shaft, bloom, vig) => ({ h, sun, up, dn, room, bounce, fog, top, lift, gain, lamp, exp, sat, con, shaft, bloom, vig });
 const KEYS = [ //       key light            sky fill             ground fill          hall fill            warm bounce          haze        zenith      shadow lift  highlights   lamp exp  sat  con shaft bloom vig
-  K(6, C('#ffc8a4', 0.88), C('#9a94d8', 0.62), C('#b98a8c', 0.46), C('#a49ac4', 0.5), C('#e88f6a', 0.16), C('#f7cdb4'), C('#8fb0e0'), C('#3a2350'), C('#fff0e2'), 0.55, 1.12, 1.02, 0.1, 0.9, 0.55, 0.3),
-  K(8, C('#ffe4bc', 0.94), C('#97add9', 0.62), C('#c2a07e', 0.44), C('#aba6b8', 0.5), C('#e8b07a', 0.14), C('#cfe0e4'), C('#74b0e6'), C('#2c2348'), C('#fff8ec'), 0.12, 1.12, 1.04, 0.12, 0.75, 0.5, 0.26),
-  K(12.5, C('#fff2dc', 0.92), C('#9ab2dd', 0.6), C('#c0a888', 0.46), C('#b0aab4', 0.5), C('#e2bd90', 0.12), C('#aed8ec'), C('#5fa8ea'), C('#241f42'), C('#fffcf4'), 0, 1.1, 1.05, 0.16, 0.6, 0.45, 0.24),
-  K(16, C('#ffe2b2', 0.98), C('#9ba6d6', 0.58), C('#c49a74', 0.46), C('#aaa2ba', 0.48), C('#eaa76c', 0.15), C('#d4dcd6'), C('#6aa6e0'), C('#2c2046'), C('#fff6e6'), 0.1, 1.12, 1.06, 0.14, 0.85, 0.5, 0.26),
-  K(17.8, C('#ffe2bc', 1.12), C('#8a90d8', 0.6), C('#94808c', 0.44), C('#8a86c6', 0.5), C('#e8a884', 0.1), C('#f6c08e'), C('#8c9fd6'), C('#3c1f4a'), C('#fff8ee'), 0.42, 1.12, 1.05, 0.15, 1.0, 0.65, 0.32),
+  K(6, C('#ffc8a4', 0.88), C('#9a94d8', 0.62), C('#b98a8c', 0.46), C('#a49ac4', 0.5), C('#e88f6a', 0.16), C('#f7cdb4'), C('#8fb0e0'), C('#3a2350'), C('#fff0e2'), 0.55, 1.18, 1.02, 0.1, 0.9, 0.55, 0.3),
+  K(8, C('#ffe4bc', 0.94), C('#97add9', 0.62), C('#c2a07e', 0.44), C('#b4aeb8', 0.6), C('#e8b07a', 0.14), C('#cfe0e4'), C('#74b0e6'), C('#2c2348'), C('#fff8ec'), 0.12, 1.24, 1.05, 0.12, 0.75, 0.5, 0.26),
+  K(12.5, C('#fff2dc', 0.92), C('#9ab2dd', 0.6), C('#c0a888', 0.46), C('#bab4b8', 0.62), C('#e2bd90', 0.12), C('#aed8ec'), C('#5fa8ea'), C('#241f42'), C('#fffcf4'), 0, 1.24, 1.06, 0.17, 0.6, 0.45, 0.24),
+  K(16, C('#ffe2b2', 0.98), C('#9ba6d6', 0.58), C('#c49a74', 0.46), C('#b2aabc', 0.57), C('#eaa76c', 0.15), C('#d4dcd6'), C('#6aa6e0'), C('#2c2046'), C('#fff6e6'), 0.1, 1.22, 1.06, 0.14, 0.85, 0.5, 0.26),
+  K(17.8, C('#ffe2bc', 1.12), C('#8a90d8', 0.6), C('#94808c', 0.44), C('#8a86c6', 0.5), C('#e8a884', 0.1), C('#f6c08e'), C('#8c9fd6'), C('#3c1f4a'), C('#fff8ee'), 0.42, 1.18, 1.05, 0.15, 1.0, 0.65, 0.32),
   K(19, C('#ffcfb8', 0.6), C('#7078d0', 0.56), C('#6c6a94', 0.42), C('#7674c2', 0.46), C('#c89a9c', 0.06), C('#c98aa6'), C('#5f63b4'), C('#38205c'), C('#fff6f2'), 0.85, 1.15, 0.98, 0.13, 0.6, 0.75, 0.36),
-  K(20, C('#8f7fd8', 0.26), C('#6870c8', 0.52), C('#5c4c86', 0.34), C('#6064b0', 0.36), C('#7a64b4', 0.1), C('#5c5a98'), C('#363f8c'), C('#251d5c'), C('#f6ecff'), 1, 1.2, 1.03, 0.12, 0.25, 0.85, 0.4),
-  K(21, C('#7fa4f2', 0.3), C('#6078c8', 0.54), C('#4a5088', 0.4), C('#5a64ae', 0.4), C('#5a68b8', 0.08), C('#2f4080'), C('#1b2a66'), C('#1a1f58'), C('#eef0ff'), 1, 1.24, 1.03, 0.12, 0.3, 0.9, 0.42),
+  K(20, C('#8f7fd8', 0.26), C('#6870c8', 0.52), C('#5c4c86', 0.34), C('#6e68a8', 0.4), C('#7a64b4', 0.1), C('#5c5a98'), C('#363f8c'), C('#251d5c'), C('#f6ecff'), 1, 1.2, 1.03, 0.12, 0.25, 0.85, 0.4),
+  K(21, C('#7fa4f2', 0.3), C('#6078c8', 0.54), C('#4a5088', 0.4), C('#6c68a4', 0.44), C('#5a68b8', 0.08), C('#2f4080'), C('#1b2a66'), C('#1a1f58'), C('#eef0ff'), 1, 1.24, 1.03, 0.12, 0.3, 0.9, 0.42),
 ];
 // sun, fill multipliers; desat of fill; fog near/far (metres past the focus); haze colour + mix; canopy, cloud, wet, wind, lamp add, shaft
 const WX = {

@@ -31,9 +31,16 @@ export class Engine {
   setQuality(name) { setTier(name); this.adapt.reset(); this.lighting.applyQuality(); refreshToon(); this.resize(); this.onQuality?.(quality); return quality; }
   update(dt) {
     this.time += dt; shared.uTime.value = this.time; this.rig.update(dt); this.lighting.update(dt, this.rig.pos, this);
-    this.post.focus.dist = this.rig.focusDist; this.post.focus.range = this.rig.dofRange * clamp(this.rig.focusDist / 19, 0.5, 1.15); outlineUniforms.uScale.value = 1 / Math.sqrt(this.rig.fit);
+    this.post.focus.dist = this.rig.focusDist; this.focus(); outlineUniforms.uScale.value = 1 / Math.sqrt(this.rig.fit);
   }
-  render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.contacts.update(this.lighting.lamp); this.post.render(this.scene, this.camera, this.time); }
+  /** Depth of field: at play distance the whole hall stays sharp and only the town behind and the near foreground melt; close-ups isolate the subject. */
+  focus() {
+    const f = this.post.focus, rig = this.rig, cam = this.camera, e = cam.matrixWorld.elements, r = shared.uRoom.value, d0 = rig.focusDist, w = shared.uRoof.value.z > 0.5 ? clamp((rig.dist - 10.5) / 3) : 0;
+    const depth = (x, y, z) => -((x - cam.position.x) * e[8] + (y - cam.position.y) * e[9] + (z - cam.position.z) * e[10]), base = rig.dofRange * clamp(rig.dist / 19, 0.5, 1.15);
+    const inHall = clamp(1 - Math.max(0, r.x - rig.pos.x, rig.pos.x - r.z, rig.pos.z - r.w - 2) / 5), k = w * inHall; // follows the camera target out into the garden and street
+    f.far = Math.max(base, base + (Math.max(base, depth(r.x, 0, r.y) - d0 + 0.6) - base) * k); f.near = Math.max(base, base + (Math.max(base, d0 - depth(r.z, 0.5, r.w) + 0.2) - base) * k); f.farRamp = base * 2.2; f.nearRamp = base * 1.1;
+  }
+  render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.scene.matrixWorldAutoUpdate = false; this.scene.updateMatrixWorld(); /* once, here, so blobs sit under this frame's pose */ this.contacts.update(this.lighting.lamp); this.post.render(this.scene, this.camera, this.time); }
 }
 
 /** Resolution controller. Steps down fast, climbs slowly, and remembers a step that failed so it cannot oscillate. */

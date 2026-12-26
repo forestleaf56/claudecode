@@ -20,8 +20,8 @@ export class ContactShadows {
         void main(){ vec2 r = iB.xy; float R = max(r.x, r.y) * 1.5, L = floor(iB.w) * .01; float an = fract(iB.w) * 6.28319; vD = vec2(cos(an), sin(an)); vec2 q = position.xy * (R + L); vP = q; vS = vec4(r, iB.z, L); 
           gl_Position = projectionMatrix * viewMatrix * vec4(iA.x + q.x, iA.y + .014, iA.z + q.y, 1.);}`,
       fragmentShader: /* glsl */`varying vec2 vP; varying vec4 vS; varying vec2 vD; 
-        void main(){ vec2 r = max(vS.xy, vec2(.02)); float d = length(vP / r); float a = exp(-d * d * 1.5) * vS.z * (1. - smoothstep(1.2, 1.5, d));
-          if (vS.w > .03) { float t = dot(vP, vD), u = abs(dot(vP, vec2(-vD.y, vD.x))); float k = clamp(t / vS.w, 0., 1.), w = r.x * (.85 + .5 * k); float b = (1. - smoothstep(w * (.55 - .3 * k), w, u)) * smoothstep(-.12, .1, t) * (1. - smoothstep(.3, 1., k)) * .62; a = 1. - (1. - a) * (1. - b * vS.z); }
+        void main(){ vec2 r = max(vS.xy, vec2(.02)); float d = length(vP / r); float a = min(exp(-d * d * 1.25) * vS.z * 1.45, .86) * (1. - smoothstep(1.2, 1.5, d));
+          if (vS.w > .03) { float t = dot(vP, vD), u = abs(dot(vP, vec2(-vD.y, vD.x))); float k = clamp(t / vS.w, 0., 1.), w = r.x * (.85 + .5 * k); float b = (1. - smoothstep(w * (.55 - .3 * k), w, u)) * smoothstep(-.12, .1, t) * (1. - smoothstep(.35, 1., k)) * .95; a = 1. - (1. - a) * (1. - b * vS.z); }
           if (a < .01) discard; gl_FragColor = vec4(vec3(.055, .03, .075) * .35 * a, a); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.name = 'contacts'; this.mesh.raycast = () => {}; scene.add(this.mesh); this.scene = scene;
   }

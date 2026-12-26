@@ -10,20 +10,20 @@ uniform sampler2D tDepth; uniform vec2 uCam;
 float inv(vec2 uv){ float z = texture2D(tDepth, uv).x; return mix(1. / uCam.x, 1. / uCam.y, z); } // 1/depth is linear on screen, so planes have zero curvature
 float lin(vec2 uv){ return 1. / inv(uv); }`;
 const COC = /* glsl */`
-uniform vec4 uFocus; // distance, sharp half-range, far ramp, near ramp
-float coc(float d){ float x = d - uFocus.x; return x > 0. ? smoothstep(0., 1., (x - uFocus.y) / uFocus.z) : -.85 * smoothstep(0., 1., (-x - uFocus.y) / uFocus.w); }`;
+uniform vec4 uFocus; uniform float uNear; // distance, sharp to +far, far ramp, near ramp; sharp to -near
+float coc(float d){ float x = d - uFocus.x; return x > 0. ? smoothstep(0., 1., (x - uFocus.y) / uFocus.z) : -.85 * smoothstep(0., 1., (-x - uNear) / uFocus.w); }`;
 const U = (value = null) => ({ value }), V2 = () => U(new THREE.Vector2());
 const mk = (fs, uniforms, defines = {}) => { const q = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fs}`, uniforms, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending })); q.u = uniforms; return q; };
-const SHAFT_WARM = new THREE.Color(1, 0.86, 0.6);
+const SHAFT_WARM = new THREE.Color(1.3, 0.98, 0.72);
 const MAX_PIXELS = { low: 1.1e6, medium: 2.4e6, high: 4.2e6 };
 
 export class Post {
   constructor(renderer) {
-    this.r = renderer; const cam = V2(), px = V2(), focus = U(new THREE.Vector4()), depth = U(); Object.assign(this, { cam, px, focusU: focus, depthU: depth });
+    this.r = renderer; const cam = V2(), px = V2(), focus = U(new THREE.Vector4()), near = U(5), depth = U(); Object.assign(this, { cam, px, focusU: focus, nearU: near, depthU: depth });
     /** Artist multipliers on top of the time-of-day grade that Lighting supplies through `grade`. */
     this.look = { exposure: 1, saturation: 1, contrast: 1, vignette: 1, bloom: 1, ink: 0.8, ao: 1, dof: 1, shafts: 1, fade: 1 };
     this.grade = { exp: 1, sat: 1.04, con: 0.13, vig: 0.26, bloom: 0.5, shaft: 0.7, lift: new THREE.Color(0x241f42), gain: new THREE.Color(1, 1, 1) };
-    this.focus = { dist: 20, range: 5 }; this.scale = 1; this.shadow = { map: U(), matrix: U(new THREE.Matrix4()) };
+    this.focus = { dist: 20, far: 5, near: 5, farRamp: 11, nearRamp: 6 }; this.scale = 1; this.shadow = { map: U(), matrix: U(new THREE.Matrix4()) };
 
     this.ao = mk(/* glsl */`${DEPTH}
       uniform vec2 uPx; uniform float uTan;
@@ -54,11 +54,11 @@ export class Post {
             float s = max(e.x, e.y) < .5 ? texture(tSun, c) : 1.; if (s <= 0.) continue;
             float hall = insideHall(p); vec2 rf = roofFilter(p);
             float mote = .65 + .7 * texture2D(tPaint, p.xz * .07 + p.y * .11 + uTime * vec2(.004, .007)).g;
-            acc.x += s * hall * rf.y * mote * (1. + 1.6 * exp(-max(p.x - uRoom.x, 0.) * 1.3)); // thickest at the pane acc.y += s * (1. - hall) * smoothstep(3.6, .3, p.y) * (canopy(p) - (1. - uDapple));
+            acc.x += s * hall * rf.y * mote; acc.y += s * (1. - hall) * smoothstep(3.6, .3, p.y) * (canopy(p) - (1. - uDapple));
           }
           acc *= dt;
         }
-        acc.y /= max(uDapple, .1); gl_FragColor = vec4(1. - exp(-(acc.x * .75 + acc.y * .02) * uK), 0., 0., 1.);
+        acc.y /= max(uDapple, .1); gl_FragColor = vec4(1. - exp(-(acc.x * 2.4 + acc.y * .02) * uK), 0., 0., 1.);
       }`, { tDepth: depth, uCam: cam, tSun: this.shadow.map, uSunMat: this.shadow.matrix, uCamW: U(new THREE.Matrix4()), uTanXY: V2(), uK: U(1), uRoom: shared.uRoom, uRoof: shared.uRoof, uSunDir: shared.uSunDir, tPaint: shared.tPaint, uDapple: shared.uDapple, uCloud: shared.uCloud, uTime: shared.uTime, uWind: shared.uWind }, { STEPS: 14 });
     this.blur = mk(/* glsl */`uniform sampler2D tMap; uniform vec2 uPx;
       void main(){ float s = 0.; for (int x = -2; x <= 1; x++) for (int y = -2; y <= 1; y++) s += texture2D(tMap, vUv + (vec2(x, y) + .5) * uPx).r; gl_FragColor = vec4(s / 16., 0., 0., 1.); }`, { tMap: U(), uPx: V2() });
@@ -73,13 +73,17 @@ export class Post {
         float front = smoothstep(.05 + px * 1.5, .16 + px * 3., m), n = min(cx, cy);
         float crease = smoothstep(px * .9, px * 1.9, -n) * (1. - smoothstep(px * 5. + .03, px * 8. + .1, -n)) * .55;
         float edge = max(front, crease) * c.a * (1. - smoothstep(uFar, uFar * 1.7, d));
-        float a = texture2D(tAO, vUv + uAoPx * vec2(.5, .5)).r + texture2D(tAO, vUv + uAoPx * vec2(-1.5, .5)).r + texture2D(tAO, vUv + uAoPx * vec2(.5, -1.5)).r + texture2D(tAO, vUv + uAoPx * vec2(-1.5, -1.5)).r;
+        #ifdef LITE
+          float a = texture2D(tAO, vUv).r * 4.;
+        #else
+          float a = texture2D(tAO, vUv + uAoPx * vec2(.5, .5)).r + texture2D(tAO, vUv + uAoPx * vec2(-1.5, .5)).r + texture2D(tAO, vUv + uAoPx * vec2(.5, -1.5)).r + texture2D(tAO, vUv + uAoPx * vec2(-1.5, -1.5)).r;
+        #endif
         a = clamp(a * .25 * uAO, 0., 1.) * (1. - smoothstep(uFar, uFar * 2., d)); vec3 col = c.rgb;
         float lum = dot(col, vec3(.3, .55, .15)); a *= 1. - .6 * smoothstep(.9, 1.6, lum);        // glowing things are not occluded
         col *= mix(vec3(1.), uAoTint, a);
         col = mix(col, col * vec3(.20, .13, .17) + vec3(.004, .002, .004), edge * uInk);
         #ifdef SHAFTS
-          float s = texture2D(tShaft, vUv).r; s *= smoothstep(-.02, .3, s); col += uShaftCol * s * (.3 + .7 * (1. - min(lum, 1.)));
+          float s = texture2D(tShaft, vUv).r; s = smoothstep(.02, .7, s); col = col * (1. + s * uShaftCol * 2.8) + uShaftCol * s * .25; // lights the air and what lies behind it, so grain stays readable through the beam
         #endif
         gl_FragColor = vec4(min(col, vec3(24.)), 1.);
       }`, { tMap: U(), tDepth: depth, tAO: U(), tShaft: U(), uCam: cam, uPx: px, uAoPx: V2(), uInk: U(0.8), uAO: U(1), uLine: U(1), uFar: U(30), uPixel: U(0.0004), uShaftCol: U(new THREE.Color()), uAoTint: U(new THREE.Color(0.34, 0.26, 0.42)) });
@@ -89,7 +93,7 @@ export class Post {
       uniform sampler2D tMap; uniform vec2 uPx;
       void main(){ vec3 c = vec3(0.); float w = 0., nearC = 0., farC = 1.;
         for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) { vec2 uv = vUv + (vec2(x, y) - .5) * uPx; vec3 s = texture2D(tMap, uv).rgb; float k = coc(lin(uv)); nearC = min(nearC, k); farC = min(farC, max(k, 0.)); float g = 1. / (1. + max(s.r, max(s.g, s.b))); c += s * g; w += g; }
-        gl_FragColor = vec4(c / w, nearC < -.01 ? nearC : farC); }`, { tMap: U(), tDepth: depth, uCam: cam, uFocus: focus, uPx: px });
+        gl_FragColor = vec4(c / w, nearC < -.01 ? nearC : farC); }`, { tMap: U(), tDepth: depth, uCam: cam, uFocus: focus, uNear: near, uPx: px });
     this.dof = mk(/* glsl */`
       uniform sampler2D tMap; uniform vec2 uPx; uniform float uR;
       void main(){
@@ -122,7 +126,13 @@ export class Post {
         float m = max(c.r, max(c.g, c.b)); if (m <= .78) return c; float t = .78 + .22 * (1. - exp(-(m - .78) / .3)); c *= t / m; return mix(c, vec3(1., .955, .83) * t, .6 * smoothstep(.95, 2.2, m)); }
       void main(){
         vec3 c = usq(aa(vUv)); vec2 q = vUv - .5;
-        if (uDof > 0.) { vec4 b = texture2D(tDof, vUv + uHPx * vec2(.5, .5)) + texture2D(tDof, vUv + uHPx * vec2(-.5, .5)) + texture2D(tDof, vUv + uHPx * vec2(.5, -.5)) + texture2D(tDof, vUv - uHPx * .5); b *= .25; c = mix(c, b.rgb, clamp(b.a * uDof, 0., 1.)); }
+        if (uDof > 0.) { vec4 b;
+        #ifdef LITE
+          b = texture2D(tDof, vUv);
+        #else
+          b = texture2D(tDof, vUv + uHPx * vec2(.5, .5)) + texture2D(tDof, vUv + uHPx * vec2(-.5, .5)) + texture2D(tDof, vUv + uHPx * vec2(.5, -.5)) + texture2D(tDof, vUv - uHPx * .5); b *= .25;
+        #endif
+         c = mix(c, b.rgb, clamp(b.a * uDof, 0., 1.)); }
         c += texture2D(tBloom, vUv).rgb * uBloom;
         c = shoulder(max(c, 0.) * uExp); c = pow(c, vec3(1. / 2.2));
         float l = dot(c, vec3(.3, .56, .14));
@@ -141,32 +151,32 @@ export class Post {
     w = Math.max(64, Math.round(w * cap * scale)); h = Math.max(64, Math.round(h * cap * scale)); const key = `${w}x${h}|${quality.name}`; if (key === this.key) return; this.key = key; this.dispose();
     const rt = (a, b, extra) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(a)), Math.max(2, Math.round(b)), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...extra }), one = { type: THREE.UnsignedByteType, format: THREE.RedFormat };
     this.main = rt(w, h, { depthBuffer: true, samples: quality.msaa }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.main.depthTexture.minFilter = this.main.depthTexture.magFilter = THREE.NearestFilter;
-    this.a = rt(w, h); this.aoT = rt(w / 2, h / 2, one); this.useShafts = !!quality.shafts; this.useDof = !!quality.dof; this.useBloom = !!quality.bloom;
-    this.sh = this.useShafts ? [rt(w / 3, h / 3, one), rt(w / 3, h / 3, one)] : null; this.h = this.useDof ? [rt(w / 2, h / 2), rt(w / 2, h / 2)] : null;
+    this.a = rt(w, h); const hq = quality.name === 'high', ak = hq ? 2 : 3, sk = hq ? 3 : 4; this.aoT = rt(w / ak, h / ak, one); this.aoB = hq ? null : rt(w / ak, h / ak, one); this.useShafts = !!quality.shafts; this.useDof = !!quality.dof; this.useBloom = !!quality.bloom;
+    this.sh = this.useShafts ? [rt(w / sk, h / sk, one), rt(w / sk, h / sk, one)] : null; this.h = this.useDof ? [rt(w / 2, h / 2), rt(w / 2, h / 2)] : null;
     this.chain = []; if (this.useBloom) { let cw = w / 2, ch = h / 2; for (let i = 0; i < 6 && Math.min(cw, ch) > 8; i++) { cw /= 2; ch /= 2; this.chain.push([rt(cw, ch), rt(cw, ch)]); } this.half = this.h ? null : rt(w / 2, h / 2); }
     this.px.value.set(1 / w, 1 / h); this.w = w; this.hgt = h;
     const D = (q, k, v) => { const d = q.material.defines; if (v === null ? k in d : d[k] !== v) { if (v === null) delete d[k]; else d[k] = v; q.material.needsUpdate = true; } };
-    D(this.final, 'SPAN', quality.msaa ? '4.' : '7.'); D(this.ink, 'SHAFTS', this.useShafts ? 1 : null); D(this.ao, 'PAIRS', quality.name === 'low' ? 5 : 8); D(this.dof, 'TAPS', quality.name === 'high' ? 36 : 22); D(this.shafts, 'STEPS', quality.name === 'high' ? 16 : 10);
+    D(this.final, 'SPAN', quality.msaa ? '4.' : '7.'); D(this.ink, 'SHAFTS', this.useShafts ? 1 : null); D(this.ao, 'PAIRS', hq ? 8 : quality.name === 'low' ? 4 : 6); D(this.dof, 'TAPS', hq ? 36 : 18); D(this.shafts, 'STEPS', hq ? 18 : 10); D(this.ink, 'LITE', hq ? null : 1); D(this.final, 'LITE', hq ? null : 1);
   }
-  dispose() { this.main?.depthTexture?.dispose(); [this.main, this.a, this.aoT, this.half, ...(this.sh || []), ...(this.h || []), ...(this.chain || []).flat()].forEach((t) => t?.dispose()); this.half = null; }
+  dispose() { this.main?.depthTexture?.dispose(); [this.main, this.a, this.aoT, this.aoB, this.half, ...(this.sh || []), ...(this.h || []), ...(this.chain || []).flat()].forEach((t) => t?.dispose()); this.half = null; }
   pass(q, target) { this.r.setRenderTarget(target); q.render(this.r); }
   render(scene, camera, time) {
     const L = this.look, G = this.grade, r = this.r, H = this.hgt, tan = Math.tan((camera.fov * Math.PI) / 360); let u;
     this.cam.value.set(camera.near, camera.far); r.setClearAlpha(1);
     r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); this.depthU.value = this.main.depthTexture;
-    u = this.ao.u; u.uTan.value = tan; u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.ao, this.aoT);
+    u = this.ao.u; u.uTan.value = tan; u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.ao, this.aoT); if (this.aoB) { this.blur.u.tMap.value = this.aoT.texture; this.blur.u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.blur, this.aoB); }
     const sun = this.shadow.light?.shadow, shafts = this.useShafts && sun?.map && G.shaft * L.shafts > 0.02;
     if (shafts) {
       u = this.shafts.u; u.tSun.value = sun.map.depthTexture; u.uSunMat.value = sun.matrix; u.uCamW.value = camera.matrixWorld; u.uTanXY.value.set(tan * camera.aspect, tan); u.uK.value = 1; this.pass(this.shafts, this.sh[0]);
       this.blur.u.tMap.value = this.sh[0].texture; this.blur.u.uPx.value.set(1 / this.sh[0].width, 1 / this.sh[0].height); this.pass(this.blur, this.sh[1]);
       this.blur.u.tMap.value = this.sh[1].texture; this.blur.u.uPx.value.multiplyScalar(1.6); this.pass(this.blur, this.sh[0]); // second, wider pass irons out the march pattern
     }
-    u = this.ink.u; u.tMap.value = this.main.texture; u.tAO.value = this.aoT.texture; u.uAoPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); u.uInk.value = L.ink; u.uAO.value = L.ao; u.uLine.value = Math.max(1, H / 1000); u.uPixel.value = (2 * tan / H) * Math.max(1, H / 1000); u.uFar.value = this.focus.dist * 1.5;
+    u = this.ink.u; u.tMap.value = this.main.texture; u.tAO.value = (this.aoB || this.aoT).texture; u.uAoPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); u.uInk.value = L.ink; u.uAO.value = L.ao; u.uLine.value = Math.max(1, H / 1000); u.uPixel.value = (2 * tan / H) * Math.max(1, H / 1000); u.uFar.value = this.focus.dist * 1.5;
     u.tShaft.value = shafts ? this.sh[0].texture : null; u.uShaftCol.value.copy(shared.uSun.value).multiply(SHAFT_WARM).multiplyScalar(shafts ? 0.92 * G.shaft * L.shafts : 0); this.pass(this.ink, this.a);
 
     const src = this.a.texture, dof = this.useDof && L.dof > 0; let half = this.half;
-    this.focusU.value.set(this.focus.dist, this.focus.range, this.focus.far || this.focus.range * 2.5, this.focus.near || this.focus.range * 1.25);
-    if (!dof) this.focusU.value.set(1, 1e6, 1, 1);
+    this.focusU.value.set(this.focus.dist, this.focus.far, this.focus.farRamp, this.focus.nearRamp); this.nearU.value = this.focus.near;
+    if (!dof) { this.focusU.value.set(1, 1e6, 1, 1); this.nearU.value = 1e6; }
     if (dof || this.useBloom) { half = this.h ? this.h[0] : this.half; this.dofIn.u.tMap.value = src; this.pass(this.dofIn, half); }
     if (dof) { u = this.dof.u; u.tMap.value = half.texture; u.uPx.value.set(1 / half.width, 1 / half.height); u.uR.value = L.dof * half.height * 0.018; this.pass(this.dof, this.h[1]); }
     if (this.useBloom) {

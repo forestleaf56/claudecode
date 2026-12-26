@@ -49,9 +49,9 @@ export function installProgress(G) {
   // ------------------------------------------------------------------ scenes
   G.sceneQueue = []; G.scene = null; let sceneN = 0;
   G.pushScene = (sc, now) => { if (!sc?.lines?.length) { sc?.onEnd?.(); return null; } sc.id ||= 'sc' + ++sceneN; if (now && !G.scene && !G.minigame) start(sc); else now ? G.sceneQueue.unshift(sc) : G.sceneQueue.push(sc); return sc; };
-  const start = (sc) => { G.scene = sc; sc.chosen = false; const h = G.entities.hero; G.stop(h); const e = sc.speaker && (G.present(sc.speaker) || G.entities.staff.find((q) => q.id === sc.speaker)); if (e) { sc.entity = e.id; h.faceTo = Math.atan2(e.x - h.x, e.z - h.z); } G.emit('dialogue', { scene: sc }); };
+  const start = (sc) => { G.scene = sc; sc.chosen = false; const h = G.entities.hero; if (h.pending) G.resume = { ...h.pending }; h.pending = null; G.stop(h); const e = sc.speaker && (G.present(sc.speaker) || G.entities.staff.find((q) => q.id === sc.speaker)); if (e) { sc.entity = e.id; h.faceTo = Math.atan2(e.x - h.x, e.z - h.z); } G.emit('dialogue', { scene: sc }); };
   const calm = () => ['prep', 'evening'].includes(S().time.phase) || S().time.day <= 2;
-  G.tickScenes = () => { if (G.scene || G.minigame || !G.sceneQueue.length) return; const i = G.sceneQueue.findIndex((q) => q.any || calm()); if (i >= 0) start(G.sceneQueue.splice(i, 1)[0]); };
+  G.tickScenes = () => { if (G.scene || G.minigame) return; if (!G.sceneQueue.length) { if (G.resume) { const r = G.resume; G.resume = null; if (!G.entities.hero.path) G.act.interact(r); } /* a chat must not make the hero forget what was tapped */ return; } const i = G.sceneQueue.findIndex((q) => q.any || calm()); if (i >= 0) start(G.sceneQueue.splice(i, 1)[0]); };
   const finishScene = (emit) => { const sc = G.scene; if (!sc) return; if (sc.choices?.length && !sc.chosen) applyChoice(sc, 0); G.scene = null; if (emit) G.emit('dialogue:end', { scene: sc }); sc.onEnd?.(); };
   const applyChoice = (sc, i) => { const c = sc.choices[i]; sc.chosen = true; sc.onChoose?.(c, i); return c; };
   G.bus?.on?.('dialogue:end', () => finishScene(false));

@@ -13,7 +13,7 @@ export const shared = {
   uSunDir: V(-0.6, 0.7, 0.4), uSun: C(0.8, 0.74, 0.6), uFillUp: C(0.26, 0.3, 0.44), uFillDn: C(0.3, 0.26, 0.24), uFillIn: C(0.36, 0.3, 0.34), uBounce: C(0.12, 0.08, 0.06),
   uLift: C(0.01, 0.008, 0.02), uRim: C(1, 0.86, 0.62), uShadeTint: C(1, 1, 1), uSkyCol: C(0.5, 0.7, 0.9), uFxLight: C(1, 1, 1),
   uRoom: { value: new THREE.Vector4(0, 0, 12, 9) }, // hall x0,z0,x1,z1: inside it the sun is filtered by a virtual roof
-  uRoof: { value: new THREE.Vector3(3.4, 0.72, 1) }, // roof height, how much key still falls through it, enabled
+  uRoof: { value: new THREE.Vector3(3.4, 0.95, 1) }, // roof height, how much key still falls through it, enabled
   uDapple: F(0.6), uCloud: F(0.3), uWet: F(0), uSnowfall: F(0), uFolA: C(1, 1, 1), uFolB: C(1, 1, 1), uFolK: F(0),
   uLampP: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4(0, -50, 0, 1)) }, uLampC: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Color(0, 0, 0)) }, uLampN: F(0),
   uSunMat: { value: new THREE.Matrix4() }, uShadowNB: F(0.02), tPaint: F(null),
@@ -32,7 +32,7 @@ vec2 roofFilter(vec3 p) {
   float yw = p.y + uSunDir.y * tw, w = smoothstep(-.5, .9, tw - ts);
   float over = mix(smoothstep(uRoof.x * .9, uRoof.x * 1.9, yw), 1., w) * uRoof.y;
   vec2 mid = (p.xz - mix(uRoom.xy, uRoom.zw, vec2(.55, .62))) / (uRoom.zw - uRoom.xy); // daylight gathers mid-floor and leaves corners and high walls dim
-  over *= mix(.42, 1.22, smoothstep(.62, .1, length(mid))) * mix(1., .5, smoothstep(1.2, 3.3, p.y));
+  over *= mix(.62, 1.18, smoothstep(.66, .12, length(mid))) * mix(1., .72, smoothstep(1.4, 3.3, p.y));
   return vec2(over, (1. - smoothstep(uRoof.x - .5, uRoof.x - .32, yw)) * smoothstep(.02, .14, ts - tw));
 }
 float canopy(vec3 p) {
@@ -49,7 +49,7 @@ const cache = new Map();
 const keyOf = (o) => Object.keys(o).sort().map((k) => { const v = o[k]; return `${k}:${v?.isTexture ? v.uuid : v?.isColor ? v.getHexString() : v?.isVector2 ? `${v.x},${v.y}` : v}`; }).join('|');
 /** Tier-dependent shader features; call after a quality change. */
 export function refreshToon() { cache.forEach((m) => { setTierDefines(m); m.needsUpdate = true; m.userData.depth && (m.userData.depth.needsUpdate = true); }); }
-function setTierDefines(m) { if (quality.name === 'low') delete m.defines.FINE; else m.defines.FINE = 1; }
+function setTierDefines(m) { if (quality.name === 'low') delete m.defines.FINE; else m.defines.FINE = 1; if (quality.name === 'high') m.defines.HQ = 1; else delete m.defines.HQ; }
 
 /**
  * toon(opts) -> cached material. opts:
@@ -156,7 +156,7 @@ float sunShadow(vec2 warp, vec3 wn) { // offset along the lit-facing normal here
     float r = directionalLightShadows[0].shadowRadius / directionalLightShadows[0].shadowMapSize.x, s = 0.;
     s += texture(directionalShadowMap[0], c + vec3(.92, .38, 0.) * r); s += texture(directionalShadowMap[0], c + vec3(-.38, .92, 0.) * r);
     s += texture(directionalShadowMap[0], c + vec3(-.92, -.38, 0.) * r); s += texture(directionalShadowMap[0], c + vec3(.38, -.92, 0.) * r);
-    #ifdef FINE
+    #ifdef HQ
       s += texture(directionalShadowMap[0], c + vec3(.35, -.35, 0.) * r); s += texture(directionalShadowMap[0], c + vec3(-.35, .35, 0.) * r); s *= 4. / 6.;
     #endif
     return mix(s * .25, 1., fade);
@@ -213,7 +213,7 @@ float gobo = 1., veil = 0.;
 if (inHall > .01) {
   vec2 rf = roofFilter(wP); float hall = max(rf.x, rf.y * 2.3);
   #ifdef CEL
-    hall = max(hall, uRoof.y * 1.35);
+    hall = max(hall, uRoof.y * 1.1);
   #endif
   gobo = hall; veil = rf.y * inHall;
 }
@@ -221,10 +221,10 @@ if (outdoor > .01) { float od = canopy(wP) * cloudShade(wP); gobo = mix(gobo, od
 float key = lit * gobo;
 
 vec3 fill = mix(uFillDn, uFillUp, wN.y * .5 + .5);
-if (inHall > .01) { vec2 cd = smoothstep(vec2(0.), vec2(2.8), wP.xz - uRoom.xy), ce = smoothstep(vec2(0.), vec2(2.2), uRoom.zw - wP.xz); vec3 fi = uFillIn * (.9 + .16 * wN.y) * mix(1.1, .5, smoothstep(.5, 3.3, wP.y)) * (1. - .5 * (1. - cd.x * cd.y)) * (.75 + .25 * ce.x * ce.y); fill = mix(fill, fi, inHall); }
+if (inHall > .01) { vec2 cd = smoothstep(vec2(0.), vec2(2.8), wP.xz - uRoom.xy), ce = smoothstep(vec2(0.), vec2(2.2), uRoom.zw - wP.xz); vec3 fi = uFillIn * (.9 + .16 * wN.y) * mix(1.1, .74, smoothstep(.8, 3.3, wP.y)) * (1. - .3 * (1. - cd.x * cd.y)) * (.75 + .25 * ce.x * ce.y); fi += uSun * .3 * max(dot(wN, vec3(.62, .3, .72)), 0.); fill = mix(fill, fi, inHall); } // plus a soft wash from the open front, so the back walls are never black
 fill += uBounce * max(dot(wN, vec3(.78, -.2, .58)), 0.);
 #ifdef CEL
-  fill *= mix(1.12, 1.5, inHall);
+  fill *= mix(1.12, 1.3, inHall);
 #endif
 #ifdef FOLIAGE
   fill += uSun * vec3(.35, .5, .08) * shad * gobo * smoothstep(.25, -.5, nl) * .55; // light glowing through leaves
@@ -239,7 +239,7 @@ for (int i = 0; i < ${MAX_LAMPS}; i++) {
   #ifdef CEL
     a *= .5 + .5 * smoothstep(-.02, .08, ndl);
   #else
-    a = mix(a, floor((a + br.b * .1) * 5. + .5) * .2, .22); a *= smoothstep(-.45, .55, ndl + br.b * .25);
+    a = mix(a, floor((a + br.b * .1) * 5. + .5) * .2, .22); a *= mix(.3, 1., smoothstep(-.45, .55, ndl + br.b * .25)); // lamplight fills the room, so faces turned away stay warm
   #endif
   a *= smoothstep(-.3, -.05, min(wP.x - uRoom.x, wP.z - uRoom.y));
   lampL += uLampC[i] * max(a, 0.);
