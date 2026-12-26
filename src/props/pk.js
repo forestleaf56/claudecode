@@ -25,7 +25,7 @@ function geo(pos, nor, uv, colr, aS) {
 const EDGE = 1.32;
 /** Detail follows size: at game distance 1 m is ~100 px, so tiny parts get fewer segments. Food raises it for close-ups. */
 let DET = 1; export const setDetail = (v) => { DET = v; };
-const segFor = (seg, r) => Math.max(5, Math.min(seg, Math.round((5 + r * 62) * DET)));
+const segFor = (seg, r) => Math.max(5, Math.min(Math.round(seg * Math.max(1, DET)), Math.round((5 + r * 62) * DET)));
 /** Chamfered box, base-centred at y=0 (44 tris). grain runs along the longest side. o: b bevel, taper top scale [x,z]|n, wonk metres of corner jitter, center, edge brightness, grain 'x|y|z' */
 export function box(w, h, d, o = {}) {
   const small = (o.b ?? 0.018) < 0.0045 || Math.max(w, h, d) < 0.045, b = small ? 0 : Math.min(o.b ?? 0.018, w * 0.49, h * 0.49, d * 0.49), H = [w / 2, h / 2, d / 2], I = H.map((q) => q - b), ek = o.edge ?? EDGE;
