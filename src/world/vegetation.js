@@ -26,7 +26,7 @@ const GUST = { storm: 2, overcast: 1.3, mist: .5 };
 TIERS.ultra = { ...TIERS.high, lods: [20, 50, 100], caps: [200, 600, 1800] };
 export async function createVegetation(ctx) {
   const { scene, camera, ground } = ctx, Q = { ...(TIERS[ctx.tier ?? ctx.quality] ?? TIERS.high) }, B = createBiome(ground), tex = textures(Q.low, Q.aniso), clears = createClears();
-  U.tWind.value = windTexture(); opts.taa = !Q.low; opts.flat = !!ctx.lite; const { trees, rocks } = placeAll(ground, B); decorate(trees, ground); decorate(rocks, ground);
+  U.tWind.value = windTexture(); opts.taa = !Q.low; const { trees, rocks } = placeAll(ground, B); decorate(trees, ground); decorate(rocks, ground);
   const [tp, pp] = await Promise.all([loadParts('trees'), loadParts('props')]), group = new THREE.Group(); group.name = 'vegetation';
   const parts = await Promise.all([createTrees(ctx, tp, tex, trees, Q), createRocks(ctx, pp, tex, rocks, Q), createPlants(ctx, pp, tex, B, Q, clears)]); parts.push(createGrass(ctx, groundTextures(ground, B), Q, clears));
   for (const p of parts) group.add(p.group); group.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(group);

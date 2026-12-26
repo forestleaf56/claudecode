@@ -16,7 +16,6 @@
 // - ctx.events emits 'weather' { name } on a change and 'lightning' { delay } with the seconds until the thunder.
 import * as THREE from 'three';
 import { U, installShadows, installFarShadow, installEncode, createUniformBuffer, HORIZON } from '../render/chunks.js';
-import { installLite } from '../render/lite.js';
 import { createSunLight, tagCaster } from '../render/csm.js';
 import { createClouds } from '../render/clouds.js';
 import { createRain } from '../render/rain.js';
@@ -40,7 +39,7 @@ function celestial(hour, decl, out) {
 }
 export async function createSky(ctx) {
   const { scene, renderer, camera } = ctx, tier = tierOf(ctx), hdr = hdrSupport(renderer), still = ctx.headless;
-  installShadows({ cascades: tier.shadow.splits.length, taps: tier.taps, wide: tier.wide, steady: !tier.taa }); if (!hdr) installEncode(); if (ctx.lite) installLite();
+  installShadows({ cascades: tier.shadow.splits.length, taps: tier.taps, wide: tier.wide, steady: !tier.taa }); if (!hdr) installEncode();
   const ubo = createUniformBuffer(renderer);
   const clouds = await createClouds(ctx, { ...tier.clouds, hdr }); installFarShadow(clouds.farRT.texture);
   const sun = ctx.sun = createSunLight(camera, tier.shadow); sun.name = 'sun'; scene.add(sun, clouds.dome);

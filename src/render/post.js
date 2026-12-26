@@ -149,11 +149,7 @@ void main() {
 	#endif
 	c = I( c );
 	#ifdef CHEAP
-	#ifdef SHARP
-	vec3 bl = ( RD( textureLod( tB1, uv, 0.0 ).rgb ) * 0.5 + tent( tB2, uv ) * 0.5 ) * E;
-	#else
 	vec3 bl = ( RD( textureLod( tB0, uv, 0.0 ).rgb ) * 0.25 + tent( tB1, uv ) * 0.35 + tent( tB2, uv ) * 0.4 ) * E;
-	#endif
 	#else
 	vec3 bl = textureLod( tB0, uv, 0.0 ).rgb * E;
 	#endif
@@ -167,11 +163,10 @@ export async function createPost(ctx) {
   const { renderer, scene, camera, sky } = ctx, tier = tierOf(ctx), hdr = sky?.hdr ?? true, cheap = !tier.taa || !hdr, still = ctx.headless, HF = THREE.HalfFloatType, canvas = renderer.domElement;
   renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   const useAO = !cheap && tier.ao > 0, useShaft = !cheap && tier.shafts > 0 && !!sky, casc = tier.shadow.splits.length; if (sky) sky.shaftRange = useShaft ? Math.min(170, tier.shadow.splits[casc - 1]) : 0;
-  // Smooth has no use for alpha, and 32 bits a pixel instead of 64 halve the memory traffic that slows phones down.
-  const packed = hdr && !!ctx.lite && !!renderer.getContext().getExtension('EXT_color_buffer_float'), type = packed ? THREE.UnsignedInt101111Type : hdr ? HF : THREE.UnsignedByteType, V = v => ({ value: v }), V2 = () => V(new THREE.Vector2());
-  const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format: packed ? THREE.RGBFormat : THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
+  const type = hdr ? HF : THREE.UnsignedByteType, V = v => ({ value: v }), V2 = () => V(new THREE.Vector2());
+  const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
   const depthTexture = new THREE.DepthTexture(4, 4, hdr ? THREE.FloatType : THREE.UnsignedIntType); depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter;
-  const R = { scene: rt(4, 4, { depthBuffer: true, depthTexture: cheap ? null : depthTexture }), mips: [], ups: [], expo: [rt(1, 1, { type: hdr ? HF : THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rt(1, 1, { type: hdr ? HF : THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })] };
+  const R = { scene: rt(4, 4, { depthBuffer: true, depthTexture: cheap ? null : depthTexture }), mips: [], ups: [], expo: [rt(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rt(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })] };
   if (!cheap) { R.comp = rt(4, 4); R.hist = [rt(4, 4), rt(4, 4)]; if (useAO) R.ao = [0, 1].map(() => rt(4, 4, { type: THREE.UnsignedByteType })); if (useShaft) R.shaft = rt(4, 4); }
   for (let i = 0; i < tier.bloom; i++) { R.mips.push(rt(4, 4)); if (!cheap && i < tier.bloom - 1) R.ups.push(rt(4, 4)); }
   const D = { tDepth: V(depthTexture), uProj: V(new THREE.Vector4()), uNF: V2() }, res = V2(), aoRes = V2(), rep = V(new THREE.Matrix4()), enc = hdr ? {} : { ENCODE: 1 };

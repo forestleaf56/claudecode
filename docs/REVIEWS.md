@@ -29,8 +29,8 @@ Scores are out of 10, where 10 is indistinguishable from a current AAA release. 
 - Runs smoothly, graphics "ok". This build is the baseline: node tools/cost-test.mjs gives village 1326 ms and meadow 749 ms at 1115x515 (compare only on this machine).
 - A public build may not cost more than 5% above that on Smooth until the player confirms there is room.
 
-## Phone cost, second pass
+## Smooth is settled
 
-The player's Galaxy A15 test said: time goes with the number of pixels, plants 12 ms and ground 10 ms of 36 at the lowest sharpness; shadows, people, water, sky and display almost nothing.
-`src/render/lite.js` gives Smooth a cheaper light path (plain diffuse for rough surfaces, two shadow taps, one-step haze, lamps that are off are skipped). Leaves drop the bump map, the ground takes broad patterns from its vertices and is drawn after houses and grass, and the picture is stored in 32 bits a pixel instead of 64.
-Processor time per frame, `tools/cost-test.mjs` smooth at 1115 x 515 (`cpu`, steadier than `ms` on a shared machine): village 1528 to 873, meadow 767 to 512; at 21:30, 1135 to 865 and 698 to 542. This is the new baseline. The gain on the phone itself still has to be measured there.
+On 26 December the player asked for Smooth exactly as it was before the phone test, and for no more work on it. A cheaper light path (commit 7b6e568) was built, never published, and taken out again.
+Smooth must keep the look and cost of release 3627381 on thornwake `main`. Changes to shared shaders, plants, ground, sky or houses must leave its picture alone: keep new looks behind `!ctx.lite`.
+Baseline, `tools/cost-test.mjs` smooth at 1115 x 515, processor time per frame: village 1528, meadow 767.
