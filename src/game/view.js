@@ -170,7 +170,7 @@ export function createView({ game, engine, env, fx, bus }) {
   function setCamera(mode, opts = {}) { cam.mode = mode; cam.opts = opts; if (opts.snap) cam.cut = true; if (mode !== 'title') open.delete('title'); }
   function updateCamera(dt) {
     const rig = engine.rig, h = game.entities.hero; if (open.has('build')) return; // the build screen drives the rig itself
-    let mode = cam.mode; if (open.has('title')) mode = 'title'; else if (mode === 'title') { mode = cam.mode = 'follow'; } const sc = game.scene, talk = sc?.entity && game._G.findEntity(sc.entity); if (mode === 'follow' && talk) mode = 'dialogue'; else if (mode === 'follow' && game.minigame) mode = 'station'; const snap = cam.cut; cam.cut = false; let x, z, dist, yaw = 0.5, pitch = 0.62, y = 0.8; rig.stiff = 3.6;
+    let mode = cam.mode; if (open.has('title')) mode = 'title'; else if (mode === 'title') { mode = cam.mode = 'follow'; } const sc = game.scene, talk = sc?.entity && game._G.findEntity(sc.entity); if (mode === 'follow' && talk) mode = 'dialogue'; else if (mode === 'follow' && game.minigame) mode = 'station'; const snap = cam.cut; cam.cut = false; let x, z, dist, yaw = 0.5, pitch = 0.54, y = 0.8; rig.stiff = 3.6;
     if (mode === 'title') { const a = t * 0.05; x = 6.4 + Math.sin(a) * 2.2; z = 6.2 + Math.cos(a * 0.8) * 1; dist = 21 + Math.sin(a * 0.6) * 1.5; yaw = 0.5 + Math.sin(a * 0.7) * 0.1; pitch = 0.5; rig.stiff = 1.2; }
     else if (mode === 'overview') { x = 7.5; z = 6.5; dist = 25; }
     else if (mode === 'build') { x = cam.opts.x ?? 6; z = cam.opts.z ?? 5.5; dist = 20 * cam.zoom; pitch = 0.86; }
