@@ -8,7 +8,7 @@ import { SkinBuilder } from './geo.js';
 import { BodyKit } from './body.js';
 import { HeadKit } from './head.js';
 import { OUTFITS } from './outfits.js';
-import { Cloth } from './cloth.js';
+import { Cloth, skinTone, isDark, apart } from './cloth.js';
 import { Face, eyeMetrics } from './face.js';
 import { Rig, dims, B, P } from './rig.js';
 import { Poser, CLIPS, ONESHOT, trayArms } from './anims.js';
@@ -18,7 +18,7 @@ import { normalizeLook } from './looks.js';
 
 /** Cel material with a painted decal layer: uv.x < 2 -> cloth atlas, uv.x > 2 -> face. */
 export function decalMaterial(cloth, face, key = 'character', opts = {}) {
-  const base = toon({ mode: 'cel', vertexColors: true, key, rim: 0.22, ...opts }), m = base.clone(); m.defines = { ...base.defines }; const u = { uCloth: { value: cloth }, uFaceMap: { value: face }, uFaceLight: shared.uFxLight }; m.userData = { ...base.userData, decal: u };
+  const base = toon({ mode: 'cel', vertexColors: true, key, rim: 0.22, ...opts }), m = base.clone(); m.defines = { ...base.defines }; const u = { uCloth: { value: cloth }, uFaceMap: { value: face }, uFaceLight: shared.uFxLight, uSkinLift: { value: 0 } }; m.userData = { ...base.userData, decal: u };
   m.onBeforeCompile = (s, r) => {
     base.onBeforeCompile(s, r); Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDec;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDec = uv;')
@@ -27,20 +27,22 @@ export function decalMaterial(cloth, face, key = 'character', opts = {}) {
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         vDirectionalShadowCoord[0].z -= (uv.x > 2. ? .5 : .32) / 79.;
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDec; uniform sampler2D uCloth, uFaceMap; uniform vec3 uFaceLight;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDec; uniform sampler2D uCloth, uFaceMap; uniform vec3 uFaceLight; uniform float uSkinLift;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>').replace('#include <color_fragment>', `#include <color_fragment>
       { vec4 dc = texture2D(uCloth, vDec), df = texture2D(uFaceMap, vDec - vec2(4., 0.)); vec4 dd = vDec.x > 2. ? df : dc; if (dd.a > .004) diffuseColor.rgb = mix(diffuseColor.rgb, pow(min(dd.rgb / dd.a, vec3(1.)), vec3(2.2)), dd.a); }`)
       // faces stay readable: never darker than a soft portrait light, whatever the head or hat does
-      .replace('#include <opaque_fragment>', 'if (vDec.x > 2.) outgoingLight = max(outgoingLight, diffuseColor.rgb * clamp(uFaceLight * 1.1 + .12, .26, .95));\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'if (vDec.x > 2.) outgoingLight = max(outgoingLight, diffuseColor.rgb * clamp(uFaceLight * 1.1 + .12, .26, .95) * (1. + uSkinLift * vec3(.3, .2, .14)));\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal5`; return m;
+  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal7`; return m;
 }
 /** triangles are sorted by importance: the shadow map and the ink shell only draw the part of the index they need */
 export function limitDraws(m) { m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(0, g.userData.shadowCount); m.onAfterShadow = (r, ob, c, sc, g) => g.setDrawRange(0, Infinity); }
 export function limitInk(o) { o.onBeforeRender = (r, s, c, g) => g.setDrawRange(0, g.userData.inkCount); o.onAfterRender = (r, s, c, g) => g.setDrawRange(0, Infinity); }
 const cache = new Map(), LIMIT = 36;
-function buildModel(look, hd) {
-  const key = (hd ? 'hd' : '') + JSON.stringify(look); let e = cache.get(key); if (e) { cache.delete(key); cache.set(key, e); e.refs++; return e; }
+/** colours as drawn: keeps silhouettes and faces legible for every combination */
+const legible = (l) => { const skin = skinTone(l.skin); return { ...l, skin, hair: { ...l.hair, color: apart(l.hair.color, skin, isDark(skin) ? -0.5 : -0.24) }, outfit: { ...l.outfit, colors: l.outfit.colors.map((c) => apart(c, skin)) } }; };
+function buildModel(look0, hd) {
+  const look = legible(look0), key = (hd ? 'hd' : '') + JSON.stringify(look); let e = cache.get(key); if (e) { cache.delete(key); cache.set(key, e); e.refs++; return e; }
   const d = dims(look.body, look.seed), b = new SkinBuilder(), size = hd ? 1024 : quality.texSize >= 1024 ? 512 : 256, cloth = new Cloth(size, look.seed), kit = new BodyKit(b, d, look, cloth), head = new HeadKit(b, d, look, kit), em = eyeMetrics(d.body); head.eyeX = em.x; head.eyeY = em.y; b.detail = hd ? 1 : 0;
   const parts = {}; let n0 = 0; const mark = (k) => { parts[k] = b.count - n0; n0 = b.count; };
   kit.neck(); OUTFITS[look.outfit.style](kit, look.outfit.colors); mark('outfit'); head.head(); mark('head'); head.prepareHat(); head.hair(); mark('hair'); head.beard(); head.glasses(); head.hats(); mark('extras');
@@ -60,7 +62,7 @@ export function createCharacter(lookIn, { hd = false } = {}) {
   const S = { anim: 'idle', base: 'idle', t: rnd() * 20, speed: 1, loop: true, onEnd: null, fade: 1, dur: 0.25, expr: 'neutral', held: null, mode: 'hand', hw: 0, look: null, gx: 0, gy: 0, blinkT: 1 + rnd() * 3, blink: 0, talk: 0, sac: 0, sx: 0, sy: 0, time: rnd() * 100, seat: 0.45, table: 0.72, counter: 0.95, vx: 0, vz: 0, tx: 0, tz: 0, px: 0, pz: 0, sq: 0, vT: 2 + rnd() * 6, iv: Math.floor(rnd() * 8) };
   function build(l) {
     look = normalizeLook(l); const old = model; model = buildModel(look, hd); if (mesh) { mesh.removeFromParent(); mat.dispose(); face.dispose(); old.refs--; rig.skeleton.dispose(); }
-    rig = new Rig(model.d, model.dyn); K = new Poser(model.d); face = new Face(look, look.body, hd ? 512 : quality.texSize >= 1024 ? 256 : 192); mat = decalMaterial(model.tex, face.tex);
+    rig = new Rig(model.d, model.dyn); K = new Poser(model.d); face = new Face(legible(look), look.body, hd ? 512 : quality.texSize >= 1024 ? 256 : 192); mat = decalMaterial(model.tex, face.tex, 'character', isDark(look.skin) ? { rim: 0.5 } : {}); mat.userData.decal.uSkinLift.value = isDark(look.skin) ? 1 : 0;
     mesh = new THREE.SkinnedMesh(model.geo, mat); mesh.add(rig.bones[0]); mesh.updateMatrixWorld(true); mesh.bind(rig.skeleton, new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = model.geo.boundingSphere.clone(); mesh.name = 'character-mesh'; limitDraws(mesh); const o = ink = addOutline(mesh, { width: 0.95, color: 0x2b1822 }); if (o) { o.boundingSphere = mesh.boundingSphere; limitInk(o); } root.add(mesh); root.userData.height = model.d.H; root.userData.tris = model.tris; root.userData.parts = model.parts; first = true;
   }
   build(lookIn);

@@ -67,6 +67,7 @@ export function normalizeLook(look = {}) {
   const L = LOOK_OPTIONS, f = { ...DEFAULT_FACE, ...(look.face || {}) }, c = look.outfit?.colors || [], p = L.outfit.palettes[0];
   for (const k of ['eyes', 'brows', 'nose', 'mouth', 'beard', 'blush', 'glasses']) f[k] = ok(f[k], L.face[k], DEFAULT_FACE[k]);
   if (look.body === 'child' || look.body === 'teen') f.beard = 'none';
+  if (!['none', 'stubble', 'goatee'].includes(f.beard) && ['tiny', 'halfmoon'].includes(f.glasses)) f.glasses = 'none'; // small frames and a moustache smear into one blot
   return {
     body: ok(look.body, L.body, 'adult'), skin: look.skin || SKIN[1],
     hair: { style: ok(look.hair?.style, L.hair.style, 'tousled'), color: look.hair?.color || HAIR[2] },

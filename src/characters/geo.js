@@ -125,15 +125,15 @@ export class SkinBuilder {
   lock(points, W, T, o = {}) {
     const n0 = o.n || 5, n = this.detail || n0 < 4 ? n0 : n0 - 1, m = o.seg || 6, rows = [], out = o.out || ((p) => [p[0], p[1] - (o.cy || 0), p[2]]), prof = o.prof || ((t) => Math.min(1, 0.62 + t * 1.6) * (1 - Math.max(0, t - 0.3) / 0.7) ** 0.75);
     const at = (t) => { const f = t * (points.length - 1), i = Math.min(points.length - 2, Math.floor(f)), k = f - i, g = (q) => points[clamp(q, 0, points.length - 1)]; return [0, 1, 2].map((j) => catmull(g(i - 1)[j], g(i)[j], g(i + 1)[j], g(i + 2)[j], k)); };
-    let start = 0;
+    const M = o.open ? m + 1 : m, ang = (j) => (o.open ? -0.22 + (j / m) * (Math.PI + 0.44) : (j / m) * Math.PI * 2);
     for (let i = 0; i <= n; i++) {
       const t = i / n, p = at(t), a = at(Math.max(0, t - 0.02)), b = at(Math.min(1, t + 0.02)), d = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); let q = out(p); const dd = dot(q, d); q = norm([q[0] - d[0] * dd, q[1] - d[1] * dd, q[2] - d[2] * dd]); let s = cross(d, q);
       if (o.twist) { const c = Math.cos(o.twist * t), z = Math.sin(o.twist * t), q2 = [0, 1, 2].map((j) => q[j] * c + s[j] * z), s2 = [0, 1, 2].map((j) => s[j] * c - q[j] * z); q = q2; s = s2; }
-      const k = prof(t); if (i === 0) rows.push(new Array(m).fill(p));
-      if (k < 0.02) rows.push(new Array(m).fill(p)); else rows.push(Array.from({ length: m }, (_, j) => { const A = (j / m) * Math.PI * 2, c = signPow(Math.cos(A), 2 / (o.e || 1.7)), z = signPow(Math.sin(A), 2 / (o.e || 1.7)) * (Math.sin(A) < 0 ? o.under ?? 0.5 : 1); return [0, 1, 2].map((x) => p[x] + s[x] * c * W * k + q[x] * z * T * k ** 0.8); }));
+      const k = prof(t); if (i === 0 && !o.open) rows.push(new Array(M).fill(p));
+      if (k < 0.02) rows.push(new Array(M).fill(p)); else rows.push(Array.from({ length: M }, (_, j) => { const A = ang(j), c = signPow(Math.cos(A), 2 / (o.e || 1.7)), z = signPow(Math.sin(A), 2 / (o.e || 1.7)) * (Math.sin(A) < 0 ? o.under ?? 0.5 : 1); const dip = o.open && (j === 0 || j === m) ? T * 0.9 : 0; return [0, 1, 2].map((x) => p[x] + s[x] * c * W * k + q[x] * (z * T * k ** 0.8 - dip)); }));
     }
-    if (prof(1) >= 0.02) { const p = at(1); rows.push(new Array(m).fill(p)); }
-    return this.grid(rows, o);
+    if (prof(1) >= 0.02) { const p = at(1); rows.push(new Array(M).fill(p)); }
+    return this.grid(rows, o.open ? { ...o, wrap: false } : o);
   }
   get count() { return (this.tiers[0].length + this.tiers[1].length + this.tiers[2].length) / 3; }
   build() {

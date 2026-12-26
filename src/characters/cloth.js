@@ -6,6 +6,12 @@ const hx = new THREE.Color(), hs = { h: 0, s: 0, l: 0 };
 /** Artist shade: darker = cooler and more saturated, lighter = warmer. k<0 darkens. */
 export function shade(c, k) { hx.set(c).getHSL(hs, THREE.SRGBColorSpace); const h = hs.h; let l = hs.l * (1 + k), s = Math.min(1, hs.s * (k < 0 ? 1 - k * 0.1 : 1 - k * 0.2)); if (k > 0) l = hs.l + (1 - hs.l) * k; return `#${hx.setHSL((h + (k < 0 ? k * 0.035 : 0.006) + 1) % 1, s, Math.min(0.97, l), THREE.SRGBColorSpace).getHexString()}`; }
 export function mixc(a, b, t) { return `#${hx.set(a).lerp(new THREE.Color(b), t).getHexString()}`; }
+const lumOf = (c) => hx.set(c).getHSL(hs, THREE.SRGBColorSpace).l;
+/** very dark skin keeps its hue but gets the lit, warm mid tone an ink drawing needs */
+export function skinTone(c) { const l = lumOf(c); if (l >= 0.33) return c; const h = hs.h, s = hs.s; return `#${hx.setHSL(h, Math.min(1, s * 1.06 + 0.02), l + (0.33 - l) * 0.72, THREE.SRGBColorSpace).getHexString()}`; }
+export const isDark = (c) => lumOf(c) < 0.42;
+/** clothes and hair step away from a skin tone they would melt into */
+export function apart(c, skin, dir) { const a = new THREE.Color(c), b = new THREE.Color(skin); a.convertLinearToSRGB(); b.convertLinearToSRGB(); const d = Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b); return d > 0.2 ? c : shade(c, dir ?? (isDark(skin) ? 0.34 : -0.26)); }
 export const rgba = (c, a) => { hx.set(c); const h = hx.getHexString(); return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`; };
 export const INK = '#3a2230';
 

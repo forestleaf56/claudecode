@@ -1,6 +1,6 @@
 // Hand-drawn faces painted as a transparent decal (skin shows through). Units: head heights, x right, y up from the chin.
 import * as THREE from 'three';
-import { shade, rgba } from './cloth.js';
+import { shade, rgba, isDark } from './cloth.js';
 import { FACE } from './head.js';
 const INK = '#2f1a24', PI = Math.PI;
 // eye style: [half width, half height, outer corner lift, lash weight, iris scale]
@@ -16,13 +16,13 @@ export function eyeMetrics(body) { const adult = body === 'adult' || body === 's
 
 /** state: { expr, blink 0..1, gx, gy (-1..1), talk 0..1 } */
 export function drawFace(g, S, look, body, st) {
-  const f = look.face, E = EX[st.expr] || EX.neutral, m = eyeMetrics(body), skin = look.skin, dark = shade(skin, -0.42), lum = new THREE.Color(skin).getHSL({}).l, lineC = lum < 0.12 ? '#24121a' : INK;
+  const f = look.face, E = EX[st.expr] || EX.neutral, m = eyeMetrics(body), skin = look.skin, deep = isDark(skin), dark = deep ? shade(skin, 0.3) : shade(skin, -0.42), lum = new THREE.Color(skin).getHSL({}).l, lineC = deep ? '#1d0d14' : INK;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S); g.setTransform(S, 0, 0, -S / FACE.yh, S / 2, S * (1 + FACE.y0 / FACE.yh)); g.lineCap = g.lineJoin = 'round';
   const path = (pts, close) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; p.length === 2 ? g.lineTo(...p) : p.length === 4 ? g.quadraticCurveTo(...p) : g.bezierCurveTo(...p); } if (close) g.closePath(); }, stroke = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; path(pts); g.stroke(); }, fill = (pts, c) => { g.fillStyle = c; path(pts, 1); g.fill(); };
   const taper = (x0, y0, cx, cy, x1, y1, w0, w1, c) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; fill([[x0 + nx * w0 / 2, y0 + ny * w0 / 2], [cx + nx * (w0 + w1) * 0.4, cy + ny * (w0 + w1) * 0.4, x1 + nx * w1 / 2, y1 + ny * w1 / 2], [x1 - nx * w1 / 2, y1 - ny * w1 / 2], [cx - nx * (w0 + w1) * 0.4, cy - ny * (w0 + w1) * 0.4, x0 - nx * w0 / 2, y0 - ny * w0 / 2]], c); };
   // cheeks: flat cel blush with hatch marks, or freckles
-  const bl = Math.max(f.blush === 'rosy' ? 0.55 : f.blush === 'none' ? 0 : 0.3, (E.blush || 0) * 0.55), rose = lum < 0.2 ? '#c4543f' : '#ef7d6b';
-  for (const s of [-1, 1]) { if (bl) { g.fillStyle = rgba(rose, bl); g.beginPath(); g.ellipse(s * (m.x + 0.092), m.y - 0.145, 0.062, 0.036, 0, 0, 7); g.fill(); if (E.blush || f.blush === 'rosy') for (let i = -1; i <= 1; i++) stroke([[s * (m.x + 0.092) + i * 0.026 - 0.008, m.y - 0.163], [s * (m.x + 0.092) + i * 0.026 + 0.008, m.y - 0.127]], 0.007, rgba('#c9402f', bl)); } if (f.blush === 'freckles') { g.fillStyle = rgba(shade(skin, -0.35), 0.75); for (const [x, y] of [[0.03, -0.125], [0.065, -0.142], [0.1, -0.122], [0.05, -0.165], [0.088, -0.17]]) { g.beginPath(); g.ellipse(s * (m.x - 0.01 + x), m.y + y, 0.0085, 0.008, 0, 0, 7); g.fill(); } } }
+  const bl = Math.max(f.blush === 'rosy' ? 0.55 : f.blush === 'none' ? 0 : 0.3, (E.blush || 0) * 0.55), rose = deep ? '#d2603f' : '#ef7d6b'; if (deep) for (const s of [-1, 1]) { g.fillStyle = rgba(shade(skin, 0.16), 0.55); g.beginPath(); g.ellipse(s * m.x, m.y - 0.01, 0.118 * m.k / 1.16, 0.122 * m.k / 1.16, 0, 0, 7); g.fill(); } void lum;
+  for (const s of [-1, 1]) { if (bl) { g.fillStyle = rgba(rose, bl); g.beginPath(); g.ellipse(s * (m.x + 0.092), m.y - 0.145, 0.062, 0.036, 0, 0, 7); g.fill(); if (E.blush || f.blush === 'rosy') for (let i = -1; i <= 1; i++) stroke([[s * (m.x + 0.092) + i * 0.026 - 0.008, m.y - 0.163], [s * (m.x + 0.092) + i * 0.026 + 0.008, m.y - 0.127]], 0.007, rgba('#c9402f', bl)); } if (f.blush === 'freckles') { g.fillStyle = rgba(shade(skin, deep ? -0.5 : -0.35), 0.75); for (const [x, y] of [[0.03, -0.125], [0.065, -0.142], [0.1, -0.122], [0.05, -0.165], [0.088, -0.17]]) { g.beginPath(); g.ellipse(s * (m.x - 0.01 + x), m.y + y, 0.0085, 0.008, 0, 0, 7); g.fill(); } } }
   if (body === 'elder') for (const s of [-1, 1]) { stroke([[s * (m.x - 0.05), m.y - 0.095], [s * m.x, m.y - 0.12, s * (m.x + 0.055), m.y - 0.092]], 0.007, rgba(dark, 0.7)); stroke([[s * 0.115, 0.265], [s * 0.15, 0.225, s * 0.142, 0.175]], 0.008, rgba(dark, 0.65)); stroke([[s * (m.x + 0.09), m.y + 0.01], [s * (m.x + 0.12), m.y + 0.02]], 0.006, rgba(dark, 0.7)); stroke([[s * (m.x + 0.09), m.y - 0.012], [s * (m.x + 0.12), m.y - 0.02]], 0.006, rgba(dark, 0.7)); }
   if (f.beard !== 'none') { g.fillStyle = rgba(look.hair.color, f.beard === 'stubble' ? 0.34 : 0.0); if (f.beard === 'stubble') { path([[-0.3, 0.3], [-0.24, 0.2, -0.12, 0.23], [0, 0.262, 0.12, 0.23], [0.24, 0.2, 0.3, 0.3], [0.3, 0.02], [0, -0.05], [-0.3, 0.02]], 1); g.fill(); } }
   // nose: a short confident mark
@@ -51,6 +51,7 @@ export function drawFace(g, S, look, body, st) {
     // brow
     const [bt, arch, bw] = BROW[f.brows], a = E.ba, by = m.y + eh * 1.0 + 0.056 + E.bh * (E.one && s < 0 ? -0.3 : 1), bi = x - s * bw * 0.86, bo = x + s * bw * 1.05; taper(bi, by + a * 0.075 - arch * 0.2, x + s * bw * 0.1, by + arch * 1.7, bo, by - a * 0.075 - 0.012, bt * 1.15, bt * 0.5, body === 'elder' ? shade(look.hair.color, -0.12) : shade(look.hair.color, -0.5));
   }
+  if (deep) stroke([[-0.026, 0.128], [0, 0.119, 0.026, 0.128]], 0.011, rgba(shade(skin, 0.34), 0.9)); // light on the lower lip
   // mouth
   const my = body === 'child' ? 0.158 : 0.162, mk = { smile: 1.2, small: 0.9, wide: 1.5, cat: 1.15, smirk: 1.2 }[f.mouth], lw = 0.0145, red = '#a8393f', tongue = '#ea8378'; let mt = E.m; const T = st.talk;
   if (T > 0.12 && mt !== 'grit') { const o = T, w = (0.034 + 0.018 * (1 - o)) * mk + 0.012, h = 0.014 + 0.05 * o; fill([[-w, my + 0.01], [-w * 0.5, my + 0.018, 0, my + 0.014], [w * 0.5, my + 0.018, w, my + 0.01], [w * 0.8, my - h * 1.2, 0, my - h * 1.2], [-w * 0.8, my - h * 1.2, -w, my + 0.01]], red); g.save(); path([[-w, my + 0.01], [0, my + 0.02], [w, my + 0.01], [w * 0.8, my - h * 1.2, 0, my - h * 1.2], [-w * 0.8, my - h * 1.2, -w, my + 0.01]], 1); g.clip(); g.fillStyle = tongue; g.beginPath(); g.ellipse(0, my - h * 1.15, w * 0.7, h * 0.55, 0, 0, 7); g.fill(); g.restore(); stroke([[-w * 1.1, my + 0.012], [0, my + 0.021, w * 1.1, my + 0.012]], lw, lineC); stroke([[-w * 0.5, my - h * 1.05], [0, my - h * 1.32, w * 0.5, my - h * 1.05]], lw * 0.7, lineC); return; }
