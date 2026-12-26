@@ -144,6 +144,25 @@ export function createView({ game, engine, env, fx, bus }) {
     if (ghost) { const g = ghost; g.x = damp(g.x, g.tx, 20, dt); g.z = damp(g.z, g.tz, 20, dt); g.r += wrap(g.tr - g.r) * (1 - Math.exp(-18 * dt)); g.root.position.set(g.x, 0.06 + 0.025 * Math.sin(t * 5), g.z); g.root.rotation.y = g.r; pad.visible = !g.wall; pad.position.set(g.tx, 0.04, g.tz); pad.material.uniforms.uT.value = t; }
   }
 
+  // ------------------------------------------------------------------ the door arch sinks out of the way when it hides someone; the night curtain covers a season change
+  const ARCH = { x0: 4.2, x1: 7.9, y: 0.9, z0: 8.7, z1: 9.98, plane: 9.12, top: 3.1 }, arch = new THREE.Group(), split = new WeakSet(), parts = new Map(); arch.name = 'door-arch'; root.add(arch); let archHold = 0;
+  function splitArch() { // the hall is merged by material: lift the arch triangles into meshes of our own whenever the world rebuilds one
+    for (const m of env.group.children) {
+      const g = m.geometry; if (!m.isMesh || m.isInstancedMesh || !m.name.startsWith('world:') || g.index || !g.attributes.position || split.has(g)) continue; split.add(g); parts.get(m)?.removeFromParent(); parts.get(m)?.geometry.dispose(); parts.delete(m);
+      const p = g.attributes.position, hit = []; for (let i = 0; i < p.count; i += 3) { const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3; if (x < ARCH.x0 || x > ARCH.x1) continue; const z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3; if (z < ARCH.z0 || z > ARCH.z1 || Math.max(p.getY(i), p.getY(i + 1), p.getY(i + 2)) < ARCH.y) continue; hit.push(i); }
+      if (!hit.length) continue; const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const s = a.itemSize, out = new a.array.constructor(hit.length * 3 * s); hit.forEach((i, n) => out.set(a.array.subarray(i * s, (i + 3) * s), n * 3 * s)); o.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized)); }
+      for (const i of hit) for (const j of [i + 1, i + 2]) p.setXYZ(j, p.getX(i), p.getY(i), p.getZ(i)); p.needsUpdate = true; const c = new THREE.Mesh(o, m.material); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder; c.customDepthMaterial = m.customDepthMaterial; c.name = 'arch:' + m.name; arch.add(c); parts.set(m, c);
+    }
+  }
+  const behind = (c) => { const e = engine.camera.position, k = (ARCH.plane - c.z) / (e.z - c.z); if (!(k > 0 && k < 1)) return false; const x = c.x + (e.x - c.x) * k, y = 1 + (e.y - 1) * k; return x > ARCH.x0 && x < ARCH.x1 && y < ARCH.top; };
+  function updateArch(dt) {
+    splitArch(); let hide = false; if (/follow|dialogue|station/.test(cam.mode) && !open.has('title')) for (const c of chars.values()) if (c.kind !== 'passer' && c.kind !== 'pet' && behind(c)) { hide = true; break; } archHold = hide ? 0.9 : archHold - dt;
+    arch.position.y = damp(arch.position.y, archHold > 0 ? -3.3 : 0, archHold > 0 ? 7 : 4, dt); arch.visible = arch.position.y > -3.15;
+  }
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uA: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform float uA; void main(){ gl_FragColor = vec4(.022, .01, .035, uA); }' })); curtain.frustumCulled = false; curtain.renderOrder = 1e4; curtain.visible = false; curtain.raycast = () => {}; root.add(curtain); let dark = 0, wake = 0;
+  bus.on('season', () => { if (live || dark > 0.5) wake = 4; });
+  function updateCurtain(dt) { const n = game._G.night; if (n != null) dark = Math.max(dark, Math.min(1, (0.6 - n) / 0.4)); else if (wake > 0) { dark = 1; wake--; } else dark = Math.max(0, dark - dt * 1.1); curtain.material.uniforms.uA.value = dark; curtain.visible = dark > 0.005; } // stays shut for a few frames while the world rebuilds
+
   // ------------------------------------------------------------------ camera
   const open = new Set(['title']), cam = { mode: 'title', opts: {}, zoom: 1, px: 0, pz: 0, lx: 0, lz: 0, cut: true };
   bus.on('ui:open', ({ id }) => open.add(id)); bus.on('ui:close', ({ id }) => open.delete(id));
@@ -157,7 +176,7 @@ export function createView({ game, engine, env, fx, bus }) {
     else if (mode === 'dialogue') { const o = cam.opts.entity ? game._G.findEntity(cam.opts.entity) : talk; x = (h.x + (o?.x ?? h.x)) / 2 + 0.3; z = (h.z + (o?.z ?? h.z)) / 2 + 0.5; dist = 9.5; pitch = 0.42; y = 0.75; }
     else if (mode === 'station') { const s = game._G.world.byUid.get(game.minigame.stationUid); x = ((s?.x ?? h.x) + h.x) / 2; z = ((s?.z ?? h.z) + h.z) / 2; dist = 12; pitch = 0.55; }
     else { const m = h.moving ? 1 : 0; cam.lx = damp(cam.lx, Math.sin(h.heading) * 0.9 * m, 2, dt); cam.lz = damp(cam.lz, Math.cos(h.heading) * 0.9 * m, 2, dt); cam.px = damp(cam.px, h.moving ? 0 : cam.px, 1.6, dt); cam.pz = damp(cam.pz, h.moving ? 0 : cam.pz, 1.6, dt); const in0 = h.z < 9 && h.x < 12, k = clamp((cam.zoom - 0.7) / 0.6); // indoors the frame leans toward the middle of the room, more so when zoomed out
-      x = h.x + cam.lx + cam.px; z = h.z + cam.lz + cam.pz; if (in0) { x += (6.2 - x) * (0.25 + 0.35 * k); z += (4.8 - z) * (0.2 + 0.35 * k); } dist = 16.5 * cam.zoom; }
+      x = h.x + cam.lx + cam.px; z = h.z + cam.lz + cam.pz; const busy = in0 && (game.state.time.phase === 'open' || game.state.time.phase === 'closing') ? 1 : 0; /* service: widen so that seated guests stay in frame */ if (in0) { x += (6.2 - x) * Math.min(0.9, 0.25 + 0.35 * k + 0.45 * busy); z += (4.8 - z) * Math.min(0.85, 0.2 + 0.35 * k + 0.45 * busy); } dist = (busy ? 20.5 : 16.5) * cam.zoom; }
     rig.look(x, z, { y, dist: cam.opts.dist && mode === cam.mode ? cam.opts.dist : dist, yaw, pitch, snap });
   }
   const zoomBy = (d) => { cam.zoom = clamp(cam.zoom * (1 + d), 0.55, 1.65); };
@@ -198,7 +217,7 @@ export function createView({ game, engine, env, fx, bus }) {
     if (itemsDirty) syncItems(); if (!baked && !open.has('build') && (bakeIn -= dt) < 0) { bake(); if (!baked) bakeIn = 5; } else if (baked && open.has('build')) unbake();
     syncEntity(h, dt, running); for (const k of lists) for (const e of game.entities[k]) syncEntity(e, dt, running); for (const [id, c] of chars) if (c.mark !== t) release(id);
     warmT += dt; if (budget > 0 && (open.has('title') ? warmT > 0.25 : warmT > 0.8 && (!running || !h.moving || warmT > 5))) { warmT = 0; if (!prebuild()) warmT = -2; } // one per quiet frame, never in a frame where someone enters
-    updateItems(dt); updateDishes(); updateCase(); updateMess(); updateMarks(dt); updateCamera(dt); shared.uPush?.value.set(h.x, 0, h.z, 0.7); env.setHero?.(h.x, h.z);
+    updateItems(dt); updateDishes(); updateCase(); updateMess(); updateMarks(dt); updateCamera(dt); updateArch(dt); updateCurtain(dt); shared.uPush?.value.set(h.x, 0, h.z, 0.7); env.setHero?.(h.x, h.z);
     if (lampsDirty || lampRef !== env.lampPositions) { lampsDirty = false; lampRef = env.lampPositions; engine.lighting.setLampPositions([...(lampRef || []), ...game.world.lamps.map((l) => new THREE.Vector3(l.x, l.y, l.z))]); }
   }
   const t0 = performance.now(); while (performance.now() - t0 < (quality.name === 'low' ? 1600 : 1100) && prebuild()); // still behind the loading screen

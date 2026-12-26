@@ -22,7 +22,7 @@ export function createGame({ bus } = {}) {
   G.findEntity = (id) => (id === 'hero' ? E.hero : E.customers.find((e) => e.id === id || e.regular === id) || E.staff.find((e) => e.id === id) || E.pets.find((e) => e.id === id) || null);
 
   const begin = (state) => { // (re)build everything that is not saved
-    G.s = state; E.customers.length = E.staff.length = E.pets.length = E.passers.length = 0; G.parties.length = 0; G.queues.clear(); G.dirt.length = 0; G.seatMap = new Map(); G.sceneQueue = []; G.scene = null; G.minigame = null; G.nearest = null; G.spawn = null; G.closeT = 0; G.rushed = false; G.eventAt = 0;
+    G.s = state; E.customers.length = E.staff.length = E.pets.length = E.passers.length = 0; G.parties.length = 0; G.queues.clear(); G.dirt.length = 0; G.seatMap = new Map(); G.sceneQueue = []; G.scene = null; G.night = null; G.minigame = null; G.nearest = null; G.spawn = null; G.closeT = 0; G.rushed = false; G.eventAt = 0;
     G.rand = rng((state.seed ^ (state.time.day * 7349)) >>> 0); G.refreshEffects(); E.hero = G.makeHero(); G.rebuild(); const h = E.hero, c = G.nav.cellAt(h.x, h.z);
     if (!(c >= 0 && G.flood[c])) { const f = G.nav.nearestFree(6, 6.4); h.x = G.nav.px(f); h.z = G.nav.pz(f); }
     G.syncStaff(); G.syncPets(); G.questsDirty = true; G.lastReport = state.flags.report || null; if (state.time.phase === 'open') { G.beginService(); G.spawn.regs = G.spawn.regs.filter((q) => q.at > state.time.minutes); }
@@ -39,7 +39,7 @@ export function createGame({ bus } = {}) {
     if (!(dt > 0)) return; dt = Math.min(dt, 0.25); const t = G.s.time, live = t.phase === 'open' || t.phase === 'closing', speed = live ? t.speed : 1, slow = G.scene ? 0 : G.minigame ? 0.35 : 1, sim = dt * speed * slow, heroDt = dt * (speed > 1 ? Math.sqrt(speed) : 1);
     const n = Math.max(1, Math.ceil(Math.max(sim, heroDt) / 0.05)), h = sim / n, hh = heroDt / n;
     for (let i = 0; i < n; i++) { G.tickN++; G.clock += hh; if (h > 0) { G.tickTime(h); G.tickCustomers(h); G.tickStaff(h); G.tickJobs(h); G.tickPets(h); G.tickPassers(h); G.separate(moving(), h); } G.tickHero(hh); }
-    G.tickScenes(); if (G.questsDirty) G.refreshQuests(); if ((G.slowT = (G.slowT || 0) - dt) <= 0) { G.slowT = 1; if (G.achDirty) G.checkAchievements(); G.computeCozy(); G.questsDirty = true; }
+    G.tickNight(dt); G.tickScenes(); if (G.questsDirty) G.refreshQuests(); if ((G.slowT = (G.slowT || 0) - dt) <= 0) { G.slowT = 1; if (G.achDirty) G.checkAchievements(); G.computeCozy(); G.questsDirty = true; }
   };
 
   const query = {

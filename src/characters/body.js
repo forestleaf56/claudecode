@@ -24,9 +24,11 @@ export class BodyKit {
     return [0, 1 - a, 1, a * (1 - b), 2, a * b * (1 - n) * (1 - c), 3, n, p[0] > 0 ? B.clavL : B.clavR, a * b * (1 - n) * c];
   };
   /** garments over the legs; sway = secondary motion share */
-  wGar = (sway = 0.18, hard = 0.92) => (p) => {
+  /** cloth over the legs when seated: flat on the thighs, flat on the seat, sides draped */
+  sitMap = (p) => { const d = this.d; if (p[1] > d.hipY + 0.02) return p; const k = smooth(d.hipY + 0.02, d.hipY - 0.1, p[1]), g = d.g, zf = 0.1 * g, zb = -0.088 * g, X = d.legX + 0.1 * g, ax = Math.abs(p[0]); const z = p[2] > zf ? zf + (p[2] - zf) * 0.22 : p[2] < zb ? zb + (p[2] - zb) * 0.06 : p[2], x = ax > X ? X + (ax - X) * 0.35 : ax; return [lerp(p[0], Math.sign(p[0]) * x, k), p[1], lerp(p[2], z, k)]; };
+  wGar = (sway = 0.18, hard = 1) => (p) => {
     const d = this.d; if (p[1] > d.hipY + d.T * 0.12) return this.wTor(p);
-    const k = smooth(d.hipY + d.T * 0.1, d.hipY - (d.hipY - d.kneeY) * 0.45, p[1]) * hard, f = smooth(-0.075, 0.075, p[0]), kn = smooth(d.kneeY + 0.06, d.kneeY - 0.09, p[1]) * 0.8, s = sway * smooth(d.hipY, d.kneeY, p[1]);
+    const k = smooth(d.hipY + d.T * 0.1, d.hipY - (d.hipY - d.kneeY) * 0.45, p[1]) * hard, f = smooth(-0.075, 0.075, p[0]), kn = smooth(d.kneeY + 0.06, d.kneeY - 0.09, p[1]) * 0.8, s = sway * 0.55 * smooth(d.hipY, d.kneeY, p[1]);
     const L = k * f * (1 - s), R = k * (1 - f) * (1 - s); return kn > 0.02 ? [B.sway, s * k + 1 - k, B.legL, L * (1 - kn), B.legR, R * (1 - kn), f > 0.5 ? B.shinL : B.shinR, kn * k * (1 - s)] : [0, 1 - k, B.sway, s * k, B.legL, L, B.legR, R];
   };
   wArm = (s, o = 0) => (p, t, j, l) => { const d = this.d, S = this.sh(s), al = l ?? Math.hypot(p[0] - S[0], p[1] - S[1]) * Math.sign((p[0] - S[0]) * d.dirL[0] * (s ? -1 : 1) + (p[1] - S[1]) * d.dirL[1]), k = s * 7, a = smooth(-0.07, 0.05, al), e = smooth(d.U - 0.045, d.U + 0.045, al), h = smooth(d.arm - 0.012, d.arm + 0.018, al) * (o ? 0 : 1); return [B.clavL + k, 1 - a, B.upL + k, a * (1 - e), B.foreL + k, a * e * (1 - h), B.handL + k, h]; };
@@ -38,10 +40,10 @@ export class BodyKit {
   // --- anatomy ---
   _neck() { const d = this.d, r = 0.043 * d.g ** 0.6; this.b.loft([hor(d.neckY - 0.03, r * 1.3, 0.04, -0.075), hor(d.neckY + 0.012, r, 0.034, -0.06), hor(d.chinY + 0.02, r * 0.95, 0.034, -0.064), hor(d.chinY + d.hd * 0.16, r * 0.95, 0.03, -0.07)], { seg: 10, sub: 1, col: this.skin, w: (p) => { const n = smooth(d.neckY - 0.02, d.neckY + 0.02, p[1]), h = smooth(d.chinY - 0.01, d.chinY + 0.04, p[1]); return [2, 1 - n, 3, n * (1 - h), 4, h]; } }); }
   torso(o) { // {col, q, y1 (hem height), flare, rowCols, hemCol, top}
-    const d = this.d, y1 = o.y1 ?? d.hipsY - 0.02, q = o.q ?? 0.008, top = o.top ?? d.neckY + 0.006, ys = [top, d.neckY - 0.014, d.shY + 0.012, d.shY - 0.03, lerp(d.shY, d.spineY, 0.42), d.spineY + 0.03].filter((y) => y <= top);
+    const d = this.d, y1 = o.y1 ?? d.hipY + d.T * 0.15, q = o.q ?? 0.008, top = o.top ?? d.neckY + 0.006, ys = [top, d.neckY - 0.014, d.shY + 0.012, d.shY - 0.03, lerp(d.shY, d.spineY, 0.42), d.spineY + 0.03].filter((y) => y <= top);
     const rr = this.rings(ys, q); if (y1 < d.spineY) { if (y1 < d.hipsY - 0.04) rr.push(this.ring(d.hipsY, q + (o.flare || 0) * 0.35)); if (o.hemCol) rr.push(this.ring(y1 + (o.hemH || 0.03), q + (o.flare || 0) * 0.95, { col: o.hemCol, hard: 1 })); rr.push(this.ring(y1, q + (o.flare || 0))); }
     const n = rr.length; rr.forEach((r) => (r.col ??= null)); if (o.hemCol) rr[n - 1].col = o.hemCol;
-    this.b.loft(rr, { seg: this.angs, sub: 2, col: o.col, w: o.w || this.wGar(0.1, 0.85), rect: o.rect === undefined ? RECT.TOR : o.rect, capA: 'flat', lipB: 0.014, mod: o.mod });
+    this.b.loft(rr, { seg: this.angs, sub: 2, col: o.col, w: o.w || this.wGar(0, 0.85), sit: this.sitMap, rect: o.rect === undefined ? RECT.TOR : o.rect, capA: 'flat', lipB: 0.014, mod: o.mod });
     const c = this.circ(d.chestY, q); if (o.paint) this.cloth.on('TOR', c, top - y1, (g, W, H, r) => o.paint(g, W, H, r)); return { W: c, H: top - y1 };
   }
   circ(y, q = 0) { const [w, f, b] = interp(this.prof, y); return PI * 2 * Math.sqrt(((w + q) ** 2 + ((f - b) / 2 + q) ** 2) / 2); }
@@ -51,12 +53,12 @@ export class BodyKit {
     for (let i = 0; i <= n; i++) rr.push(at(i / n)); if (hemCol) { const h = 1 - hemH / (y0 - y1); rr.splice(n, 0, at(h)); if (rr[n].c[1] > rr[n - 1].c[1]) rr.splice(n - 1, 1); const i = rr.length - 2; rr[i].col = hemCol; rr[i].hard = 1; rr[i + 1].col = hemCol; }
     const mod = pleats ? (a, t) => 1 + Math.cos(a * pleats + mis) * depth * 6 * (t ** 1.3) : undefined, W = this.circ(d.hipY, q + flare * 0.5);
     if (paint) this.cloth.on('SKR', W, y0 - y1, paint);
-    if (arc) this.b.shell(rr, { arc, seg: 16, sub: 1, col, w: this.wGar(sway), rect, mod: pleats ? (a, t) => Math.cos(a * pleats + mis) * depth * (t ** 1.3) : undefined, lipA: null }); else this.b.loft(rr, { seg: pleats ? Math.max(20, Math.min(this.b.detail ? 30 : 22, pleats * 3)) : 20, sub: 1, col, w: this.wGar(sway), rect, mod, capA: 'flat', lipB: 0.02 });
+    if (arc) this.b.shell(rr, { arc, seg: 16, sub: 1, col, w: this.wGar(sway), rect, sit: this.sitMap, mod: pleats ? (a, t) => Math.cos(a * pleats + mis) * depth * (t ** 1.3) : undefined, lipA: null }); else this.b.loft(rr, { seg: pleats ? Math.max(20, Math.min(this.b.detail ? 30 : 22, pleats * 3)) : 20, sub: 1, col, w: this.wGar(sway), rect, mod, sit: this.sitMap, capA: 'flat', lipB: 0.02 });
   }
   /** legs: kind trousers|breeches|shorts|tights */
-  legs({ kind = 'trousers', col, loose = 0.94, under, paint, cuffCol }) {
+  legs({ kind = 'trousers', col, loose = 0.94, tuck, under, paint, cuffCol }) {
     const d = this.d, g = d.g * (d.hipY / 0.8) ** 0.35, hi = d.hipY, kn = d.kneeY, an = d.ank, tight = kind === 'tights', r = (t, x) => (tight ? t : x * loose) * g;
-    this.b.loft([this.ring(d.spineY - 0.01, tight ? -0.012 : 0.002), this.ring(d.hipsY, tight ? -0.01 : 0.004), this.ring(hi - 0.04, tight ? -0.012 : 0), hor(hi - 0.085 * this.k, d.hw * 0.72, 0.06 * this.zf, -0.075 * this.zf, { e: 2.4 })], { seg: this.b.detail ? 16 : 12, sub: 2, col, w: this.wGar(0, 0.55), capA: 'flat', bulge: 0.35 });
+    const yW = d.hipY + d.T * 0.15, belt = shade(col, -0.3); this.b.loft([...(tuck ? [this.ring(yW + 0.016, 0.015, { col: belt, hard: 1 }), this.ring(yW - 0.012, 0.016, { hard: 1 }), this.ring(d.hipsY - 0.01, 0.01)] : [this.ring(d.hipsY, -0.012)]), this.ring(hi - 0.04, tuck ? 0.004 : -0.01), hor(hi - 0.085 * this.k, d.hw * 0.72, 0.06 * this.zf, -0.075 * this.zf, { e: 2.4 })], { seg: this.b.detail ? 16 : 12, sub: tuck ? 1 : 2, col, w: this.wGar(0, 0.55), capA: 'flat', bulge: 0.35 });
     const end = kind === 'shorts' ? kn + 0.03 : kind === 'breeches' ? kn - 0.055 : an + 0.05;
     for (let s = 0; s < 2; s++) {
       const m = s ? -1 : 1, x = d.legX * m, R = (y, w, f, b, o) => hor(y, w, f, b, { x: x + (o?.dx || 0) * m, e: 2, ...o }), rr = [R(hi + 0.03, r(0.058, 0.068), r(0.062, 0.072), -r(0.07, 0.082)), R(hi - 0.09, r(0.062, 0.08), r(0.064, 0.082), -r(0.07, 0.09), { dx: 0.004 }), R(lerp(hi, kn, 0.62), r(0.052, 0.074), r(0.056, 0.076), -r(0.054, 0.076), { dx: 0.004 })];
@@ -83,7 +85,7 @@ export class BodyKit {
     }
   }
   /** sleeve + bare forearm. len 0..1 of the arm */
-  arms({ len = 1, col, cuff, cuffH = 0.035, loose = 1, puff = 0, wide = 0, roll = false, skin = this.skin, rowPaint, under, glove }) {
+  arms({ len = 1, col, cuff, cuffH = 0.035, loose = 1, puff = 0, wide = 0, roll = false, skin = this.skin, rowPaint, under, glove, gauntlet }) {
     const d = this.d, g = d.g, arm = d.arm, E = len * arm, K = d.arm / 0.52;
     for (let s = 0; s < 2; s++) {
       const R = (l, r, o) => this.armRing(s, l, r * (o?.zk || 1), r, o), rr = [], w = this.wArm(s);
@@ -96,6 +98,7 @@ export class BodyKit {
       }
       this.b.loft(rr, { seg: this.b.detail ? 10 : 8, sub: 1, col, w, rect: RECT.SLV, capA: 'round', lipB: 0.012 });
       const c = under || skin, u0 = Math.min(E - 0.04, arm - 0.05); if (len < 0.99 || wide) { const ks = [u0, d.U, lerp(d.U, arm, 0.4), arm + 0.012].filter((l, i) => i === 0 || l > u0 + 0.02); this.b.loft(ks.map((l) => R(l, (l < d.U ? 0.041 : lerp(0.038, 0.026, (l - d.U) / d.F)) * g)), { seg: this.b.detail ? 8 : 6, sub: 1, col: c, w, capA: 'flat', capB: 'flat' }); }
+      if (gauntlet) this.b.loft([R(arm - 0.07 * K, 0.06 * g, { col: gauntlet, hard: 1 }), R(arm - 0.052 * K, 0.055 * g, { col: glove, hard: 1 }), R(arm - 0.015, 0.034 * g), R(arm + 0.02, 0.036 * g)], { seg: 8, sub: 1, col: glove, w, lipA: 0.012, capB: null });
       this.hand(s, glove || skin);
     }
     const H = E + 0.045; this.cloth.on('SLV', 0.34 * g * loose, H, (G, W, h, r) => { rowPaint?.(G, W, h, r); for (let i = 0; i < 4; i++) if (E > d.U * 0.9) { const y = d.U + 0.045 + (i % 2) * 0.02; C.fold(G, W * (i / 4 + 0.02), y - 0.012, W * (i / 4 + 0.2), y + 0.012 * (i % 2 ? 1 : -1), 0, 0.01, INK, 0.32); } if (E > arm * 0.8) for (let i = 0; i < 3; i++) C.fold(G, W * (i / 3 + 0.05), h - cuffH - 0.03, W * (i / 3 + 0.25), h - cuffH - 0.018, 0, 0.008, INK, 0.3); });
@@ -133,7 +136,7 @@ export class BodyKit {
     const d = this.d, yT = lerp(d.shY, d.chestY, 0.35), yW = d.spineY + 0.015, wt = this.wTor, W = 0.42 * (d.sw / 0.168), H = (bib ? yT : yW) - y1; const sk = (y, f) => { const t = Math.max(0, (d.hipY - 0.02 - y) / 0.3), g = this.ring(Math.max(y, d.hipY - 0.05), q + f); g.c[1] = y; g.v[2] += t * 0.03; g.u[0] += t * 0.03; if (this.sk && y < this.sk.y0) { const S = this.sk, k = S.flare * Math.min(1, (S.y0 - y) / (S.y0 - S.y1)) ** 0.8, b = this.ring(Math.max(y, d.hipY - 0.05), S.q + 0.016); b.c[1] = y; b.u[0] += k; b.v[2] += k * S.zk; b.e = 2.1; return b; } return g; };
     const ys = bib ? [yT, lerp(yT, yW, 0.5), yW + 0.03, yW, d.hipsY, d.hipY - 0.04, lerp(d.hipY, y1, 0.55), y1 + 0.03, y1] : [yW, d.hipsY, d.hipY - 0.04, lerp(d.hipY, y1, 0.55), y1 + 0.03, y1], rr = ys.map((y) => sk(y, y < d.hipY ? 0.006 : 0)), n = ys.length - 1;
     if (trim) { rr[n - 1].col = trim; rr[n].col = trim; } const half = (y) => (y > yW + 0.025 ? lerp(0.62, 0.8, (yT - y) / (yT - yW)) : wide * (y > yW - 0.01 ? 1 : 1)), hf = ys.map(half), hw = (t) => { const f = t * n, i = Math.min(n - 1, Math.floor(f)); return lerp(hf[i], hf[i + 1], f - i); };
-    this.b.shell(rr, { arc: [FRONT - 1, FRONT + 1], edge0: (t) => 1 - hw(t), edge1: (t) => hw(t) - 1, seg: 9, sub: 1, col, w: this.wGar(0.16), rect: RECT.APR, mod: ruffle ? (a, t) => (t > 0.8 ? Math.cos(a * 11) * ruffle : 0) : undefined });
+    this.b.shell(rr, { arc: [FRONT - 1, FRONT + 1], edge0: (t) => 1 - hw(t), edge1: (t) => hw(t) - 1, seg: 9, sub: 1, col, w: this.wGar(0.16), sit: (p) => { const q = this.sitMap(p); return q === p ? p : [q[0], q[1], q[2] + 0.012]; }, rect: RECT.APR, mod: ruffle ? (a, t) => (t > 0.8 ? Math.cos(a * 11) * ruffle : 0) : undefined });
     this.cloth.on('APR', W, H, (g, w, h, r) => { C.dash(g, [w * 0.05, h * 0.97, w * 0.95, h * 0.97], 0.004, C.rgba('#fff', 0.5)); paint?.(g, w, h, r, (y) => (ys[0] - y)); });
     this.band({ y: yW, h: 0.026, col: trim || shade(col, -0.18), q: q + 0.003, w: wt });
     if (bib && strap) for (const m of [1, -1]) { const P = (y, a, k) => { const g = this.ring(y, q + k); return [g.u[0] * Math.cos(a) * 1, y, g.c[2] + g.v[2] * Math.sin(a)]; }; const a = FRONT - 0.55 * m; this.strap([P(yT - 0.012, a, 0.002), P(d.shY - 0.004, FRONT - 0.72 * m, 0.006), [m * d.sw * 0.46, d.shY + 0.034 * this.k + 0.008, -0.01], P(d.shY - 0.01, -FRONT + 0.62 * m, 0.006), P(yW, -FRONT - 0.12 * m, 0.002)], 0.017, 0.007, trim || shade(col, -0.1), wt); }

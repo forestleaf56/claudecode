@@ -52,7 +52,7 @@ export class Rig {
     this.side = [1, -1].map((m) => { const dir = V(d.dirL[0] * m, d.dirL[1], 0), n = V().crossVectors(dir, V(0, 0, -1)).normalize(); return { m, dir, inv: basis(Q(), dir, n).invert(), pal: basis(Q(), dir, V(-Math.cos(ARM_A) * m, -Math.sin(ARM_A), 0)).invert() }; });
     const ld = V(0, -1, 0); this.legInv = basis(Q(), ld, V().crossVectors(ld, Z)).invert();
     this.springs = Object.entries(dyn).filter(([, v]) => v.tail).map(([b, v]) => ({ b: +b, tail: V(...v.tail), len: V(...v.tail).length(), cur: V(), prev: V(), k: v.k ?? 60, drag: v.drag ?? 6, grav: v.grav ?? 0, max: v.max ?? 0.9, live: false }));
-    this.look = { x: 0, y: 0 }; this.handW = [V(), V()]; this.wp = V(); this.wq = Q(); this.last = V(1e9);
+    this.look = { x: 0, y: 0 }; this.handW = [V(), V()]; this.wp = V(); this.wq = Q(); this.last = V(1e9); this.legQ = Q();
   }
   set(b, q) { this.q[b].copy(q); const p = PARENT[b]; if (p < 0) this.bones[b].quaternion.copy(q); else this.bones[b].quaternion.copy(this.q[p]).invert().multiply(q); }
   place(b) { const p = PARENT[b]; this.pos[b].copy(this.off[b]).applyQuaternion(this.q[p]).add(this.pos[p]); }
@@ -62,7 +62,7 @@ export class Rig {
     const { d, pos, bind } = this; pos[0].copy(bind[0]); pos[0].x += p[0]; pos[0].y += p[1]; pos[0].z += p[2]; this.bones[0].position.copy(pos[0]); this.set(0, euler(q1, p, P.hipR));
     this.fk(1, euler(q1, p, P.spine)); this.fk(2, euler(q1, p, P.chest));
     eu.set(p[12] * 0.4 + this.look.x * 0.35, p[13] * 0.4 + this.look.y * 0.35, p[14] * 0.4, 'YXZ'); this.fk(3, q1.setFromEuler(eu)); eu.set(p[12] * 0.6 + this.look.x * 0.65, p[13] * 0.6 + this.look.y * 0.65, p[14] * 0.6, 'YXZ'); this.fk(4, q1.setFromEuler(eu));
-    for (let s = 0; s < 2; s++) this.arm(p, s); for (let s = 0; s < 2; s++) this.leg(p, s);
+    for (let s = 0; s < 2; s++) this.arm(p, s); for (let s = 0; s < 2; s++) this.leg(p, s); this.legQ.copy(this.q[B.legL]).slerp(this.q[B.legR], 0.5);
     this.fk(B.hat, q1.identity());
   }
   arm(p, s) {
@@ -96,7 +96,7 @@ export class Rig {
   spring(root, dt) {
     root.updateWorldMatrix(true, false); root.matrixWorld.decompose(this.wp, this.wq, t1); const sc = t1.x, jump = this.wp.distanceToSquared(this.last) > 1; this.last.copy(this.wp); const h = Math.min(dt, 1 / 20);
     for (const s of this.springs) {
-      this.place(s.b); const pq = this.q[PARENT[s.b]], hd = t2.copy(this.pos[s.b]).multiplyScalar(sc).applyQuaternion(this.wq).add(this.wp), rest = t3.copy(s.tail).applyQuaternion(pq).applyQuaternion(this.wq), len = s.len * sc; rest.normalize();
+      this.place(s.b); const pq = s.b === B.sway ? this.legQ : this.q[PARENT[s.b]], hd = t2.copy(this.pos[s.b]).multiplyScalar(sc).applyQuaternion(this.wq).add(this.wp), rest = t3.copy(s.tail).applyQuaternion(pq).applyQuaternion(this.wq), len = s.len * sc; rest.normalize();
       if (!s.live || jump || h <= 0) { if (h > 0 || !s.live) { s.cur.copy(rest).multiplyScalar(len).add(hd); s.prev.copy(s.cur); s.live = true; } }
       else { const n = Math.ceil(h / 0.017), e = h / n; for (let i = 0; i < n; i++) { const dr = Math.exp(-s.drag * e); t1.copy(s.cur).sub(s.prev).multiplyScalar(dr); s.prev.copy(s.cur); s.cur.add(t1); t1.copy(rest).multiplyScalar(len).add(hd).sub(s.cur); s.cur.addScaledVector(t1, Math.min(0.9, s.k * e * e * 4)); s.cur.y -= s.grav * e * e; t1.copy(s.cur).sub(hd).normalize(); const c = t1.dot(rest); if (c < Math.cos(s.max)) { t4.copy(t1).addScaledVector(rest, -c).normalize(); t1.copy(rest).multiplyScalar(Math.cos(s.max)).addScaledVector(t4, Math.sin(s.max)); } s.cur.copy(t1).multiplyScalar(len).add(hd); } }
       t1.copy(s.cur).sub(hd).normalize(); q1.setFromUnitVectors(rest, t1); // world delta -> root space

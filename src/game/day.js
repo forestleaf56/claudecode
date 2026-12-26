@@ -53,8 +53,11 @@ export function installDay(G) {
     ids.forEach((id, i) => { const q = seats[i]; if (!q) return; const d = REGULARS[id], e = G.agent({ kind: 'regular', regular: id, name: d.name, look: d.look, tags: [], wants: [], state: 'guest', x: DOOR.x + (i - 1) * 0.5, z: DOOR.z + 0.7 + i * 0.5, heading: Math.PI, bubble: { kind: 'talk' } }); e.party = { id: 'g' + id, m: [e], state: 'guest', t: 0 }; q.who = e; e.claim = q.key; G.entities.customers.push(e); G.walk(e, q.ap.x, q.ap.z, () => G.sitDown(e, q)); });
   };
   act.skipToEvening = () => { const t = S().time; if (t.phase === 'open') startClosing(); if (t.phase !== 'closing') return G.no('The day is already done'); G.closingRush(true); return G.ok(); };
+  G.tickNight = (dt) => { if (G.night == null || G.scene) return; G.night = Math.max(0, G.night - dt); if (!G.night && !act.nextDay().ok) G.night = null; };
   act.nextDay = () => {
-    const s = S(), t = s.time; if (t.phase !== 'evening') return G.no('Finish the day first'); if (G.scene) return G.no('Someone is talking'); G.clearCustomers();
+    const s = S(), t = s.time; if (t.phase !== 'evening') return G.no('Finish the day first'); if (G.scene) return G.no('Someone is talking');
+    if (G.seasonOf(t.day + 1) !== t.season && G.night !== 0) { G.night ??= 0.6; return G.ok({ night: true }); } G.night = null; // a new season redresses the whole town: the view goes dark first (see tickNight)
+    G.clearCustomers();
     t.day++; const season = G.seasonOf(t.day), changed = season !== t.season; t.season = season; t.year = 1 + Math.floor((t.day - 1) / ECO.YEAR_DAYS); t.minutes = 420; t.phase = 'prep'; t.weather = G.weatherOn(t.day); s.today = blankDay(); s.buffs = s.buffs.filter((b) => b.until >= t.day);
     G.growGarden(); G.overnightDisplay(); for (const st of Object.values(s.staff)) st.mood = clamp((st.mood ?? 0.8) + 0.35);
     if (changed) for (const [id, r] of Object.entries(s.recipes)) if (r.onMenu && RECIPES[id]?.season != null && RECIPES[id].season !== season) r.onMenu = false;

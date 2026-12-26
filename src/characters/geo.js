@@ -30,7 +30,7 @@ export function refine(rings, sub = 2) {
 function lerpW(a, b, t) { const m = {}; for (let i = 0; i < a.length; i += 2) m[a[i]] = (m[a[i]] || 0) + a[i + 1] * (1 - t); for (let i = 0; i < b.length; i += 2) m[b[i]] = (m[b[i]] || 0) + b[i + 1] * t; return Object.entries(m).flatMap(([k, v]) => [+k, v]); }
 
 export class SkinBuilder {
-  constructor() { this.pos = []; this.nor = []; this.smo = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.tier = 0; this.tiers = [[], [], []]; this.n = 0; this.detail = 1; }
+  constructor() { this.pos = []; this.nor = []; this.smo = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.tier = 0; this.tiers = [[], [], []]; this.n = 0; this.detail = 1; this.sit = new Map(); }
   /** 0 = casts shadow + ink + colour, 1 = ink + colour, 2 = colour only */
   at(tier, fn) { const t = this.tier; this.tier = Math.max(t, tier); fn(); this.tier = t; return this; }
 
@@ -58,7 +58,7 @@ export class SkinBuilder {
       _c.set(color); const cr = _c.r, cg = _c.g, cb = _c.b, start = this.n;
       for (let j = 0; j < cc; j++) {
         const p = rows[i][j % C], n = N[i][j % C], l = (Math.hypot(...n) || 1) * sg; let q = [n[0] / l, n[1] / l, n[2] / l];
-        this.pos.push(...p); this.smo.push(...q); if (o.normal) q = o.normal(p, q); this.nor.push(...q);
+        if (o.sit) { const z = o.sit(p); if (z !== p) this.sit.set(this.n, z); } this.pos.push(...p); this.smo.push(...q); if (o.normal) q = o.normal(p, q); this.nor.push(...q);
         const k = o.shade ? o.shade(p, i / (R - 1), j) : 1; this.col.push(cr * k, cg * k, cb * k);
         const t = i / (R - 1); if (o.uv) this.uv.push(...o.uv(i, j, t, j / (cc - 1), p)); else this.uv.push(-3, 0);
         this.weights(W ? W(p, t, j) : o.w || [0, 1]); this.n++;
@@ -141,6 +141,9 @@ export class SkinBuilder {
     const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
     g.setAttribute('position', f(this.pos, 3)); g.setAttribute('normal', f(this.nor, 3)); g.setAttribute('aSmooth', f(this.smo, 3)); g.setAttribute('color', f(this.col, 3)); g.setAttribute('uv', f(this.uv, 2));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(this.si), 4)); g.setAttribute('skinWeight', f(this.sw, 4)); g.setIndex(this.n > 65535 ? this.idx : new THREE.BufferAttribute(new Uint16Array(this.idx), 1)); g.userData.shadowCount = this.tiers[0].length; g.userData.inkCount = this.tiers[0].length + this.tiers[1].length;
+    if (this.sit.size) { // same mesh with the cloth over the legs reshaped for a chair; everything but positions is shared
+      const q = new Float32Array(this.pos); for (const [i, p] of this.sit) q.set(p, i * 3); const s = new THREE.BufferGeometry(); for (const k in g.attributes) s.setAttribute(k, k === 'position' ? new THREE.BufferAttribute(q, 3) : g.attributes[k]); s.setIndex(g.index); Object.assign(s.userData, g.userData); g.userData.sit = s;
+    }
     return g;
   }
 }

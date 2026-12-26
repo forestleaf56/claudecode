@@ -22,7 +22,7 @@ export function installCustomers(G) {
     if (e.seat && !e.slide) G.standUp(e);
     const from = e.slide ? { x: e.slide.x1, z: e.slide.z1 } : e, p = G.nav.path(from.x, from.z, x, z); e.goal = { x, z }; e.cb = cb; e.stuck = 0; e.navV = G.nav.version;
     if (!p) { e.path = null; e.lost = (e.lost || 0) + 1; e.goalRetry = 0.8; return false; }
-    e.path = p; e.wp = 0; e.lost = 0; return true;
+    e.path = p; e.wp = 0; e.lost = 0; e.nearT = 0; return true;
   };
   G.stop = (e) => { e.path = null; e.goal = null; e.cb = null; };
   G.arrived = (e, x, z, r = 0.3) => Math.hypot(e.x - x, e.z - z) < r;
@@ -47,7 +47,9 @@ export function installCustomers(G) {
     if (!e.path) { e.moving = false; return; }
     if (e.navV !== G.nav.version) { const g = e.goal, cb = e.cb; if (!G.nav.walkable(e.x, e.z)) { const c = G.nav.nearestFree(e.x, e.z); e.x = G.nav.px(c); e.z = G.nav.pz(c); } if (!G.walk(e, g.x, g.z, cb)) return; }
     let p = e.path[e.wp]; if (!p) return finish(e); let dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz); const last = e.wp === e.path.length - 1, sp = e.speed * (last && d < 0.5 ? 0.55 + d * 0.9 : 1), step = sp * dt;
-    if (d <= Math.max(step, last ? 0.03 : 0.12)) { if (last) { e.x = p.x; e.z = p.z; return finish(e); } e.wp++; p = e.path[e.wp]; dx = p.x - e.x; dz = p.z - e.z; d = Math.hypot(dx, dz) || 1; }
+    e.nearT = d < 0.5 ? (e.nearT || 0) + dt : 0; // someone may be standing on the very spot: separation then holds us a few centimetres off for ever, so a second close by counts as there
+    if (last && e.nearT > 1.2) return finish(e);
+    if (d <= Math.max(step, last ? 0.03 : 0.12) || e.nearT > 1.2) { e.nearT = 0; if (last) { e.x = p.x; e.z = p.z; return finish(e); } e.wp++; p = e.path[e.wp]; dx = p.x - e.x; dz = p.z - e.z; d = Math.hypot(dx, dz) || 1; }
     const ux = dx / d, uz = dz / d; e.vx += (ux - e.vx) * Math.min(1, dt * 10); e.vz += (uz - e.vz) * Math.min(1, dt * 10); const ox = e.x, oz = e.z;
     e.x += ux * step; e.z += uz * step; turn(e, Math.atan2(e.vx, e.vz), 10, dt); e.moving = true;
     e.stuck = Math.hypot(e.x - ox, e.z - oz) < step * 0.2 ? e.stuck + dt : 0;

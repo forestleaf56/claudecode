@@ -48,7 +48,7 @@ function buildModel(look, hd) {
   kit.dyn[B.sway] = { at: [0, d.hipY + 0.02, 0], tail: [0, -0.32, 0], k: 34, drag: 5, max: 0.45 };
   const geo = b.build(); geo.userData.shared = true; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.H * 0.5, 0), d.H * 0.95); const tex = cloth.texture();
   e = { key, geo, tex, d, dyn: kit.dyn, refs: 1, tris: b.count, parts: { ...parts, shadow: b.tiers[0].length / 3, ink: geo.userData.inkCount / 3 } }; cache.set(key, e);
-  for (const [k, v] of cache) { if (cache.size <= LIMIT) break; if (v.refs <= 0) { v.geo.dispose(); v.tex.dispose(); cache.delete(k); } } return e;
+  for (const [k, v] of cache) { if (cache.size <= LIMIT) break; if (v.refs <= 0) { v.geo.userData.sit?.dispose(); v.geo.dispose(); v.tex.dispose(); cache.delete(k); } } return e;
 }
 const v1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler();
 const ANIM_FACE = { sad: 'sad', angry: 'angry', cheer: 'joy', sleep: 'sleepy', wave: 'happy', dance: 'joy' };
@@ -56,12 +56,12 @@ let uid = 0, redraws = 0, frame = -1;
 
 export function createCharacter(lookIn, { hd = false } = {}) {
   const root = new THREE.Group(), rnd = rng((lookIn?.seed ?? 1) * 31 + ++uid), anchor = new THREE.Group(), tools = new Tools(root); root.name = 'character'; root.add(anchor);
-  let look, model, rig, K, face, mesh, mat, from = new Float32Array(P.N), last = new Float32Array(P.N), first = true;
+  let look, model, rig, K, face, mesh, mat, ink, from = new Float32Array(P.N), last = new Float32Array(P.N), first = true;
   const S = { anim: 'idle', base: 'idle', t: rnd() * 20, speed: 1, loop: true, onEnd: null, fade: 1, dur: 0.25, expr: 'neutral', held: null, mode: 'hand', hw: 0, look: null, gx: 0, gy: 0, blinkT: 1 + rnd() * 3, blink: 0, talk: 0, sac: 0, sx: 0, sy: 0, time: rnd() * 100, seat: 0.45, table: 0.72, counter: 0.95, vx: 0, vz: 0, tx: 0, tz: 0, px: 0, pz: 0, sq: 0, vT: 2 + rnd() * 6, iv: Math.floor(rnd() * 8) };
   function build(l) {
     look = normalizeLook(l); const old = model; model = buildModel(look, hd); if (mesh) { mesh.removeFromParent(); mat.dispose(); face.dispose(); old.refs--; rig.skeleton.dispose(); }
     rig = new Rig(model.d, model.dyn); K = new Poser(model.d); face = new Face(look, look.body, hd ? 512 : quality.texSize >= 1024 ? 256 : 192); mat = decalMaterial(model.tex, face.tex);
-    mesh = new THREE.SkinnedMesh(model.geo, mat); mesh.add(rig.bones[0]); mesh.updateMatrixWorld(true); mesh.bind(rig.skeleton, new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = model.geo.boundingSphere.clone(); mesh.name = 'character-mesh'; limitDraws(mesh); const o = addOutline(mesh, { width: 0.95, color: 0x2b1822 }); if (o) { o.boundingSphere = mesh.boundingSphere; limitInk(o); } root.add(mesh); root.userData.height = model.d.H; root.userData.tris = model.tris; root.userData.parts = model.parts; first = true;
+    mesh = new THREE.SkinnedMesh(model.geo, mat); mesh.add(rig.bones[0]); mesh.updateMatrixWorld(true); mesh.bind(rig.skeleton, new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = model.geo.boundingSphere.clone(); mesh.name = 'character-mesh'; limitDraws(mesh); const o = ink = addOutline(mesh, { width: 0.95, color: 0x2b1822 }); if (o) { o.boundingSphere = mesh.boundingSphere; limitInk(o); } root.add(mesh); root.userData.height = model.d.H; root.userData.tris = model.tris; root.userData.parts = model.parts; first = true;
   }
   build(lookIn);
   const api = {
@@ -79,7 +79,7 @@ export function createCharacter(lookIn, { hd = false } = {}) {
     update(dt) {
       if (dt > 0.1) dt = 0.1; const d = model.d, one = ONESHOT[S.anim]; S.time += dt; const moving = S.anim === 'walk' || S.anim === 'run' || S.anim === 'carryWalk'; S.t += dt * (moving ? 1 : S.speed || 1);
       if (one && S.t >= one) { if (S.loop) S.t %= one; else { const cb = S.onEnd, b = S.base; S.onEnd = null; api.setAnim(b); cb?.(); } }
-      K.v = 1.6 * Math.max(0.2, S.speed || 1); K.seat = S.seat; K.table = S.table; K.counter = S.counter; K.time = S.time; if (S.anim === 'idle' && (S.vT -= dt) < 0) { S.vT = 6 + rnd() * 9; from.set(last); S.fade = 0; S.dur = 0.5; S.iv = Math.floor(rnd() * 8); } K.iv = S.held ? 0 : S.iv; K.mir = S.iv & 1; K.sitY = 0; K.tip = K.push = K.lift = K.chew = 0; CLIPS[S.anim](K, S.t); const p = K.p;
+      K.v = 1.6 * Math.max(0.2, S.speed || 1); K.seat = S.seat; K.table = S.table; K.counter = S.counter; K.time = S.time; if (S.anim === 'idle' && (S.vT -= dt) < 0) { S.vT = 6 + rnd() * 9; from.set(last); S.fade = 0; S.dur = 0.5; S.iv = Math.floor(rnd() * 8); } K.iv = S.held ? 0 : S.iv; K.mir = S.iv & 1; K.sitY = 0; { const sit = /^sit|^sleep/.test(S.anim) && S.fade > 0.45 && model.geo.userData.sit || (S.fade <= 0.45 && mesh.geometry === model.geo.userData.sit && mesh.geometry) || model.geo; if (mesh.geometry !== sit) { mesh.geometry = sit; if (ink) ink.geometry = sit; } } K.tip = K.push = K.lift = K.chew = 0; CLIPS[S.anim](K, S.t); const p = K.p;
       if (d.stoop && S.anim !== 'sleep') { const k = d.stoop * (S.anim.startsWith('sit') ? 0.6 : 1); p[P.spine] += k * 0.55; p[P.chest] += k * 0.75; p[P.head] -= k * 0.9; }
       if (d.belly > 0.05) { p[P.spine] -= 0.05; }
       S.hw = damp(S.hw, S.held && !S.anim.startsWith('sitD') && S.anim !== 'cheer' ? 1 : 0, 9, dt); if (S.hw > 0.01 && S.held) trayArms(K, S.t, S.hw, S.mode);

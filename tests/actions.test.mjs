@@ -13,3 +13,9 @@ test('walking counts for the first quest and tapping a table clears its plates',
   const g = make(); const run = (n) => { for (let i = 0; i < n; i++) { while (g.scene) g.act.endDialogue(); g.update(0.1); } }, go = (x, z) => { g.act.moveTo(x, z); run(60); }; run(3); go(3, 7.5); go(9, 7.5); go(3, 7.5); const q = g.query.questList().find((k) => k.id === 'm01'); assert.ok(q.goals[0].done, JSON.stringify(q.goals));
   const s = g.seats.find((k) => k.table); s.dish = { serves: [{ recipe: 'hollowCoffee', left: 0 }], dirty: true }; g.act.interact({ kind: 'item', id: s.table, uid: s.table, x: s.tx, z: s.tz }); run(80); assert.equal(s.dish, null);
 });
+test('someone standing on the exact spot never keeps a guest from arriving', () => {
+  const g = make(), G = g._G, h = g.entities.hero; let done = false; h.x = 5.75; h.z = 8.25; const e = G.agent({ kind: 'customer', x: 6, z: 11 }); G.walk(e, 5.7, 8.35, () => { done = true; }); for (let i = 0; i < 300 && !done; i++) { G.moveAgent(e, 0.05); G.separate([e, h], 0.05); } assert.ok(done, `still at ${e.x},${e.z}`);
+});
+test('a new season waits for the night, other days turn at once', () => {
+  const g = make(), t = g.state.time; for (const day of [5, 14]) { t.day = day; t.season = 0; t.phase = 'evening'; while (g.scene) g.act.endDialogue(); assert.ok(g.act.nextDay().ok); assert.equal(t.day, day === 5 ? 6 : 14); for (let i = 0; i < 20; i++) { g.update(0.05); while (g.scene) g.act.endDialogue(); } } assert.equal(t.day, 15); assert.equal(t.season, 1);
+});
