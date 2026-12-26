@@ -12,6 +12,10 @@ const R0 = rng('world-kit');
 export const U = { uGlowK: { value: 0 }, uGlow: { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowC: { value: new THREE.Color(1.0, 0.56, 0.22) }, uGreen: { value: 0 } };
 export const NOISE = /* glsl */`
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`;
+/** Boot prints in snow: two walkers on the street, one from the street to the door. */
+const FOOT = /* glsl */`
+float trail(float s, float u, float w) { float id = floor(s / .36), side = mod(id, 2.) * 2. - 1., c = w * sin(id * .21) + side * .115; vec2 d = vec2((fract(s / .36) - .5) * .36 / .125, (u - c) / .06); return 1. - smoothstep(.7, 1.1, dot(d, d)); }
+float foot(vec2 p) { float f = max(trail(p.x, p.y - 15.4, .3), trail(p.x + 3.7, p.y - 17.1, .38)); if (p.y > 9.2 && p.y < 15.3) f = max(f, max(trail(p.y, p.x - 6.1, .22), trail(p.y + 1.3, p.x - 5.45, .16))); return f; }`;
 const VPARS = 'varying vec3 vWN;';
 const VAPPLY = /* glsl */`
 { vec3 nn = objectNormal;
@@ -26,6 +30,7 @@ const WORLD_FRAG = /* glsl */`
 /** Fake local lamp light on scenery (characters get real lights from the render rig). */
 const GLOW_FRAG = /* glsl */`
 if (uGlowK > .01) { float gl = 0.; for (int i = 0; i < 14; i++) { vec3 dv = uGlow[i].xyz - vWPos; float r = uGlow[i].w; float a = max(0., 1. - dot(dv, dv) / (r * r)); gl += a * a * (.45 + .55 * max(0., dot(normalize(dv), normalize(vWN)))); }
+ if (vWPos.y < 3.5 && vWPos.z > -.4 && vWPos.z < 9.3) gl += (vWPos.x > -.1 && vWPos.x < 12.05) ? .55 : (vWPos.x > 12. && vWPos.x < 18.2) ? uGreen : 0.; // lamplit rooms: even amber fill
  gl = min(gl, 1.3); gl = mix(gl, floor(gl * 4. + .5) / 4., .3); totalEmissiveRadiance += diffuseColor.rgb * uGlowC * gl * uGlowK; }
 #include <emissivemap_fragment>`;
 
@@ -35,9 +40,10 @@ export function patch(m, id, { uniforms = {}, pars = '', frag = WORLD_FRAG, noFl
   m.onBeforeCompile = (s, r) => {
     prev.call(m, s, r); Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VPARS}`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VAPPLY}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VPARS} uniform float uGlowK; uniform vec3 uGlowC; uniform vec4 uGlow[14];\n${NOISE}\n${pars}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VPARS} uniform float uGlowK, uGreen; uniform vec3 uGlowC; uniform vec4 uGlow[14];\n${NOISE}\n${FOOT}\n${pars}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${frag}`).replace('#include <emissivemap_fragment>', GLOW_FRAG)
-      .replace('float sn = uSnowfall * outdoor', 'float sn = uSnowfall * outdoor * (wP.x > 12. && wP.x < 18.05 && wP.z > .0 && wP.z < 9. && wP.y < 3. ? 0. : 1.)'); // no snow under glass
+      .replace('float sn = uSnowfall * outdoor', 'float sn = uSnowfall * outdoor * (wP.x > 12. && wP.x < 18.05 && wP.z > .0 && wP.z < 9. && wP.y < 3. ? 0. : 1.)') // no snow under glass
+      .replace('alb = mix(alb, sc, sn * .95);', 'sc = mix(sc, vec3(.38, .49, .78), foot(wP.xz)); alb = mix(alb, sc, sn * .95);');
     if (noFlip) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
   };
   m.customProgramCacheKey = () => `${pk()}|w|${id}`;

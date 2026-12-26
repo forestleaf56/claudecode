@@ -34,13 +34,13 @@ export function buildGround(parent, houses) {
   patch(m, 'ground', { uniforms, pars: 'uniform sampler2D tSplat, tCob, tDirt, tGrass; uniform vec4 uR; uniform vec3 uTs, uGrassC;', frag: /* glsl */`
   { vec2 w = vWPos.xz, s = (w - uR.xy) / uR.zw; vec3 sp = texture2D(tSplat, vec2(s.x, 1. - s.y)).rgb; vec4 t1 = texture2D(tPaint, w * .23), t2 = texture2D(tPaint, w * .045 + .3), t3 = texture2D(tPaint, w * .9); float n = clamp(.5 + (t1.g - .5) * 1.5, 0., 1.), nb = smoothstep(.3, .7, t2.g), fine = t3.r;
     vec3 cob = texture2D(tCob, vec2(w.x, -w.y) / uTs.x).rgb, dir = texture2D(tDirt, vec2(w.x, -w.y) / uTs.y).rgb, gra = texture2D(tGrass, vec2(w.x, -w.y) / uTs.z).rgb;
-    float hC = dot(cob, vec3(.33)); float kc = smoothstep(.40, .56, sp.r + (hC - .28) * .9 + (n - .5) * .75);
+    float hC = dot(cob, vec3(.33)); float kc = smoothstep(.36, .62, sp.r + (hC - .28) * .9 + (n - .5) * .75);
     float gE = sp.g + (n - .5) * .7 + (fine - .5) * .25 - hC * kc * .5; float kg = smoothstep(.46, .54, gE);
     vec3 base = mix(dir * mix(vec3(.86,.84,.9), vec3(1.1,1.05,.96), nb), cob * mix(vec3(.84,.86,.96), vec3(1.14,1.05,.92), nb), kc);
     base *= 1. - .35 * smoothstep(.34, .46, gE) * (1. - kg); gra *= uGrassC * mix(vec3(.72,.82,.8), vec3(1.16,1.1,.85), nb) ; base = mix(base, gra, kg);
     base *= 1. - .55 * sp.b;
     float up = smoothstep(.6, .8, vWN.y);
-    float trod = smoothstep(2.6, .6, abs(w.y - 16.3) + (n - .5) * 2.2) * .5; float sn = uSnowfall * up * smoothstep(.12, .3, 1.15 - trod - kc * .12 + (n - .5) * .5 - sp.b * .3); base = mix(base, mix(vec3(.74,.82,.97), vec3(.97,.98,1.), smoothstep(.3,.7,n)), sn);
+    float trod = smoothstep(2.6, .6, abs(w.y - 16.3) + (n - .5) * 2.2) * .5; float sn = uSnowfall * up * smoothstep(.12, .3, 1.15 - trod - kc * .12 + (n - .5) * .5 - sp.b * .3); float h0 = texture2D(tPaint, w * .055).g, sl = clamp((h0 - texture2D(tPaint, w * .055 + uSunDir.xz * .022).g) * 8. + (n - .5) * .5, -1., 1.); vec3 sc = mix(vec3(.56,.69,.94), vec3(.98,.97,.96), smoothstep(-.5,.3,sl)); sc = mix(sc, vec3(.62,.72,.93), smoothstep(.25,.7,sp.b) * .6); sc = mix(sc, vec3(.36,.47,.76), foot(w)); base = mix(base, sc, sn);
     diffuseColor.rgb = base; }` });
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.name = 'world:ground'; mesh.matrixAutoUpdate = false; parent.add(mesh);
   return { mesh, uniforms, Y };

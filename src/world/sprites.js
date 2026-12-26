@@ -43,15 +43,32 @@ const DRAW = {
   hydrangea(c, r, S) { for (let i = 0; i < 26; i++) { const a = i * 2.4, d = Math.sqrt(i / 26) * S * 0.37; green(c, r, S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, S * 0.15, S * 0.06, a + r() - 0.5); } for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, d = i ? S * 0.25 : 0, x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d * 0.9; for (let k = 0; k < 26; k++) { const b = k * 2.4, q = Math.sqrt(k / 26) * S * 0.088; flower(c, r, x + Math.cos(b) * q, y + Math.sin(b) * q * 0.85, S * 0.028, i % 2 ? ['#8fb0f0', '#b0c8fa', '#7a94e0'] : ['#c79bea', '#e0bcf6', '#a97cd6'], '#46457e', null, 4, 0.9); } } },
 };
 let atlas = null;
+const LEAFY = new Set(['broad', 'point', 'ivy', 'pine', 'blossom', 'rose', 'hydrangea', 'moss', 'fern']), CUT = 0.42 * 255;
+/** Morphological close: gaps of a few texels inside a leaf cluster become deep shade instead of sparkling holes. */
+function closeGaps(a, S, R) { // running-window max then min, constant cost per texel
+  const line = new Uint8Array(S), pass = (d, st, lst, max) => { for (let l = 0; l < S; l++) { const o = l * lst; for (let i = 0; i < S; i++) line[i] = d[o + i * st]; let best = -1, v = 0; for (let i = 0; i < S; i++) { const e = i + R < S ? i + R : S - 1, b = i - R > 0 ? i - R : 0; if (best < b) { best = b; v = line[b]; for (let k = b + 1; k <= e; k++) if (max ? line[k] >= v : line[k] <= v) { v = line[k]; best = k; } } else if (max ? line[e] >= v : line[e] <= v) { v = line[e]; best = e; } d[o + i * st] = v; } } };
+  const d = a.slice(); pass(d, 1, S, true); pass(d, S, 1, true); pass(d, 1, S, false); pass(d, S, 1, false); return d;
+}
+/** One cell -> alpha-weighted mip chain (colour bleeds outward, no fringe) whose leaf coverage stays constant with distance. */
+function cellMips(im, S, n, leafy) {
+  const L = []; let P = new Float32Array(S * S * 4), a0 = new Uint8Array(S * S); for (let q = 0; q < S * S; q++) a0[q] = im[q * 4 + 3]; const a1 = leafy ? closeGaps(a0, S, Math.max(2, Math.round(S * leafy / 128))) : a0; if (leafy) for (let q = 0; q < S * S; q++) a1[q] = Math.max(0, Math.min(255, (a1[q] - 70) * 3.4)); // solid interior: no texel sits near the cut
+  for (let q = 0; q < S * S; q++) { const w = a0[q] / 255; P[q * 4] = im[q * 4] * w; P[q * 4 + 1] = im[q * 4 + 1] * w; P[q * 4 + 2] = im[q * 4 + 2] * w; P[q * 4 + 3] = w; }
+  const A = [Float32Array.from(a1)], C = [P]; for (let l = 1, s = S >> 1; s >= 1; l++, s >>= 1) { const p = C[l - 1], b = A[l - 1], o = new Float32Array(s * s * 4), e = new Float32Array(s * s), w = s * 2, W = w * 4; let d = 0; for (let y = 0; y < s; y++) { let i = y * 2 * w; for (let x = 0; x < s; x++, d++, i += 2) { const q = i * 4, D = d * 4; o[D] = (p[q] + p[q + 4] + p[q + W] + p[q + W + 4]) * 0.25; o[D + 1] = (p[q + 1] + p[q + 5] + p[q + W + 1] + p[q + W + 5]) * 0.25; o[D + 2] = (p[q + 2] + p[q + 6] + p[q + W + 2] + p[q + W + 6]) * 0.25; o[D + 3] = (p[q + 3] + p[q + 7] + p[q + W + 3] + p[q + W + 7]) * 0.25; e[d] = (b[i] + b[i + 1] + b[i + w] + b[i + w + 1]) * 0.25; } } C.push(o); A.push(e); }
+  let cov = 0; for (let q = 0; q < S * S; q++) if (a1[q] >= CUT) cov++; cov /= S * S;
+  for (let l = 0; l < n; l++) { const s = S >> l, o = new Uint8Array(s * s * 4), b = A[l]; let k = 1; if (l) { const H = new Uint32Array(257); for (let q = 0; q < s * s; q++) H[Math.min(256, b[q] | 0)]++; let v = 256, c = 0; const want = cov * 1.04 * s * s; while (v > 6 && c < want) c += H[v--]; k = Math.min(6, Math.max(0.4, CUT / (v + 1))); }
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const d = y * s + x, D = d * 4, w0 = C[l][D + 3]; o[D + 3] = Math.min(255, b[d] * k); if (w0 >= 0.25) { const g = 1 / w0, p = C[l]; o[D] = p[D] * g; o[D + 1] = p[D + 1] * g; o[D + 2] = p[D + 2] * g; continue; }
+      let m = l, w = w0, src = d; while (m < C.length - 1) { m++; src = (y >> (m - l)) * (S >> m) + (x >> (m - l)); w = C[m][src * 4 + 3]; if (w > 0.02) break; } const g = 0.6 / Math.max(w, 1e-3), p = C[m]; src *= 4; o[D] = Math.min(255, p[src] * g); o[D + 1] = Math.min(255, p[src + 1] * g); o[D + 2] = Math.min(255, p[src + 2] * g); }
+    L.push(o); }
+  return L;
+}
 export function foliageAtlas() {
-  if (atlas) return atlas; const N = quality.texSize >= 1024 ? 2048 : 1024, S = N / 4, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d', { willReadFrequently: true });
-  const data = new Uint8Array(N * N * 4), tmp = document.createElement('canvas'); tmp.width = tmp.height = S; const t = tmp.getContext('2d', { willReadFrequently: true });
+  if (atlas) return atlas; const N = quality.texSize >= 1024 ? 2048 : 1024, S = N / 4, LV = Math.log2(S) - 3; // smallest mip keeps 16 texels per cell, so neighbours never mix
+  const tmp = document.createElement('canvas'); tmp.width = tmp.height = S; const t = tmp.getContext('2d', { willReadFrequently: true }), mips = Array.from({ length: LV }, (_, l) => ({ data: new Uint8Array((N >> l) * (N >> l) * 4), width: N >> l, height: N >> l }));
   CELLS.forEach((n, i) => {
-    t.clearRect(0, 0, S, S); t.save(); t.beginPath(); t.rect(2, 2, S - 4, S - 4); t.clip(); DRAW[n](t, rng('sprite-' + n), S); t.restore(); const im = t.getImageData(0, 0, S, S).data; let R = 0, G = 0, B = 0, k = 1;
-    for (let q = 0; q < im.length; q += 4) if (im[q + 3] > 200) { R += im[q]; G += im[q + 1]; B += im[q + 2]; k++; } R /= k; G /= k; B /= k; const ox = (i % 4) * S, oy = Math.floor(i / 4) * S; // canvas row 0 is the top; flip vertically for GL
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const s = (y * S + x) * 4, d = ((N - 1 - (oy + y)) * N + ox + x) * 4, a = im[s + 3]; if (a > 60) { data[d] = im[s]; data[d + 1] = im[s + 1]; data[d + 2] = im[s + 2]; } else { data[d] = R * 0.7; data[d + 1] = G * 0.7; data[d + 2] = B * 0.7; } data[d + 3] = a; }
+    t.clearRect(0, 0, S, S); t.save(); t.beginPath(); t.rect(2, 2, S - 4, S - 4); t.clip(); DRAW[n](t, rng('sprite-' + n), S); t.restore();
+    cellMips(t.getImageData(0, 0, S, S).data, S, LV, LEAFY.has(n) ? (n === 'pine' ? 2.5 : 1) : 0).forEach((o, l) => { const s = S >> l, W = N >> l, ox = (i % 4) * s, oy = Math.floor(i / 4) * s, D = mips[l].data; for (let y = 0; y < s; y++) D.set(o.subarray(y * s * 4, (y + 1) * s * 4), ((W - 1 - (oy + y)) * W + ox) * 4); }); // canvas row 0 is the top; flipped for GL
   });
-  atlas = new THREE.DataTexture(data, N, N); atlas.colorSpace = THREE.SRGBColorSpace; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.anisotropy = 4; atlas.needsUpdate = true; return atlas;
+  atlas = new THREE.DataTexture(mips[0].data, N, N); atlas.mipmaps = mips; atlas.generateMipmaps = false; atlas.colorSpace = THREE.SRGBColorSpace; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.magFilter = THREE.LinearFilter; atlas.anisotropy = 4; atlas.needsUpdate = true; return atlas;
 }
 export function canvasTex(w, h, draw, { srgb = true, repeat = false } = {}) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: false }); draw(c, w, h); const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.userData = { cv, c }; return t; }
 /** Leaf-shadow stencil: opaque where leaves block the sun. season 3 = bare branches. */

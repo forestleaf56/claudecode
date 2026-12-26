@@ -1,6 +1,6 @@
 // Reusable set pieces: windows, lamps, crates, barrels, pots, roofs, small dressing.
 import { THREE, Geo, V, beam, beamTo, cbox, rock, col, vary, xf, lathe, pipe, rng } from './kitw.js';
-import { card, clump, blob, pal, bush, hang } from './foliage.js';
+import { card, clump, blob, pal, bush, hang, bloom } from './foliage.js';
 export const C = { oak: '#d9b48c', dark: '#a98668', pale: '#f3dcb4', iron: '#3d4350', verd: '#4f8f84', brass: '#d9a441', copper: '#c8703f', cream: '#f1e3c6', red: '#b8402f', teal: '#2f8f88', stone: '#cfc4b2', terra: '#c9673f' };
 /** quad helper in batch space: metres uv */
 export function panel(b, mat, a, bb, c, d, uv, color = [1, 1, 1]) { const G = new Geo(); G.quad(a, bb, c, d, uv || [[0, 0], [1, 0], [1, 1], [0, 1]], color); b.add(mat, G); }
@@ -22,7 +22,7 @@ export function houseWindow(b, w, h, { r, shut = null, box = true, season = 0, f
   const f = (a, c, t = 0.09, d = 0.1) => b.add('wood', beamTo(a, c, d, t, { seg: 1, r, wob: 0.006 }), frame);
   f([-w / 2 - 0.06, -0.03, 0.05], [w / 2 + 0.06, -0.03, 0.05], 0.09, 0.2); f([-w / 2 - 0.08, h + 0.03, 0.05], [w / 2 + 0.08, h + 0.03, 0.05], 0.12, 0.16); f([-w / 2 - 0.02, 0, 0.05], [-w / 2 - 0.02, h, 0.05]); f([w / 2 + 0.02, 0, 0.05], [w / 2 + 0.02, h, 0.05]); f([0, 0, 0.04], [0, h, 0.04], 0.045, 0.05); for (let i = 1; i < Math.max(2, Math.round(h / 0.42)); i++) f([-w / 2, h * i / Math.round(h / 0.42), 0.04], [w / 2, h * i / Math.round(h / 0.42), 0.04], 0.035, 0.05);
   if (shut) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) b.add('woodL', xf(cbox(w * 0.23, h, 0.045, { r }), s * (w / 2 + 0.1 + w * 0.13 + i * w * 0.235), 0, 0.05 + i * 0.012, 0, s * -0.12, 0), vary(shut, 0.1, r));
-  if (box) { b.add('wood', xf(cbox(w * 1.05, 0.2, 0.24, { r }), 0, -0.26, 0.17), '#b98d68'); const G = new Geo(); for (let i = 0; i < Math.round(w / 0.17); i++) clump(G, r, -w / 2 + 0.1 + i * 0.17, -0.08, 0.18, 0.34 + r() * 0.1, season === 3 ? 'fern' : r.pick(['daisy', 'poppy', 'meadow', 'rose']), { n: 1, wind: 0.05, c: season === 3 ? [0.55, 0.65, 0.6] : [1, 1, 1] }); b.add('leaf', G); }
+  if (box) { b.add('wood', xf(cbox(w * 1.05, 0.2, 0.24, { r }), 0, -0.26, 0.17), '#b98d68'); const G = new Geo(); for (let i = 0; i < Math.round(w / 0.17); i++) clump(G, r, -w / 2 + 0.1 + i * 0.17, -0.08, 0.18, 0.34 + r() * 0.1, bloom(season, i).cell, { n: 1, wind: 0.05, c: bloom(season, i).c }); b.add('leaf', G); }
 }
 export function lanternBody(b, s = 1, { lit = true, iron = C.iron } = {}) { // hangs from y=0 downward
   b.add('vc', lathe([[0.001, 0], [0.02 * s, -0.01], [0.03 * s, -0.05 * s], [0.13 * s, -0.12 * s], [0.14 * s, -0.15 * s], [0.1 * s, -0.16 * s]].reverse(), 8), iron); b.add('vc', lathe([[0.001, -0.46 * s], [0.05 * s, -0.45 * s], [0.09 * s, -0.42 * s], [0.09 * s, -0.4 * s], [0.001, -0.4 * s]], 8), iron);
