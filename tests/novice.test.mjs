@@ -1,0 +1,2 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { simulate } from './simulate.mjs';
+test('a slow novice gets a gentle first day', (t) => { for (const seed of [1, 2, 3, 4, 5, 6]) { const r = simulate({ days: 2, staff: false, skill: 0.3, rate: 5, seed }); t.diagnostic(r.rows.map((q) => `served ${q.served} lost ${q.lost} stars ${q.stars}`).join(' | ')); assert.ok(r.rows[0].lost <= 1, `seed ${seed} lost ${r.rows[0].lost}`); assert.ok(r.rows[0].served >= 5, `seed ${seed} served ${r.rows[0].served}`); assert.ok(r.rows[0].stars >= 2.9); } });

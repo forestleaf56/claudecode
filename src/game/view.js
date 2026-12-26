@@ -11,6 +11,7 @@ import { quality } from '../core/quality.js';
 import { shared, toon } from '../render/toon.js';
 import { addContact } from '../render/contact.js';
 import { rng, clamp, damp } from '../core/rng.js';
+import { createPortraits } from './portraits.js';
 import { turned, mesh, merge, tint, at } from '../core/kit.js';
 import { addOutline } from '../render/outline.js';
 
@@ -176,7 +177,7 @@ export function createView({ game, engine, env, fx, bus }) {
     else if (mode === 'dialogue') { const o = cam.opts.entity ? game._G.findEntity(cam.opts.entity) : talk; x = (h.x + (o?.x ?? h.x)) / 2 + 0.3; z = (h.z + (o?.z ?? h.z)) / 2 + 0.5; dist = 9.5; pitch = 0.42; y = 0.75; }
     else if (mode === 'station') { const s = game._G.world.byUid.get(game.minigame.stationUid); x = ((s?.x ?? h.x) + h.x) / 2; z = ((s?.z ?? h.z) + h.z) / 2; dist = 12; pitch = 0.55; }
     else { const m = h.moving ? 1 : 0; cam.lx = damp(cam.lx, Math.sin(h.heading) * 0.9 * m, 2, dt); cam.lz = damp(cam.lz, Math.cos(h.heading) * 0.9 * m, 2, dt); cam.px = damp(cam.px, h.moving ? 0 : cam.px, 1.6, dt); cam.pz = damp(cam.pz, h.moving ? 0 : cam.pz, 1.6, dt); const in0 = h.z < 9 && h.x < 12, k = clamp((cam.zoom - 0.7) / 0.6); // indoors the frame leans toward the middle of the room, more so when zoomed out
-      x = h.x + cam.lx + cam.px; z = h.z + cam.lz + cam.pz; const busy = in0 && (game.state.time.phase === 'open' || game.state.time.phase === 'closing') ? 1 : 0; /* service: widen so that seated guests stay in frame */ if (in0) { x += (6.2 - x) * Math.min(0.9, 0.25 + 0.35 * k + 0.45 * busy); z += (4.8 - z) * Math.min(0.85, 0.2 + 0.35 * k + 0.45 * busy); } dist = (busy ? 20.5 : 16.5) * cam.zoom; }
+      x = h.x + cam.lx + cam.px; z = h.z + cam.lz + cam.pz; const open1 = /open|closing/.test(game.state.time.phase); cam.busy = damp(cam.busy || 0, in0 && open1 ? 1 : 0, 1.5, dt); const busy = cam.busy * clamp((cam.zoom - 0.6) / 0.3); /* service: the frame widens to hold the seated guests; zooming in follows the hero closely again */ if (in0) { x += (6.2 - x) * Math.min(0.9, 0.25 + 0.35 * k + 0.45 * busy); z += (4.8 - z) * Math.min(0.85, 0.2 + 0.35 * k + 0.45 * busy); } dist = (16.5 + 4 * busy) * cam.zoom; }
     rig.look(x, z, { y, dist: cam.opts.dist && mode === cam.mode ? cam.opts.dist : dist, yaw, pitch, snap });
   }
   const zoomBy = (d) => { cam.zoom = clamp(cam.zoom * (1 + d), 0.55, 1.65); };
@@ -217,11 +218,12 @@ export function createView({ game, engine, env, fx, bus }) {
     if (itemsDirty) syncItems(); if (!baked && !open.has('build') && (bakeIn -= dt) < 0) { bake(); if (!baked) bakeIn = 5; } else if (baked && open.has('build')) unbake();
     syncEntity(h, dt, running); for (const k of lists) for (const e of game.entities[k]) syncEntity(e, dt, running); for (const [id, c] of chars) if (c.mark !== t) release(id);
     warmT += dt; if (budget > 0 && (open.has('title') ? warmT > 0.25 : warmT > 0.8 && (!running || !h.moving || warmT > 5))) { warmT = 0; if (!prebuild()) warmT = -2; } // one per quiet frame, never in a frame where someone enters
-    updateItems(dt); updateDishes(); updateCase(); updateMess(); updateMarks(dt); updateCamera(dt); updateArch(dt); updateCurtain(dt); shared.uPush?.value.set(h.x, 0, h.z, 0.7); env.setHero?.(h.x, h.z);
+    updateItems(dt); updateDishes(); updateCase(); updateMess(); updateMarks(dt); updateCamera(dt); updateArch(dt); updateCurtain(dt); portraits.update(dt); shared.uPush?.value.set(h.x, 0, h.z, 0.7); env.setHero?.(h.x, h.z);
     if (lampsDirty || lampRef !== env.lampPositions) { lampsDirty = false; lampRef = env.lampPositions; engine.lighting.setLampPositions([...(lampRef || []), ...game.world.lamps.map((l) => new THREE.Vector3(l.x, l.y, l.z))]); }
   }
   const t0 = performance.now(); while (performance.now() - t0 < (quality.name === 'low' ? 1600 : 1100) && prebuild()); // still behind the loading screen
-  const view = { root, update, /** builds one more waiting look; false when all are ready. The loading screen may call it in a loop. */ prebuild, setCamera, zoomBy, panBy, screenPos, pick, setBuildGhost, setGrid: (b) => { gridOn = !!b; }, hideItem(uid, h) { if (h) hidden.add(uid); else hidden.delete(uid); const o = items.get(uid); if (o) { if (baked) unbake(); o.root.visible = !h; } }, get camera() { return cam; }, chars, items, rebuild() { itemsDirty = true; },
+  const portraits = createPortraits({ engine, take(look) { const k = keyOf(look), a = pool.get(k)?.pop(); return a || createCharacter(look); }, give(look, a) { const k = keyOf(look), l = pool.get(k) || []; pool.set(k, l); a.root.position.set(0, 0, 0); a.root.rotation.y = 0; if (l.length < 1) l.push(a); else a.dispose(); } });
+  const view = { root, portrait: portraits.portrait, previewHero: portraits.preview, update, /** builds one more waiting look; false when all are ready. The loading screen may call it in a loop. */ prebuild, setCamera, zoomBy, panBy, screenPos, pick, setBuildGhost, setGrid: (b) => { gridOn = !!b; }, hideItem(uid, h) { if (h) hidden.add(uid); else hidden.delete(uid); const o = items.get(uid); if (o) { if (baked) unbake(); o.root.visible = !h; } }, get camera() { return cam; }, chars, items, rebuild() { itemsDirty = true; },
     /** main or UI may forward the input object each frame: wheel / pinch zoom and drag pan */
     control(i) { if (open.has('build') || open.has('title')) return; if (i.zoom) { zoomBy(i.zoom); i.zoom = 0; } if (i.panX || i.panY) { panBy(i.panX, i.panY); i.panX = i.panY = 0; } } };
   return view;

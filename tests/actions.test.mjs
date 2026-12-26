@@ -9,13 +9,23 @@ test('placement: starter layout is valid, overlaps and outside are refused, stat
   const g = make(); for (const it of g.state.items) { const c = g.canPlace(it.type, it.x, it.z, it.rot, it.uid); assert.ok(c.ok, `${it.type}: ${c.reason}`); } const t = g.state.items.find((i) => i.type.startsWith('table')); assert.equal(g.canPlace(t.type, t.x, t.z, 0).ok, false); assert.equal(g.canPlace(t.type, 60, 60, 0).ok, false); assert.equal(g.canPlace(t.type, NaN, 2, 0).ok, false); assert.ok(g.canPlace(t.type, t.x, t.z, 0).reason);
   assert.ok(g.seats.length >= 4 && g.seats.every((s) => s.ok)); assert.ok(g.world.stations.length >= 3);
 });
-test('walking counts for the first quest and tapping a table clears its plates', () => {
-  const g = make(); const run = (n) => { for (let i = 0; i < n; i++) { while (g.scene) g.act.endDialogue(); g.update(0.1); } }, go = (x, z) => { g.act.moveTo(x, z); run(60); }; run(3); go(3, 7.5); go(9, 7.5); go(3, 7.5); const q = g.query.questList().find((k) => k.id === 'm01'); assert.ok(q.goals[0].done, JSON.stringify(q.goals));
-  const s = g.seats.find((k) => k.table); s.dish = { serves: [{ recipe: 'hollowCoffee', left: 0 }], dirty: true }; g.act.interact({ kind: 'item', id: s.table, uid: s.table, x: s.tx, z: s.tz }); run(80); assert.equal(s.dish, null);
+test('tapping a table clears its plates', () => {
+  const g = make(); const run = (n) => { for (let i = 0; i < n; i++) { while (g.scene) g.act.endDialogue(); g.update(0.1); } }; run(3);   const s = g.seats.find((k) => k.table); s.dish = { serves: [{ recipe: 'hollowCoffee', left: 0 }], dirty: true }; g.act.interact({ kind: 'item', id: s.table, uid: s.table, x: s.tx, z: s.tz }); run(80); assert.equal(s.dish, null);
 });
 test('someone standing on the exact spot never keeps a guest from arriving', () => {
   const g = make(), G = g._G, h = g.entities.hero; let done = false; h.x = 5.75; h.z = 8.25; const e = G.agent({ kind: 'customer', x: 6, z: 11 }); G.walk(e, 5.7, 8.35, () => { done = true; }); for (let i = 0; i < 300 && !done; i++) { G.moveAgent(e, 0.05); G.separate([e, h], 0.05); } assert.ok(done, `still at ${e.x},${e.z}`);
 });
 test('a new season waits for the night, other days turn at once', () => {
   const g = make(), t = g.state.time; for (const day of [5, 14]) { t.day = day; t.season = 0; t.phase = 'evening'; while (g.scene) g.act.endDialogue(); assert.ok(g.act.nextDay().ok); assert.equal(t.day, day === 5 ? 6 : 14); for (let i = 0; i < 20; i++) { g.update(0.05); while (g.scene) g.act.endDialogue(); } } assert.equal(t.day, 15); assert.equal(t.season, 1);
+});
+const calm = (g) => { while (g.scene) g.act.endDialogue(); };
+test('day one: the tutorial chains by itself and the first guest is ready to order within 12 s', () => {
+  const g = make(), t = g.state.quests, step = (n, f) => { for (let i = 0; i < n; i++) { calm(g); g.update(0.05); if (f?.()) return i * 0.05; } return Infinity; }; step(10); assert.ok(!t.done.includes('m01'), 'm01 is not done on arrival');
+  const m = g.world.stations.find((s) => s.id === 'espresso'); g.act.moveTo(m.work.x, m.work.z); step(200, () => t.done.includes('m01')); assert.ok(t.done.includes('m01')); assert.ok(t.active.some((q) => q.id === 'm02')); calm(g); assert.ok(g.act.openCafe().ok);
+  const wait = step(600, () => g.entities.customers.some((e) => e.bubble?.kind === 'order')); assert.ok(wait <= 12.5, `first order after ${wait} s`); const e = g.entities.customers.find((q) => q.state === 'ordering');
+  assert.ok(g.act.interact({ kind: 'customer', id: e.id, x: e.x, z: e.z }).ok); step(200, () => e.state === 'waiting'); assert.equal(e.state, 'waiting', 'the order is taken on arrival'); assert.ok(Math.hypot(g.entities.hero.x - e.x, g.entities.hero.z - e.z) > 0.45, 'hero stands beside the guest');
+});
+test('tapping a queued guest: the hero goes behind the till, waits and takes the order', () => {
+  const g = make(); for (let i = 0; i < 5; i++) { g.update(0.05); calm(g); } g.act.openCafe(); const G = g._G; let e = null; for (let i = 0; i < 6000 && !e; i++) { calm(g); g.update(0.05); const p = [...G.queues.values()].flat()[0]; e = p?.m[0]; } assert.ok(e, 'someone queues');
+  const r = g.act.interact({ kind: 'customer', id: e.id, x: e.x, z: e.z }); assert.ok(r.ok, r.reason); let near = 9; for (let i = 0; i < 500 && !e.wants.length; i++) { calm(g); g.update(0.05); near = Math.min(near, Math.hypot(g.entities.hero.x - e.x, g.entities.hero.z - e.z)); } assert.ok(e.wants.length, 'order taken without a second press'); assert.ok(near > 0.6, `hero kept ${near} m away`);
 });

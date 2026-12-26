@@ -9,7 +9,7 @@ const g = (type, n, label, more = {}) => ({ type, n, label, ...more });
 
 // ---------------------------------------------------------------- Act one: a door that sticks (m01-m08 teach the game)
 q('m01', 'Lift, Then Push', 'odalys', 1, 'The key works. The door has to be persuaded. Have a look around the place that is, against all expectation, yours.', 'Walk around the room. Everything you can use lights up as you come near.',
-  [g('own', 1, 'Find the old coffee machine', { station: 'espresso' })], { money: 50, xp: 10 }, `
+  [g('visit', 1, 'Walk to the old coffee machine', { station: 'espresso' })], { money: 50, xp: 10 }, `
   narrator neutral | The letter from the solicitor is very short. The key that came with it is very large.
   odalys neutral | "My dear. The door sticks: lift, then push. The rest of it sticks as well, but you’ll find most things only want lifting. O."
   hero surprised | All of this... is mine?`, `
