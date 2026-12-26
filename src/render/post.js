@@ -192,7 +192,7 @@ export async function createPost(ctx) {
   }
   // A phone rotating or a browser bar sliding fires many resize events: only the last one reallocates
   ctx.events.on('resize', () => { pending = true; resizeAt = performance.now() + (still || !W ? 0 : 140); });
-  const dyn = createDynamicScale({ target, min: minScale }); post.dyn = dyn;
+  const dyn = createDynamicScale({ target, min: minScale }); post.dyn = dyn; post.setScale = s => { post.scale = s; allocate(); };
   function dynamic(now) { if (!post.dynamic || document.hidden) return dyn.skip(); if (dyn.frame(now)) { post.scale = dyn.scale; allocate(); } post.frameMs = dyn.ms; }
   const onLost = () => { lost = true; }, onRestored = () => { lost = false; sky?.restore(); W = 0; frames = 0; dyn.skip(); };
   canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onRestored);
