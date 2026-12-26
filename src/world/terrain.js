@@ -22,6 +22,9 @@ vec3 patchPos() {
 const FRAG = /* glsl */`
 uniform highp sampler2DArray tC; uniform highp sampler2DArray tN; uniform sampler2D tSurf; uniform sampler2D tMask; uniform sampler2D tAux; uniform sampler2D tNoise; uniform sampler2D tWoods; uniform float uWet; uniform vec2 uSurf;
 varying highp vec3 vWP;
+#ifdef TERRAIN_LITE
+varying vec4 vNb, vNc;
+#endif
 float gSub = 0.0, gShade = 1.0, gDry = 0.0, gPud, gAO, gRough; vec3 gN, gAlb;
 const float TILE[8] = float[8]( 2.6, 2.4, 1.9, 1.7, 6.8, 3.0, 5.0, 2.9 );
 const float LATE[8] = float[8]( 0.35, 0.6, 0.0, 0.9, 0.0, 0.8, 0.0, 0.9 ); // scans with recognisable leaves and stones keep true scale for longer
@@ -31,7 +34,13 @@ const mat2 ROT = mat2( 0.7986, 0.6018, -0.6018, 0.7986 );
 void planar( vec2 p, vec2 dx, vec2 dy, int l, float lod, out vec4 c, out vec2 n, out float r ) {
 	lod = max( 0.0, lod - LATE[ l ] ); float k0 = min( floor( lod ), 3.0 ), kf = k0 > 2.5 ? 0.0 : smoothstep( 0.25, 0.95, fract( lod ) );
 	float s = 1.0 / ( TILE[ l ] * pow( 5.0, k0 ) ); mat2 R = mod( k0, 2.0 ) < 0.5 ? mat2( 1.0 ) : ROT;
-	vec3 u = vec3( R * p * s, float( l ) ); c = textureGrad( tC, u, R * dx * s, R * dy * s ); vec4 t = textureGrad( tN, u, R * dx * s, R * dy * s ); n = ( ( t.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) ) * R; r = t.z;
+	vec3 u = vec3( R * p * s, float( l ) ); c = textureGrad( tC, u, R * dx * s, R * dy * s );
+	#ifdef TERRAIN_LITE
+		vec4 t = vec4( 0.5, 0.5, 0.95, 1.0 ); if ( k0 < 1.0 ) t = mix( textureGrad( tN, u, R * dx * s, R * dy * s ), t, kf );
+	#else
+		vec4 t = textureGrad( tN, u, R * dx * s, R * dy * s );
+	#endif
+	 n = ( ( t.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) ) * R; r = t.z;
 	if ( kf > 0.01 ) { s *= 0.2; R = mod( k0, 2.0 ) < 0.5 ? ROT : mat2( 1.0 ); u = vec3( R * p * s, float( l ) ); c = mix( c, textureGrad( tC, u, R * dx * s, R * dy * s ), kf );
 		#if TERRAIN_LAYERS > 2
 			t = textureGrad( tN, u, R * dx * s, R * dy * s ); n = mix( n, ( ( t.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) ) * R, kf ); r = mix( r, t.z, kf );
@@ -66,7 +75,12 @@ void terrainSurface() {
 	#endif
 	vec3 g0 = texture2D( tSurf, ( vWP.xz + uSurf.x ) * uSurf.y ).xyz; vec2 nxz = g0.xy * 2.0 - 1.0; vec3 gn = cross( dFdy( vWP ), dFdx( vWP ) ); gn = normalize( gn.y < 0.0 ? - gn : gn ); vec3 N = vec3( nxz.x, sqrt( max( 0.02, 1.0 - dot( nxz, nxz ) ) ), nxz.y ); N = normalize( N ); N = normalize( mix( N, gn, smoothstep( 0.45, 0.25, gn.y ) * 0.8 ) ); // walls steeper than the 1 m map can say
 	float dist = distance( cameraPosition, p ), tn = length( N.xz ) / N.y; vec2 dx = dFdx( p.xz ), dy = dFdy( p.xz );
-	vec4 a = ns( p.xz / 41.0 ), b = ns( p.xz / 233.0 + 0.31 ), c = ns( p.xz / 1370.0 + 0.7 ), f = mix( ns( p.xz / 7.3 ), vec4( 0.5 ), smoothstep( 50.0, 160.0, dist ) ); // short tiles bow out before they repeat visibly
+	#ifdef TERRAIN_LITE
+		vec4 b = vNb, c = vNc; // broad patterns come from the vertices
+	#else
+		vec4 b = ns( p.xz / 233.0 + 0.31 ), c = ns( p.xz / 1370.0 + 0.7 );
+	#endif
+	vec4 a = ns( p.xz / 41.0 ), f = mix( ns( p.xz / 7.3 ), vec4( 0.5 ), smoothstep( 50.0, 160.0, dist ) ); // short tiles bow out before they repeat visibly
 	#ifdef TERRAIN_FAR
 		vec4 mask = vec4( 0.0, 0.0, 0.0, smoothstep( 2.6, 0.7, p.y ) ); float scr = 0.45, ds = 0.0, da = 99.0, flow = 0.0;
 	#else
@@ -228,12 +242,12 @@ export async function createTerrain(ctx) {
   const s0 = verts.length / 3; for (const [i, j] of rim) verts.push(i, j, 1); rim.forEach(([i, j], k) => { const q = (k + 1) % rim.length, a = j * (n + 1) + i, b = rim[q][1] * (n + 1) + rim[q][0]; idx.push(a, b, s0 + k, b, s0 + q, s0 + k); });
   const grid = new THREE.BufferAttribute(new Float32Array(verts), 3), index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
   const material = kind => {
-    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { ...shared, ...sets[kind] }; m.name = `terrain-${kind}`; m.defines = { ...m.defines, TERRAIN_LAYERS: tier.layers, WLEVEL: WATER_LEVEL.toFixed(2), TERRAIN_CANOPY: 1, ...(kind === 'far' ? { TERRAIN_FAR: 1 } : {}) };
+    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), u = { ...shared, ...sets[kind] }; m.name = `terrain-${kind}`; m.defines = { ...m.defines, TERRAIN_LAYERS: tier.layers, WLEVEL: WATER_LEVEL.toFixed(2), TERRAIN_CANOPY: 1, ...(ctx.lite ? { TERRAIN_LITE: 1 } : {}), ...(kind === 'far' ? { TERRAIN_FAR: 1 } : {}) };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}\nuniform sampler2D tSurf; uniform vec2 uSurf; varying highp vec3 vWP;`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}\nuniform sampler2D tSurf; uniform vec2 uSurf; varying highp vec3 vWP;\n#ifdef TERRAIN_LITE\nuniform sampler2D tNoise; varying vec4 vNb, vNc;\n#endif`)
         .replace('#include <beginnormal_vertex>', 'vec3 tp = patchPos(); vWP = tp; vec2 tn2 = textureLod( tSurf, ( tp.xz + uSurf.x ) * uSurf.y, 0.0 ).xy * 2.0 - 1.0; vec3 objectNormal = normalize( vec3( tn2.x, sqrt( max( 0.02, 1.0 - dot( tn2, tn2 ) ) ), tn2.y ) );')
-        .replace('#include <begin_vertex>', 'vec3 transformed = tp;');
+        .replace('#include <begin_vertex>', 'vec3 transformed = tp;\n#ifdef TERRAIN_LITE\n vNb = textureLod( tNoise, tp.xz / 233.0 + 0.31, 0.0 ); vNc = textureLod( tNoise, tp.xz / 1370.0 + 0.7, 0.0 );\n#endif');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;\n${FRAG}`)
         .replace('#include <map_fragment>', 'terrainSurface(); diffuseColor.rgb = gAlb;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -247,7 +261,7 @@ export async function createTerrain(ctx) {
   const MAX = 512, count = { near: 0, far: 0 }, group = new THREE.Group(); group.name = 'terrain'; const meshes = {}, data = {}; let casters = 0;
   for (const kind of ['near', 'far']) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('aGrid', grid); g.setAttribute('position', grid); g.setAttribute('normal', grid); g.setIndex(index); data[kind] = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aNode', data[kind]); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 9000);
-    const { m, depth } = material(kind), mesh = new THREE.Mesh(g, m); mesh.customDepthMaterial = depth; mesh.name = `terrain-${kind}`; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.castShadow = kind === 'near' && !low; if (mesh.castShadow) { mesh.onBeforeShadow = () => { g.instanceCount = casters; }; mesh.onAfterShadow = () => { g.instanceCount = count.near; }; } meshes[kind] = mesh; group.add(mesh);
+    const { m, depth } = material(kind), mesh = new THREE.Mesh(g, m); mesh.customDepthMaterial = depth; mesh.name = `terrain-${kind}`; mesh.frustumCulled = false; if (ctx.lite) mesh.renderOrder = 5; /* after houses and grass, so covered ground is never shaded */ mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.castShadow = kind === 'near' && !low; if (mesh.castShadow) { mesh.onBeforeShadow = () => { g.instanceCount = casters; }; mesh.onAfterShadow = () => { g.instanceCount = count.near; }; } meshes[kind] = mesh; group.add(mesh);
   }
   ctx.scene.add(group); const stones = createStones(ctx, shared, low);
   // Height bounds per 128 m block for culling.
