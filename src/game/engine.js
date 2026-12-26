@@ -4,6 +4,7 @@
 //   { id, title, kind: 'main' | 'side', act?, after?: quest that starts this one when it ends, giver, first, stages, talk?, outcomes?, close? }
 // Stage: { line, log, at, foes?: { kind, n, at, r, name?, hp?, scale?, traits?, stand?: [kind, n] while kind has no body yet }, clear?, touch?: { label, talk }, touches?: [{ id, at, label, talk, prop? }], then?,
 //          reach?: metres, tones?: [names], hours?: [from, to], on?(g) }
+//   also: [people] who will hear it as well as the one at `at`.
 //   clear: next stage once foes fall. then: next stage once every touch is marked, the place is reached, or the tones are sounded.
 // Tree: { start(g) -> node id or null, topics?: [{ t, to, if? }], nodes }. In a quest, start returning null leaves the person to somebody else.
 // Node: { say: [[speaker, text], ...] | g => [...], pick?: [{ t, to?, if?, do? }], to?, do?, hub? }. Speaker '' is narration.
@@ -13,6 +14,8 @@ import { people, trees } from './people.js';
 import { questFiles } from './quests/index.js';
 import { REP, repOf } from './data.js';
 export const nameOf = id => id?.[0] === '@' ? id.slice(1) : id === 'isaura' ? HERO : (cast[id] ?? people[id])?.name ?? '';
+/** Whether what a quest wants touched beats the nearest other prompt. Its person's own small talk never hides it, however they stand. */
+export const storyFirst = (want, wd, near, nd) => !!want && (wd < nd || !!near?.climb || (!!near?.npc && near.npc === want.at));
 export const isPerson = id => id in cast || id in people;
 export async function makeEngine(ctx, hooks = {}) {
   const { events } = ctx, S = ctx.game, sfx = (name, position, gain = 1) => events.emit('sfx', { name, position, gain });
@@ -37,7 +40,7 @@ export async function makeEngine(ctx, hooks = {}) {
     touching: () => T.touch,
     marked: (q, id) => !!rec(q)?.marks?.includes(id), marks: q => rec(q)?.marks?.length ?? 0,
     tone(n) { if (!S.data.tones.includes(n)) { S.data.tones.push(n); events.emit('newtone', n); sfx(n); } },
-    trade(shop) { events.emit('shop', shop); }, play(who, stake) { events.emit('ninefold', { who, stake }); }, board() { events.emit('board'); }, bench(what) { events.emit('bench', what); },
+    trade(shop) { events.emit('shop', shop); }, play(who, stake) { events.emit('ninefold', { who, stake }); }, board() { events.emit('board'); }, bench(what) { events.emit('bench', what); }, raise: room => hooks.raise?.(room),
     ambush: (...a) => hooks.ambush?.(...a), after: p => hooks.after?.(p), ferry: (...a) => hooks.ferry?.(...a), end: (...a) => hooks.end?.(...a), hour: h => { ctx.time.hour = h; }, sfx,
     lampsLit: () => [0, 1, 2].reduce((n, i) => n + (S.data.flags['lamp' + i] ? 1 : 0), 0),
   };

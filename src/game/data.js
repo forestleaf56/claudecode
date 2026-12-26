@@ -44,6 +44,9 @@ export const items = {
   ferrytoken: { name: 'Netta\'s thole-pin', kind: 'charm', value: 90, stamina: 18, note: '+18 stamina. Worn smooth by somebody who knew how.' },
   falsepaper: { name: 'Kate Ashby\'s paper', kind: 'quest', value: 0, note: 'A perfectly good name.' },
   childlabel: { name: 'A child\'s label', kind: 'charm', value: 0, health: 12, stamina: 8, note: '+12 health, +8 stamina. The name has been ruled through, and written in again above.' },
+  emberlantern: { name: 'A very small lantern', kind: 'charm', value: 0, health: 10, recharge: 0.08, note: '+10 health, and tones return 8% sooner. Red glass, a thumb high.' },
+  plumbbob: { name: 'Pym\'s plumb bob', kind: 'charm', value: 90, health: 10, stamina: 12, note: '+10 health, +12 stamina. It always knows which way is down.' },
+  birchboard: { name: 'A blue-lettered board', kind: 'charm', value: 0, health: 24, note: '+24 health. Your own name. Ansel says that it is only in case.' },
   // quest
   clapper: { name: "Marrow's clapper", kind: 'quest', value: 0, note: 'Sawn through at the shank. Not rusted. Sawn.' },
   namestone: { name: 'Rubbing of the names', kind: 'quest', value: 0, note: 'One hundred and twelve names in charcoal on sailcloth.' },

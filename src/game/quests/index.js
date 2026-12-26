@@ -4,4 +4,6 @@ export const questFiles = {
   salt: () => import('./salt.js'), tally: () => import('./tally.js'), lamps: () => import('./lamps.js'),
   mark: () => import('./mark.js'), waves: () => import('./waves.js'), struck: () => import('./struck.js'), // what turns three people into friends
   weights: () => import('./weights.js'), dog: () => import('./dog.js'), kiln: () => import('./kiln.js'),
+  window: () => import('./window.js'), mile: () => import('./mile.js'), well: () => import('./well.js'),
+  hold: () => import('./hold.js'),
 };

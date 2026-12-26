@@ -30,13 +30,13 @@ export function makeState(ctx) {
     has: id => S.data.skills.includes(id), rank: id => S.data.practice[id] ?? 0, perk: n => Object.values(S.data.equip).some(k => items[k]?.perk === n), heal(f) { const p = ctx.player; if (p) p.health = Math.min(S.stats.maxHealth, p.health + S.stats.maxHealth * f); },
     count: id => S.data.items[id] ?? 0,
     refresh() {
-      const e = S.data.equip, g = k => items[e[k]] ?? {}, c = g('charm');
+      const e = S.data.equip, g = k => items[e[k]] ?? {}, c = g('charm'), rested = S.data.flags.restedTill > S.data.played; // a night in a bed at Tarnhold
       Object.assign(S.stats, {
-        damage: (g('axe').damage ?? 14) * (S.has('e1') ? 1.1 : 1) * (1 + S.rank('e5') * 0.015) * (1 + (S.data.level - 1) * 0.035),
+        damage: (g('axe').damage ?? 14) * (S.has('e1') ? 1.1 : 1) * (1 + S.rank('e5') * 0.015) * (1 + (S.data.level - 1) * 0.035) * (1 + (S.data.flags.temper ?? 0) * 0.04),
         toneDamage: (1 + (S.data.level - 1) * 0.06) * (1 + S.rank('t5') * 0.025) * (1 + (g('axe').tone ?? 0)), armour: g('coat').armour ?? 0,
-        maxHealth: 100 + (S.data.level - 1) * 6 + (S.has('g3') ? 25 : 0) + S.rank('g5') * 4 + (c.health ?? 0),
-        maxStamina: 100 + (S.has('g1') ? 20 : 0) + S.rank('g5') * 2 + (c.stamina ?? 0),
-        regen: 1 - (g('coat').slow ?? 0), recharge: 1 - (S.has('t1') ? 0.15 : 0) - (c.recharge ?? 0),
+        maxHealth: Math.round((100 + (S.data.level - 1) * 6 + (S.has('g3') ? 25 : 0) + S.rank('g5') * 4 + (c.health ?? 0)) * (rested ? 1.1 : 1)),
+        maxStamina: 100 + (S.has('g1') ? 20 : 0) + S.rank('g5') * 2 + (c.stamina ?? 0) + (rested ? 15 : 0),
+        regen: 1 - (g('coat').slow ?? 0), recharge: 1 - (S.has('t1') ? 0.15 : 0) - (c.recharge ?? 0) - (S.data.flags['hold-belloft'] ? 0.08 : 0),
       });
       if (ctx.player) { ctx.player.maxHealth = S.stats.maxHealth; ctx.player.maxStamina = S.stats.maxStamina; }
       events.emit('stats', S.stats);
@@ -66,6 +66,9 @@ export function makeState(ctx) {
     learn(id) { if (S.data.points < 1 || S.skillStatus(id) !== 'open') return false; S.data.points--; if (skillById[id].ranks) S.data.practice[id] = S.rank(id) + 1; else S.data.skills.push(id); S.refresh(); events.emit('sfx', { name: 'learn' }); return true; },
     equip(id) { const k = items[id]?.kind; if (!(k in S.data.equip) || !S.count(id)) return false; S.data.equip[k] = S.data.equip[k] === id && k === 'charm' ? null : id; S.refresh(); events.emit('sfx', { name: 'equip' }); events.emit('equip', S.data.equip); return true; },
     canCraft: r => Object.entries(r.needs).every(([k, n]) => S.count(k) >= n),
+    /** The forge at Tarnhold can draw an axe's edge out finer, five times, each dearer than the last. */
+    temperCost: () => (S.data.flags.temper ?? 0) >= 5 ? null : { ironscrap: 2 + (S.data.flags.temper ?? 0), coin: 60 * (1 + (S.data.flags.temper ?? 0)) },
+    temper() { const c = S.temperCost(); if (!c || S.count('ironscrap') < c.ironscrap || S.data.coin < c.coin) return false; S.take('ironscrap', c.ironscrap); S.pay(-c.coin); S.data.flags.temper = (S.data.flags.temper ?? 0) + 1; S.refresh(); events.emit('sfx', { name: 'craft' }); return true; },
     craft(id, smith = false) {
       const r = recipes.find(q => q.id === id); if (!r || (r.smith && !smith) || !S.canCraft(r)) return false;
       for (const [k, n] of Object.entries(r.needs)) S.take(k, n); S.give(id); events.emit('sfx', { name: 'craft' }); return true;

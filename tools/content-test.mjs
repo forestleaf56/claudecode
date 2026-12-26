@@ -4,9 +4,11 @@ import { createServer } from 'vite'; import fs from 'node:fs';
 const arg = k => { const i = process.argv.indexOf('--' + k); return i < 0 ? null : process.argv[i + 1] ?? true; }, t0 = performance.now(), problems = [], bad = m => { problems.push(m); console.log('  FAIL', m); };
 const srv = await createServer({ logLevel: 'error', cacheDir: '.cache/vite-content', appType: 'custom', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, watch: null, ws: false } }), load = f => srv.ssrLoadModule('/src/game/' + f);
 const bag = new Map(); globalThis.localStorage = { getItem: k => bag.get(k) ?? null, setItem: (k, v) => bag.set(k, String(v)), removeItem: k => bag.delete(k) };
-const [{ makeState, migrate, VERSION }, { makeEngine, isPerson, nameOf }, D, { places, waypoints }, { siteIds }] = await Promise.all([load('state.js'), load('engine.js'), load('data.js'), load('story.js'), load('sites.js')]);
+const [{ makeState, migrate, VERSION }, { makeEngine, isPerson, nameOf, storyFirst }, D, { places, waypoints }, { siteIds }] = await Promise.all([load('state.js'), load('engine.js'), load('data.js'), load('story.js'), load('sites.js')]);
 const { trees } = await load('people.js');
 function world() { const on = {}, ctx = { time: { hour: 12 }, input: null, player: null, events: { on: (e, f) => (on[e] ??= []).push(f), emit: (e, d) => on[e]?.forEach(f => f(d)) }, ground: { heightAt: () => 5, layout: { spawn: { x: 0, z: 0, yaw: 0 } } } }; ctx.game = makeState(ctx); return ctx; }
+// ---- 0. every file of the game can at least be read; most of them only ever run in a browser
+for (const d of ['game', 'game/quests', 'ui', 'audio', 'core']) for (const f of fs.readdirSync(new URL('../src/' + d, import.meta.url)).filter(f => f.endsWith('.js'))) try { await srv.environments.ssr.transformRequest(`/src/${d}/${f}`); } catch (e) { bad(`src/${d}/${f}: ${e.message.split('\n').slice(0, 3).join(' ')}`); }
 // ---- 1. every id, place, item and branch
 const ctx = world(), E = await makeEngine(ctx, { end: k => { ctx.game.data.ending = k; } }), { quests, g } = E, S = ctx.game, whole = new Set([...siteIds, ...Object.keys(places), 'next']);
 const placeOk = (a, where) => { if (typeof a === 'function' || (Array.isArray(a) && a.length === 2 && a.every(Number.isFinite) && a.every(v => Math.abs(v) < 1010))) return; if (!whole.has(a) && !isPerson(a)) bad(`${where}: no place ${a}`); };
@@ -34,6 +36,10 @@ for (const q of Object.values(quests)) {
 }
 for (const r of D.recipes) for (const k of [r.id, ...Object.keys(r.needs)]) if (!D.items[k]) bad(`recipe ${r.id}: no item ${k}`);
 for (const [k, s] of Object.entries(D.shops)) for (const i of s.sells) if (!D.items[i]) bad(`shop ${k}: no item ${i}`); for (const [k, f] of Object.entries(D.foes)) for (const [i] of f.loot) if (!D.items[i]) bad(`${k}: no item ${i}`);
+// A step tied to a person must be offered before that person's small talk, from every distance; and the game must be asking this very rule.
+{ let n = 0; for (const q of Object.values(quests)) for (const [k, s] of Object.entries(q.stages)) for (const t of [s.touch, ...(s.touches ?? [])]) { const who = t && (t.at ?? s.at); if (!t || !isPerson(who)) continue; n++; S.reset(); S.data.quests[q.id] = { stage: k }; const w = E.wants().find(o => o.quest === q.id && o.talk === t.talk && o.id === (t.id ?? null)); if (!w) { bad(`${q.id}.${k}: ${t.label} is never offered`); continue; }
+  for (const [wd, nd] of [[1, 1], [2.5, 0.4], [0.4, 2.5], [2.7, 2.7]]) if (!storyFirst(w, wd, { npc: who }, nd)) bad(`${q.id}.${k}: talking to ${who} hides "${t.label}"`); if (storyFirst(w, 2, { npc: 'somebody' }, 1)) bad(`${q.id}.${k}: hides a nearer person`); } S.reset();
+  if (!/storyFirst\(w\.w, w\.d, near, nd\)/.test(fs.readFileSync(new URL('../src/game/quests.js', import.meta.url), 'utf8'))) bad('quests.js no longer asks storyFirst which prompt to show'); console.log(`${n} steps tied to a person come before small talk`); }
 const bases = ['content-extra.mjs'].filter(f => fs.existsSync(new URL(f, import.meta.url))); for (const f of bases) await (await import(new URL(f, import.meta.url))).default({ load, bad, D, placeOk, count: t => { words += t.split(/\s+/).length; lines++; }, world, makeEngine, isPerson });
 console.log(`${Object.keys(quests).length} quests, ${nodesN} conversation nodes, ${lines} lines, ${words} words`);
 // ---- 2. every branch. A state is the save plus where the conversation stands; each is visited once.
@@ -44,7 +50,7 @@ function moves(id) {
   if (E.T.open) { if (!E.T.picks) return [() => E.T.next()]; return E.T.picks.map((_, i) => () => E.T.choose(i)); }
   const s = g.spec(id); if (!g.started(id)) { const q = quests[id]; if (q.after) return [() => { S.data.quests[q.after] ??= { stage: Object.keys(quests[q.after].stages).at(-1) }; S.data.quests[q.after].done = true; g.start(id); }]; return (q.start0 ?? [() => E.begin(q.giver) || bad(`${id}: ${q.giver} has nothing to say`)]); }
   if (g.done(id)) return null; const out = []; if (s.foes) out.push(() => g.to(id, s.clear)); if ((s.reach || s.tones) && s.then) out.push(() => g.to(id, s.then));
-  for (const w of E.wants()) if (w.quest === id) { out.push(() => E.begin(w.talk, { owner: id, touch: w.id })); break; } if (!out.length && isPerson(s.at)) out.push(() => { if (!E.begin(s.at)) bad(`${id}.${g.stage(id)}: ${s.at} has nothing to say`); }); if (s.end) out.push(() => s.end(g)); return out;
+  for (const w of E.wants()) if (w.quest === id) { out.push(() => E.begin(w.talk, { owner: id, touch: w.id })); break; } if (!out.length && isPerson(s.at)) for (const who of [s.at, ...(s.also ?? [])]) out.push(() => { if (!E.begin(who)) bad(`${id}.${g.stage(id)}: ${who} has nothing to say`); }); if (s.end) out.push(() => s.end(g)); return out;
 }
 const { default: setup } = fs.existsSync(new URL('../src/game/quests/setup.js', import.meta.url)) ? await load('quests/setup.js') : { default: {} };
 const want = arg('quest'); let states = 0;

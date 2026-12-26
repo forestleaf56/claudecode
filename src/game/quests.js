@@ -7,8 +7,9 @@ import { siteIds, site } from './sites.js';
 import { foes, items } from './data.js';
 import { AUTO_KEY } from './state.js';
 import { makeProps } from './props.js';
-import { makeEngine, isPerson } from './engine.js';
+import { makeEngine, isPerson, storyFirst } from './engine.js';
 import { makeLiving } from './living.js';
+import { createHold } from './hold.js';
 const AMBIENT = [['husk', 2, -60, 300, 9], ['husk', 3, -420, 300, 12], ['husk', 2, 40, 620, 10], ['hound', 2, 212, -150, 12], ['hound', 3, 372, -400, 12], ['hound', 2, 470, 120, 12], ['husk', 2, 170, 560, 10], ['husk', 2, 60, 850, 10], ['hound', 2, -190, -330, 14], ['husk', 2, -180, 560, 10], ['hound', 2, 640, 130, 12],
   ['husk', 3, -500, 480, 14], ['husk', 3, -380, 600, 14], ['hound', 3, -560, -150, 14], ['hound', 3, -640, -230, 14], ['hound', 3, 560, -170, 14], ['hound', 2, 380, -120, 12], ['husk', 3, 330, 660, 14], ['hound', 3, 210, -640, 14], ['husk', 3, -690, 420, 14], ['hound', 2, -300, -200, 14], ['husk', 2, 420, 480, 12], ['hound', 3, 820, -40, 14]];
 export async function createQuests(ctx) {
@@ -27,12 +28,14 @@ export async function createQuests(ctx) {
   const taken = new Set(), offered = Object.values(ctx.village?.places ?? {}).filter(p => p.id !== 'harrowmere').flatMap(p => p.spots ?? []);
   const berth = c => { let best = null, bs = 26; for (const s of offered) { if (taken.has(s)) continue; const v = Math.hypot(s.x - c.x, s.z - c.z) - (s.activity === c.job ? 9 : 0); if (v < bs) { bs = v; best = s; } } if (best) taken.add(best); return best; };
   for (const [id, c] of Object.entries({ ...cast, ...people })) {
-    const s = spotOf(id) ?? (id in people ? berth(c) : null), at0 = id in people && !s ? stand(c.x, c.z) : null, sp = s?.position ?? s ?? (at0 && { x: at0[0], z: at0[1] }), f = folk[id] = { id, position: V(sp?.x ?? c.x, sp?.z ?? c.z), yaw: s?.yaw ?? c.yaw, name: c.name, height: c.build.height };
+    const s = spotOf(id) ?? (id in people && !c.own ? berth(c) : null), at0 = id in people && !s ? stand(c.x, c.z) : null, sp = s?.position ?? s ?? (at0 && { x: at0[0], z: at0[1] }), f = folk[id] = { id, position: V(sp?.x ?? c.x, sp?.z ?? c.z), yaw: s?.yaw ?? c.yaw, name: c.name, height: c.build.height };
     if (sp?.y != null) f.position.y = sp.y;
     if (id in people && ctx.addNpc) f.due = c; else if (!npcOf(id)) { f.mesh = props.person(c.build); f.mesh.position.copy(f.position); f.mesh.rotation.y = f.yaw; f.mesh.traverse(o => { o.castShadow = true; }); ctx.scene.add(f.mesh); }
   }
   // The later cast is brought in as the player comes near, so that a phone never holds more figures than it needs.
-  function arrive(p) { for (const id in folk) { const f = folk[id], c = f.due; if (!c || Math.hypot(f.position.x - p.x, f.position.z - p.z) > 150) continue; f.due = null; Promise.resolve(ctx.addNpc({ id, name: c.name, x: f.position.x, z: f.position.z, yaw: f.yaw, model: c.model, tint: c.tint, job: c.job })).catch(e => { console.error('[people]', e); f.due = c; }); break; } }
+  // The towns fill their own spots with villagers: whoever turns up where one of the cast stands gives way.
+  let crowd = 0; function yieldSpot() { const n = ctx.npcs; if (!Array.isArray(n) || n.length === crowd) return; for (let i = n.length - 1; i >= 0; i--) { const v = n[i]; if (v.id || v.place === 'harrowmere' || !v.remove) continue; for (const id in people) { const o = folk[id].position; if (Math.abs(o.x - v.position.x) < 0.9 && Math.abs(o.z - v.position.z) < 0.9) { v.remove(); break; } } } crowd = n.length; }
+  function arrive(p) { yieldSpot(); for (const id in folk) { const f = folk[id], c = f.due; if (!c || Math.hypot(f.position.x - p.x, f.position.z - p.z) > 150) continue; f.due = null; Promise.resolve(ctx.addNpc({ id, name: c.name, x: f.position.x, z: f.position.z, yaw: f.yaw, model: c.model, tint: c.tint, job: c.job })).catch(e => { console.error('[people]', e); f.due = c; }); break; } }
   const posOf = id => npcOf(id)?.position ?? folk[id].position;
   // ---- places
   const farBank = (() => { let [x, z] = places.landing; while (x > -200 && !(ground.waterAt(x, z) > 0.5)) x -= 2; while (x > -200 && (ground.waterAt(x, z) > 0.02 || ground.heightAt(x, z) < 0.8)) x -= 2; return x > -200 ? [x - 4, z] : places.farBank; })();
@@ -46,10 +49,10 @@ export async function createQuests(ctx) {
   // ---- quest state and conversation
   const E = await makeEngine(ctx, {
     ferry(side) { const [x, z] = side === 'west' ? farBank : [places.landing[0] + 3, places.landing[1] + 3]; return fade(() => { S.teleport(x, z, side === 'west' ? -Math.PI / 2 : Math.PI / 2); ctx.time.hour = (ctx.time.hour + 0.2) % 24; }, 'The rope creaks. Nobody talks.'); },
-    end, finale, ambush: (...a) => L.ambush(...a), after: p => L.after(p),
-    opened(id) { cine.t = 0; if (isPerson(id)) faceTalk(id); if (tower && (id === 'marrow' || id === 'choice')) P().teleport?.(-290.4, 404.5, Math.atan2(-0.907, -0.421)); S.lock('talk', true); },
-    closed() { focus = null; if (talker) { talker.talking = false; talker = null; } S.lock('talk', false); },
-  }), { g, T } = E; ctx.talk = T; let talker = null;
+    end, finale, raise: r => hold.raise(r), ambush: (...a) => L.ambush(...a), after: p => L.after(p),
+    opened(id) { cine.t = 0; if (isPerson(id)) partner = id; if (partner) faceTalk(partner); if (tower && (id === 'marrow' || id === 'choice')) P().teleport?.(-290.4, 404.5, Math.atan2(-0.907, -0.421)); S.lock('talk', true); },
+    closed() { focus = null; partner = null; if (talker) { talker.talking = false; talker = null; } S.lock('talk', false); },
+  }), { g, T } = E; ctx.talk = T; let talker = null, partner = null; // whoever stands opposite, also when a quest has its own name for the conversation
   const settled = new Map(), settle = ([x, z]) => { const k = `${x},${z}`; let v = settled.get(k); if (!v) { const [a, b] = stand(x, z, 0.9); settled.set(k, v = { x: a, z: b }); } return v; };
   /** A stage target as { x, z }: coordinates, a person, a named place, a site, or the nearest thing still to be touched. */
   const at = (a, quest) => {
@@ -68,9 +71,10 @@ export async function createQuests(ctx) {
     for (const w of asks) { if (!E.open(w.hours)) continue; const o = at(w.at, w.quest), d = Math.hypot(o.x - p.x, o.z - p.z); if (d < w.r && d < bd) { bd = d; best = w; askPos.set(o.x, o.y ?? ground.heightAt(o.x, o.z), o.z); } }
     return best && { d: bd, w: best };
   }
-  const ask = { r: 0, label: () => ask.w.label, pos: () => askPos, act() { near0.pos = askPos; E.begin(ask.w.talk, { owner: ask.w.quest, touch: ask.w.id }); } };
+  const ask = { r: 0, label: () => ask.w.label, pos: () => askPos, act() { near0.pos = askPos; partner = isPerson(ask.w.at) ? ask.w.at : null; E.begin(ask.w.talk, { owner: ask.w.quest, touch: ask.w.id }); } };
   posts.forEach((p, i) => spot(p.position, 2.6, () => S.data.found.includes(waypoints[i].id) && !ctx.combat?.engaged ? 'Rest at the bell-post' : '', () => fade(() => { ctx.time.hour = ctx.time.hour < 7 || ctx.time.hour >= 19 ? 7 : 19; P().health = S.stats.maxHealth; P().stamina = S.stats.maxStamina; S.save(); }, 'You sleep with your boots on.')));
   spot(V(farBank[0], farBank[1]), 4, () => g.stage('main') && g.stage('main') !== 'reeve' ? 'Ring for the ferry' : '', () => g.ferry('east'));
+  const hold = createHold(ctx, { E, S, spot, fade, sfx, settle, forget: () => settled.clear(), npc: npcOf });
   props.place(props.waypost(), farBank[0] - 1.5, farBank[1] + 1.5, 0);
   { const z = farBank[1]; let e = places.landing[0]; while (e > farBank[0] && ground.heightAt(e, z) > 0.5) e -= 0.5; let w = farBank[0]; while (w < e && ground.heightAt(w, z) > 0.5) w += 0.5; ctx.scene.add(props.ferry(e, w, z)); }
   if (tower && ctx.decks) { // the break in the belfry causeway: boards to cross by, and a way back up for whoever misses them
@@ -115,11 +119,11 @@ export async function createQuests(ctx) {
       else if (d < 95 && d > 40 && !L.quiet(x, z) && !(S.data.ending && kind === 'husk') && (last == null || S.data.played - last > 600)) spawnGroup(key, { kind, n, at: [x, z], r });
     });
   }
-  let focus = null; const L = makeLiving(ctx, { E, props, stand, spawnGroup, dismiss, live, sfx, lights: lamps2, spots: offered.filter(s => !taken.has(s)), get beats() { return beats; }, focus(p, height) { focus = { position: p, height: height ?? 0 }; near0.pos = p; } });
+  let focus = null; const L = makeLiving(ctx, { E, props, stand, spawnGroup, dismiss, live, sfx, lights: lamps2, get beats() { return beats; }, focus(p, height) { focus = { position: p, height: height ?? 0 }; near0.pos = p; } });
   events.on('called', c => { const q = groups.find(k => k.list.includes(c.caller)); if (q) q.list.push(c); else groups.push({ id: 'called', list: [c], o: c.position, n: 1 }); });
   const clearFoes = () => { while (groups.length) dismiss(groups[0]); drops.length = 0; };
   // ---- camera for talk, title and ending. Runs after the player's own camera.
-  const cine = { on: null, t: 0, from: new THREE.Vector3(), look: new THREE.Vector3() }, a = new THREE.Vector3(), b = new THREE.Vector3(), side = new THREE.Vector3();
+  const cine = { on: null, t: 0, from: new THREE.Vector3(), look: new THREE.Vector3() }, a = new THREE.Vector3(), b = new THREE.Vector3(), side = new THREE.Vector3(), head = new THREE.Vector3();
   function faceTalk(id) { const n = posOf(id), p = P().position, y = facing(p.x, p.z, n.x, n.z); P().yaw = y; P().faceYaw = y; const f = folk[id]; if (f?.mesh) f.mesh.rotation.y = y + Math.PI; const o = npcOf(id); if (o) { o.talking = true; o.lookAt?.(P().position); talker = o; } }
   function camera(dt) {
     const cam = ctx.camera, p = P().position; cine.t += dt;
@@ -133,10 +137,11 @@ export async function createQuests(ctx) {
     if (tower && (T.id === 'marrow' || T.id === 'choice')) { // from the broken causeway, looking past her to the bell
       const u = Math.min(1, cine.t / 30); a.set(-281.6 - u * 1.2, 2.5, 412.4); b.set(-296.5, 6.6 + u * 1.4, 402.6); cam.position.copy(a); cam.lookAt(b); return;
     }
-    const man = folk[T.id] ?? (focus?.height ? focus : null), n = folk[T.id] ? posOf(T.id) : near0.pos ?? p, hN = man ? man.height * 0.92 : 1.3; side.set(n.z - p.z, 0, p.x - n.x).normalize();
+    const man = folk[partner] ?? (focus?.height ? focus : null), n = partner ? posOf(partner) : near0.pos ?? p, bone = man && npcOf(partner)?.rig?.bones?.head, hN = bone ? Math.max(0.75, bone.getWorldPosition(head).y - n.y + 0.1) : man ? man.height * 0.92 : 1.3; side.set(n.z - p.z, 0, p.x - n.x).normalize();
     if (man) { // a clean single of whoever has the line, from just past the other's shoulder
-      const me = T.who === 'isaura', f = me ? p : n, o = me ? n : p, h = me ? 1.5 : hN - 0.04, dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 1, far = Math.max(1.45, Math.min(1.95, d)), s = me ? 0.5 : -0.5;
-      a.set(f.x + dx / d * far, f.y + h + 0.05, f.z + dz / d * far).addScaledVector(side, s * 1.5); b.set(f.x, f.y + h - 0.1, f.z).addScaledVector(side, s * -0.55);
+      const me = T.who === 'isaura', f = me ? p : n, o = me ? n : p, h = me ? 1.5 : hN - 0.04, dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 1, far = Math.max(1.45, Math.min(1.95, d)), s0 = me ? 0.5 : -0.5, k = T.who + T.id;
+      if (cine.key !== k) { cine.key = k; const free = q => { for (const u of [0.3, 0.55, 0.8, 1]) { const x = f.x + dx / d * far * u + side.x * q * 1.5 * u, z = f.z + dz / d * far * u + side.z * q * 1.5 * u; if ((ctx.colliders ?? []).some(c => solid(c, x, z, 0.12))) return false; } return true; }; cine.flip = !free(s0) && free(-s0); cine.close = !free(s0) && !cine.flip; } const s = cine.flip ? -s0 : s0; // the other shoulder, if a post is in the way
+      a.set(f.x + dx / d * (cine.close ? 0.95 : far), f.y + h + 0.05, f.z + dz / d * (cine.close ? 0.95 : far)).addScaledVector(side, s * 1.5); b.set(f.x, f.y + h - 0.1, f.z).addScaledVector(side, s * -0.55);
     }
     else { a.copy(p).addScaledVector(side, -0.62); a.x -= (n.x - p.x) * 0.3; a.z -= (n.z - p.z) * 0.3; a.y = p.y + (man ? 1.62 : 2); b.set(n.x, n.y + hN - 0.06, n.z); 
       if (!man) { const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz) || 1; a.set(p.x - dx / d * 1.9, p.y + 1.85, p.z - dz / d * 1.9).addScaledVector(side, -1.75); b.set(p.x + dx * 0.75, p.y + 1.15, p.z + dz * 0.75).addScaledVector(side, -0.35); } }
@@ -160,12 +165,12 @@ export async function createQuests(ctx) {
   const isSafe = () => playing && !P().dead && !T.open && !cine.on && P().health > 0;
   const keepSafe = force => { if (force || isSafe()) safe = S.snapshot(); };
   events.on('autosave', ({ reason } = {}) => { if (!playing) return; if (isSafe()) keepSafe(); else if (reason !== 'hidden') return; if (safe) events.emit('autosaved', S.write(AUTO_KEY, safe)); });
-  events.on('loaded', () => { clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; if (!S.data.quests.main) g.start('main'); g.follow(); if (T.open) E.close(); });
+  events.on('loaded', () => { clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; hold.sync(); if (!S.data.quests.main) g.start('main'); g.follow(); if (T.open) E.close(); });
   const Q = ctx.quest = {
-    g, where: posOf, get posts() { return [...waypoints, ...L.posts()]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
+    g, where: posOf, get posts() { const h = hold.post(); return [...waypoints, ...L.posts(), ...(h ? [h] : [])]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id === 'hold' || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
     get prompt() { return near && !ctx.inputLocked ? near.text : ''; }, get playing() { return playing; },
     begin() { S.reset(); start(); ctx.time.hour = 7.6; }, resume(key) { if (!S.load(key)) return false; start(); return true; },
-    living: L, at, folk, herbs: herbs.list, ferries: { west: farBank, east: [places.landing[0] + 3, places.landing[1] + 3] }, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
+    living: L, hold, at, folk, herbs: herbs.list, ferries: { west: farBank, east: [places.landing[0] + 3, places.landing[1] + 3] }, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
     track(id) { if (id === 'hunt' ? S.data.hunt : g.active(id)) { S.data.tracked = id; events.emit('quest', { id, stage: g.stage(id), kind: 'track' }); } },
     list: E.list, engine: E, stand,
     travel(id) { const w = Q.foundPosts().find(k => k.id === id); if (!w || ctx.combat?.engaged || P().dead) return false; fade(() => { clearFoes(); S.teleport(w.at[0] + 1.6, w.at[1] + 1.6, facing(...w.at, ...places.belfry)); ctx.time.hour = (ctx.time.hour + 0.6) % 24; }, w.name); return true; },
@@ -193,9 +198,9 @@ export async function createQuests(ctx) {
           near = null; let nd = 1e9; if (!p.dead) for (const s of spots) { const q = s.pos(), d = Math.hypot(q.x - p.position.x, q.z - p.position.z); if (d < s.r && d < nd) { const text = s.label(); if (text) { near = s; near.text = text; nd = d; near0.pos = q; } } }
           if ((!near || near === ask) && !p.dead && !near) near = dropSpot.d ? dropSpot : herbSpot.h ? herbSpot : null; if (near) near.text ??= '', near.label && (near.text = near.label());
           if (near && ctx.combat?.engaged && near.npc && g.stage('main') !== 'landing') near = null;
-          const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && (w.d < nd || near?.climb || near?.npc && near.npc === w.w.at)) { // what the story wants of somebody comes before small talk with them
+          const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && storyFirst(w.w, w.d, near, nd)) { // what the story wants of somebody comes before small talk with them
             ask.w = w.w; near = ask; near.text = w.w.label; nd = w.d; }
-          const l = !p.dead && !ctx.combat?.engaged && L.nearest(p.position); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } L.tick(0.2);
+          const l = !p.dead && !ctx.combat?.engaged && L.nearest(p.position); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } L.tick(0.2); hold.tick();
         }
         if (near && ctx.input?.pressed('interact')) { const s = near; near = null; tick = 0.3; s.act(); }
         if (!S.data.ending && (hum -= sdt) <= 0) { hum = night ? 11 : 19; const d = Math.hypot(bellAt.x - p.position.x, bellAt.z - p.position.z); if (d < 420) sfx('marrow', marrow.position, 0.55); }

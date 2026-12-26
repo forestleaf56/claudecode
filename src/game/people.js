@@ -4,19 +4,20 @@ import { near } from './sites.js';
 const at = (id, dx, dz) => { const [x, z] = near(id, dx, dz); return { x, z }; };
 const look = (coat, cloak, hair, skin, height) => ({ coat, cloak, hair, skin, height });
 export const people = {
-  averil: { name: 'Averil Stroud', title: 'Factor of Saltmarket', ...at('saltmarket', -6, -8), yaw: 0.6, model: 'wren', tint: 0xc9b089, job: 'talk', build: look(0x5a3b2c, 0x2c2622, 0x3a2a20, 0x9a6b4c, 1.72) },
+  averil: { name: 'Averil Stroud', title: 'Factor of Saltmarket', ...at('saltmarket', -6, -8), yaw: 0.6, model: 'carter', tint: 0xc9b089, job: 'talk', build: look(0x5a3b2c, 0x2c2622, 0x3a2a20, 0x9a6b4c, 1.72) },
   perrin: { name: 'Perrin Ferrow', title: 'Mule-hand', ...at('saltmarket', 14, 9), yaw: -1.2, model: 'fisher', tint: 0xb8a88a, job: 'sweep', build: look(0x6d5f45, 0x54503e, 0x6a4526, 0xc79a7c, 1.78) },
-  quill: { name: 'Bettany Quill', title: 'Clerk of the board', ...at('saltmarket', 4, -14), yaw: 0, model: 'nell', tint: 0xa9b8c2, job: 'greet', build: look(0x39444c, 0x2b3238, 0x8d8a84, 0xb98f72, 1.6) },
+  quill: { name: 'Bettany Quill', title: 'Clerk of the board', ...at('saltmarket', 7, -8.5), own: true, yaw: 0.3, model: 'crone', tint: 0xa9b8c2, job: 'greet', build: look(0x39444c, 0x2b3238, 0x8d8a84, 0xb98f72, 1.6) },
   dorrit: { name: 'Dorrit Haim', title: 'Bell-founder', ...at('saltmarket', -15, 7), yaw: 1.3, model: 'peatman', tint: 0xd0a884, job: 'smith', build: look(0x4a3026, 0x33261f, 0xa85a2a, 0x8a5a3c, 1.7) },
-  stile: { name: 'Old Stile', title: 'Keeper of the sticks', ...at('saltmarket', 9, 2), yaw: -2.4, model: 'peatman', tint: 0xa9a694, job: 'sit', build: look(0x514d43, 0x3b3a36, 0xe0dccf, 0xa87c5e, 1.66) },
-  kes: { name: 'Kes Ashlar', title: 'Scout of the Unlisted', ...at('rookery', 8, 11), yaw: 2.4, model: 'wren', tint: 0x8fa08a, job: 'greet', build: look(0x33402f, 0x2a3328, 0x1d1a17, 0x7d553c, 1.71) },
-  ansel: { name: 'Ansel Rook', title: 'Keeper of no list', ...at('rookery', -3, -4), yaw: 0.8, model: 'peatman', tint: 0x9aa39a, job: 'sit', build: look(0x454a42, 0x2f3530, 0xcfcabc, 0xb08a6c, 1.77) },
-  ines: { name: 'Ines Marl', title: 'Healer', ...at('rookery', -12, 6), yaw: 1.7, model: 'nell', tint: 0xb7c2a4, job: 'cook', build: look(0x5b6a4d, 0x3c4636, 0x2b201a, 0x6f4a34, 1.64) },
-  gudra: { name: 'Gudra Sedge', title: 'Eel-fisher', ...at('eelweirs', -5, 6), yaw: 0.4, model: 'fisher', tint: 0xa7b3b0, job: 'gut-eels', build: look(0x3e4c4e, 0x2d393b, 0x77706a, 0xb58a6c, 1.68) },
+  stile: { name: 'Old Stile', title: 'Keeper of the sticks', ...at('saltmarket', 9, 2), yaw: -2.4, model: 'chandler', tint: 0xa9a694, job: 'sit', build: look(0x514d43, 0x3b3a36, 0xe0dccf, 0xa87c5e, 1.66) },
+  kes: { name: 'Kes Ashlar', title: 'Scout of the Unlisted', ...at('rookery', 8, 11), yaw: 2.4, model: 'nell', tint: 0x8fa08a, job: 'greet', build: look(0x33402f, 0x2a3328, 0x1d1a17, 0x7d553c, 1.71) },
+  ansel: { name: 'Ansel Rook', title: 'Keeper of no list', ...at('rookery', -3, -4), yaw: 0.8, model: 'fisher', tint: 0x9aa39a, job: 'sit', build: look(0x454a42, 0x2f3530, 0xcfcabc, 0xb08a6c, 1.77) },
+  ines: { name: 'Ines Marl', title: 'Healer', ...at('rookery', -12, 6), yaw: 1.7, model: 'wren', tint: 0xb7c2a4, job: 'cook', build: look(0x5b6a4d, 0x3c4636, 0x2b201a, 0x6f4a34, 1.64) },
+  gudra: { name: 'Gudra Sedge', title: 'Eel-fisher', ...at('eelweirs', -5, 6), yaw: 0.4, model: 'nell', tint: 0xa7b3b0, job: 'gut-eels', build: look(0x3e4c4e, 0x2d393b, 0x77706a, 0xb58a6c, 1.68) },
   tobit: { name: 'Tobit Cole', title: 'Charcoal burner', ...at('kilns', 7, 5), yaw: -2, model: 'peatman', tint: 0x7d7770, job: 'stack-peat', build: look(0x2d2a27, 0x211f1d, 0x15130f, 0x5c4030, 1.75) },
   linnet: { name: 'Linnet Vance', title: 'Glass-cutter', ...at('glassquarry', -9, 10), yaw: 2.7, model: 'wren', tint: 0x9caab4, job: 'chop', build: look(0x3a4650, 0x2a333a, 0xb07a3c, 0xc79a7c, 1.63) },
-  pym: { name: 'Osric Pym', title: 'Surveyor', ...at('blackmere', 30, 14), yaw: -1.6, model: 'fisher', tint: 0xd9c4a8, job: 'greet', build: look(0x6b5a3a, 0x4a4230, 0x9a8a70, 0xc79a7c, 1.8) },
-  drey: { name: 'Halloran Drey', title: 'Warden, once', ...at('windstair', 4, 6), yaw: 0.2, model: 'peatman', tint: 0xb0a48c, job: 'sit', build: look(0x6a4a24, 0x5a3d1c, 0xe4e0d6, 0xa87c5e, 1.81) },
+  pym: { name: 'Osric Pym', title: 'Surveyor', ...at('blackmere', 30, 14), yaw: -1.6, model: 'mower', tint: 0xd9c4a8, job: 'greet', build: look(0x6b5a3a, 0x4a4230, 0x9a8a70, 0xc79a7c, 1.8) },
+  corrin: { name: 'Corrin Ashby', title: 'Porter of Tarnhold', x: -569.6, z: -343.4, yaw: 0.2, model: 'fisher', tint: 0xa8a08e, job: 'greet', build: look(0x4a463c, 0x35322c, 0xd8d2c4, 0xb08a6c, 1.74) },
+  drey: { name: 'Halloran Drey', title: 'Warden, once', ...at('windstair', 4, 6), yaw: 0.2, model: 'chandler', tint: 0xb0a48c, job: 'sit', build: look(0x6a4a24, 0x5a3d1c, 0xe4e0d6, 0xa87c5e, 1.81) },
 };
 const I = 'isaura', rung = g => g.ending === 'ring', bye = t => ({ t });
 export const trees = {
@@ -92,6 +93,9 @@ export const trees = {
   pym: { start: g => g.flags.metPym ? 'hub' : 'open', nodes: {
     open: { hub: true, say: [['pym', 'You are standing on my baseline. Thank you. Osric Pym, licensed surveyor, two hundred and eleven chains from anybody with whom I should care to dine.'], ['pym', 'That is a tarn, seven fathoms by the chart. I have let down forty, and something handed me back the lead.']], do: g => g.flag('metPym'), pick: [bye('Handed it back?')] },
     hub: { hub: true, say: [['pym', 'Forty-one fathoms today. I do not care for the direction in which this is going.']], pick: [bye('Keep off the edge.')] } } },
+  corrin: { start: g => g.flags.gate ? 'free' : 'hub', nodes: {
+    hub: { hub: true, say: [['corrin', 'Mind the step. There isn\'t one, but there will be.']], pick: [bye('I will mind it.')] },
+    free: { hub: true, say: g => [g.flags.gate === 'open' ? ['corrin', 'Evening. It\'s open. It\'s always open. Wipe your feet.'] : ['corrin', 'I had a lie-in. I had one yesterday, too. I may be getting the way of it.']], pick: [bye('Good evening, Corrin.')] } } },
   drey: { start: g => g.flags.metDrey ? 'hub' : 'open', nodes: {
     open: { hub: true, say: [['drey', 'That is a warden\'s coat. We wore them longer.'], ['drey', 'Halloran Drey. I had the northern stair for eleven years, and then I had it for thirty more, without anybody asking me to.']], do: g => g.flag('metDrey'), pick: [bye('It is a cold post, warden.')] },
     hub: { hub: true, say: [['drey', 'We used to say a post is only stone, until you leave it.']], pick: [bye('Keep the fire in.')] } } },
