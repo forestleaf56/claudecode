@@ -22,7 +22,7 @@ vec3 patchPos() {
 const FRAG = /* glsl */`
 uniform highp sampler2DArray tC; uniform highp sampler2DArray tN; uniform sampler2D tSurf; uniform sampler2D tMask; uniform sampler2D tAux; uniform sampler2D tNoise; uniform sampler2D tWoods; uniform float uWet; uniform vec2 uSurf;
 varying highp vec3 vWP;
-float gSub = 0.0, gShade = 1.0, gDry = 0.0, gPud, gAO, gRough; vec3 gN, gAlb;
+float gSub = 0.0, gShade = 1.0, gDry = 0.0, gMir = 0.62, gPud, gAO, gRough; vec3 gN, gAlb;
 const float TILE[8] = float[8]( 2.6, 2.4, 1.9, 1.7, 6.8, 3.0, 5.0, 2.9 );
 const float LATE[8] = float[8]( 0.35, 0.6, 0.0, 0.9, 0.0, 0.8, 0.0, 0.9 ); // scans with recognisable leaves and stones keep true scale for longer
 const vec3 MEAN[8] = vec3[8]( vec3( 0.0586, 0.0649, 0.0245 ), vec3( 0.0449, 0.0350, 0.0212 ), vec3( 0.0509, 0.0390, 0.0264 ), vec3( 0.1113, 0.0897, 0.0646 ), vec3( 0.1326, 0.1290, 0.1195 ), vec3( 0.1306, 0.1254, 0.1146 ), vec3( 0.5711, 0.5943, 0.6328 ), vec3( 0.0910, 0.0801, 0.0605 ) ); // linear means of the scans
@@ -160,7 +160,13 @@ void terrainSurface() {
 	float spot = ( smoothstep( 0.55, 0.9, w2 ) * smoothstep( 0.62, 0.74, a.g ) * smoothstep( 0.10, 0.02, tn ) * ( 0.35 + uWet ) + mask.b * 0.6 * smoothstep( 0.68, 0.78, a.r ) * road ) - hgt * 0.42 - ( fine - 0.5 ) * 0.95 - 0.04;
 	if ( relOn > 0.0 ) spot = max( spot, mix( -1.0, ( relLevel + uWet * 0.05 - rel ) * 14.0 + 0.25 - hgt * 0.22, relOn ) );
 	float margin = smoothstep( -0.55, 0.15, spot ), pud = smoothstep( 0.20, 0.30, spot );
+	#if TERRAIN_LAYERS > 1
+		pud = smoothstep( 0.20, 0.30 + 0.35 * uWet, spot ); // rain lays a film that thins out at the rim
+	#endif
 	alb *= mix( 1.0, 0.48, margin ); rough = mix( rough, 0.55, margin * margin * 0.8 ); alb = mix( alb, vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); rough = mix( rough, 0.05, pud ); d *= 1.0 - 0.93 * pud; gPud = pud; gShade = relShade;
+	#if TERRAIN_LAYERS > 1
+		gMir = mix( 0.50, 0.15, smoothstep( 4.0, 26.0, dist ) * smoothstep( 0.42, 0.10, ( cameraPosition.y - p.y ) / max( dist, 0.1 ) ) ); // seen flat from afar a puddle mirrors banks and trees, not open sky
+	#endif
 	d.xz -= relN * 0.95 * ( 1.0 - pud );
 	d *= smoothstep( 3500.0, 900.0, dist ) * 0.6 + 0.4;
 	gN = normalize( N + d * 0.95 ); gAO = g0.z * mix( 0.62, 1.0, smoothstep( 0.0, 0.55, hgt ) ); gRough = clamp( max( rough, 0.46 * ( 1.0 - pud ) ), 0.05, 1.0 ); gDry *= 1.0 - pud; gAlb = alb;
@@ -253,7 +259,7 @@ export async function createTerrain(ctx) {
         .replace('#include <map_fragment>', 'terrainSurface(); diffuseColor.rgb = gAlb;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( ( viewMatrix * vec4( gN, 0.0 ) ).xyz ); vec3 nonPerturbedNormal = normalize( vNormal );')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.directSpecular *= ( 1.0 - gSub ) * gShade * ( 1.0 - 0.8 * gDry ); reflectedLight.directDiffuse *= gShade; reflectedLight.indirectSpecular *= ( 1.0 - gSub ) * ( 1.0 - 0.6 * gDry ) * gAO * mix( 1.0, 0.62, gPud );');
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAO; reflectedLight.directSpecular *= ( 1.0 - gSub ) * gShade * ( 1.0 - 0.8 * gDry ); reflectedLight.directDiffuse *= gShade; reflectedLight.indirectSpecular *= ( 1.0 - gSub ) * ( 1.0 - 0.6 * gDry ) * gAO * mix( 1.0, gMir, gPud );');
     };
     m.customProgramCacheKey = () => `terrain-${kind}-${tier.layers}`;
     const depth = new THREE.MeshDepthMaterial(); depth.onBeforeCompile = s => { Object.assign(s.uniforms, { tH: u.tH, uGridInfo: u.uGridInfo, uCam }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <begin_vertex>', 'vec3 transformed = patchPos();'); }; depth.customProgramCacheKey = () => 'terrain-depth';
