@@ -168,3 +168,24 @@
 .pz{width:min(22rem,100%)}.pz-h{margin-bottom:1rem;color:#fff1cb}.pz-h .disp{font-size:2.5rem}
 @media (max-height:520px) and (min-aspect-ratio:1/1){.pz{width:min(40rem,96vw)}.pz-h{margin-bottom:.4rem}.pz-h .disp{font-size:1.9rem;line-height:1.1}.pz .planks{display:grid;grid-template-columns:1fr 1fr;gap:.35rem .8rem}}
 @media (max-height:350px) and (min-aspect-ratio:1/1){.t-side{gap:.1rem}.t-side .logo{max-height:26vh}.planks .btnp{min-height:44px;font-size:1rem}.t-side p.hand{margin:.1rem 0 0!important;font-size:1rem;line-height:1}.lv-b>.lv-t{align-self:end}}
+/* news never sits on the buttons of an open panel */
+#ui.modal .banner{display:none}.maker .field input{align-self:stretch;min-height:2.4rem}
+/* ---- phones held sideways: spend the height on content ---- */
+@media (max-height:520px) and (min-aspect-ratio:1/1){
+.page{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:auto minmax(0,1fr);column-gap:.7rem;align-items:center}
+.page>.p-head{display:contents}.page>.p-head>*{grid-row:1}.page>.p-head>:first-child{grid-column:1}.page>.p-head>:nth-child(2){grid-column:2}.page>.p-head>:nth-child(3){grid-column:3}.page>.p-head>:nth-child(4){grid-column:4}
+.page:has(>.filters)>.p-head>:nth-child(2){display:none}.page>.filters{grid-column:2;grid-row:1;min-width:0;margin:0;padding:.2rem .1rem .35rem}.page>.filters button{padding:.15rem .7rem .35rem}.page>:not(.p-head):not(.filters){grid-column:1/-1;align-self:stretch;min-width:0}
+.board>.ribbon+:is(.row,.kv){padding-right:2.8rem!important}
+.lv-b{height:auto;grid-template-rows:auto auto auto auto}.lv-b>.unl{max-height:calc(100vh - 10rem)}.lv-b>.lv-t{align-self:center}
+.sw:not(.hd):not(.pal){display:flex;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding:.15rem}.sw:not(.hd):not(.pal) button{flex:0 0 46px;height:46px}
+.fest{top:calc(var(--st) + .2rem);left:25%;right:27%}.fest .bunt{width:100%}.fest .ribbon{font-size:1.35rem!important;margin-top:-1rem!important}.fest .s-note{font-size:1rem;line-height:1.1;padding:.3rem 1rem .5rem!important}
+}
+@media (max-aspect-ratio:1/1){.board>.ribbon+:is(.row,.kv){padding-right:2.8rem!important}}
+/* an open panel shows one short note at a time: over the title bar, and in the book beside the page title */
+#ui.modal .toasts>.toast:not(:last-child){display:none}#ui.modal .toast{pointer-events:none}
+@media (max-height:520px) and (min-aspect-ratio:1/1){#ui.modal .toasts{top:.15rem}#ui.modal .toast{font-size:.92rem;padding:.15rem .9rem .4rem .6rem}#ui.modal:has(.book) .toasts{top:auto;bottom:.1rem;left:33%}.set-done{position:absolute;right:.5rem;top:-.5rem;margin:0!important;z-index:4}.board:has(>.set-done){padding-bottom:1.4rem}}
+#ui.modal .fest{display:none}
+@media (max-height:520px) and (min-aspect-ratio:1/1){.fest .s-note{margin-top:-.1rem!important}.fest .ribbon{padding-bottom:.7rem;margin-bottom:.15rem!important}.detail .scroll>.row:first-child>:first-child{zoom:.72}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){.fest .s-note{margin-top:.75rem!important}.t-ch{margin-bottom:.7rem}}
+@media (max-width:700px) and (max-height:520px) and (min-aspect-ratio:1/1){.beds{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media (max-aspect-ratio:1/1){.banner{top:calc(var(--st) + 17.6rem)!important}#ui.modal:has(.book) .toasts{top:auto;bottom:.1rem}#ui.modal .toast{font-size:.92rem;padding:.15rem .9rem .4rem .6rem}}
