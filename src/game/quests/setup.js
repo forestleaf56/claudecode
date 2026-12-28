@@ -7,5 +7,7 @@ export default {
     loved(g) { g.S.data.ending = 'ring'; g.flag('told', true); g.flag('rolls', 'unlisted'); g.give('namestone'); rep(g, 40, 40, 40); g.befriend('tamsin', 3); g.S.data.quests.rolls = { stage: 'held', done: true }; },
     shunned(g) { g.S.data.ending = 'break'; g.flag('told', false); g.flag('rolls', 'saltmarket'); rep(g, -30, -30, -30); g.S.data.quests.rolls = { stage: 'held', done: true }; } },
   hold: { friends(g) { stock(g); rep(g, 40, 40, 40); for (const k of ['joss', 'tamsin', 'kes']) g.befriend(k, 3); }, stranger(g) { stock(g); rep(g, 0, 0, 0); } },
+  slip: { rung(g) { g.S.data.ending = 'ring'; }, broken(g) { g.S.data.ending = 'break'; } },
+  mule: { told(g) { g.S.data.quests.salt = { stage: 'tell', done: true }; g.flag('perrin', 'told'); }, lied(g) { g.S.data.quests.salt = { stage: 'tell', done: true }; g.flag('perrin', 'lied'); } },
   well: { still(g) { g.tone('stillness'); } },
 };

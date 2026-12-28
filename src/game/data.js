@@ -48,6 +48,11 @@ export const items = {
   ninthstick: { name: 'The ninth stick', kind: 'charm', value: 0, health: 12, stamina: 12, recharge: 0.06, note: '+12 health, +12 stamina, and tones return 6% sooner. Everybody has lost to you once.' },
   plumbbob: { name: 'Pym\'s plumb bob', kind: 'charm', value: 90, health: 10, stamina: 12, note: '+10 health, +12 stamina. It always knows which way is down.' },
   birchboard: { name: 'A blue-lettered board', kind: 'charm', value: 0, health: 24, note: '+24 health. Your own name. Ansel says that it is only in case.' },
+  nanbell: { name: 'Nan Averley\'s hand-bell', kind: 'charm', value: 0, health: 8, stamina: 10, recharge: 0.07, note: '+8 health, +10 stamina, and tones return 7% sooner. In a wind it says who it is, and then that it is cold.' },
+  gatewedge: { name: 'A founder\'s wedge', kind: 'charm', value: 110, health: 18, stamina: 8, note: '+18 health, +8 stamina. Off the crane that hung the gate bell. Dorrit did not say why she was giving it to you.' },
+  secondnail: { name: 'The second nail', kind: 'charm', value: 0, stamina: 24, note: '+24 stamina. Quill bought a box. She says that it is in case of more.' },
+  mendedbadge: { name: 'A mended badge', kind: 'charm', value: 0, health: 16, recharge: 0.05, note: '+16 health, and tones return 5% sooner. The new pin is a darning needle.' },
+  longscarf: { name: 'A scarf, too long', kind: 'charm', value: 0, health: 14, stamina: 10, note: '+14 health, +10 stamina. There were two in the pannier the next week.' },
   // quest
   clapper: { name: "Marrow's clapper", kind: 'quest', value: 0, note: 'Sawn through at the shank. Not rusted. Sawn.' },
   namestone: { name: 'Rubbing of the names', kind: 'quest', value: 0, note: 'One hundred and twelve names in charcoal on sailcloth.' },
