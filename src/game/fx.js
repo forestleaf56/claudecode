@@ -102,6 +102,7 @@ export function makeFx(ctx) {
     burn(pos) { put(pos.x + (R() - 0.5) * 0.5, pos.y + 0.3 + R() * 1.1, pos.z + (R() - 0.5) * 0.5, 0, 0.6 + R(), 0, 0.5 + R() * 0.3, 0.2 + R() * 0.16, 1, 1, 3.2, 1.25, 0.35, 0.6); },
     still(pos, radius) { dome.position.copy(pos); domeT = 0; domeR = radius; dome.visible = true; flash(pos, 0x8fd6e6, 40, 1.4, 2);
       for (let i = 0; i < N(110); i++) { const a = R() * 6.28, d = Math.sqrt(R()) * radius * 0.95; put(pos.x + Math.cos(a) * d, pos.y + 0.2 + R() * radius * 0.6, pos.z + Math.sin(a) * d, 0, 0.03, 0, 3 + R() * 4, 0.02 + R() * 0.03, 3, 1, 1.6, 2.6, 2.9, 0.8, R() * 0.6); } },
+    stillMove(pos) { dome.position.copy(pos); },
     stillFade(k) { uA.value = k; if (k <= 0) dome.visible = false; },
     pickup(pos) { for (let i = 0; i < N(12); i++) put(pos.x + (R() - 0.5) * 0.4, pos.y + 0.2 + R() * 0.4, pos.z + (R() - 0.5) * 0.4, (R() - 0.5) * 0.4, 0.6, (R() - 0.5) * 0.4, 0.9, 0.025, 3, 1, 1.6, 1.4, 0.8, 0.9); },
     update(dt) {

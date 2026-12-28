@@ -4,6 +4,7 @@ import { items, recipes, shops, branches, skillById, xpFor, MAX_LEVEL, REP, repO
 import { traits, DIFFICULTY } from '../game/foes.js';
 import { bells } from '../game/wayside.js';
 import { PLAYERS, NEED, table, purse, settle } from '../game/ninefold.js';
+import { runes, SLOTS, owned, slotOpen, worn } from '../game/runes.js';
 import { named } from '../game/hunts.js';
 import { SAVE_KEY, AUTO_KEY } from '../game/state.js';
 import { icon } from './icons.js';
@@ -55,7 +56,7 @@ export function makeMenus(ctx, root, api) {
   function pause() { open('pause', el('pause', `<h2>Paused</h2><div class="menu">${btn('Return', 'back', '')}${btn('Satchel', 'go:satchel', '')}${btn('Skills', 'go:skills', '')}${btn('Chart', 'go:chart', '')}${btn('Journal', 'go:journal', '')}${btn('Settings', 'settings', '')}${btn('Save', 'save', '')}${S.hasSave() ? btn('Load', 'load', '') : ''}${btn('Leave to title', 'quit', '')}</div>`), { act: { go: k => book(k), save() { S.save(); }, load: loads, quit() { confirm('Leave the Reach? The autosave will be brought up to date.', 'Leave', () => { S.lock('menu', false); events.emit('autosave', { reason: 'quit' }); api.fade(title); }); } } }); }
   const common = { back: () => back(), settings: () => book('settings'), tab: k => { tab = k; render(); } };
   // ---- the book: satchel, skills, chart, journal, settings
-  const TABS = [['satchel', 'Satchel'], ['skills', 'Skills'], ['chart', 'Chart'], ['journal', 'Journal'], ['reach', 'The Reach'], ['settings', 'Settings']];
+  const TABS = [['satchel', 'Satchel'], ['skills', 'Skills'], ['runes', 'Runes'], ['chart', 'Chart'], ['journal', 'Journal'], ['reach', 'The Reach'], ['settings', 'Settings']];
   function book(t) { tab = t; const l = stack.find(k => k.name === 'book'); if (l) { render(); return; } open('book', el('book'), { act: {}, onFocus: f => page.focus?.(f) }); render(); }
   function render(keep) {
     const l = stack.find(k => k.name === 'book'); if (!l) return; const only = !Q.playing, id = keep && document.activeElement?.dataset.id;
@@ -77,6 +78,11 @@ export function makeMenus(ctx, root, api) {
     },
     skills() { return { cls: 'tree', hints: [['uiAccept', S.data.points ? `Learn, ${S.data.points} to spend` : 'No points to spend']], html: branches.map(b => `<div class="branch"><header><h3>${b.name}</h3><span>${b.line}</span></header>${[0, 1, 2, 3, 4].map(t => { const n = b.nodes.filter(k => k.tier === t); return `<div class="tier ${n.length > 1 ? 'fork' : ''}">${n.map(k => { const s = S.skillStatus(k.id); return `<div class="f node ${s}" role="button" tabindex="-1" data-id="${k.id}" data-a="learn:${k.id}"><b>${k.name}${k.ranks ? ` ${S.rank(k.id)} of ${k.ranks}` : ''}</b><p>${k.text}</p></div>`; }).join('')}</div>`; }).join('')}</div>`).join(''),
       act: { learn(id) { const s = S.skillStatus(id); if (s === 'open' && S.data.points) { if (skillById[id].fork) confirm(`${skillById[id].name}? The other way closes for good.`, 'Learn it', () => { S.learn(id); render(true); }); else { S.learn(id); render(true); } } else tick('dull'); } } }; },
+    runes() {
+      const D = S.data, on = worn(D), paid = D.board.done, whence = r => typeof r.from === 'number' ? `The hunting board gives it for ${r.from} paid slip${r.from > 1 ? 's' : ''}. You have ${paid}.` : D.bells[r.from] ? `It is cut in the rim of ${bells.find(b => b.id === r.from).name}. Bring that bell back first.` : 'It is cut in the rim of a wayside bell that you have not found.';
+      const list = kind => { const s = SLOTS[kind], n = s.filter(k => slotOpen(k, D)).length, w = s.map(k => D.runes?.[k]).filter(id => on.has(id)); return `<h3>${{ toll: 'Toll', ember: 'Ember', stillness: 'Stillness', axe: 'The axe' }[kind]}${n > 1 ? `, ${w.length} of ${n}` : ''}</h3>${n < s.length ? '<p class="hint">A forge at Tarnhold would let the axe carry two.</p>' : ''}${Object.entries(runes).filter(([, r]) => r.kind === kind).map(([id, r]) => { const mine = owned(id, D); return `<div class="f row rune ${mine ? '' : 'far'} ${on.has(id) ? 'on' : ''}" role="button" tabindex="-1" aria-pressed="${on.has(id)}" data-id="rune-${id}" data-a="rune:${id}"><div class="g">${r.name}<small>${r.text}</small>${mine ? '' : `<small>${whence(r)}</small>`}</div><span class="v">${on.has(id) ? 'Worn' : ''}</span></div>`; }).join('')}`; };
+      return { cls: 'opts', hints: [['uiAccept', 'Wear or take out']], html: `<div class="col">${list('toll')}${list('ember')}</div><div class="col">${list('stillness')}${list('axe')}</div>`, act: { rune(id) { if (S.setRune(id)) render(true); else tick('dull'); } } };
+    },
     chart() {
       chart ??= drawChart(ctx.ground, ctx.quality === 'low' ? 768 : 1024); const t = Q.tracked(), p = ctx.player.position; let k = 1, x = 0, y = 0, box, sheet, base = 1; const put = v => `${toSheet(v) * 100}%`;
       const found = Q.foundPosts(), kids = found.map(w => `<div class="f mk" role="button" tabindex="-1" data-id="${w.id}" data-pick="1" data-a="go:${w.id}" style="left:${put(w.at[0])};top:${put(w.at[1])}"><i>${icon('bell')}</i>${w.name}</div>`).join('');
@@ -145,7 +151,7 @@ export function makeMenus(ctx, root, api) {
     }
     draw();
   });
-  events.on('bench', () => { // the forge at Tarnhold: a smith's work without the smith's price, and a finer edge
+  events.on('bench', what => { if (what === 'runes') { book('runes'); return; } // the forge at Tarnhold: a smith's work without the smith's price, and a finer edge
     const l = open('bench', el('book'), { act: { craft(k) { if (!S.craft(k, true)) tick('dull'); draw(); }, temper() { if (!S.temper()) tick('dull'); draw(); } } });
     function draw() {
       const cur = document.activeElement?.dataset.id, n = S.data.flags.temper ?? 0, c = S.temperCost(), ok = c && S.count('ironscrap') >= c.ironscrap && S.data.coin >= c.coin;

@@ -1,6 +1,7 @@
 // The save file and every rule that reads or writes it. No rendering here.
 import { makeFoes } from './foes.js';
 import { bells } from './wayside.js';
+import { runes, toggle, worn } from './runes.js';
 import { items, recipes, shops, skillById, tones, xpFor, repOf, MAX_LEVEL } from './data.js';
 export const SAVE_KEY = 'thornwake.save', AUTO_KEY = 'thornwake.auto', SETTINGS_KEY = 'thornwake.settings', VERSION = 2;
 const fresh = () => ({
@@ -8,7 +9,7 @@ const fresh = () => ({
   items: { redthread: 2, wardenaxe: 1, quiltcoat: 1 }, equip: { axe: 'wardenaxe', coat: 'quiltcoat', charm: null },
   tones: ['toll'], quests: {}, tracked: 'main', flags: {}, taken: {}, found: ['harrowmere'], kills: {}, ending: null, played: 0,
   rep: { harrowmere: 0, saltmarket: 0, unlisted: 0 }, trust: {}, finale: null,
-  bells: {}, hunts: {}, hunt: null, board: { seed: 0, at: 0, done: 0 }, bestiary: {}, finds: [], nine: {}, events: {}, practice: {}, difficulty: 1, cycle: 0,
+  bells: {}, hunts: {}, hunt: null, board: { seed: 0, at: 0, done: 0 }, bestiary: {}, finds: [], nine: {}, runes: {}, events: {}, practice: {}, difficulty: 1, cycle: 0,
   at: null, health: null, hour: null,
 });
 // Saves from older versions gain what they lack and lose nothing.
@@ -22,7 +23,7 @@ const migrations = {
 export function migrate(d) { for (let v = d.v; v < VERSION; v++) migrations[v]?.(d); d.v = VERSION; return d; }
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 export function makeState(ctx) {
-  const { events } = ctx, say = (text, kind = 'note') => events.emit('notice', { text, kind });
+  let rune = new Set(); const { events } = ctx, say = (text, kind = 'note') => events.emit('notice', { text, kind });
   const S = {
     data: fresh(), buffs: {}, stats: {},
     // Who is holding the controls: any lock stops play, 'menu' and 'title' also stop time.
@@ -30,6 +31,7 @@ export function makeState(ctx) {
     has: id => S.data.skills.includes(id), rank: id => S.data.practice[id] ?? 0, perk: n => Object.values(S.data.equip).some(k => items[k]?.perk === n), heal(f) { const p = ctx.player; if (p) p.health = Math.min(S.stats.maxHealth, p.health + S.stats.maxHealth * f); },
     count: id => S.data.items[id] ?? 0,
     refresh() {
+      rune = worn(S.data);
       const e = S.data.equip, g = k => items[e[k]] ?? {}, c = g('charm'), rested = S.data.flags.restedTill > S.data.played; // a night in a bed at Tarnhold
       Object.assign(S.stats, {
         damage: (g('axe').damage ?? 14) * (S.has('e1') ? 1.1 : 1) * (1 + S.rank('e5') * 0.015) * (1 + (S.data.level - 1) * 0.035) * (1 + (S.data.flags.temper ?? 0) * 0.04),
@@ -65,6 +67,7 @@ export function makeState(ctx) {
     },
     learn(id) { if (S.data.points < 1 || S.skillStatus(id) !== 'open') return false; S.data.points--; if (skillById[id].ranks) S.data.practice[id] = S.rank(id) + 1; else S.data.skills.push(id); S.refresh(); events.emit('sfx', { name: 'learn' }); return true; },
     equip(id) { const k = items[id]?.kind; if (!(k in S.data.equip) || !S.count(id)) return false; S.data.equip[k] = S.data.equip[k] === id && k === 'charm' ? null : id; S.refresh(); events.emit('sfx', { name: 'equip' }); events.emit('equip', S.data.equip); return true; },
+    rune: id => rune.has(id), setRune(id) { if (!toggle(id, S.data)) return false; S.refresh(); events.emit('sfx', { name: 'equip' }); return true; },
     canCraft: r => Object.entries(r.needs).every(([k, n]) => S.count(k) >= n),
     /** The forge at Tarnhold can draw an axe's edge out finer, five times, each dearer than the last. */
     temperCost: () => (S.data.flags.temper ?? 0) >= 5 ? null : { ironscrap: 2 + (S.data.flags.temper ?? 0), coin: 60 * (1 + (S.data.flags.temper ?? 0)) },
@@ -105,6 +108,8 @@ export function makeState(ctx) {
     },
     update(dt) { S.data.played += dt; for (const k in S.buffs) if ((S.buffs[k] -= dt) <= 0) delete S.buffs[k]; },
   };
+  const rubbed = from => { const r = Object.values(runes).find(r => r.from === from); if (r) say(`A bell-rune: ${r.name}. Wear it from the Runes page.`, 'item'); };
+  events.on('bellmended', w => rubbed(w.id)); events.on('hunt:paid', () => rubbed(S.data.board.done));
   S.foes = makeFoes(ctx, S); return S;
 }
 export const settingsStore = store;
