@@ -41,7 +41,7 @@ if (parts.includes('world')) {
 }
 if (parts.includes('fight')) {
   console.log('\nCreatures'); const T = await open();
-  for (const kind of await T.ev('__game.creatureKinds')) {
+  await T.ev('(async () => { for (const k of __game.creatureKindsLate) await __game.loadCreature(k); })()'); for (const kind of await T.ev('__game.creatureKinds')) {
     const q = await T.ev(async kind => { const g = __game; place(100, 300, 0); g.player.dead = false; g.player.health = g.player.maxHealth; await sim(.3); const p = g.player.position, c = window.__c = g.spawnCreature(kind, p.x, p.z + 9, { yaw: 3.14 }); window.__seen = new Set(); window.__low = g.player.health; const h0 = g.player.health; await sim(14, 'window.__seen.add(window.__c.state);window.__low=Math.min(window.__low,g.player.health);window.__off=Math.max(window.__off??0,Math.abs(window.__c.position.y-g.actorPhysics.height(window.__c.position.x,window.__c.position.z,window.__c.position.y)))'); const alive = c.state; for (let i = 0; i < 60 && c.health > 0; i++) { c.hit(20, new g.THREE.Vector3(0, 0, 1), { stagger: true, source: 'test' }); await sim(.1); } await sim(.5); return { seen: [...window.__seen], lost: h0 - window.__low, alive, end: c.state, off: window.__off }; }, kind);
     ok(q.seen.includes('attack') && q.lost > 0, `${kind} closes and hurts her (${q.lost.toFixed(0)} lost; ${q.seen.join(', ')})`); ok(q.end === 'dead', `${kind} dies when beaten (${q.end})`); ok(q.off < .3, `${kind} keeps to the ground`); }
   await T.page.close();
