@@ -189,3 +189,5 @@
 @media (max-height:520px) and (min-aspect-ratio:1/1){.fest .s-note{margin-top:.75rem!important}.t-ch{margin-bottom:.7rem}}
 @media (max-width:700px) and (max-height:520px) and (min-aspect-ratio:1/1){.beds{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media (max-aspect-ratio:1/1){.banner{top:calc(var(--st) + 17.6rem)!important}#ui.modal:has(.book) .toasts{top:auto;bottom:.1rem}#ui.modal .toast{font-size:.92rem;padding:.15rem .9rem .4rem .6rem}}
+@media (max-aspect-ratio:1/1){.grid .card .ft{gap:.2rem}.card .ft .stars{gap:0}.card .ft .stars .ic{width:.78rem;height:.78rem}.toast{max-width:94vw}.toast>span{min-width:0;white-space:normal;line-height:1.15;text-wrap:balance}}
+@media (max-aspect-ratio:1/1){#ui.modal .toast{padding-right:1.4rem}}

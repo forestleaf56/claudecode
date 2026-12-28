@@ -74,8 +74,8 @@ export const M = {
       for (const s of [-1, 1]) { b.m(tube([[s * 0.27, 0.53, 0], [s * 0.38, 0.57, 0], [s * 0.4, 0.45, 0], [s * 0.29, 0.4, 0]], 0.017, { rad: 6, seg: 10 }), BRASS); b.w(tube([[s * 0.385, 0.55, 0], [s * 0.398, 0.46, 0]], 0.026, { rad: 7 }), '#7a3f2a'); }
       for (const a of [-0.62, 0, 0.62]) b.group([Math.sin(a) * 0.24, 0.33, Math.cos(a) * 0.24, 0, a, 0], () => { b.m(tube([[0, 0, 0], [0, 0.01, 0.1], [0, -0.05, 0.13]], 0.018, { rad: 6, seg: 8 }), BRASS); b.m(lathe([[0.012, 0], [0.012, 0.05], [0.035, 0.06], [0.035, 0.075], [0, 0.08]], 7), CREAM, 0, 0.015, 0.075); });
       K.gauge(b, 0, 0.49, 0.27, 0.05); });
-    needle(b, 'n1', 0, H + 0.49, 0.225, 0.05); burnerGlow(b, 0, H + 0.12, -0.04, 0.13); const p = b.node('pot', 0, H + 0.75, -0.04); teapotGeo(p, 0.82, ac === c ? '#4e7da0' : ac, CREAM);
-    b.m(lathe([[0, 0], [0.36, 0], [0.4, 0.015], [0.38, 0.02], [0, 0.012]], 20), BRASS, 0, H, 0.0); [[-0.34, 0.24, '#d98b86'], [0.34, 0.24, '#3f9a92'], [0.12, 0.33, CREAM]].forEach(([x, z, k], i) => K.mug(b, x, H + 0.012, z, 0.9, k, { ry: i * 2 })); b.anchor('steam', 0, 1.98, 0.02).anchor('dish', 0.12, 1.05, 0.33); gaugeAnim(b, ['n1']);
+    needle(b, 'n1', 0, H + 0.49, 0.225, 0.05); burnerGlow(b, 0, H + 0.115, -0.04, 0.165); burnerGlow(b, 0, H + 0.075, -0.04, 0.185); const p = b.node('pot', 0, H + 0.75, -0.04); teapotGeo(p, 0.82, ac === c ? '#4e7da0' : ac, CREAM);
+    b.m(lathe([[0, 0], [0.36, 0], [0.4, 0.015], [0.38, 0.02], [0, 0.012]], 20), BRASS, 0, H, 0.0); [[-0.34, 0.24, '#d98b86'], [0.34, 0.24, '#3f9a92'], [0.12, 0.33, CREAM]].forEach(([x, z, k], i) => K.mug(b, x, H + 0.012, z, 0.9, k, { ry: i * 2 })); b.anchor('steam', 0, 1.98, 0.02).anchor('dish', 0.12, 1.05, 0.33); gaugeAnim(b, ['n1']); kettleAnim(b, ['pot']);
     b.anim((n) => (dt, t, e) => { n.pot.rotation.z = e.active ? Math.sin(t * 17) * 0.018 : 0; n.pot.position.y = H + 0.75 + (e.active ? Math.abs(Math.sin(t * 11)) * 0.006 : 0); });
   },
   // ------------------------------------------------------------------ cold bar
