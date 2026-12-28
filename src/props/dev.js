@@ -2,7 +2,7 @@ import { THREE, rbox, mesh } from '../core/kit.js';
 import { toon, shared } from '../render/toon.js';
 import { tex } from '../art/textures.js';
 import { ITEMS } from './catalog.js';
-import { createItem, hasModel, setLamp } from './models.js';
+import { bakeItems, createItem, ghostify, unghost, hasModel, setLamp } from './models.js';
 import { RECIPES as R0 } from '../data/recipes.js';
 import { INGREDIENTS as I0 } from '../data/ingredients.js';
 import { createFood, createIngredient, FOOD_KINDS } from './food.js';
@@ -17,13 +17,13 @@ const check = (all) => { const bad = [], heavy = []; const probe = (n, f) => { t
   for (const k of FOOD_KINDS) probe('food ' + k, () => createFood({ kind: k, colors: ['#d8a15a', '#fff3dc'] })); for (const r of RECIPES) if (r.serve) probe('serve ' + r.id, () => createFood(r.serve)); for (const k of INGR) probe('ingr ' + k, () => createIngredient(k)); heavy.sort((a, b) => b[0] - a[0]); return { bad: bad.filter((q) => !q.startsWith('MISSING')).slice(0, 14), missing: bad.filter((q) => q.startsWith('MISSING')).length, nbad: bad.length, n: heavy.length, avg: Math.round(heavy.reduce((s, h) => s + h[0], 0) / heavy.length), ms: heavy.reduce((s, h) => s + h[3], 0), heavy: heavy.slice(0, 24).map((h) => h.slice(0, 3).join(' ')) }; };
 export const views = {
   check: async ({ params, engine }) => { window.__stats = check(!!params.all); engine.rig.look(6, 4, { dist: 10, snap: true }); return {}; },
-  // ?cat=station&page=0&per=8  |  ?type=espresso2[&style=teal]  |  ?types=a,b,c  |  &active=1 &all=1 (all styles)
+  // ?cat=station&page=0&per=8  |  ?type=espresso2[&style=teal]  |  ?types=a,b,c  |  &active=1 &all=1 (all styles) &ghost=1 (green, red, then two restored)
   items: async ({ scene, engine, params }) => {
     let list = params.type ? [params.type] : params.types ? params.types.split(',') : Object.keys(ITEMS).filter((k) => !params.cat || ITEMS[k].cat === params.cat); const per = +(params.per || 8), pg = +(params.page || 0); if (!params.type) list = list.slice(pg * per, pg * per + per);
     let jobs = list.map((k) => [k, params.style]); if (params.type && params.all) jobs = ITEMS[params.type].styles.map((s) => [params.type, s.id]);
     const cols = Math.min(+(params.cols || 4), jobs.length), items = [], out = []; const cw = Math.max(1.55, ...jobs.map(([k]) => ITEMS[k].size[0] + 0.45)), cd = Math.max(1.9, ...jobs.map(([k]) => ITEMS[k].size[1] + 0.9)), rows = Math.ceil(jobs.length / cols), ox = 4, oz = 3; engine.rig.bounds = { x: [-99, 99], z: [-99, 99] };
     floor(scene, 40, 40, 6, 5); const anyWall = jobs.some(([k]) => ITEMS[k].wall);
-    jobs.forEach(([k, st], i) => { const it = ITEMS[k], x = ox + (i % cols) * cw, z = oz + Math.floor(i / cols) * (anyWall ? 3.2 : cd); const o = createItem(k, { style: st }); o.position.set(x, it.hang ? -1.4 : 0, z); o.rotation.y = +(params.rot || 0) * Math.PI / 2; scene.add(o); if (it.wall) { const w = mesh(rbox(cw, 3, 0.1, 0.01), toon({ map: tex('plaster'), mode: 'paint' })); w.position.set(x, 0, z - 0.05); scene.add(w); } items.push(o); const s = stats(o); out.push(`${k}:${s[0]}t/${s[1]}`); const l = label(st && params.all ? st : k, Math.min(1.4, cw)); l.position.set(x, 0.06, z + it.size[1] / 2 + 0.28); scene.add(l); if (!hasModel(k)) out.push('MISSING ' + k); });
+    jobs.forEach(([k, st], i) => { const it = ITEMS[k], x = ox + (i % cols) * cw, z = oz + Math.floor(i / cols) * (anyWall ? 3.2 : cd); const o = createItem(k, { style: st }); if (params.ghost) { ghostify(o, i % 2 === 0); if (i % 4 > 1) unghost(o); } o.position.set(x, it.hang ? -1.4 : 0, z); o.rotation.y = +(params.rot || 0) * Math.PI / 2; scene.add(o); if (it.wall) { const w = mesh(rbox(cw, 3, 0.1, 0.01), toon({ map: tex('plaster'), mode: 'paint' })); w.position.set(x, 0, z - 0.05); scene.add(w); } items.push(o); const s = stats(o); out.push(`${k}:${s[0]}t/${s[1]}`); const l = label(st && params.all ? st : k, Math.min(1.4, cw)); l.position.set(x, 0.06, z + it.size[1] / 2 + 0.28); scene.add(l); if (!hasModel(k)) out.push('MISSING ' + k); });
     neutral(engine); window.__stats = out; engine.post.look.dof = 0; const cx = ox + (cols - 1) * cw / 2, cz = oz + (rows - 1) * (anyWall ? 3.2 : cd) / 2; engine.rig.look(cx, cz, { y: params.type || rows === 1 ? (anyWall ? 1.9 : 0.75) : anyWall ? 1.6 : 0.4, dist: +(params.dist || (Math.max(cols * cw / 1.7, rows * (anyWall ? 3 : cd * 0.8)) * 1.75 + 1)), yaw: +(params.yaw ?? 0.35), pitch: +(params.pitch ?? 0.55), snap: true }); let t = 0; const lamp = +(params.lamp ?? 0.6); setLamp(lamp); if (params.poke) items.forEach((o) => o.userData.poke());
     return { update(dt) { t += dt; items.forEach((o) => o.userData.update(dt, t, { active: !!params.active, progress: 0.5, lamp })); } };
   },
@@ -34,7 +34,7 @@ export const views = {
     l.forEach(([n, f], i) => { const o = f(), x = 5 + (i % cols - (cols - 1) / 2) * cw, z = 4 + (Math.floor(i / cols) - (rows - 1) / 2) * cd; o.position.set(x, 0, z); scene.add(o); const s = stats(o); out.push(`${n}:${s[0]}t/${s[1]}`); if (params.label !== '0') { const q = label(n, cw * 0.92); q.position.set(x, 0.015, z + cd * 0.47); scene.add(q); } });
     neutral(engine); window.__stats = out; engine.post.look.dof = 0; engine.rig.look(5, 4, { y: 0.08, dist: +(params.dist || Math.max(cols * cw / 1.7, rows * cd * 0.95) * 2.3 + 0.4), yaw: +(params.yaw ?? 0.3), pitch: +(params.pitch ?? 0.72), snap: true }); return {};
   },
-  // a furnished room made only of catalogue items. ?lamp=1 evening glow  ?zoom=1 close on the counter  ?steam=0
+  // a furnished room made only of catalogue items. ?lamp=1 evening glow  ?bake=0 leave every item on its own  ?zoom=1 close on the counter  ?steam=0
   cafe: async ({ scene, engine, params }) => {
     const L = [['pantry2', 0.5, 0.5], ['sink', 1.5, 0.5], ['oven2', 2.6, 0.5], ['stove2', 3.8, 0.5], ['prep', 4.9, 0.5], ['bookcase', 6.4, 0.45], ['hearth', 8.4, 0.5], ['clock_tall', 9.85, 0.4], ['gramophone', 10.75, 0.5], ['plant_snake', 11.5, 0.5],
       ['espresso2', 0.6, 3.1], ['counter', 1.6, 3.1], ['display2', 2.9, 3.1], ['register', 4.3, 3.1], ['counter', 5.3, 3.1], ['rug_round', 8.5, 3.2, 0, 'teal'], ['rug_braid', 3, 6.4], ['table_round', 8.5, 3.2, 0, 'walnut'], ['chair_ladder', 7.5, 3.2, 1], ['chair_ladder', 9.5, 3.2, 3], ['table_round', 2.4, 6.4], ['chair_ladder', 1.4, 6.4, 1], ['chair_ladder', 3.4, 6.4, 3], ['table_square', 10.2, 6.4], ['chair_ladder', 9.2, 6.4, 1], ['chair_ladder', 11.2, 6.4, 3],
@@ -44,7 +44,7 @@ export const views = {
     floor(scene, 12.2, 9.2, 6, 4.5); for (const [w, d, x, z] of [[12.2, 0.12, 6, -0.07], [0.12, 9.2, -0.07, 4.5]]) { const m = mesh(rbox(w, 3.1, d, 0.02), toon({ map: tex('plaster'), mode: 'paint' })); m.position.set(x, 0, z); scene.add(m); }
     const put = (id, x, y, z) => { const r = RECIPES.find((q) => q.id === id) || RECIPES.find((q) => q.serve?.kind === id); if (!r) return; const o = createFood(r.serve); o.position.set(x, y, z); scene.add(o); }; const T = ITEMS.table_round.h || 0.74; const ks = FOOD_KINDS;
     [[8.3, T, 3.3], [8.7, T, 3.1], [2.2, T, 6.5], [2.6, T, 6.3], [10.0, T, 6.5], [10.4, T, 6.3], [1.5, 0.95, 3.2], [5.2, 0.95, 3.2]].forEach(([x, y, z], i) => put(ks[(i * 7 + 1) % ks.length], x, y, z));
-    neutral(engine); engine.post.look.dof = 0; engine.rig.bounds = { x: [-99, 99], z: [-99, 99] }; const zoom = !!params.zoom; engine.rig.look(+(params.x || (zoom ? 3 : 6)), +(params.z || (zoom ? 2.6 : 4)), { y: 0.7, dist: +(params.dist || (zoom ? 9 : 19)), yaw: +(params.yaw ?? 0.45), pitch: +(params.pitch ?? 0.62), snap: true }); const lamp = +(params.lamp ?? 0.6); setLamp(lamp); window.__stats = S0; let t = 0;
+    if (params.bake !== '0') scene.add(bakeItems(items.filter((o) => ITEMS[o.userData.type].cat !== 'station')).group); /* as the game does */ neutral(engine); engine.post.look.dof = 0; engine.rig.bounds = { x: [-99, 99], z: [-99, 99] }; const zoom = !!params.zoom; engine.rig.look(+(params.x || (zoom ? 3 : 6)), +(params.z || (zoom ? 2.6 : 4)), { y: 0.7, dist: +(params.dist || (zoom ? 9 : 19)), yaw: +(params.yaw ?? 0.45), pitch: +(params.pitch ?? 0.62), snap: true }); const lamp = +(params.lamp ?? 0.6); setLamp(lamp); window.__stats = S0; let t = 0;
     return { update(dt) { t += dt; items.forEach((o) => o.userData.update(dt, t, { active: true, progress: (t * 0.1) % 1, lamp })); } };
   },
 };

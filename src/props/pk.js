@@ -201,9 +201,9 @@ export function material(name) {
   if (mats.has(name)) return mats.get(name); let m; const ci = name.indexOf(':'), kind = ci < 0 ? name : name.slice(0, ci), arg = ci < 0 ? undefined : name.slice(ci + 1);
   const P = (o) => toon({ mode: 'paint', vertexColors: true, ...o });
   if (kind === 'wood') m = P({ map: map('grain'), rim: 0.12, shade: '#c9b4e0' }); else if (kind === 'cloth') m = P({ map: map(arg || 'weave'), rim: 0.14 }); else if (kind === 'stone') m = P({ map: map('stone'), rim: 0.1 });
-  else if (kind === 'cel') m = toon({ mode: 'cel', vertexColors: true, rim: 0.3, spec: 0.12, gloss: 18 }); else if (kind === 'shine') m = toon({ mode: 'cel', vertexColors: true, rim: 0.42, spec: 1, gloss: 46 });
+  else if (kind === 'cel') m = perVertex(toon({ mode: 'cel', vertexColors: true, rim: 0.3, spec: 0.12, gloss: 18, wind: 0.008, windAttr: true, ink: 1, key: 'prop-cel' }));
   else if (kind === 'lit') m = toon({ mode: 'cel', vertexColors: true, rim: 0.2, spec: 0.35, gloss: 40, emissive: '#ffc27a', emissiveIntensity: 0.2 }); else if (kind === 'pane') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.08, depthWrite: false, rim: 0.3, spec: 0.6, gloss: 60 });
-  else if (kind === 'leaf') m = toon({ mode: 'cel', vertexColors: true, rim: 0.18, wind: 0.008 }); else if (kind === 'glass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, rim: 1, spec: 1, gloss: 60 });
+  else if (kind === 'glass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, rim: 1, spec: 1, gloss: 60 });
   else if (kind === 'tintglass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.72, depthWrite: true, rim: 0.8, spec: 1, gloss: 50 });
   else if (kind === 'glow') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.userData.lamp = true; } else if (kind === 'fire') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.color.setScalar(1.55); }
   else if (kind === 'flame') { m = living(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'flame'); m.color.setScalar(1.05); } else if (kind === 'warm') m = living(over({ blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), 'warm');
@@ -211,6 +211,18 @@ export function material(name) {
   else if (kind === 'art') m = toon({ mode: 'cel', map: map(arg), vertexColors: true, rim: 0.05 }); else if (kind === 'rug') m = P({ map: map(arg), rim: 0.02 }); else if (kind === 'cut') m = P({ map: map(arg), alphaTest: 0.5, side: 2 });
   else if (kind === 'spr') { const [n, q] = arg.split('|'); m = P({ map: sprite(n, q ? JSON.parse(q) : {}), alphaTest: 0.4, rim: 0.02 }); } else if (kind === 'tex') { const [n, v] = arg.split('|'); m = P({ map: tex(n, v ? { variant: v } : {}), rim: 0.1 }); }
   m.name = 'prop-' + name; mats.set(name, m); return m;
+}
+/** Unmapped surfaces share one material and one draw: [rim, spec, gloss / 128, ink line] travel per vertex (aK), the sway weight in aWind. */
+const SURF = { cel: [0.3, 0.12, 18 / 128, 1], shine: [0.42, 1, 46 / 128, 1], leaf: [0.18, 0, 0.25, 0] };
+function surface(g, kind) {
+  const n = g.attributes.position.count, k = SURF[kind].map((v) => Math.round(v * 255)), a = new Uint8Array(n * 4), w = new Float32Array(n); for (let i = 0; i < n; i++) { a.set(k, i * 4); if (kind === 'leaf') w[i] = Math.max(0, g.attributes.position.getY(i)); }
+  g.setAttribute('aK', new THREE.BufferAttribute(a, 4, true)); g.setAttribute('aWind', new THREE.BufferAttribute(w, 1)); return g;
+}
+function perVertex(m) {
+  const base = m.onBeforeCompile; m.customProgramCacheKey = () => 'prop-cel';
+  m.onBeforeCompile = (s, r) => { base(s, r); const f = s.fragmentShader.replace('uniform float uRimK, uSpec, uGloss,', 'varying vec4 vK;\n#define uRimK vK.x\n#define uSpec vK.y\n#define uGloss (vK.z * 128.)\n#define uInkMask step(.5, vK.w)\nuniform float').replace(/,\s*uInkMask;/, ';');
+    if (f.includes('varying vec4 vK;') && !/uniform[^;]*uInkMask/.test(f)) { s.fragmentShader = f; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aK; varying vec4 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vK = aK;'); } else console.warn('[props] toon surface uniforms moved: per-vertex gloss is off'); };
+  return m;
 }
 /** Hooks the moving-light shader onto a MeshBasicMaterial. Clones lose onBeforeCompile, so go through here (or cloneLight) every time. */
 function living(m, kind) {
@@ -251,24 +263,42 @@ export class Builder {
   anchor(k, x, y, z, rot) { const A = this.root.anchors; if (k === 'seat' || k === 'surface') (A[k] ||= []).push(k === 'seat' ? { pos: V(x, y, z), rotY: rot || 0 } : V(x, y, z)); else A[k] = k === 'work' || k === 'queue' ? { pos: V(x, y, z), rotY: rot || 0 } : V(x, y, z); return this; }
   /** fn(nodes, group) -> update(dt, t, env); runs once per instance */
   anim(fn) { this.root.setup.push(fn); return this; }
-  compile(inkW = 0.72) {
-    return { anchors: this.anchors, setup: this.setup, inkW, nodes: this.nodes.map((n) => {
-      const fin = (g) => { g.userData.shared = true; g.computeBoundingSphere(); return g; }; let ink = null;
-      if (n.ink.length) { const l = n.ink.map((g) => { smooth(g); const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setAttribute('aSmooth', g.attributes.aSmooth); q.setAttribute('normal', g.attributes.normal); return q; }); ink = fin(mergeGeometries(l)); }
-      const ms = [...n.b].map(([k, l]) => { l.forEach((g) => g.deleteAttribute('aSmooth')); return { mat: k, geo: fin(mergeGeometries(l)) }; }); n.b.clear(); n.ink = [];
-      return { name: n.name, parent: n.parent?.name, pos: n.pos, ms, ink };
-    }) };
+  /** One mesh per material for the still root, one skinned mesh per material for all moving nodes together. whole: the root moves along in the skin too (items that are never baked). */
+  compile(inkW = 0.72, whole = false) {
+    const fin = (g) => { g.userData.shared = true; g.computeBoundingBox(); g.computeBoundingSphere(); return g; }, still = new Map(), skin = new Map(), inkS = [], inkM = [], at0 = {}, alone = this.nodes.length < 2;
+    this.nodes.forEach((n, bone) => {
+      const up = n.parent ? at0[n.parent.name] : [0, 0, 0], o = at0[n.name] = n.pos.map((v, i) => v + up[i]), moves = !alone && (whole || n !== this);
+      const put = (g, l) => { if (moves) { const c = g.attributes.position.count, a = new Uint8Array(c * 4), w = new Uint8Array(c * 4); for (let i = 0; i < c; i++) { a[i * 4] = bone; w[i * 4] = 255; } g.setAttribute('skinIndex', new THREE.BufferAttribute(a, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true)); g.userData.o = o; } l.push(g); };
+      for (const g of n.ink) { smooth(g); const q = new THREE.BufferGeometry(); for (const k of ['position', 'aSmooth', 'normal']) q.setAttribute(k, g.attributes[k]); put(q, moves ? inkM : inkS); }
+      for (const [mat, l] of n.b) { const k = SURF[mat] ? 'cel' : mat, to = moves ? skin : still; if (!to.has(k)) to.set(k, []); for (const g of l) { g.deleteAttribute('aSmooth'); if (SURF[mat]) surface(g, mat); put(g, to.get(k)); } }
+    });
+    const join1 = (l, mat) => { const g = mergeGeometries(l); if (l[0].userData.o) { const b = new THREE.Box3(), q = new THREE.Box3(); for (const x of l) { x.computeBoundingBox(); b.union(q.copy(x.boundingBox).translate(V(...x.userData.o))); } g.userData.shared = true; g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); } else fin(g); return { mat, geo: g }; };
+    const all = (m, ink) => ({ ms: [...m].map(([k, l]) => join1(l, k)), ink: ink.length ? join1(ink).geo : null }), T = { anchors: this.anchors, setup: this.setup, inkW, nodes: this.nodes.map((n) => ({ name: n.name, parent: n.parent?.name, pos: n.pos })), still: all(still, inkS), skin: all(skin, inkM) };
+    for (const n of this.nodes) { n.b.clear(); n.ink = []; } return T;
   }
 }
-const _dummy = new THREE.Mesh();
-/** Instantiates a compiled template: geometry and materials shared. */
-export function instantiate(T) {
-  const nodes = {}, root = new THREE.Group(); const stat = [];
-  for (const n of T.nodes) {
-    const g = new THREE.Group(); g.name = n.name; g.position.set(...n.pos); (n.parent ? nodes[n.parent] : root).add(g); nodes[n.name] = g; let inked = null;
-    if (n.ink) { _dummy.geometry = n.ink; inked = addOutline(_dummy, { width: T.inkW, color: 0x33202a }); if (inked) { g.add(inked); inked.castShadow = !g.userData.noShadow; inked.material.shadowSide = THREE.BackSide; } }
-    for (const { mat, geo: ge } of n.ms) { const m = new THREE.Mesh(ge, material(mat)); m.name = mat; const k = mat.split(':')[0]; m.castShadow = !inked && !NOINK.has(k); m.receiveShadow = !['glow', 'fire', 'flame', 'warm', 'sheen', 'glass', 'pane', 'lit'].includes(k); if (k === 'glass' || k === 'pane' || k === 'tintglass' || k === 'warm') m.renderOrder = 2; if (k === 'sheen') m.renderOrder = 3; if (k === 'flame') m.frustumCulled = n.name === 'root'; g.add(m); g.userData[k] = m; if (n.name === 'root') stat.push(m); }
-    if (inked && n.name === 'root') stat.push(inked);
+/** The moving nodes of one item act as rigid bones. Geometry is stored in node space, so the bone matrix is simply the node's world matrix; hidden nodes are parked far below the floor. */
+class Rig extends THREE.Skeleton {
+  constructor(bones) { super(bones, bones.map(() => new THREE.Matrix4())); this.on = new Uint8Array(bones.length).fill(2); }
+  update() {
+    const M = this.boneMatrices; let ch = false;
+    for (let i = 0; i < this.bones.length; i++) {
+      let o = this.bones[i], v = 1; while (o && !o.userData.type) { if (!o.visible) { v = 0; break; } o = o.parent; } const j = i * 16;
+      if (!v) { if (this.on[i]) { for (let k = 0; k < 16; k++) M[j + k] = k % 5 ? 0 : 1e-3; M[j + 13] = -500; M[j + 15] = 1; ch = true; } } else { const e = this.bones[i].matrixWorld.elements; for (let k = 0; k < 16; k++) if (M[j + k] !== Math.fround(e[k])) { M[j + k] = e[k]; ch = true; } }
+      this.on[i] = v;
+    }
+    if (ch && this.boneTexture) this.boneTexture.needsUpdate = true;
   }
+}
+const _dummy = new THREE.Mesh(), _id = new THREE.Matrix4(), UNLIT = new Set(['glow', 'fire', 'flame', 'warm', 'sheen', 'glass', 'pane', 'lit']);
+/** Instantiates a compiled template: geometry and materials shared. nodes.root.userData.parts[kind] = the mesh that carries the moving parts of that kind. */
+export function instantiate(T) {
+  const nodes = {}, root = new THREE.Group(), stat = [], parts = {}; for (const n of T.nodes) { const g = new THREE.Group(); g.name = n.name; g.position.set(...n.pos); (n.parent ? nodes[n.parent] : root).add(g); nodes[n.name] = g; }
+  let rig = null; const build = (S, skinned) => {
+    const make = (geo, mat) => { if (!skinned) { const m = new THREE.Mesh(geo, mat); nodes.root.add(m); stat.push(m); return m; } rig ||= new Rig(T.nodes.map((n) => nodes[n.name])); const m = new THREE.SkinnedMesh(geo, mat); m.bind(rig, _id); m.boundingBox = geo.boundingBox.clone(); m.boundingSphere = geo.boundingSphere.clone(); m.boundingSphere.radius += 0.35; root.add(m); return m; };
+    let inked = null; if (S.ink) { _dummy.geometry = S.ink; const o = addOutline(_dummy, { width: T.inkW, color: 0x33202a }); if (o) { o.removeFromParent(); inked = make(S.ink, o.material); inked.name = 'ink'; inked.userData.isOutline = true; inked.raycast = () => {}; inked.castShadow = true; inked.receiveShadow = false; inked.material.shadowSide = THREE.BackSide; } }
+    for (const { mat, geo } of S.ms) { const m = make(geo, material(mat)), k = mat.split(':')[0]; m.name = mat; m.castShadow = !inked && !NOINK.has(k); m.receiveShadow = !UNLIT.has(k); if (k === 'glass' || k === 'pane' || k === 'tintglass' || k === 'warm') m.renderOrder = 2; if (k === 'sheen') m.renderOrder = 3; if (skinned) parts[k] = m; }
+  };
+  build(T.still, false); build(T.skin, true); nodes.root.userData.parts = parts; if (rig) root.addEventListener('removed', () => rig.dispose()); // the small bone texture goes with the item and comes back when it is shown again
   root.userData.nodes = nodes; root.userData.static = stat; return { root, nodes };
 }
