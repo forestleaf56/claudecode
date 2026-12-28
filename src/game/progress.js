@@ -1,4 +1,5 @@
 // Everything that grows: levels, quests, daily requests, friendships, stories, projects, achievements, festivals, events.
+import { LESSONS, creditLessons } from './objective.js';
 import { RECIPES } from '../data/recipes.js';
 import { INGREDIENTS } from '../data/ingredients.js';
 import { REGULARS } from '../data/regulars.js';
@@ -82,14 +83,14 @@ export function installProgress(G) {
   const target = (g) => g.n ?? 1;
   G.goalValue = (g, prog, i) => (STATE[g.type] ? STATE[g.type](g) : prog?.[i] || 0);
   G.count = (type, p = {}) => {
-    const s = S(); for (const q of s.quests.active) { const d = QUESTS[q.id]; if (!d) continue; arr(d.goals).forEach((g, i) => { if (g.type === type && match(g, p) && (q.progress[i] || 0) < target(g)) { q.progress[i] = Math.min(target(g), (q.progress[i] || 0) + (p.n || 1)); G.questsDirty = true; G.emit('quest:progress', { id: q.id }); } }); }
+    const s = S(); if ((type === 'cook' || type === 'serve' || type === 'openCafe') && LESSONS.includes(s.quests.active[0]?.id)) G.questsDirty = true; for (const q of s.quests.active) { const d = QUESTS[q.id]; if (!d) continue; arr(d.goals).forEach((g, i) => { if (g.type === type && match(g, p) && (q.progress[i] || 0) < target(g)) { q.progress[i] = Math.min(target(g), (q.progress[i] || 0) + (p.n || 1)); G.questsDirty = true; G.emit('quest:progress', { id: q.id }); } }); }
     for (const o of s.orders) if (o.goal.type === type && match(o.goal, p) && o.progress < target(o.goal)) { o.progress = Math.min(target(o.goal), o.progress + (p.n || 1)); G.questsDirty = true; G.emit('quest:progress', { id: o.id }); }
     if (s.today.festival && FESTIVALS[s.today.festival]?.goal?.type === type && match(FESTIVALS[s.today.festival].goal, p)) { s.today.festScore += p.n || 1; G.questsDirty = true; }
   };
   G.questInfo = (q) => { const d = QUESTS[q.id]; const goals = arr(d.goals).map((g, i) => { const v = Math.min(target(g), G.goalValue(g, q.progress, i)); return { label: g.label, n: +(+v).toFixed(1), target: target(g), done: v >= target(g) - 1e-6 }; }); return { id: q.id, quest: d, goals, ready: goals.every((g) => g.done), progress: goals.reduce((a, g) => a + g.n / g.target, 0) / (goals.length || 1) }; };
   G.refreshQuests = () => {
     const s = S(); G.questsDirty = false; for (const id of MAIN_QUESTS) { const d = QUESTS[id]; if (!d || s.quests.done.includes(id) || s.quests.active.some((q) => q.id === id)) continue; if ((d.level || 1) > s.level || arr(d.requires).some((r) => !s.quests.done.includes(r))) continue; if (s.quests.active.length >= 5) break; s.quests.active.push({ id, progress: arr(d.goals).map(() => 0), ready: false }); G.emit('quest:new', { id }); if (arr(d.start).length) G.pushScene({ kind: 'quest', title: d.name, speaker: d.giver, quest: id, lines: d.start }); }
-    for (const q of [...s.quests.active]) { if (!QUESTS[q.id]) { s.quests.active.splice(s.quests.active.indexOf(q), 1); continue; } const r = G.questInfo(q).ready; if (r && MAIN_QUESTS.indexOf(q.id) < 8 && MAIN_QUESTS.includes(q.id)) { q.ready = true; act.claimQuest(q.id); } /* the tutorial moves on by itself */ else if (r && !q.ready) { q.ready = true; G.emit('quest:ready', { id: q.id }); G.toast(`${QUESTS[q.id].name}: ready to finish`, 'quest', 'good'); } }
+    creditLessons(s); for (const q of [...s.quests.active]) { if (!QUESTS[q.id]) { s.quests.active.splice(s.quests.active.indexOf(q), 1); continue; } const r = G.questInfo(q).ready; if (r && MAIN_QUESTS.indexOf(q.id) < 8 && MAIN_QUESTS.includes(q.id)) { q.ready = true; act.claimQuest(q.id); } /* the tutorial moves on by itself */ else if (r && !q.ready) { q.ready = true; G.emit('quest:ready', { id: q.id }); G.toast(`${QUESTS[q.id].name}: ready to finish`, 'quest', 'good'); } }
     for (const o of s.orders) if (!o.ready && o.progress >= target(o.goal)) { o.ready = true; G.emit('quest:ready', { id: o.id }); G.toast(`${o.name}: ready to hand in`, 'quest', 'good'); }
   };
   act.claimQuest = (id) => {

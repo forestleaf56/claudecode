@@ -5,6 +5,8 @@ import { buildArt } from './art.js';
 import { h, fill, anim, pop, wiggle, env as fxEnv, esc, bar, stagger } from './dom.js';
 import { icon, foodIcon, ingIcon, hasIcon } from './icons.js';
 import { portraitSvg } from './portrait.js';
+import { randomLook } from '../characters/index.js';
+import { rng } from '../core/rng.js';
 import { createFocus } from './focus.js';
 import { db } from './db.js';
 import { createHud } from './hud.js';
@@ -36,8 +38,10 @@ export function createUI(ctx) {
     stars(n, max = 5, cls = '') { let s = ''; for (let i = 0; i < max; i++) s += icon(n >= i + 0.75 ? 'star' : 'starEmpty'); return h('span.stars', { cls, html: s }); },
     hearts(n, max = 10) { let s = ''; for (let i = 0; i < max; i++) s += icon(i < n ? 'heart' : 'heartEmpty'); return h('span.hearts', { html: s }); },
     price(n, cls = '') { return h('span.row.num', { cls, style: 'gap:.2rem;display:inline-flex' }, icon('coin'), String(Math.round(n).toLocaleString('en-US'))); },
-    need(id, n, have) { const g = db.INGREDIENTS[id] || { id, name: id }; return h('div.need', { cls: have !== undefined && have < n ? 'bad' : '' }, h('div.bx.s-slot', ingIcon(g), h('span.q.num', have !== undefined ? `${Math.min(have, 99)}/${n}` : String(n))), h('span', g.name)); },
+    need(id, n, have) { const g = db.INGREDIENTS[id] || { id, name: id }; return h('div.need', { cls: have !== undefined && have < n ? 'bad' : '' }, h('div.bx.s-slot', ingIcon(g), h('span.q.num', have !== undefined ? `${Math.min(have, 99)}/${n}` : `x${n}`)), h('span', g.name)); },
     rewards(r = {}) { const out = []; const add = (ic, t) => out.push(h('span.chip.s-chip', ic, t)); if (r.money) add(icon('coin'), String(r.money)); if (r.gems) add(icon('gem'), String(r.gems)); if (r.xp) add(icon('xp'), r.xp + ' xp'); if (r.recipe && db.RECIPES[r.recipe]) add(foodIcon(db.RECIPES[r.recipe].serve), db.RECIPES[r.recipe].name); for (const [k, n] of Object.entries(r.items || {})) add(icon(db.ITEMS[k]?.cat || 'box'), (n > 1 ? n + ' ' : '') + (db.ITEMS[k]?.name || k)); for (const [k, n] of Object.entries(r.ingredients || {})) add(ingIcon(db.INGREDIENTS[k] || { id: k }), `${n} ${db.INGREDIENTS[k]?.name || k}`); if (r.staff) add(icon('staff'), db.STAFF[r.staff]?.name || r.staff); if (r.pet) add(icon('paw'), r.pet.name); if (r.title) add(icon('crown'), r.title); return out; },
+    /** a face for a guest we only know by name: the same name always gets the same one */
+    stranger(name) { let k = 7; for (const c of String(name || 'guest')) k = (k * 31 + c.charCodeAt(0)) >>> 0; return randomLook(rng(k)); },
     look(who) { const s = ctx.game?.state; return who === 'hero' ? s?.hero.look : (db.REGULARS[who] || db.STAFF[who])?.look; },
     name(who) { const s = ctx.game?.state; return who === 'hero' ? s?.hero.name : who === 'odalys' ? db.REGULARS.odalys?.name || 'Odalys' : (db.REGULARS[who] || db.STAFF[who])?.name || (who === 'narrator' ? '' : who); },
     toast, layer, closeAll() { while (layers.length) layers.at(-1).close(true); }, get layers() { return layers; }, fullscreen, saveSetting, setPlaying, confirm, applySettings,

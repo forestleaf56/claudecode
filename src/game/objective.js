@@ -1,0 +1,31 @@
+// What the player should do this very moment while guests are about. Pure: reads the live game, touches nothing.
+// The goal card and the arrow both read it, so words and pointer can never disagree.
+import { ITEMS } from '../props/catalog.js';
+import { RECIPES } from '../data/recipes.js';
+
+export const LESSONS = ['m01', 'm02', 'm03'];
+const spot = (o, y) => ({ x: o.x, y, z: o.z }), person = (e) => ({ x: e.x, y: 0.55, z: e.z, guest: true }); // guests are ringed low, so face and bubble stay clear
+
+/**
+ * -> null when nobody needs anything, else { kind, label, uid?, id?, recipe?, target:{x,y,z} }
+ * Order of care: carry what is in hand, fetch what is ready, take orders, then cook what is still missing.
+ */
+export function serviceStep({ phase, items = [], entities = {}, jobs = [] }, canServe = () => true) {
+  if (phase !== 'open' && phase !== 'closing') return null;
+  const held = entities.hero?.held || [], guests = (entities.customers || []).filter((c) => !c.gone && c.state !== 'leaving'), urgent = (a, b) => (a.bubble?.patience ?? 1) - (b.bubble?.patience ?? 1);
+  const open = (c) => (c.state === 'waiting' ? (c.wants || []).filter((w) => !w.got) : []), machine = (st) => items.find((i) => ITEMS[i.type]?.station === st), nm = (id) => RECIPES[id]?.name || 'the order', who = (c) => String(c.name || 'your guest').split(' ')[0];
+  const want = guests.filter((c) => open(c).length).sort(urgent);
+  const to = want.find((c) => open(c).some((w) => held.some((k) => k.recipe === w.recipe))); if (to) return { kind: 'serve', id: to.id, label: `Carry the ${nm(open(to).find((w) => held.some((k) => k.recipe === w.recipe)).recipe)} to ${who(to)}`, target: person(to) };
+  const ready = jobs.find((j) => j.state === 'ready' && want.some((c) => open(c).some((w) => w.recipe === j.recipe))), at = ready && items.find((i) => i.uid === ready.uid); if (at) return { kind: 'collect', uid: at.uid, recipe: ready.recipe, label: `Pick up the ${nm(ready.recipe)}`, target: spot(at, 1.2) };
+  const ask = guests.filter((c) => c.bubble?.kind === 'order' && (c.state === 'ordering' || c.state === 'queue')).sort(urgent)[0]; if (ask) return { kind: 'order', id: ask.id, label: `Take ${who(ask)}’s order`, target: person(ask) };
+  const pool = jobs.flatMap((j) => Array(j.count || 1).fill(j.recipe)).concat(held.map((k) => k.recipe)); let brewing = null;
+  for (const c of want) for (const w of open(c)) { const i = pool.indexOf(w.recipe); if (i >= 0) { pool.splice(i, 1); brewing ||= jobs.find((j) => j.recipe === w.recipe); continue; } const m = machine(RECIPES[w.recipe]?.station); if (m && canServe(w.recipe)) return { kind: 'cook', uid: m.uid, recipe: w.recipe, label: `Make ${nm(w.recipe)} for ${who(c)}`, target: spot(m, 1.2) }; }
+  if (brewing) { const m = items.find((i) => i.uid === brewing.uid); if (m) return { kind: 'wait', uid: m.uid, recipe: brewing.recipe, label: `${nm(brewing.recipe)} is nearly ready`, target: spot(m, 1.2) }; }
+  return null;
+}
+
+/** lessons already lived through count, whatever order they happened in (opening before the coffee lesson is allowed) */
+export function creditLessons(s) {
+  const has = { m01: [s.stats?.cooked > 0], m02: [s.stats?.served > 0], m03: [s.time.phase === 'open' || s.time.phase === 'closing' || s.stats?.daysOpen > 0] };
+  for (const q of s.quests.active) has[q.id]?.forEach((yes, i) => { if (yes && !(q.progress[i] > 0)) q.progress[i] = 1; });
+}

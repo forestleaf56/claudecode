@@ -105,6 +105,16 @@ function frames() {
   slice('focus', 90, 60, [22, 22, 22, 22], 0, (g, w, h) => { for (const [x, y, sx, sy] of [[3, 3, 1, 1], [w - 3, 3, -1, 1], [3, h - 3, 1, -1], [w - 3, h - 3, -1, -1]]) { g.save(); g.translate(x, y); g.scale(sx, sy); for (const [lw, c] of [[8.5, INK], [4.5, '#ffd24a'], [1.5, '#fff6cf']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(3.5, 17); g.quadraticCurveTo(2.5, 2.5, 17, 3.5); g.stroke(); } g.restore(); } }, { fill: false });
 }
 
+/** where a frame's plain middle begins on each side (css px) and its mean colour, read back from the painted canvas */
+function middle({ c, sl }) {
+  const g = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height, d = g.getImageData(0, 0, W, H).data, at = (x, y) => (y * W + x) * 4, cx = Math.round((sl[3] * K + W - sl[1] * K) / 2), cy = Math.round((sl[0] * K + H - sl[2] * K) / 2), m = [0, 0, 0]; let n = 0;
+  for (let y = sl[0] * K; y < H - sl[2] * K; y += 2) for (let x = sl[3] * K; x < W - sl[1] * K; x += 2) { const i = at(x, y); for (let k = 0; k < 3; k++) m[k] += d[i + k]; n++; } if (!n) { const i = at(cx, cy); for (let k = 0; k < 3; k++) m[k] = d[i + k]; n = 1; } for (let k = 0; k < 3; k++) m[k] /= n;
+  const run = (dx, dy, lim) => { let miss = 0, k = 0; for (; k < lim; k++) { const i = at(cx + dx * k, cy + dy * k); miss = d[i + 3] < 250 || Math.abs(d[i] - m[0]) + Math.abs(d[i + 1] - m[1]) + Math.abs(d[i + 2] - m[2]) > 84 ? miss + 1 : 0; if (miss > 5) return k - 5; } return k; };
+  const edge = [cy - run(0, -1, cy), W - cx - run(1, 0, W - cx), H - cy - run(0, 1, H - cy), cx - run(-1, 0, cx)].map((v, i) => Math.min(sl[i], Math.ceil(v / K) + 3)); return { edge, col: `rgb(${m.map(Math.round).join()})` };
+}
+/** papers show through: the painted middle fades out instead of stopping at a line */
+function feather({ c, sl }, edge) { const g = c.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; const N = 10; for (let i = 1; i <= N; i++) { const f = i / N, q = sl.map((v, k) => (edge[k] + (v - edge[k]) * f) * K); g.globalAlpha = i === N ? 1 : 0.3; g.fillRect(q[3], q[0], c.width - q[3] - q[1], c.height - q[0] - q[2]); } g.restore(); }
+
 export function buildArt() {
   frames();
   const R = rng('ui-tiles'), url = (c) => `url(${c.toDataURL('image/png')})`;
@@ -112,9 +122,10 @@ export function buildArt() {
   let css = ':root{'; for (const k in T) css += `--t-${k}:${url(T[k])};`; css += '}\n';
   for (const [n, s] of Object.entries(S)) {
     const [t, r, b, l] = s.sl, px = s.sl.map((v) => Math.round(v * K));
-    const bg = s.bg && s.bg !== 'none' ? `background:var(--t-${s.bg}) 0 0/192px padding-box;` : '';
-    // with a tiled middle the slice centre is dropped; the texture is inset under the border's inner edge
-    css += `.s-${n}::before,.fx-${n}{border:0 solid transparent;border-width:${t}px ${r}px ${b}px ${l}px;border-image:${url(s.c)} ${px.join(' ')}${s.fill && !bg ? ' fill' : ''} / ${t}px ${r}px ${b}px ${l}px stretch;${bg}}\n.s-${n}::before{content:"";position:absolute;inset:${-s.out}px;z-index:-1;pointer-events:none;box-sizing:border-box}\n:where(.s-${n}){position:relative}.s-${n}{isolation:isolate}\n`;
+    const tiled = s.bg && s.bg !== 'none', mid = s.fill ? middle(s) : null; if (tiled) feather(s, mid.edge);
+    // The border itself ends where the plain middle begins, so the backing (paper tile or the mean colour) lies under every slice boundary and no hairline can show.
+    const bw = mid ? mid.edge : s.sl, bg = tiled ? `background:var(--t-${s.bg}) 0 0/192px padding-box;` : mid ? `background:${mid.col} padding-box;` : '';
+    css += `.s-${n}::before,.fx-${n}{border:0 solid transparent;border-width:${bw.map((v) => v + 'px').join(' ')};border-radius:${Math.max(...bw) + 4}px;border-image:${url(s.c)} ${px.join(' ')}${s.fill && !tiled ? ' fill' : ''} / ${t}px ${r}px ${b}px ${l}px stretch;${bg}}\n.s-${n}::before{content:"";position:absolute;inset:${-s.out}px;z-index:-1;pointer-events:none;box-sizing:border-box}\n:where(.s-${n}){position:relative}.s-${n}{isolation:isolate}\n`;
   }
   for (const n of ['red', 'green', 'teal', 'gold', 'cream', 'plum', 'grey']) { const s = S[`btn-${n}-down`]; css += `.s-btn-${n}.down::before,.s-btn-${n}:active::before{border-image-source:${url(s.c)}}\n`; }
   const st = document.createElement('style'); st.textContent = css; document.head.append(st); return css.length;
