@@ -35,6 +35,9 @@ void waterSurface() {
 	// Foam gathers on shoals, against banks and down the steep reaches, and is dragged out along the current.
 	float fa = 0.0; if ( speed > 0.03 ) { float t = uTime * 0.3 + t0, a = fract( t ), b = fract( t + 0.5 ); vec2 q = p - flow * a / 0.3, r = p - flow * b / 0.3; fa = mix( froth( q ), froth( r + 7.3 ), abs( 2.0 * a - 1.0 ) ); }
 	float lap = texture2D( tNoise, p / 1.7 + w * 0.02 ).r, shore = smoothstep( 0.10 + 0.05 * sin( uTime * 0.9 + t0 * 20.0 ), 0.015, wDepth ) * smoothstep( 0.45, 0.75, lap );
+	#ifdef WATER_GRAB
+		if ( shore > 0.0 && dist < 60.0 ) { float lace = texture2D( tNoise, p / 0.47 - flow * uTime * 0.02 ).g * 0.6 + texture2D( tNoise, p.yx / 0.21 + w * 0.03 ).b * 0.4; shore *= mix( 0.85, 0.62 * smoothstep( 0.42, 0.66, lace ), smoothstep( 60.0, 25.0, dist ) ); } // a film of bubbles, not a white rim
+	#endif
 	wFoam = clamp( shore * ( 0.20 + 0.5 * ( 1.0 - still ) ) + ( 1.0 - still ) * smoothstep( 0.68 - 0.13 * rapid - 0.10 * smoothstep( 0.5, 0.1, wDepth ), 0.96 - 0.10 * rapid, fa ) * ( 0.40 + 0.55 * rapid ) * ( 0.55 + 0.75 * lap ), 0.0, 1.0 ) * smoothstep( 0.0, 0.03, wDepth );
 	// What the mirror ray meets: first the scene on screen, then the land itself.
 	wHitA = 0.0; wHit = vec3( 0.0 );

@@ -40,6 +40,13 @@ void planar( vec2 p, vec2 dx, vec2 dy, int l, float lod, out vec4 c, out vec2 n,
 		#endif
 	}
 }
+#if TERRAIN_LAYERS > 2
+// The cliff scan again at four times its size: joints, blocks and overhang shade that a 7 m tile cannot hold.
+void blocks( vec2 p, vec2 dx, vec2 dy, float k, inout vec4 c, inout vec2 n ) {
+	mat2 R = ROT * 0.0345; vec3 u = vec3( R * p, 4.0 ); vec4 b = textureGrad( tC, u, R * dx, R * dy ); vec2 m = ( ( textureGrad( tN, u, R * dx, R * dy ).xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) ) * ROT;
+	c.rgb *= mix( vec3( 1.0 ), vec3( 0.34 + 1.30 * b.a ) * mix( vec3( 1.0 ), b.rgb * 7.8, 0.5 ), k ); c.a = mix( c.a, c.a * 0.5 + b.a * 0.5, k ); n = n * mix( 1.0, 0.85, k ) + m * 0.9 * k;
+}
+#endif
 vec4 ns( vec2 p ) { return texture2D( tNoise, p ); }
 #ifndef TERRAIN_FAR
 // Road relief in metres: wheel tracks pressed 6 to 10 cm into the bed with worn shoulders, wandering and fading along the way.
@@ -89,9 +96,18 @@ void terrainSurface() {
 	// Worn and stony patches 5 to 30 m across in open turf. The grass thins by the same rule (see bareAt).
 	float bare = smoothstep( 0.56, 0.76, a.b * 0.6 + f.a * 0.4 + ( b.r - 0.5 ) * 0.3 ) * ( 1.0 - woods ) * ( 1.0 - mud ) * smoothstep( 1.0, 0.5, tn ), grit = bare * smoothstep( 0.48, 0.66, f.b * 0.6 + a.r * 0.4 ); mud = max( mud, bare * 0.8 );
 	w[2] = rest * mud; w[1] = rest * ( 1.0 - mud ) * woods; w[0] = rest * ( 1.0 - mud ) * ( 1.0 - woods ); w[7] = 0.0; w[3] = 0.0; w[6] = 0.0; w[5] += w[2] * grit * 0.75; w[2] *= 1.0 - grit * 0.75;
-	float bed = mask.g * max( up, 0.35 * smoothstep( 0.4, 0.7, n1 ) ); for ( int i = 0; i < 6; i ++ ) w[ i ] *= 1.0 - bed; w[7] = bed;
+	float bed = mask.g * max( up, 0.35 * smoothstep( 0.4, 0.7, n1 ) );
+	#if TERRAIN_LAYERS > 2 && ! defined( TERRAIN_FAR )
+		float rise = p.y - WLEVEL + ( f.r - 0.5 ) * 0.40; bed = max( bed, 0.9 * mask.a * smoothstep( 0.55, 0.15, rise ) * smoothstep( -0.60, -0.15, rise ) * smoothstep( 0.30, 0.55, a.r * 0.5 + f.g * 0.5 ) ); // washed pebbles along the waterline
+		vec4 gr = ns( p.xz / 1.9 );
+	#endif
+	for ( int i = 0; i < 6; i ++ ) w[ i ] *= 1.0 - bed; w[7] = bed;
 	// Roads: two worn wheel tracks with a grassy crown between them, broken up along the way.
-	float road = mask.r * ( 1.0 - bed ), rut = 0.0; float wob = ds + ( a.a - 0.5 ) * 0.7;
+	float road = mask.r * ( 1.0 - bed ), rut = 0.0;
+	#if TERRAIN_LAYERS > 2 && ! defined( TERRAIN_FAR )
+		road *= smoothstep( 0.18, 0.62, road + ( gr.b * 0.6 + f.b * 0.4 - 0.5 ) * 0.75 ); // turf frays into the edge
+	#endif
+	 float wob = ds + ( a.a - 0.5 ) * 0.7;
 	if ( road > 0.004 ) { float edge = max( smoothstep( 3.0, 1.5, da + ( n1 - 0.5 ) * 2.6 ), smoothstep( 4.0, 5.5, da ) * smoothstep( 0.05, 0.5, mask.r + ( n1 - 0.5 ) * 0.7 ) ); road = min( 1.0, road * 2.0 ) * edge; float q = ( abs( wob ) - 0.80 ) / 0.26; rut = exp( - q * q ) * road * ( 0.25 + 0.4 * smoothstep( 0.3, 0.6, a.g ) ); float crown = smoothstep( 0.5, 0.15, abs( wob ) ) * smoothstep( 0.42, 0.62, b.a * 0.4 + a.b * 0.6 ) * ( 1.0 - mask.b * 0.8 ); road *= 1.0 - 0.85 * crown; }
 	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - road; float muddy = clamp( rut * 0.8 + wet * 0.5, 0.0, 0.85 ); w[3] = road * ( 1.0 - muddy ); w[2] += road * muddy;
 	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - snowy; w[6] = snowy;
@@ -115,9 +131,17 @@ void terrainSurface() {
 		int m = 0; float best = -1.0; for ( int i = 0; i < 8; i ++ ) if ( w[ i ] > best ) { best = w[ i ]; m = i; } w[ m ] = -2.0; id[ s ] = m; W[ s ] = 0.0; C[ s ] = vec4( 0.0 ); D[ s ] = vec3( 0.0 ); R[ s ] = 1.0;
 		if ( best < 0.02 ) continue; vec4 cc; vec2 nn; float rr;
 		if ( m == 4 ) {
-			vec3 t = pow( abs( N ), vec3( TERRAIN_LAYERS > 2 ? 4.0 : 9.0 ) ); t /= t.x + t.y + t.z; t = max( t - 0.12, 0.0 ); t /= t.x + t.y + t.z; R[ s ] = 0.0; vec3 px = dFdx( p ), py = dFdy( p );
-			if ( t.x > 0.0 ) { planar( vec2( p.z, - p.y ), vec2( px.z, - px.y ), vec2( py.z, - py.y ), m, lod, cc, nn, rr ); C[ s ] += cc * t.x; D[ s ] += vec3( 0.0, - nn.y, nn.x ) * t.x; R[ s ] += rr * t.x; }
-			if ( t.z > 0.0 ) { planar( vec2( p.x, - p.y ), vec2( px.x, - px.y ), vec2( py.x, - py.y ), m, lod, cc, nn, rr ); C[ s ] += cc * t.z; D[ s ] += vec3( nn.x, - nn.y, 0.0 ) * t.z; R[ s ] += rr * t.z; }
+			vec3 t = pow( abs( N ), vec3( TERRAIN_LAYERS > 2 ? 4.0 : 9.0 ) ); t /= t.x + t.y + t.z; t = max( t - 0.12, 0.0 ); t /= t.x + t.y + t.z; R[ s ] = 0.0; vec3 px = dFdx( p ), py = dFdy( p ); float big = 0.9 * smoothstep( 420.0, 160.0, dist );
+			if ( t.x > 0.0 ) { planar( vec2( p.z, - p.y ), vec2( px.z, - px.y ), vec2( py.z, - py.y ), m, lod, cc, nn, rr );
+				#if TERRAIN_LAYERS > 2
+					if ( big > 0.0 ) blocks( vec2( p.z, - p.y ), vec2( px.z, - px.y ), vec2( py.z, - py.y ), big, cc, nn );
+				#endif
+				 C[ s ] += cc * t.x; D[ s ] += vec3( 0.0, - nn.y, nn.x ) * t.x; R[ s ] += rr * t.x; }
+			if ( t.z > 0.0 ) { planar( vec2( p.x, - p.y ), vec2( px.x, - px.y ), vec2( py.x, - py.y ), m, lod, cc, nn, rr );
+				#if TERRAIN_LAYERS > 2
+					if ( big > 0.0 ) blocks( vec2( p.x, - p.y ), vec2( px.x, - px.y ), vec2( py.x, - py.y ), big, cc, nn );
+				#endif
+				 C[ s ] += cc * t.z; D[ s ] += vec3( nn.x, - nn.y, 0.0 ) * t.z; R[ s ] += rr * t.z; }
 			if ( t.y > 0.0 ) { planar( p.xz, dx, dy, m, lod, cc, nn, rr ); C[ s ] += cc * t.y; D[ s ] += vec3( nn.x, 0.0, nn.y ) * t.y; R[ s ] += rr * t.y; }
 		} else { planar( p.xz + bend, dx, dy, m, lod, cc, nn, rr ); C[ s ] = cc; D[ s ] = vec3( nn.x, 0.0, nn.y ); R[ s ] = rr; }
 		W[ s ] = best * exp2( C[ s ].a * 5.0 ); top = max( top, W[ s ] );
@@ -156,6 +180,11 @@ void terrainSurface() {
 		float fine = f.r * 0.55 + f.b * 0.45;
 	#else
 		float fine = f.r * 0.45 + ns( p.xz / 1.9 ).g * 0.55;
+	#endif
+	#if TERRAIN_LAYERS > 2 && ! defined( TERRAIN_FAR )
+		// Trodden earth: scuffed pale crests, dark packed hollows, a few centimetres of unevenness.
+		if ( road > 0.05 ) { float near1 = smoothstep( 45.0, 20.0, dist ); alb *= mix( 1.0, 0.62 + 0.72 * ( gr.g * 0.6 + f.a * 0.4 ), road * 0.9 ); if ( near1 > 0.0 ) { vec2 e = vec2( 0.05, 0.0 ); d.xz -= vec2( ns( p.xz / 1.9 + e ).g - gr.g, ns( p.xz / 1.9 + e.yx ).g - gr.g ) * 1.1 * road * near1; } }
+		if ( wC > 0.05 ) { float seep = smoothstep( 0.56, 0.78, ns( vec2( ( p.x + p.z ) / 11.0, p.y / 85.0 ) ).r ) * wC; alb *= 1.0 - 0.45 * seep; rough = mix( rough, 0.62, seep * 0.7 ); }
 	#endif
 	float spot = ( smoothstep( 0.55, 0.9, w2 ) * smoothstep( 0.62, 0.74, a.g ) * smoothstep( 0.10, 0.02, tn ) * ( 0.35 + uWet ) + mask.b * 0.6 * smoothstep( 0.68, 0.78, a.r ) * road ) - hgt * 0.42 - ( fine - 0.5 ) * 0.95 - 0.04;
 	if ( relOn > 0.0 ) spot = max( spot, mix( -1.0, ( relLevel + uWet * 0.05 - rel ) * 14.0 + 0.25 - hgt * 0.22, relOn ) );
