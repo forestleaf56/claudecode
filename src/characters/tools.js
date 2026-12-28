@@ -30,7 +30,7 @@ export class Tools {
     if (!this.cur) return; this.k = Math.min(1, this.k + dt * 5); const o = this.m[this.cur], [l, r] = rig.handW, s = this.k * (2 - this.k); o.scale.setScalar(Math.max(0.01, s));
     const near = (hand, dx, dy, dz) => { v2.set(dx, dy, dz).applyQuaternion(rig.q[hand]); return o.position.copy(hand === B.handR ? r : l).add(v2); }, g = 0.03 * rig.d.hand / 0.15;
     switch (this.cur) {
-      case 'broom': v.copy(r).sub(l).normalize(); o.quaternion.setFromUnitVectors(Y, v); near(B.handL, g, 0, 0); { const t = o.position.y / Math.max(0.3, v.y); o.position.addScaledVector(v, -t + 0.01 + (K.lift || 0) * 0.05); } o.scale.setScalar(s * Math.min(1, 0.55 + rig.d.H * 0.28)); break;
+      case 'broom': v.copy(r).sub(l).normalize(); o.quaternion.setFromUnitVectors(Y, v); near(B.handL, g, 0, 0); { const t = o.position.y / Math.max(0.3, v.y); o.position.addScaledVector(v, -t + 0.01 + (K.lift || 0) * 0.05); } { const t = v2.copy(r).sub(o.position).length() + 0.085, k = Math.min(1, 0.55 + rig.d.H * 0.28); o.scale.set(s * k, s * Math.min(1.25, Math.max(0.55, t / 1.2)), s * k); } break; // the handle ends just above the upper hand, below the chin
       case 'knife': near(B.handR, g, 0, 0); v.set(0.42, 0, 1).normalize(); o.quaternion.setFromEuler(e.set(0, 0.42, 0)); break;
       case 'cup': near(B.handR, g + 0.032, 0, 0.0); { v.set(0, -1, 0).applyQuaternion(rig.q[B.handR]); v.y = 0; o.position.addScaledVector(v.normalize(), 0.018); } o.scale.setScalar(s * 1.28); o.quaternion.setFromEuler(e.set(-(K.tip || 0) * 0.75, 0, 0)); break;
       case 'pitcher': near(B.handR, g * 1.3, 0, 0.0); o.quaternion.setFromEuler(e.set(0, 0, -(K.tip || 0) * 0.95)); break;

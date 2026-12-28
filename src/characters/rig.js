@@ -12,19 +12,37 @@ const TABLE = {
   child: { H: 1.12, hd: 0.375, nk: 0.028, hipY: 0.375, sw: 0.108, hw: 0.092, U: 0.150, F: 0.140, hand: 0.118, g: 0.80, belly: 0.012, foot: 0.185, ank: 0.062, stoop: 0 },
   teen: { H: 1.46, hd: 0.392, nk: 0.040, hipY: 0.650, sw: 0.136, hw: 0.105, U: 0.215, F: 0.200, hand: 0.152, g: 0.92, belly: 0, foot: 0.25, ank: 0.078, stoop: 0 },
   adult: { H: 1.70, hd: 0.362, nk: 0.056, hipY: 0.800, sw: 0.158, hw: 0.12, U: 0.272, F: 0.250, hand: 0.166, g: 1.05, belly: 0, foot: 0.272, ank: 0.088, stoop: 0 },
-  stout: { H: 1.62, hd: 0.372, nk: 0.034, hipY: 0.690, sw: 0.2, hw: 0.172, U: 0.258, F: 0.232, hand: 0.172, g: 1.30, belly: 0.165, foot: 0.272, ank: 0.088, stoop: 0 },
+  stout: { H: 1.60, hd: 0.372, nk: 0.020, hipY: 0.655, sw: 0.212, hw: 0.196, U: 0.258, F: 0.236, hand: 0.176, g: 1.44, belly: 0.198, foot: 0.278, ank: 0.088, stoop: 0 },
   elder: { H: 1.56, hd: 0.364, nk: 0.040, hipY: 0.700, sw: 0.148, hw: 0.118, U: 0.246, F: 0.226, hand: 0.158, g: 0.94, belly: 0.022, foot: 0.255, ank: 0.08, stoop: 0.36 },
 };
 export const ARM_A = 0.42; // bind arm angle from vertical
+/** Builds inside each body: factors on the table above; belly, stoop are added. Read as silhouettes first: a crowd must not share one outline. */
+const BUILD = {
+  child: [{}, { H: 1.05, sw: 0.94, g: 0.9 }, { sw: 1.08, hw: 1.12, g: 1.12, belly: 0.03 }, { H: 0.93, hd: 1.02, g: 1.05 }],
+  teen: [{}, { H: 1.045, hipY: 1.03, sw: 0.95, hw: 0.94, g: 0.9, nk: 1.25 }, { H: 0.97, sw: 1.12, hw: 1.08, g: 1.1, nk: 0.85 }, {}],
+  adult: [
+    { H: 1.05, sw: 1.34, hw: 1.08, g: 1.26, nk: 0.55, hd: 0.97, hand: 1.1, belly: 0.03, stoop: -0.07 }, // dock worker: a wedge with fists
+    {},
+    { H: 1.075, hipY: 1.05, sw: 0.86, hw: 0.84, g: 0.76, nk: 1.6, hd: 0.95, stoop: 0.13 }, // beanpole with a slouch
+    { H: 0.9, hipY: 0.93, sw: 0.98, hw: 1.36, g: 1.2, nk: 0.75, belly: 0.05 }, // short pear
+    { H: 0.95, sw: 0.88, hw: 0.98, g: 0.86, nk: 1.2, stoop: -0.05 }, // small and upright
+    { sw: 1.12, hw: 1.14, g: 1.14, nk: 0.55, belly: 0.095, stoop: 0.06 }, // comfortable middle
+  ],
+  stout: [
+    { H: 1.13, hipY: 1.12, hd: 0.94, sw: 1.32, hw: 0.98, g: 1.1, belly: 0.78, hand: 1.12, stoop: -0.05 }, // barrel-chested giant
+    { sw: 0.96, hw: 1.1, belly: 1.16 }, { H: 1.03, sw: 1.12, stoop: 0.05 }, { H: 0.9, hipY: 0.86, sw: 1.0, hw: 1.16, belly: 1.2, g: 1.06 }, // a dumpling
+    { H: 1.08, hipY: 1.1, hd: 0.96, sw: 1.22, belly: 0.94, stoop: 0.09 },
+  ],
+  elder: [{ sw: 0.9, g: 0.86, nk: 1.3, stoop: 0.18 }, { H: 1.04, sw: 1.1, hw: 1.2, g: 1.16, belly: 0.085, stoop: -0.12 }, { stoop: 0.05, hw: 1.1, belly: 0.03 }, { H: 0.9, sw: 0.86, hw: 0.95, g: 0.82, stoop: 0.2 }, { H: 1.05, sw: 1.24, g: 1.16, nk: 0.8, belly: 0.05, stoop: -0.16 }],
+};
 export function dims(body, seed = 1) {
-  const t = TABLE[body], v = ((seed * 2654435761) >>> 0) / 4294967296, v2 = ((seed * 1597334677 + 77) >>> 0) / 4294967296, k = body === 'teen' ? 1 : 0.965 + v * 0.07, d = { body, ...t };
-  for (const q of ['H', 'nk', 'hipY', 'U', 'F', 'hd']) d[q] = t[q] * (q === 'hd' ? 1 + (k - 1) * 0.3 : k);
-  d.wide = body === 'teen' ? 1 : 0.95 + v2 * 0.12; const v3 = ((seed * 69069 + 5) >>> 0) % 5, fr = body === 'adult' ? [1.26, 1, 0.88, 1.1, 0.96][v3] : body === 'stout' ? [1.24, 0.98, 1.08, 0.94, 1.16][v3] : body === 'elder' ? [0.92, 1.08, 1, 0.88, 1.14][v3] : 1;
-  if (body === 'stout') { d.belly *= [0.72, 1.18, 1, 1.3, 0.85][v3]; if (v3 === 0 || v3 === 4) { for (const q of ['H', 'hipY']) d[q] *= 1.08; d.hd *= 0.94; d.g *= 1.06; } } // barrel-chested giants next to short round ones
-  if (body === 'elder') { d.stoop *= [1.5, 0.7, 1.15, 1.6, 0.6][v3]; d.belly += [0, 0.07, 0.02, 0, 0.09][v3]; } d.sw *= d.wide * fr; d.hw *= d.wide * (fr > 1.1 ? 0.95 : 1); d.g *= 0.5 + 0.5 * d.wide;
+  const t = TABLE[body], v = ((seed * 2654435761) >>> 0) / 4294967296, v2 = ((seed * 1597334677 + 77) >>> 0) / 4294967296, k = body === 'teen' ? 1 : 0.98 + v * 0.04, d = { body, ...t }, L = BUILD[body], m = L[Math.floor(((Math.abs(seed) * 0.6180339887 + 0.13) % 1) * L.length)], f = (q) => m[q] ?? 1;
+  const tall = f('H') * k; for (const q of ['nk', 'U', 'F']) d[q] *= tall; d.H *= tall; d.hipY *= (m.hipY ?? f('H')) * k; d.nk *= f('nk'); d.hd *= f('hd') * (1 + (tall - 1) * 0.3); d.hand *= f('hand') * (1 + (tall - 1) * 0.5); d.foot *= 1 + (tall - 1) * 0.5;
+  d.wide = body === 'teen' ? 1 : 0.96 + v2 * 0.08; d.sw *= d.wide * f('sw'); d.hw *= d.wide * f('hw'); d.g *= (0.5 + 0.5 * d.wide) * f('g'); d.belly = body === 'stout' ? d.belly * f('belly') : d.belly + (m.belly || 0); d.stoop += m.stoop || 0;
   d.chinY = d.H - d.hd; d.neckY = d.chinY - d.nk; d.shY = d.neckY - 0.032 * (d.H / 1.6); d.legX = d.hw * 0.56; d.kneeY = d.ank + (d.hipY - d.ank) * 0.51;
   const T = d.neckY - d.hipY; d.T = T; d.hipsY = d.hipY + T * 0.06; d.spineY = d.hipY + T * 0.26; d.chestY = d.hipY + T * 0.56; d.arm = d.U + d.F;
-  d.dirL = [Math.sin(ARM_A), -Math.cos(ARM_A), 0]; d.headC = d.chinY + d.hd * 0.55; return d;
+  d.dirL = [Math.sin(ARM_A), -Math.cos(ARM_A), 0]; d.headC = d.chinY + d.hd * 0.55;
+  d.side = Math.max(0, d.hw * 1.06 + d.belly * 0.34 + 0.062 - d.sw * 0.94) / d.arm; return d; // how far out the hands hang to clear hips and belly, in arm lengths
 }
 /** Bind-pose joint positions. */
 function joints(d, dyn) {

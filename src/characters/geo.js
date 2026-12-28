@@ -58,10 +58,10 @@ export class SkinBuilder {
       _c.set(color); const cr = _c.r, cg = _c.g, cb = _c.b, start = this.n;
       for (let j = 0; j < cc; j++) {
         const p = rows[i][j % C], n = N[i][j % C], l = (Math.hypot(...n) || 1) * sg; let q = [n[0] / l, n[1] / l, n[2] / l];
-        if (o.sit) { const z = o.sit(p, i / (R - 1)); if (z !== p) this.sit.set(this.n, z); } this.pos.push(...p); this.smo.push(...q); if (o.normal) q = o.normal(p, q); this.nor.push(...q);
+        const t = i / (R - 1), wt = W ? W(p, t, j) : o.w || [0, 1]; { let z = o.sit ? o.sit(p, t) : p; if (this.sitAll) { let a = 0, b = 0; for (let k = 0; k < wt.length; k += 2) { b += wt[k + 1]; if (wt[k] < 3 || wt[k] === 35 || wt[k] === 36) a += wt[k + 1]; } z = this.sitAll(z, a / (b || 1)); } if (z !== p) this.sit.set(this.n, z); } this.pos.push(...p); this.smo.push(...q); if (o.normal) q = o.normal(p, q); this.nor.push(...q);
         const k = o.shade ? o.shade(p, i / (R - 1), j) : 1; this.col.push(cr * k, cg * k, cb * k);
-        const t = i / (R - 1); if (o.uv) this.uv.push(...o.uv(i, j, t, j / (cc - 1), p)); else this.uv.push(-3, 0);
-        this.weights(W ? W(p, t, j) : o.w || [0, 1]); this.n++;
+        if (o.uv) this.uv.push(...o.uv(i, j, t, j / (cc - 1), p)); else this.uv.push(-3, 0);
+        this.weights(wt); this.n++;
       }
       return start;
     };

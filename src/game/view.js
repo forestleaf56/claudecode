@@ -38,7 +38,7 @@ export function createView({ game, engine, env, fx, bus }) {
   function prebuild() { const l = nextLook(); if (!l) return false; const k = keyOf(l); pool.set(k, [...(pool.get(k) || []), createCharacter(l)]); return true; }
   function acquire(e) {
     if (e.kind === 'pet') { let p = null; try { p = createPet({ kind: e.petKind, coat: e.coat, colors: e.colors }); } catch { return null; } return { api: p, key: null, look: null, h: 0.4 }; }
-    const look = lookFor(e), key = keyOf(look), idle = pool.get(key)?.pop(); const api = idle || createCharacter(look); return { api, key, look, h: HEAD[look.body] || 1.7 };
+    const look = lookFor(e), key = keyOf(look), idle = pool.get(key)?.pop(); const api = idle || createCharacter(look); return { api, key, look, h: Math.max(api.height || 0, (HEAD[look.body] || 1.7) - 0.12) };
   }
   function release(id) { const c = chars.get(id); if (!c) return; chars.delete(id); c.contact?.stop(); c.zz?.stop(); setHeld(c, []); c.api.root.removeFromParent(); if (c.key) { const l = pool.get(c.key) || []; pool.set(c.key, l); if (l.length < 2 && id !== 'hero') { c.api.lookAt(null); l.push(c.api); return; } } c.api.dispose?.(); }
 
