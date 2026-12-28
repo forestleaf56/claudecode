@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export class Spring {
   constructor(k = 120, d = 9, x = 0) { this.k = k; this.d = d; this.x = x; this.v = 0; this.to = x; }
   kick(v) { this.v += v; return this; }
-  step(dt) { let n = Math.max(1, Math.ceil(dt / 0.012)); const h = dt / n; while (n--) { this.v += ((this.to - this.x) * this.k - this.v * this.d) * h; this.x += this.v * h; } return this.x; }
+  step(dt) { if (!(dt > 0)) return this.x; dt = Math.min(dt, 0.1); let n = Math.ceil(dt / 0.012); const h = dt / n; while (n--) { this.v += ((this.to - this.x) * this.k - this.v * this.d) * h; this.x += this.v * h; } return this.x; }
 }
 /** Two-axis damped pendulum for lamps, signs, herb bundles. Applies rotation to obj; kick(ax, az) nudges it; idles with a tiny breeze. */
 export class Sway {
@@ -22,7 +22,7 @@ export class Squash {
 export class Wobble {
   constructor(obj) { this.o = obj; this.a = 0; this.ph = 0; }
   tap(a = 0.14) { this.a = Math.max(this.a, a); }
-  step(dt) { if (!this.a) return; this.a *= Math.exp(-3.4 * dt); this.ph += dt * (13 + 5 / (this.a * 9 + 0.12)); if (this.a < 0.002) this.a = 0; this.o.rotation.x = Math.cos(this.ph) * this.a; this.o.rotation.z = Math.sin(this.ph) * this.a; }
+  step(dt) { if (!this.a || !(dt > 0)) return; this.a *= Math.exp(-3.4 * dt); this.ph += dt * (13 + 5 / (this.a * 9 + 0.12)); if (this.a < 0.002) this.a = 0; this.o.rotation.x = Math.cos(this.ph) * this.a; this.o.rotation.z = Math.sin(this.ph) * this.a; }
 }
 const ENV = { gx: 0, gz: 0 };
 /** Global breeze in m/s^2 that cloth and rope react to (door opening, storm). */
@@ -37,7 +37,7 @@ export class Cloth {
   }
   kick(x, y, z) { for (let k = 0; k < this.im.length; k++) if (this.im[k]) { this.q[k * 3] -= x; this.q[k * 3 + 1] -= y; this.q[k * 3 + 2] -= z; } }
   step(dt, t) {
-    dt = Math.min(dt, 0.034); const { p, q, im } = this, g = this.gravity * dt * dt, w = this.wind * dt * dt;
+    if (!(dt > 0)) return; dt = Math.min(dt, 0.034); const { p, q, im } = this, g = this.gravity * dt * dt, w = this.wind * dt * dt;
     for (let k = 0; k < im.length; k++) { if (!im[k]) continue; const o = k * 3, gust = Math.sin(t * 1.7 + this.seed + p[o] * 3 + p[o + 1] * 2) + 0.5 * Math.sin(t * 4.1 + p[o] * 7); const x = p[o], y = p[o + 1], z = p[o + 2]; p[o] += (x - q[o]) * this.damp + (ENV.gx + gust * 0.3 * this.wind) * dt * dt; p[o + 1] += (y - q[o + 1]) * this.damp - g; p[o + 2] += (z - q[o + 2]) * this.damp + gust * w + ENV.gz * dt * dt; q[o] = x; q[o + 1] = y; q[o + 2] = z; }
     for (let n = 0; n < this.iter; n++) for (const [a, b, d] of this.c) { const i = a * 3, j = b * 3, dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, m = im[a] + im[b]; if (!m) continue; const f = (l - d) / l / m; p[i] += dx * f * im[a]; p[i + 1] += dy * f * im[a]; p[i + 2] += dz * f * im[a]; p[j] -= dx * f * im[b]; p[j + 1] -= dy * f * im[b]; p[j + 2] -= dz * f * im[b]; }
     if (this.floorZ !== undefined) for (let k = 0; k < im.length; k++) if (p[k * 3 + 2] < this.floorZ) p[k * 3 + 2] = this.floorZ;

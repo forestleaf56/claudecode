@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ITEMS, styleOf } from './catalog.js';
-import { Builder, instantiate, material, setLamp, seed, setHero, box } from './pk.js';
+import { Builder, instantiate, material, setLamp, seed, setHero, setDetail, box } from './pk.js';
 import { Squash } from './physics.js';
 import { addOutline } from '../render/outline.js';
 import * as parts from './parts.js';
@@ -11,7 +11,7 @@ export const hasModel = (type) => !!MODELS[type];
 export function template(type, styleId) {
   const st = styleOf(type, styleId), k = `${type}|${st.id}`; if (cache.has(k)) return cache.get(k);
   seed('p' + type); const b = new Builder(), it = ITEMS[type] || { size: [1, 1], styles: [] }; b.mat = material;
-  const fn = MODELS[type]; setHero(it.cat === 'station' && !/^(pantry|display)/.test(type) ? 1 : 0); if (fn) fn(b, st.colors, it); else b.w(box(it.size[0] * 0.8, 0.6, it.size[1] * 0.8), st.colors[0]); setHero(0);
+  const fn = MODELS[type]; setHero(it.cat === 'station' && !/^(pantry|display|stove3)/.test(type) ? 1 : 0); setDetail(/^(pantry3|display3|flower_arch|bookcase_grand)$/.test(type) ? 0.82 : 1); if (fn) fn(b, st.colors, it); else b.w(box(it.size[0] * 0.8, 0.6, it.size[1] * 0.8), st.colors[0]); setHero(0); setDetail(1);
   const T = b.compile(it.cat === 'station' ? 0.62 : 0.68), A = T.anchors, D = it.anchors || {}, V = (q) => new THREE.Vector3(q.x, q.y ?? 0, q.z);
   if (!A.seat && D.seat) A.seat = D.seat.map((q) => ({ pos: V(q), rotY: q.rot || 0 })); if (!A.surface && D.surface) A.surface = D.surface.map(V); for (const q of ['work', 'queue']) if (!A[q] && D[q]) A[q] = { pos: V(D[q]), rotY: D[q].rot || 0 };
   cache.set(k, T); return T;
