@@ -117,7 +117,7 @@ gi = np.round(np.linspace(0, m - 1, NV)).astype(int); gj = np.round(np.linspace(
 for a, i in enumerate(gi):
     for c, j in enumerate(gj): extra[f'cloak{a}_{c}'] = G[i, j].copy(); par[f'cloak{a}_{c}'] = 'chest'
 # ---------- lantern, axe, braid joints ----------
-lp, lo = at2(5.55); extra['lantern'] = lp + lo * .055 + [0, -.03, 0]; par['lantern'] = 'hips'
+lp, lo = at2(5.06); extra['lantern'] = lp + lo * .055 + [0, -.03, 0]; par['lantern'] = 'hips'
 sc = Scalp(b); gather = sc.hit(sc.dir(180, 6), .003); NB = 0
 extra['bell'] = np.zeros(3); par['bell'] = 'chest'  # placed once the yoke is
 ALL = BONES + list(extra); PAR = PARENT | par; JT = {k: J[k] for k in BONES} | extra; ix = ALL.index
@@ -245,6 +245,8 @@ for layer, (cnt, lift, dy, wd) in enumerate(((150, .0030, .5, .0125), (130, .004
         c, N = sc.arc(a, gdL, 12, .0010 + lift * .3, lift + .003, route(y, el)); c += np.sin(np.linspace(0, np.pi, 12))[:, None] * N * rng.uniform(0, .0022); add_card(c, N, wd * rng.uniform(.75, 1.25), .006, 0 if layer < 2 else rng.integers(0, 2), 0 if layer == 0 else rng.uniform(0, .06), .97, grey=greyat(y))
 for k in range(420):  # the hairline itself: short, fine and sparse, lying flat
     y = rng.uniform(-104, 104); a = sc.dir(y, hairline_el(y) - rng.gamma(1.6, 1.1) + 1.2); e = sc.dir(y * rng.uniform(1.04, 1.22), min(hairline_el(y) + rng.uniform(8, 20), 86)); c, N = sc.arc(a, e, 5, .0006, .0035); add_card(c, N, .0050, .0026, 3, 0, .9, grey=greyat(y))
+for k in range(110):
+    y = rng.choice([-1, 1]) * rng.uniform(8, 98); a = sc.dir(y, hairline_el(y) + rng.uniform(1, 5)); e = sc.dir(y * rng.uniform(.96, 1.10) + rng.normal(0, 3), hairline_el(y) - rng.gamma(2.2, 2.4)); c, N = sc.arc(a, e, 7, .0008, rng.uniform(.002, .0065)); add_card(c, N, .0034, .0012, 3, 0, 1, grey=greyat(y))
 # Coiled and pinned: two twisted ropes of hair wound flat on the back of the head.
 gn = gather - sc.c; gn /= np.linalg.norm(gn); gx = np.cross([0, 1., 0], gn); gx /= np.linalg.norm(gx); gy = np.cross(gn, gx); th = np.linspace(0, 2 * np.pi * 2.35, 110); rr = np.interp(th / th[-1], [0, 1], [.046, .011]); hh = np.interp(th / th[-1], [0, .6, 1], [.011, .017, .021]); core = gather + gx * (np.cos(th) * rr)[:, None] * .92 + gy * (np.sin(th) * rr)[:, None] * 1.08 + gn * hh[:, None]; core = np.vstack([core[:1] - gn * .012 - gy * .008, core]); T, NN, BB = frames(core, (0, 1, 0)); sL = np.r_[0, np.cumsum(np.linalg.norm(np.diff(core, axis=0), axis=1))]
 for k in range(2):
@@ -259,7 +261,7 @@ for dw in np.linspace(-1, 1, nw):
     q = np.array([sc.hit(sc.dir(y, be(y)), 0) for y in by]); tn = np.gradient(q, axis=0); tn[[0, -1]] = q[1] - q[-2]; nn = q - sc.c; nn /= np.linalg.norm(nn, axis=1, keepdims=True); cr_ = np.cross(tn, nn); cr_ /= np.linalg.norm(cr_, axis=1, keepdims=True); d = q + cr_ * dw * BW / 2 - sc.c; rows_.append([sc.hit(k / np.linalg.norm(k), 0) for k in d])
 Bd = np.array(rows_); Br = np.linalg.norm(Bd - sc.c, axis=2); Bn = (Bd - sc.c) / Br[..., None]
 for _ in range(14): Br[:, 1:-1] = Br[:, 1:-1] * .5 + (Br[:, 2:] + Br[:, :-2]) * .25; w_ = Br[:, 0] * .5 + (Br[:, 1] + Br[:, -2]) * .25; Br[:, 0] = Br[:, -1] = w_; Br[1:-1] = Br[1:-1] * .6 + (Br[2:] + Br[:-2]) * .2
-Br += .0088 + .0014 * (1 - np.linspace(-1, 1, nw)[:, None] ** 2); outer = sc.c + Bn * (Br + .0030)[..., None]; inner = sc.c + Bn * Br[..., None]; nb_ = len(by); vv = np.concatenate([outer.reshape(-1, 3), inner.reshape(-1, 3)]); I = lambda q, i, j: q * nw * nb_ + i * nb_ + j; f, uv = [], []; al_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(outer[nw // 2], axis=0), axis=1))]
+Br += np.interp(np.abs(by), [0, 30, 60, 100, 180], [.0026, .0034, .0052, .0062, .0068])[None] + .0008 * (1 - np.linspace(-1, 1, nw)[:, None] ** 2); outer = sc.c + Bn * (Br + .0030)[..., None]; inner = sc.c + Bn * Br[..., None]; nb_ = len(by); vv = np.concatenate([outer.reshape(-1, 3), inner.reshape(-1, 3)]); I = lambda q, i, j: q * nw * nb_ + i * nb_ + j; f, uv = [], []; al_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(outer[nw // 2], axis=0), axis=1))]
 for i in range(nw - 1):
     for j in range(nb_ - 1):
         for q in (0, 1): a = [I(q, i, j), I(q, i + 1, j), I(q, i + 1, j + 1), I(q, i, j + 1)]; u = np.array([[al_[j], i * .0045], [al_[j], (i + 1) * .0045], [al_[j + 1], (i + 1) * .0045], [al_[j + 1], i * .0045]]) / .5; f.append(a if q else a[::-1]); uv.append(u if q else u[::-1])
@@ -267,6 +269,13 @@ for i in (0, nw - 1):
     for j in range(nb_ - 1): a = [I(0, i, j), I(0, i, j + 1), I(1, i, j + 1), I(1, i, j)]; f.append(a if i else a[::-1]); uv.append(np.array([[al_[j], 0], [al_[j + 1], 0], [al_[j + 1], .004], [al_[j], .004]]) / .5)
 band = solid(vv, f, uv, angle=.8); o_ = band.p - sc.c
 if np.median((band.n * o_).sum(1)[np.linalg.norm(o_, axis=1) > np.median(np.linalg.norm(o_, axis=1))]) < 0: band.n = -band.n; band.tri = band.tri[:, ::-1]
+kb = KDTree(inner.size // 3); [kb.insert(Vector(q), i) for i, q in enumerate(inner.reshape(-1, 3))]; kb.balance(); br2 = Br.reshape(-1); bd2 = Bn.reshape(-1, 3)
+for x in hp:
+    if x.mat[:, 3].max() >= .9 and x is not cap: continue
+    o_ = x.p - sc.c; r_ = np.linalg.norm(o_, axis=1)
+    for q in range(len(o_)):
+        c2, i2, d2 = kb.find(Vector(sc.c + o_[q] / r_[q] * r_[q]))
+        if d2 < .019: lim = br2[i2] - .0016; x.p[q] = sc.c + o_[q] / r_[q] * min(r_[q], lim + max(0, d2 - .011) * .9)
 bp_ = inner[nw // 2]; bn = Bn[nw // 2]; parts.append(mat(band, 'leather', 0x34241a, .55).rigid('head', ALL))
 for e_ in (1, nw - 2): st_ = outer[e_] + Bn[e_] * .0002; [parts.append(mat(tube(st_[k:k + 2], .0007, 4), 'linen', 0x6f6148).rigid('head', ALL)) for k in range(0, nb_ - 2, 2)]
 for k in (37, 83):  # cast rings at the temples
@@ -313,25 +322,42 @@ AX.append(mat(lathe([(.0195, .468), (.0220, .474), (.0220, .536), (.0195, .542),
 M = np.eye(4); yv = ax; zv = fd * .94 + nr * -.34; zv -= yv * (zv @ yv); zv /= np.linalg.norm(zv); xv = np.cross(yv, zv); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = xv, yv, zv, grip
 axe = join(AX).move(M).rigid('hand.R', ALL); tip = M @ [0, .59, .14, 1]; heel = M @ [0, .41, .14, 1]
 SH = []  # a standing shard of a great bell: the bell's own curve from shoulder to lip, broken down both sides
-ns_, nt_ = 57, 99; jag = np.random.default_rng(12); kn = lambda n_, a_: np.interp(np.linspace(0, 1, 200), np.linspace(0, 1, n_), jag.uniform(-1, 1, n_)) * a_
-jl, jr, jt = kn(15, .045) + kn(40, .014), kn(13, .050) + kn(37, .014), kn(9, .026) + kn(23, .010); V = np.zeros((2, nt_, ns_, 3)); UVs = np.zeros((nt_, ns_, 2))
+ns_, nt_ = 61, 105; jag = np.random.default_rng(12); kn = lambda n_, a_: np.interp(np.linspace(0, 1, 200), np.linspace(0, 1, n_), jag.uniform(-1, 1, n_)) * a_
+jl, jr, jt = kn(13, .060) + kn(31, .030) + kn(70, .012), kn(12, .064) + kn(33, .030) + kn(74, .012), kn(9, .030) + kn(21, .016) + kn(48, .006); V = np.zeros((2, nt_, ns_, 3)); UVs = np.zeros((nt_, ns_, 2)); chip = np.random.default_rng(5)
 for i, t_ in enumerate(np.linspace(0, 1, nt_)):
     for j, q in enumerate(np.sign(np.linspace(-1, 1, ns_)) * np.abs(np.linspace(-1, 1, ns_)) ** .8):
-        y0_ = .405 + np.interp((q + 1) / 2, np.linspace(0, 1, 200), jt) - .085 * max(0, q - .15) - .03 * q ** 2; y = y0_ + (-.425 - y0_) * t_; k = (.42 - y) / .845; r = np.interp(k, [0, .10, .30, .60, .80, .92, 1], [.185, .212, .226, .246, .276, .318, .345]); al = (-.86 + np.interp(t_, np.linspace(0, 1, 200), jl)) if q < 0 else (.82 + np.interp(t_, np.linspace(0, 1, 200), jr)); al *= .90 + .10 * k - .10 * np.exp(-(k / .16) ** 2)
-        rib = sum(.0035 * np.exp(-((k - c) / .0085) ** 2) for c in (.085, .112, .60, .632, .664, .90)); th = .0085 + .012 * np.clip((k - .80) / .14, 0, 1); a = abs(q) * al
+        y0_ = .405 + np.interp((q + 1) / 2, np.linspace(0, 1, 200), jt) - .085 * max(0, q - .15) - .03 * q ** 2; y = y0_ + (-.425 - y0_) * t_; k = (.42 - y) / .845; r = np.interp(k, [0, .10, .30, .60, .78, .90, 1], [.172, .204, .218, .236, .266, .318, .368]); al = (-1.16 + np.interp(t_, np.linspace(0, 1, 200), jl)) if q < 0 else (1.10 + np.interp(t_, np.linspace(0, 1, 200), jr)); al *= 1 - .27 * k - .10 * np.exp(-(k / .16) ** 2)
+        rib = sum(.0050 * np.exp(-((k - c) / .0085) ** 2) for c in (.085, .112, .60, .632, .664, .90)); th = .0150 + .017 * np.clip((k - .78) / .14, 0, 1); a = abs(q) * al
         for s_ in (0, 1): rr_ = r + (rib if s_ == 0 else -th); V[s_, i, j] = [math.sin(a) * rr_, y, math.cos(a) * rr_ - .235]
-        UVs[i, j] = [.5 + a / .95 * .5, k]
+        UVs[i, j] = [.5 + a / 1.16 * .5, k]
 vv = V.reshape(-1, 3); uvv = np.tile(UVs.reshape(-1, 2), (2, 1)); I = lambda s_, i, j: s_ * nt_ * ns_ + i * ns_ + j; f, uv = [], []
-for s_ in (0, 1):
+def grid(s_):
+    f, uv = [], []
     for i in range(nt_ - 1):
         for j in range(ns_ - 1): a = [I(s_, i, j), I(s_, i + 1, j), I(s_, i + 1, j + 1), I(s_, i, j + 1)]; a = a if s_ == 0 else a[::-1]; f.append(a); uv.append(uvv[a])
-rim_ = [(i, 0) for i in range(nt_)] + [(nt_ - 1, j) for j in range(1, ns_)] + [(i, ns_ - 1) for i in range(nt_ - 2, -1, -1)] + [(0, j) for j in range(ns_ - 2, 0, -1)]
-for q in range(len(rim_)): A_, C_ = rim_[q], rim_[(q + 1) % len(rim_)]; a = [I(0, *A_), I(1, *A_), I(1, *C_), I(0, *C_)]; f.append(a); uv.append(uvv[a])
-bd = solid(vv, f, uv, angle=.7); bd = mat(bd, 'shield', 0xffffff); bd.uv = np.clip(bd.uv, .004, .996); SH.append(bd)
-for y in (-.080, .075): Q = np.array([[t_, y, -.028 - .045 * math.cos(t_ / .085 * np.pi / 2)] for t_ in np.linspace(-.085, .085, 13)]); SH.append(mat(strap(Q, np.tile([0, 0, -1.], (13, 1)), .032, .004), 'leather', DARK, .3))
-for y in (-.080, .075):  # strap rivets show on the face
-    for x_ in (-.09, .09): a = math.asin(x_ / .235); r_ = lathe([(0, .006), (.006, .0045), (.0095, 0)], 10); r_.p = np.c_[r_.p[:, 0], -r_.p[:, 2], r_.p[:, 1]]; r_.n = np.c_[r_.n[:, 0], -r_.n[:, 2], r_.n[:, 1]]; r_.p += [math.sin(a) * .236, y, math.cos(a) * .236 - .235]; SH.append(mat(r_, 'iron', 0x6d6760, .5))
-fa, ha = J['forearm.L'], J['hand.L']; d = (ha - fa) / np.linalg.norm(ha - fa); out = np.cross([0, 0, 1.], d); out /= np.linalg.norm(out); out = out if out[1] > 0 else -out; out = out * .96 + np.array([0, 0, .28]); out -= d * (out @ d); out /= np.linalg.norm(out); M2 = np.eye(4); M2[:3, 2] = out; up_ = np.cross(d, out); up_ *= np.sign(up_[2]); up_ = up_ * math.cos(.62) - d * math.sin(.62); M2[:3, 1] = up_; M2[:3, 0] = np.cross(up_, out); M2[:3, 3] = fa + (ha - fa) * .60 + out * .080; shield = join(SH).move(M2).rigid('twist.L', ALL)
+    return f, uv
+f, uv = grid(0); bd = mat(solid(vv, f, uv, angle=.7), 'shield', 0xffffff); bd.uv = np.clip(bd.uv, .004, .996); SH.append(bd)
+f, uv = grid(1); bd = mat(solid(vv, f, [u * [.6, .85] for u in uv], angle=.9), 'brass', 0x5c4730, .9); SH.append(bd)  # raw casting inside
+# The break: bright, coarse-grained bronze where the bell came apart, a finger thick and thicker at the lip.
+rim_ = [(i, 0) for i in range(nt_)] + [(nt_ - 1, j) for j in range(1, ns_)] + [(i, ns_ - 1) for i in range(nt_ - 2, -1, -1)] + [(0, j) for j in range(ns_ - 2, 0, -1)]; nr2 = len(rim_); A0 = np.array([V[0][c] for c in rim_]); A1 = np.array([V[1][c] for c in rim_]); mid_c = vv.mean(0); mids = []
+for t_ in (.30, .68): q = A0 * (1 - t_) + A1 * t_; o_ = q - mid_c; o_[:, 2] = 0; o_ /= np.linalg.norm(o_, axis=1, keepdims=True) + 1e-9; lip_ = np.array([c[0] == nt_ - 1 for c in rim_]); mids.append(q + o_ * (np.where(lip_, .002, chip.uniform(-.002, .007, nr2)))[:, None])
+RV = np.concatenate([A0, mids[0], mids[1], A1]); f, uv = [], []; al2 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(A0, axis=0), axis=1))]
+for q in range(nr2):
+    q1 = (q + 1) % nr2; u0, u1 = al2[q], al2[q] + .01
+    for l_ in range(3): f.append([l_ * nr2 + q, (l_ + 1) * nr2 + q, (l_ + 1) * nr2 + q1, l_ * nr2 + q1]); uv.append(np.array([[u0, l_ * .008], [u0, l_ * .008 + .008], [u1, l_ * .008 + .008], [u1, l_ * .008]]))
+bd = mat(solid(RV, f, uv, angle=.25), 'brass', 0xb08c5c, .25); bd.tint *= chip.uniform(.72, 1.12, len(bd.p))[:, None]; SH.append(bd)
+fa, ha = J['forearm.L'], J['hand.L']; d = (ha - fa) / np.linalg.norm(ha - fa); out = np.cross([0, 0, 1.], d); out /= np.linalg.norm(out); out = out if out[1] > 0 else -out; out = out * .96 + np.array([0, 0, .28]); out -= d * (out @ d); out /= np.linalg.norm(out); M2 = np.eye(4); M2[:3, 2] = out; up_ = np.cross(d, out); up_ *= np.sign(up_[2]); up_ = up_ * math.cos(.46) - d * math.sin(.46); M2[:3, 1] = up_; M2[:3, 0] = np.cross(up_, out); M2[:3, 3] = fa + (ha - fa) * .78 + out * .084; 
+SW, sd = [], np.cross(d, out); sd /= np.linalg.norm(sd); palmL, axL, fdL, nrL = hand_frame('L'); skb = tree([sk_] if 'sk_' in globals() else [coat])
+inn = tree([Mesh(x.p, x.n, x.uv, x.tri).move(M2) for x in SH[1:2]])
+def plate(q):  # out to the casting's own inner face, wherever it curves to
+    h = inn.ray_cast(Vector(q - out * .03), Vector(out), .25); return q + out * (h[3] - .034) if h[0] is not None else q + out * .02
+for at_, wd_s in ((.24, .038), (.62, .034)):  # two broad straps the forearm goes through, riveted to the plate on either side
+    c = fa + (ha - fa) * at_; hw, dp = .060 - .010 * at_, .058 - .012 * at_; a_ = np.linspace(0, np.pi, 15); Q = np.array([c + sd * math.cos(x) * hw - out * math.sin(x) * dp for x in a_]); Q = np.vstack([plate(c + sd * (hw + .026)), plate(c + sd * (hw + .010)), c + sd * hw + out * .022, Q, c - sd * hw + out * .022, plate(c - sd * (hw + .010)), plate(c - sd * (hw + .026))]); Q = spline(Q, 40); N_ = np.cross(np.gradient(Q, axis=0), d); N_ /= np.linalg.norm(N_, axis=1, keepdims=True); N_ *= np.sign((N_ * (Q - c)).sum(1).mean()); SW.append(mat(strap(Q, N_, wd_s, .0048), 'leather', 0x4a2f1e, .5))
+    for e_ in (0, -1): hd_ = lathe([(0, .006), (.007, .0045), (.0105, 0)], 12); place(hd_, Q[e_] + (Q[2 if e_ == 0 else -3] - Q[e_]) * .25 - out * .004, sd, -out) if False else None; q = Q[1 if e_ == 0 else -2] - out * .006; SW.append(mat(tube(np.array([q, q - out * .004, q - out * .006]), np.array([.0085, .0070, .003]), 9), 'brass', 0x857050, .4))
+    bkl = place(buckle(.030, wd_s + .012, .0026), c - out * (dp + .004) + sd * .012, -out, d); SW.append(mat(bkl, 'iron', IRON, .4))
+gc = palmL + nrL * .026 + fdL * .010; bar = np.array([plate(gc + axL * .070), gc + axL * .064 + out * .012, gc + axL * .054, gc, gc - axL * .054, gc - axL * .064 + out * .012, plate(gc - axL * .070)]); SW.append(mat(tube(spline(bar, 30), .0085, 9), 'iron', 0x5b5650, .6)); SW.append(mat(tube(np.array([gc + axL * .046, gc, gc - axL * .046]), .0125, 10), 'hide', 0x33231a, .5))
+for m_ in SW: m_.rigid('twist.L', ALL)
+shield = join([join(SH).move(M2).rigid('twist.L', ALL)] + SW)
 
 # ---------- skin, eyes, features ----------
 sk_ = skin(b, lambda v, W: (W[:, B('head', 'jaw', 'neck', 'lidU.L', 'lidU.R', 'lidD.L', 'lidD.R')].sum(1) > .3) & (v[:, 1] > ny - .06) | (W[:, hands].sum(1) > .02), hairline=lambda p: np.array([np.clip((math.degrees(math.asin(np.clip(d[1], -1, 1))) - hairline_el(math.degrees(math.atan2(d[0], d[2]))) + 3) / 9, 0, 1) ** 1.5 if y > ny + .05 else 0 for d, y in zip((p - sc.c) / np.linalg.norm(p - sc.c, axis=1, keepdims=True), p[:, 1])]), hair=COPPER * .55)
@@ -359,12 +385,13 @@ def thin(m, k):  # fewer, wider, shorter-sampled cards for the phone tier
     return Mesh(P.reshape(-1, 3), m.n[i], m.uv[i], q, m.w[i], m.tint[i], m.mat[i])
 cards = [x for x in hp if x.mat[:, 3].max() < .9]; tubes = [x for x in hp if x.mat[:, 3].max() >= .9]
 cards.sort(key=lambda x: -len(x.p)); step = max(1, len([x for x in cards if len(x.p) == 36]) // 72); hlow = join([decimate(pad(ft), .5)] + [thin(x, 2.1) for x in [x for x in cards if len(x.p) == 36][::step]] + [decimate(x, .30 if len(x.tri) > 3000 else .22) for x in tubes]); kd_ = tree([hair]); ao(hlow, T_, 12, .16); hlow.mat[:, 1] = .35 + .65 * hlow.mat[:, 1]
-low = dict(skin=decimate(sk_, .15), eyes=decimate(ey, .3), hair=hlow, outfit=decimate(outfit, 10300 / len(outfit.tri)), cloak=decimate(cloak, 2100 / len(cloak.tri)), gear=decimate(gear, 2400 / len(gear.tri)))
+low = dict(skin=decimate(sk_, .15), eyes=decimate(ey, .3), hair=hlow, outfit=decimate(outfit, 9600 / len(outfit.tri)), cloak=decimate(cloak, 2100 / len(cloak.tri)), gear=decimate(gear, 3200 / len(gear.tri)))
 
 tot = sum(len(m_.tri) for m_ in low.values()); print('low total', tot); write_glb(OUT + 'isaura_low.glb', JT, PAR, low, ALL, meta)
 # The 'lite' tier: about 9k triangles in four draws; cloth, cloak and gear share one mesh and one material.
 sl = [x for x in cards if len(x.p) == 36]; hl = join([decimate(pad(ft), .4)] + [thin(x, 3.0) for x in sl[::max(1, len(sl) // 30)]] + [decimate(x, .14 if len(x.tri) > 3000 else .09) for x in tubes]); kd_ = tree([hair]); ao(hl, T_, 12, .16); hl.mat[:, 1] = .35 + .65 * hl.mat[:, 1]
 cut = lambda m, n: decimate(m, n / len(m.tri))
 def seen(m, k=.13): dark = m.mat[:, 1] < k; f = m.tri[~dark[m.tri].all(1)]; print('hidden layers dropped', len(m.tri) - len(f), 'of', len(m.tri)); u, i = np.unique(f, return_inverse=True); return Mesh(m.p[u], m.n[u], m.uv[u], i.reshape(-1, 3), m.w[u], m.tint[u], m.mat[u])
-lite = dict(skin=cut(sk_, 1400), eyes=cut(ey, 90), hair=hl, outfit=join([cut(seen(outfit), 4700), cut(cloak, 900), cut(gear, 1200)]))
-print('lite total', sum(len(m_.tri) for m_ in lite.values())); write_glb(OUT + 'isaura_lite.glb', JT, PAR, lite, ALL, meta)
+lite = dict(skin=cut(sk_, 1400), eyes=cut(ey, 90), hair=hl, outfit=join([cut(seen(outfit), 4500), cut(cloak, 900), cut(gear, 1500)]))
+print('lite total', sum(len(m_.tri) for m_ in lite.values())); # isaura_lite.glb is frozen as shipped: its look was approved by the user. Uncomment to replace it.
+# write_glb(OUT + 'isaura_lite.glb', JT, PAR, lite, ALL, meta)

@@ -5,21 +5,24 @@ import { loadActor, Rig } from './rig.js';
 import { HumanMotion, sample, pose, SIZE, P, wrap, sm, clamp } from './motion.js';
 import { Dangles } from './cloth.js';
 import { makePhysics } from './physics.js';
+import { U as veg } from '../world/veg/shader.js';
 import { CLIPS, CARRY, GUARD, BLOCK, JUMP_UP, FALL, SWIM } from './clips.js';
 const { sin, cos, exp, hypot, max, min, abs, atan2, PI } = Math, WALK = 1.65, RUN = 4.3, SPRINT = 6.7, GRAVITY = 21, RADIUS = .34;
 // How far she is carried by each clip and when: [metres, start, end].
 const LUNGE = { light1: [.75, .16, .46], light2: [.70, .16, .46], light3: [.95, .22, .52], heavy: [1.35, .30, .60], parry: [.18, 0, .3], hurt: [-.35, 0, .4], cast: [.10, .2, .5] };
 // Standing easy: weight on the left leg, right knee loose, shoulders dropped, axe hanging by her side.
-const EASE = [['px', .074], ['py', -.020], ['pz', .010], ['prol', -8], ['srol', 12], ['hrol', -6], ['pyaw', -13], ['syaw', 10], ['hyaw', 9], ['spit', 2], ['hpit', 2], ['rclav', -6], ['lclav', -2], ['rx', -.05], ['ry', .03], ['rz', .02], ['rsx', -.04], ['rsy', -.05], ['lcurl', -.12], ['lx', .02], ['ly', -.06], ['lz', -.08]].map(([k, x]) => [P[k], x]);
+const EASE = [['px', .074], ['py', -.020], ['pz', .010], ['prol', -8], ['srol', 12], ['hrol', -6], ['pyaw', -13], ['syaw', 10], ['hyaw', 9], ['spit', 2], ['hpit', 2], ['rclav', -6], ['lclav', -2], ['rx', -.05], ['ry', .03], ['rz', .02], ['rsx', -.04], ['rsy', -.05], ['lx', .02], ['ly', -.06], ['lz', -.08]].map(([k, x]) => [P[k], x]);
 export async function createPlayer(ctx) {
   const low = ctx.quality === 'low', A = await actorAssets(ctx), scene = await loadActor(ctx.lite ? 'isaura_lite' : low ? 'isaura_low' : 'isaura'), rig = new Rig(scene, { share: false }), M = rig.meshes, phys = makePhysics(ctx);
   const [skin, skinN, eye] = await Promise.all([A.tex('skin_isaura', true), A.tex('skinn_isaura', false), A.tex('eye_brownlight', true)]);
-  M.skin.material = skinMaterial(A, skin, skinN, { tint: 0x8c8b84, scatter: .10, oil: .7 }); M.eyes.material = eyeMaterial(A, eye, { level: rig.meta.eye, iris: 0x43291a }); M.hair.material = hairMaterial(A, { tint: 0xc8ccd0, gloss: .6 }); M.hair.customDepthMaterial = hairDepth(A);
+  M.skin.material = skinMaterial(A, skin, skinN, ctx.lite ? { tint: 0x8c8b84, scatter: .10, oil: .7 } : { tint: 0x918f88, scatter: .42, oil: .28, level: rig.meta.eye }); M.eyes.material = eyeMaterial(A, eye, { level: rig.meta.eye, iris: 0x43291a }); M.hair.material = hairMaterial(A, { tint: 0xc8ccd0, gloss: .6, blend: low && !ctx.lite }); M.hair.customDepthMaterial = hairDepth(A);
   M.outfit.material = outfitMaterial(A, { side: THREE.DoubleSide, ...(!M.cloak && { mark: [.90, .20] }) }); if (M.gear) M.gear.material = outfitMaterial(A, { mud: 0 }); if (M.cloak) M.cloak.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.15, mark: [.90, .20] }); M.eyes.castShadow = false;
   const mats = [M.skin, M.hair, M.outfit, M.gear, M.cloak].filter(Boolean).map(m => m.material.userData.u);
   const group = new THREE.Group(); group.name = 'isaura'; group.add(rig.root); ctx.scene.add(group);
   // The rune-lantern: a small warm pool that breathes, and a steady hue once the sun is low.
   const lamp = new THREE.PointLight(0xffa552, 0, 9, 1.7); rig.bones.lantern.add(lamp); lamp.position.set(-.05, -.12, .08);
+  // The shield hand closes on its grip and the axe is carried further out. Smooth keeps its earlier hold and its earlier model.
+  const easy = ctx.lite ? [...EASE, [P.lcurl, -.12]] : EASE; if (!ctx.lite) { CARRY[P.rx] = -.30; CARRY[P.ry] = -.80; CARRY[P.rz] = .25; for (const p of [CARRY, GUARD, BLOCK]) p[P.lcurl] = 1; }
   const motion = new HumanMotion(rig, phys), sway = new Dangles(rig, motion, phys, ctx.wind, ctx.lite), spawn = ctx.ground.layout.spawn, pos = group.position; motion.swingR = .55; motion.swingL = .30;
   const buf = new Float32Array(SIZE), act = new Float32Array(SIZE), v = new THREE.Vector3(), w = new THREE.Vector3(), dir = new THREE.Vector3(), vel = motion.vel;
   let vy = 0, grounded = true, airT = 0, action = null, guard = 0, block = 0, airW = 0, landing = 0, swim = 0, fade = null, sprinting = false, wetT = 0, combatIdle = 0, lampOn = true, lastX = 0, lastZ = 0;
@@ -77,9 +80,10 @@ export async function createPlayer(ctx) {
 
   function animate(dt, lock) {
     motion.root.copy(pos); motion.yaw = player.yaw; const sp = hypot(real.x, real.z), dodge = action?.name === 'dodge', eff0 = dodge ? min(sp, 3.6) : sp; player.speed = sp; const c = cos(-player.yaw), s = sin(-player.yaw), lx = sp > .05 ? (real.x * c + real.z * s) / sp : 0, lz = sp > .05 ? (-real.x * s + real.z * c) / sp : 1;
+    if (!ctx.systems?.vegetation) veg.uFrame.value = (veg.uFrame.value + 1) % 64; // the meadow normally turns the dither frame
     const saved = v.copy(vel); vel.copy(real); const lunge = action && LUNGE[action.name] && action.t < action.dur * .8, left = lunge ? (LUNGE[action.name][0] - action.done) * .92 : 0; motion.advance = lunge ? adv.set(sin(player.yaw) * left, 0, cos(player.yaw) * left) : null; const eff = lunge ? 0 : eff0; motion.feet(dt, eff, grounded && swim < .5, motion.pose); vel.copy(saved); motion.locomotion(buf, dt, grounded ? eff : 0, lx, lz, CARRY);
     combatIdle += ((ctx.combat?.engaged || lock ? 1 : 0) - combatIdle) * (1 - exp(-dt * 5)); guard = combatIdle * (1 - sm((eff - 3.4) / 1.6)); block += ((player.blocking ? 1 : 0) - block) * (1 - exp(-dt * 20));
-    const ease = (1 - clamp(eff / .5)) * (1 - guard) * (1 - block) * (grounded ? 1 : 0); motion.easy = ease > .5 && eff < .1 ? 1 : 0; if (ease > .01) for (const [k, x] of EASE) buf[k] += x * ease;
+    const ease = (1 - clamp(eff / .5)) * (1 - guard) * (1 - block) * (grounded ? 1 : 0); motion.easy = ease > .5 && eff < .1 ? 1 : 0; if (ease > .01) for (const [k, x] of easy) buf[k] += x * ease;
     if (guard > .01) blendFrom(buf, GUARD, guard * .92); if (block > .01) blendFrom(buf, BLOCK, block);
     airW += ((grounded ? 0 : 1) - airW) * (1 - exp(-dt * 14)); if (airW > .01) { const f = sm((-vy + 1.5) / 6); for (let k = 0; k < SIZE; k++) act[k] = JUMP_UP[k] + (FALL[k] - JUMP_UP[k]) * f; motion.overlay(buf, act, airW); }
     landing *= exp(-dt * 7); buf[P.py] -= landing * .17; buf[P.spit] += landing * 16; buf[P.hpit] -= landing * 6;
