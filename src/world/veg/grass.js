@@ -8,12 +8,16 @@ const sphere = new THREE.Sphere();
 export function groundTextures(ground, B, trees) {
   // Shade from the trees that really stand there: glades and cut sight lines inside the woods stay lush.
   const N = 513, canopy = new Float32Array(N * N); for (const t of trees) { const R = t.t.startsWith('sal') || t.t === 'birchS' || t.t === 'sapB' ? 3 : 7.5, u = (t.x + HALF) / 4, v = (t.z + HALF) / 4, r = R / 4; for (let j = Math.max(0, Math.ceil(v - r)); j <= Math.min(N - 1, v + r); j++) for (let i = Math.max(0, Math.ceil(u - r)); i <= Math.min(N - 1, u + r); i++) canopy[j * N + i] += .62 * (1 - Math.hypot(i - u, j - v) / r); }
+  // Woodland, glades included: grass is not worn thin there, just as the ground shader paints no worn soil in woods.
+  const wide = new Float32Array(N * N), WR = 6; for (const t of trees) { if (t.t.startsWith('sal') || t.t.startsWith('sap') || t.t === 'birchS') continue; const u = (t.x + HALF) / 4, v = (t.z + HALF) / 4; for (let j = Math.max(0, Math.ceil(v - WR)); j <= Math.min(N - 1, v + WR); j++) for (let i = Math.max(0, Math.ceil(u - WR)); i <= Math.min(N - 1, u + WR); i++) wide[j * N + i] += Math.max(0, 1 - Math.hypot(i - u, j - v) / WR); }
+  const wd = new Uint8Array(N * N); for (let p = 0; p < wd.length; p++) wd[p] = 255 * ss(.35, 1.3, wide[p]);
+  const w = new THREE.DataTexture(wd, N, N, THREE.RedFormat); w.magFilter = w.minFilter = THREE.LinearFilter; w.unpackAlignment = 1; w.needsUpdate = true;
   const h = new THREE.DataTexture(ground.height, GRID, GRID, THREE.RedFormat, THREE.FloatType); h.needsUpdate = true;
   const m = new THREE.DataTexture(ground.mask, GRID, GRID); m.magFilter = m.minFilter = THREE.LinearFilter; m.needsUpdate = true;
   // r: grass cover, g: forest shade, b: length, a: dryness. 4 m cells.
   const n = 513, d = new Uint8Array(n * n * 4); for (let j = 0, p = 0; j < n; j++) for (let i = 0; i < n; i++, p += 4) { const x = i * 4 - HALF, z = j * 4 - HALF, y = ground.heightAt(x, z), f = Math.min(1, canopy[p >> 2]), hi = ss(100, 190, y), v = B.villageAt(x, z), wet = B.wetAt(x, z); let rd = B.roadAt(x, z); for (let k = 0; k < 6; k++) rd = Math.max(rd, B.roadAt(x + 3.6 * Math.cos(k * 1.047), z + 3.6 * Math.sin(k * 1.047)) * .8); const a = B.noise(x / 23, z / 23), b = B.noise(x / 57 + 9, z / 57);
     d[p] = 255 * (1 - .50 * f) * (1 - .55 * hi * (.6 + .4 * a)) * (1 - ss(185, 245, y)) * (1 - .12 * ss(.4, .9, v)); d[p + 1] = 255 * f; d[p + 2] = 255 * Math.min(1, Math.max(.12, (.50 + .13 * b + .10 * a + .50 * B.tallAt(x, z) * (1 - .3 * f)) * (1 - .5 * hi) * (1 - .30 * f) * (1 - .38 * ss(.1, .8, rd)) * (1 - .30 * ss(.2, .8, v)) * (1 + .25 * wet))); d[p + 3] = 255 * Math.min(1, Math.max(0, .26 + .18 * B.tallAt(x, z) + .42 * b + .2 * a + .45 * hi - .35 * wet - .2 * f)); }
-  const c = new THREE.DataTexture(d, n, n); c.magFilter = c.minFilter = THREE.LinearFilter; c.needsUpdate = true; return { h, m, c };
+  const c = new THREE.DataTexture(d, n, n); c.magFilter = c.minFilter = THREE.LinearFilter; c.needsUpdate = true; return { h, m, c, w };
 }
 const rnd = s => () => { s = Math.imul(s ^ (s >>> 15), 1 | s); s = (s + Math.imul(s ^ (s >>> 7), 61 | s)) ^ s; return ((s ^ (s >>> 14)) >>> 0) / 4294967296; };
 function tileGeometry(blades, segs, seed, card) {
@@ -27,7 +31,7 @@ function tileGeometry(blades, segs, seed, card) {
 }
 const VP = /* glsl */`
 ${WIND}
-attribute vec4 aB; attribute vec3 iT; uniform vec4 uRing, uBlade; uniform highp sampler2D tH; uniform sampler2D tM, tC, tGN, tClear; varying vec4 vB; varying vec3 vS; varying vec2 vU; varying vec4 vG; varying vec4 vH; varying vec3 vUp;
+attribute vec4 aB; attribute vec3 iT; uniform vec4 uRing, uBlade; uniform highp sampler2D tH; uniform sampler2D tM, tC, tGN, tClear, tWood; varying vec4 vB; varying vec3 vS; varying vec2 vU; varying vec4 vG; varying vec4 vH; varying vec3 vUp;
 float h1( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 vec2 h2( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
 float gH( ivec2 p ) { return texelFetch( tH, clamp( p, ivec2( 0 ), ivec2( ${GRID - 1} ) ), 0 ).r; }
@@ -44,7 +48,7 @@ const VM = /* glsl */`
 	float road = smoothstep( 0.72, 0.22, mk.r + ( r2 - 0.5 ) * 0.25 + ( n2 - 0.5 ) * 0.3 ), dens = cv.r * ROADK * smoothstep( 0.62, 1.05, g.x + r2 * 0.25 ) * ( 1.0 - smoothstep( 0.18, 0.42, mk.g ) ) * ( 1.0 - smoothstep( 0.62, 1.05, slope + ( n2 - 0.5 ) * 0.5 ) );
 	float clr = textureLod( tClear, ( w + ${HALF}.0 ) / ${HALF * 2}.0, 0.0 ).r; dens *= 1.0 - smoothstep( 0.45, 0.95, clr + ( r2 - 0.5 ) * 0.3 );
 	// Worn soil, by the rule the ground shader paints it with.
-	vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ); float gf = mix( textureLod( tGN, w / 7.3, 0.0 ).a, 0.5, smoothstep( 50.0, 160.0, dist ) ), bare = smoothstep( 0.56, 0.76, ga.b * 0.6 + gf * 0.4 + ( gb.r - 0.5 ) * 0.3 ); dens *= 1.0 - WORN * bare;
+	vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ); float gf = mix( textureLod( tGN, w / 7.3, 0.0 ).a, 0.5, smoothstep( 50.0, 160.0, dist ) ), bare = smoothstep( 0.56, 0.76, ga.b * 0.6 + gf * 0.4 + ( gb.r - 0.5 ) * 0.3 ) * ( 1.0 - 0.9 * textureLod( tWood, ( ( w + ${HALF}.0 ) / 4.0 + 0.5 ) / 513.0, 0.0 ).r ); dens *= 1.0 - WORN * bare;
 	dens *= mix( 1.0, smoothstep( 0.2, 0.5, n2 * 0.6 + ck * 0.5 ), 0.22 ); float edge = smoothstep( uRing.y, uRing.y + uRing.w, dist ) * ( 1.0 - smoothstep( uRing.z - uRing.w, uRing.z, dist ) );
 	if ( r1 < dens * edge ) {
 		// Species drift in and out in patches: x is fine blue-green fescue, y is tall bent with straw heads; the rest is broad meadow grass.
@@ -82,7 +86,7 @@ const VM = /* glsl */`
 export function createGrass(ctx, tex, Q, clears) {
   const group = new THREE.Group(), rings = [], cards = grassCards();
   for (const [i, c] of Q.grass.entries()) {
-    const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (c.r0 ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tClear: { value: clears.tex }, tCard: { value: cards }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!c.r0) own.uRing.value.y = -99;
+    const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (c.r0 ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tWood: { value: tex.w }, tClear: { value: clears.tex }, tCard: { value: cards }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!c.r0) own.uRing.value.y = -99;
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VP).replace('#include <beginnormal_vertex>', VM).replace('#include <begin_vertex>', '');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vG, vH, vB; varying vec3 vS; varying vec2 vU; uniform sampler2D tCard; varying vec3 vUp; vec3 vegAlb; float vegAo;').replace('#include <map_fragment>', /* glsl */`
@@ -104,7 +108,7 @@ export function createGrass(ctx, tex, Q, clears) {
 	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.74, 0.5, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 ); vegAo = mix( mix( 0.46, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')
         .replace('#include <aomap_fragment>', FACING + 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * vegNv * GLOSS * 0.35; reflectedLight.directSpecular *= vegAo * vegNv * GLOSS * 0.5;');
-    }; mat.defines.WORN = c.card ? '0.98' : '0.60'; mat.defines.STAND = Q.low ? '1.25' : '1.55'; mat.defines.GLOSS = Q.low ? '0.35' : '1.0'; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CARD_FAT = Q.low ? '0.20' : '0.36'; mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
+    }; mat.defines.WORN = c.card ? '0.75' : '0.60'; mat.defines.STAND = Q.low ? '1.25' : '1.55'; mat.defines.GLOSS = Q.low ? '0.35' : '1.0'; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CARD_FAT = Q.low ? '0.20' : '0.36'; mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
     const blades = Math.round(c.tile * c.tile * c.density), base = tileGeometry(blades, c.segs, 77 + i, c.card), per = (c.segs * 2 - (c.card ? 0 : 1)) * 3, cap = Math.ceil((2 * c.r1 / c.tile + 3) ** 2 * .8);
     const parts = Q.low || c.card ? [.5, 1] : [.25, .5, .68, .84, 1]; for (const [pi, part] of parts.entries()) { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setDrawRange(0, Math.ceil(blades * part) * per); const it = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', it); g.instanceCount = 0;
       const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; group.add(m); rings.push({ c, part, prev: parts[pi - 1] ?? .015, g, it, cap, m }); }
