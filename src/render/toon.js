@@ -11,7 +11,8 @@ export const shared = {
   uTime: F(0), uWind: V(1, 0, 0.35), // xz direction * strength
   uPush: { value: new THREE.Vector4(0, -99, 0, 0.7) }, // grass bends away from this point (xyz, radius): set to the hero position
   uSunDir: V(-0.6, 0.7, 0.4), uSun: C(0.8, 0.74, 0.6), uFillUp: C(0.26, 0.3, 0.44), uFillDn: C(0.3, 0.26, 0.24), uFillIn: C(0.36, 0.3, 0.34), uBounce: C(0.12, 0.08, 0.06),
-  uLift: C(0.01, 0.008, 0.02), uRim: C(1, 0.86, 0.62), uShadeTint: C(1, 1, 1), uSkyCol: C(0.5, 0.7, 0.9), uFxLight: C(1, 1, 1),
+  uLift: C(0.01, 0.008, 0.02), uRim: C(1, 0.86, 0.62), uShadeTint: C(1, 1, 1), uSkyCol: C(0.5, 0.7, 0.9), uFxLight: C(1, 1, 1), uRoomLamp: C(0, 0, 0), // uRoomLamp: lamplight bounced around the hall
+  tLamps: F(null), uLampMap: { value: new THREE.Vector4(-10, -4, 1 / 36, 1 / 24) }, uLampFar: C(0, 0, 0), // plan of the lamps that have no real light slot (see pools.js): origin xz, 1 / size
   uRoom: { value: new THREE.Vector4(0, 0, 12, 9) }, // hall x0,z0,x1,z1: inside it the sun is filtered by a virtual roof
   uRoof: { value: new THREE.Vector3(3.4, 0.95, 1) }, // roof height, how much key still falls through it, enabled
   uDapple: F(0.6), uCloud: F(0.3), uWet: F(0), uSnowfall: F(0), uFolA: C(1, 1, 1), uFolB: C(1, 1, 1), uFolK: F(0),
@@ -32,7 +33,7 @@ vec2 roofFilter(vec3 p) {
   float yw = p.y + uSunDir.y * tw, w = smoothstep(-.5, .9, tw - ts);
   float over = mix(smoothstep(uRoof.x * .9, uRoof.x * 1.9, yw), 1., w) * uRoof.y;
   vec2 mid = (p.xz - mix(uRoom.xy, uRoom.zw, vec2(.55, .62))) / (uRoom.zw - uRoom.xy); // daylight gathers mid-floor and leaves corners and high walls dim
-  over *= mix(.62, 1.18, smoothstep(.66, .12, length(mid))) * mix(1., .72, smoothstep(1.4, 3.3, p.y));
+  over *= mix(.42, 1.2, smoothstep(.7, .1, length(mid))) * mix(1., .72, smoothstep(1.4, 3.3, p.y));
   return vec2(over, (1. - smoothstep(uRoof.x - .5, uRoof.x - .32, yw)) * smoothstep(.02, .14, ts - tw));
 }
 float canopy(vec3 p) {
@@ -83,7 +84,7 @@ export function toon(opts = {}) {
       .replace('#include <lights_toon_pars_fragment>', 'varying vec3 vViewPosition;')
       .replace('#include <lights_toon_fragment>', '').replace('#include <lights_fragment_begin>', '').replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', SHADE)
       .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_SHADOW}`)
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\n gl_FragColor.a = uInkMask;\n#endif')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\n gl_FragColor.a = uInkMask * inkK;\n#endif')
       .replace('#include <fog_fragment>', FOG);
   };
   m.customProgramCacheKey = () => 'toon2';
@@ -139,13 +140,13 @@ const WORLD_POS = /* glsl */`
 }`;
 const PARS = /* glsl */`
 varying vec3 vWPos; uniform mat4 uSunMat; uniform float uShadowNB;
-uniform vec3 uSun, uFillUp, uFillDn, uFillIn, uBounce, uLift, uRim, uShade, uSkyCol, uFolA, uFolB;
+uniform vec3 uSun, uFillUp, uFillDn, uFillIn, uBounce, uLift, uRim, uShade, uSkyCol, uRoomLamp, uLampFar, uFolA, uFolB; uniform sampler2D tLamps; uniform vec4 uLampMap;
 uniform float uRimK, uSpec, uGloss, uWet, uSnowfall, uFolK, uFol, uInkMask;
-uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec3 uLampC[${MAX_LAMPS}]; uniform int uLampN;
+uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec3 uLampC[${MAX_LAMPS}]; uniform int uLampN; float inkK;
 ${LIGHT_GLSL}`;
 const FOG = /* glsl */`
 #ifdef USE_FOG
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * (1. - .75 * inHall)); // the haze stays outside
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * (1. - .92 * inHall)); // the haze stays outside
 #endif`;
 const SUN_SHADOW = /* glsl */`
 float sunShadow(vec2 warp, vec3 wn) { // offset along the lit-facing normal here, not per vertex: two-sided lathes may carry inverted normals
@@ -175,9 +176,10 @@ float inHall = insideHall(wP - wN * .02), outdoor = 1. - inHall;
 #ifdef FOLIAGE
   { float n = texture2D(tPaint, wP.xz * .037 + wP.y * .05).g, l = dot(alb, vec3(.25, .6, .15)); alb = mix(alb, l * mix(uFolA, uFolB, smoothstep(.35, .65, n + br.b * .3)), uFolK * uFol); }
 #endif
-float frost = 0.;
+float frost = 0.; inkK = 1.;
 #ifdef PAINT
   alb *= 1. + br.b * .1; // broad brushed value drift keeps big planes alive
+  { float up = smoothstep(.45, .9, wN.y) * outdoor; inkK = 1. - up * max(.25, .92 * uSnowfall); } // level ground and drifts carry paint, not line
 #endif
 #if defined(SNOW) && !defined(SNOWK) // SNOWK: the material brings its own snow and puddles (world kit)
   { float sn = uSnowfall * outdoor * smoothstep(.38, .62, wN.y + br.b * .5);
@@ -211,9 +213,9 @@ float nl = dot(wN, uSunDir), form;
 float lit = form * shad, edge = lit * (1. - min(lit, 1.)) * 4.;
 float gobo = 1., veil = 0.;
 if (inHall > .01) {
-  vec2 rf = roofFilter(wP); float hall = max(rf.x, rf.y * 2.3);
+  vec2 rf = roofFilter(wP); float hall = max(rf.x, rf.y * 3.3);
   #ifdef CEL
-    hall = max(hall, uRoof.y * 1.1);
+    hall = clamp(hall, .5 + uRoof.y * .55, 1.75); rf.y *= .35; // figures and food keep their key light when the room is dim
   #endif
   gobo = hall; veil = rf.y * inHall;
 }
@@ -221,10 +223,10 @@ if (outdoor > .01) { float od = canopy(wP) * cloudShade(wP); gobo = mix(gobo, od
 float key = lit * gobo;
 
 vec3 fill = mix(uFillDn, uFillUp, wN.y * .5 + .5);
-if (inHall > .01) { vec2 cd = smoothstep(vec2(0.), vec2(2.8), wP.xz - uRoom.xy), ce = smoothstep(vec2(0.), vec2(2.2), uRoom.zw - wP.xz); vec3 fi = uFillIn * (.9 + .16 * wN.y) * mix(1.1, .74, smoothstep(.8, 3.3, wP.y)) * (1. - .3 * (1. - cd.x * cd.y)) * (.75 + .25 * ce.x * ce.y); fi += uSun * .3 * max(dot(wN, vec3(.62, .3, .72)), 0.); fill = mix(fill, fi, inHall); } // plus a soft wash from the open front, so the back walls are never black
+if (inHall > .01) { vec2 cd = smoothstep(vec2(0.), vec2(2.8), wP.xz - uRoom.xy), ce = smoothstep(vec2(0.), vec2(2.2), uRoom.zw - wP.xz); vec3 fi = uFillIn * (.9 + .16 * wN.y) * mix(1.12, .62, smoothstep(.6, 3.2, wP.y)) * (1. - .46 * (1. - cd.x * cd.y)) * (.66 + .34 * ce.x * ce.y); fi += uSun * .3 * max(dot(wN, vec3(.62, .3, .72)), 0.); fill = mix(fill, fi, inHall); } // plus a soft wash from the open front, so the back walls are never black
 fill += uBounce * max(dot(wN, vec3(.78, -.2, .58)), 0.);
 #ifdef CEL
-  fill *= mix(1.12, 1.3, inHall);
+  fill *= mix(1.12, 1.45, inHall);
 #endif
 #ifdef FOLIAGE
   fill += uSun * vec3(.35, .5, .08) * shad * gobo * smoothstep(.25, -.5, nl) * .55; // light glowing through leaves
@@ -235,11 +237,12 @@ vec3 lampL = vec3(0.); float glint = 0.;
 for (int i = 0; i < ${MAX_LAMPS}; i++) {
   if (i >= uLampN) break;
   vec3 d = uLampP[i].xyz - wP, dq = d * vec3(1., .5, 1.); float q = saturate(1. - dot(dq, dq) / (uLampP[i].w * uLampP[i].w)); if (q <= 0.) continue;
-  d = normalize(d); float a = q * q * (.72 + .75 * q * q * q), ndl = dot(wN, d);
+  d = normalize(d); float a = q * q * q * (.8 + .85 * q * q), ndl = dot(wN, d);
   #ifdef CEL
     a *= .5 + .5 * smoothstep(-.02, .08, ndl);
   #else
     a = mix(a, floor((a + br.b * .1) * 5. + .5) * .2, .22); a *= mix(.3, 1., smoothstep(-.45, .55, ndl + br.b * .25)); // lamplight fills the room, so faces turned away stay warm
+    float wall = min(wP.x - uRoom.x, wP.z - uRoom.y); a *= mix(mix(.38, 1., saturate(wN.y)), 1., smoothstep(.15, .7, wall)); // pools belong on the boards, not on the wallpaper
   #endif
   a *= smoothstep(-.3, -.05, min(wP.x - uRoom.x, wP.z - uRoom.y));
   lampL += uLampC[i] * max(a, 0.);
@@ -248,8 +251,14 @@ for (int i = 0; i < ${MAX_LAMPS}; i++) {
 vec3 albS = mix(alb, vec3(dot(alb, vec3(.35, .45, .2))), .1); // scattered light lifts and slightly greys very saturated paint, so deep reds stay red
 vec3 col = alb * uSun * key + albS * fill * (1. - .12 * lit) + alb * lampL;
 col += alb * uSun * vec3(.2, .05, -.01) * edge * gobo;                 // warm bleed where light turns into shade
-col += uSun * veil * lit * .2; // window light bleaches whatever it lands on
+col += uSun * veil * lit * .4; // window light bleaches whatever it lands on
 col += uLift * (1. - .5 * inHall) * (1. - .8 * saturate(key)) * (.35 + dot(albS, vec3(.6)));
+
+if (uLampFar.r > .01) { // furniture and guests share the lamplit room and take light from every lamp; scenery that already glows adds nothing
+  vec2 ed = smoothstep(vec2(-.2), vec2(2.4), wP.xz - uRoom.xy); vec3 amb = uRoomLamp * inHall * (.8 + .3 * wN.y) * mix(1.1, .5, smoothstep(.8, 3.2, wP.y)) * (.62 + .38 * ed.x * ed.y);
+  amb += uLampFar * texture2D(tLamps, (wP.xz - uLampMap.xy) * uLampMap.zw).r * (.62 + .38 * wN.y) * smoothstep(.04, .3, wP.y) * smoothstep(3.4, 1.8, wP.y); // the floor itself gets the painted pool
+  col += max(alb * amb - totalEmissiveRadiance, 0.);
+}
 
 #ifdef SPEC
   { vec3 h = normalize(uSunDir + (vec4(vDir, 0.) * viewMatrix).xyz); float s = pow(saturate(dot(wN, h)), uGloss); col += smoothstep(.42, .52, s) * uSpec * .55 * uSun * max(key, .25) + glint * uSpec * .5 * lampL; }
@@ -261,8 +270,8 @@ if (wetUp > .01) { // damp sheen everywhere, shallow puddles that mirror a brush
     puddle = smoothstep(.57, .68, pn) * smoothstep(.9, .97, wN.y);
   #endif
   float rimP = puddle * (1. - puddle) * 2.;
-  vec3 wv = (vec4(vDir, 0.) * viewMatrix).xyz; float fr = pow(1. - saturate(dot(wN, wv)), 2.), streak = texture2D(tPaint, vec2(wP.x * .5 - wP.z * .27, (wP.z + wP.x * .5) * .06) + uTime * .004).g;
-  vec3 refl = alb * .1 + uSkyCol * (.12 + .5 * smoothstep(.4, .75, streak)); col = mix(col, uSkyCol * .6, wetUp * (.08 + .22 * fr)); col = mix(col, refl, wetUp * puddle * (.62 + .25 * fr)); col += uSkyCol * rimP * wetUp * .1 + glint * lampL * wetUp * (.5 + puddle);
+  vec3 wv = (vec4(vDir, 0.) * viewMatrix).xyz; float fr = pow(1. - saturate(dot(wN, wv)), 2.), streak = texture2D(tPaint, vec2(wP.x * .5 - wP.z * .27, (wP.z + wP.x * .5) * .06) + uTime * .004).g; streak = mix(streak, texture2D(tPaint, wP.xz * .47 + br.rg * .06 - uTime * .011).g, .55); // ripples break the reflection up
+  vec3 refl = alb * .1 + uSkyCol * (.12 + .5 * smoothstep(.4, .75, streak)); col = mix(col, uSkyCol * .6, wetUp * (.08 + .22 * fr)); refl += lampL * .3 * smoothstep(.42, .62, streak); col = mix(col, refl, wetUp * puddle * (.62 + .25 * fr)); col += uSkyCol * rimP * wetUp * .1 + glint * lampL * wetUp * (.5 + puddle);
 }
 #endif
 { float fres = 1. - saturate(dot(normal, vDir)); col += uRim * uRimK * smoothstep(.6, .72, fres) * (.12 + .88 * saturate(key)) * (.2 + .8 * alb); }

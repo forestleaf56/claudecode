@@ -64,6 +64,7 @@ export class Engine {
     const depth = (x, y, z) => -((x - cam.position.x) * e[8] + (y - cam.position.y) * e[9] + (z - cam.position.z) * e[10]), base = rig.dofRange * clamp(rig.dist / 19, 0.5, 1.15);
     const inHall = clamp(1 - Math.max(0, r.x - rig.pos.x, rig.pos.x - r.z, rig.pos.z - r.w - 2) / 5), k = w * inHall; // follows the camera target out into the garden and street
     f.far = Math.max(base, base + (Math.max(base, depth(r.x, 0, r.y) - d0 + 0.6) - base) * k); f.near = Math.max(base, base + (Math.max(base, d0 - depth(r.z, 0.5, r.w) + 0.2) - base) * k); f.farRamp = base * 2.2; f.nearRamp = base * 1.1;
+    const tall = clamp((1.2 - rig.aspect) / 0.35); if (tall > 0) { const half = (cam.fov * Math.PI) / 360, low = cam.position.y / Math.sin(Math.min(1.5, rig.pitch + half)) * Math.cos(half); f.near = Math.max(f.near, (d0 - low + 0.3) * tall); f.nearRamp *= 1 + tall; } // a tall phone sees its own feet: ground stays sharp down to the bottom edge
   }
   render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.scene.matrixWorldAutoUpdate = false; this.scene.updateMatrixWorld(); /* once, here, so blobs sit under this frame's pose */ this.contacts.update(this.lighting.lamp); this.post.render(this.scene, this.camera, this.time); }
 }

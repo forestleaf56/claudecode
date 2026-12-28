@@ -71,8 +71,12 @@ export class Post {
         float cx = (2. * i0 - l - r) * d * d, cy = (2. * i0 - t - b) * d * d;  // metres; >0 this pixel sits in front of its neighbours, <0 in a crease
         float m = max(cx, cy), px = uPixel * d;                                  // px = size of one pixel in metres here
         float front = smoothstep(.05 + px * 1.5, .16 + px * 3., m), n = min(cx, cy);
-        float crease = smoothstep(px * .9, px * 1.9, -n) * (1. - smoothstep(px * 5. + .03, px * 8. + .1, -n)) * .55;
+        float crease = smoothstep(px * 1.3, px * 2.6, -n) * (1. - smoothstep(px * 5. + .03, px * 8. + .1, -n)) * .55;
         float edge = max(front, crease) * c.a * (1. - smoothstep(uFar, uFar * 1.7, d));
+        if (crease > .02 && edge > .02) { // a hollow beside leaves, grass or drifts (low ink mask) is no contour
+          vec4 k = vec4(texture2D(tMap, vUv - vec2(o.x, 0.)).a, texture2D(tMap, vUv + vec2(o.x, 0.)).a, texture2D(tMap, vUv + vec2(0., o.y)).a, texture2D(tMap, vUv - vec2(0., o.y)).a);
+          edge = max(front, crease * smoothstep(.0, .6, min(min(k.x, k.y), min(k.z, k.w)))) * c.a * (1. - smoothstep(uFar, uFar * 1.7, d));
+        }
         #ifdef LITE
           float a = texture2D(tAO, vUv).r * 4.;
         #else

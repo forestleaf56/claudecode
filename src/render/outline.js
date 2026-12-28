@@ -43,7 +43,7 @@ function material(width, ink, flags) {
           vSurf = vec3(0.);
         #endif
         #include <fog_vertex>
-        vec2 wq = (modelMatrix * p).xz; vHaze = all(greaterThan(wq, uRoom.xy - .2)) && all(lessThan(wq, uRoom.zw + .1)) && uRoof.z > .5 ? .25 : 1.;
+        vec2 wq = (modelMatrix * p).xz; vHaze = all(greaterThan(wq, uRoom.xy - .2)) && all(lessThan(wq, uRoom.zw + .1)) && uRoof.z > .5 ? .08 : 1.;
       }`,
     fragmentShader: /* glsl */`
       #include <common>

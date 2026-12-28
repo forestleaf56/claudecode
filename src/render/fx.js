@@ -40,7 +40,7 @@ function atlas() {
   const petal = (w) => () => { g.moveTo(0, 48); g.bezierCurveTo(-w, 22, -w * 0.9, -34, -10, -44); g.quadraticCurveTo(-2, -36, 2, -34); g.quadraticCurveTo(6, -40, 14, -44); g.bezierCurveTo(w, -26, w * 0.8, 24, 0, 48); }; at('petal', () => cel(petal(44), { line: 3, shade: '#e3a9c4', sx: 12, sy: 4 })); at('petal2', () => cel(petal(26), { line: 3, shade: '#e3a9c4', sx: 8, sy: 2 }));
   at('leaf', () => { cel(() => { g.moveTo(0, 52); g.bezierCurveTo(-40, 30, -40, -20, 0, -54); g.bezierCurveTo(40, -20, 40, 30, 0, 52); }, { line: 5, shade: '#b59a92', sx: 14, sy: 2 }); g.strokeStyle = '#8d6d62'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 50); g.lineTo(0, -36); [-16, 4, 24].forEach((y) => { g.moveTo(0, y); g.lineTo(-17, y - 13); g.moveTo(0, y); g.lineTo(17, y - 13); }); g.stroke(); });
   at('leaf2', () => { cel(() => { [[0, 54], [-6, 26], [-40, 34], [-30, 10], [-52, -8], [-24, -12], [-26, -38], [-8, -26], [0, -56], [10, -26], [28, -38], [24, -10], [52, -8], [30, 10], [40, 34], [6, 26]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.closePath(); }, { line: 5, shade: '#b59a92', sx: 8, sy: 6 }); g.strokeStyle = '#8d6d62'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 50); g.lineTo(0, -30); g.moveTo(0, 18); g.lineTo(-26, 0); g.moveTo(0, 18); g.lineTo(26, 0); g.stroke(); });
-  at('flake', () => { g.strokeStyle = '#fff'; g.lineWidth = 6; for (let i = 0; i < 6; i++) { g.save(); g.rotate((i * Math.PI) / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -50); g.moveTo(0, -30); g.lineTo(-12, -42); g.moveTo(0, -30); g.lineTo(12, -42); g.stroke(); g.restore(); } }); at('flakeS', () => radial(34, [[0, 1], [0.55, 0.95], [0.75, 0.35], [1, 0]]));
+  at('flake', () => { for (const [w, c] of [[17, '#8b92dc'], [7, '#fff']]) for (let i = 0; i < 6; i++) { g.strokeStyle = c; g.lineWidth = w; g.save(); g.rotate((i * Math.PI) / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -46); g.moveTo(0, -30); g.lineTo(-12, -42); g.moveTo(0, -30); g.lineTo(12, -42); g.stroke(); g.restore(); } }); at('flakeS', () => { const q = g.createRadialGradient(-5, -6, 0, 0, 0, 46); q.addColorStop(0, '#fff'); q.addColorStop(0.36, '#fff'); q.addColorStop(0.56, '#a3a8ea'); q.addColorStop(0.74, 'rgba(126,132,214,.85)'); q.addColorStop(1, 'rgba(120,124,210,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 48, 0, 7); g.fill(); }); // a violet rim keeps a flake readable on white drifts and on dark wood
   at('streak', () => { const q = g.createLinearGradient(0, -60, 0, 60); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.75, 'rgba(255,255,255,.75)'); q.addColorStop(1, 'rgba(255,255,255,.95)'); g.fillStyle = q; g.beginPath(); g.moveTo(-1, -60); g.lineTo(1, -60); g.lineTo(7, 48); g.arc(0, 50, 7, 0, Math.PI); g.closePath(); g.fill(); });
   const note = (two) => () => { const head = (x, y) => { g.save(); g.translate(x, y); g.rotate(-0.4); g.beginPath(); g.ellipse(0, 0, 17, 12, 0, 0, 7); g.restore(); }; for (const [w, col] of [[12, INK], [0, '#fff']]) { g.strokeStyle = g.fillStyle = col; const lw = 7 + w; g.lineWidth = lw; if (two) { g.beginPath(); g.moveTo(-18, 30); g.lineTo(-18, -30); g.lineTo(34, -40); g.lineTo(34, 20); g.stroke(); g.lineWidth = 12 + w; g.beginPath(); g.moveTo(-18, -28); g.lineTo(34, -38); g.stroke(); [[-32, 32], [20, 22]].forEach((p) => { head(...p); g.lineWidth = Math.max(w, 0.1); g.stroke(); g.fill(); }); } else { g.beginPath(); g.moveTo(8, 28); g.lineTo(8, -44); g.quadraticCurveTo(12, -22, 32, -14); g.quadraticCurveTo(34, 2, 26, 8); g.stroke(); head(-8, 30); g.lineWidth = Math.max(w, 0.1); g.stroke(); g.fill(); } } };
   at('note', note(false)); at('note2', note(true)); at('zed', () => { for (const [w, col] of [[30, INK], [16, '#fff']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(-26, -30); g.lineTo(26, -32); g.lineTo(-26, 30); g.lineTo(28, 28); g.stroke(); } });
@@ -158,7 +158,7 @@ class Pool {
 const arr = (a) => a.array;
 
 // ---------------------------------------------------------------- stateless ambience: every instance is a function of its seed and time
-const LAYERS = ['rain', 'ripple', 'crown', 'snow', 'petals', 'leaves', 'fireflies', 'motes', 'pollen'], SHARE = [620, 130, 130, 420, 60, 60, 46, 150, 60];
+const LAYERS = ['rain', 'ripple', 'crown', 'snow', 'petals', 'leaves', 'fireflies', 'motes', 'pollen'], SHARE = [2100, 300, 260, 1500, 60, 60, 46, 150, 60];
 const WVERT = /* glsl */`
 ${LIGHT_GLSL}
 attribute vec4 iSeed; attribute vec2 iKind; // random4, layer id + rank 0..1
@@ -174,17 +174,21 @@ vec3 pal(float s, vec3 a, vec3 b, vec3 c) { return s < .4 ? a : (s < .75 ? b : c
 void main() {
   vUv = uv; int k = int(iKind.x + .5); float lvl = 0.; for (int i = 0; i < 9; i++) if (i == k) lvl = uLevel[i];
   float on = smoothstep(iKind.y, iKind.y + .08, lvl * 1.08); vec4 s = iSeed; vec2 q = position.xy; vec3 p; float a = 1., size = .1, cell = 0., glow = 0.; vec3 tint = vec3(1.); vec4 mv; float t = uTime;
-  vec3 box = vec3(24., 9., 22.); bool outside = true;
+  vec3 box = vec3(24., 9., 22.); bool outside = true, free = false; float veto = 1.; // free: lens-space drops; veto: how strongly the picture of the rooms hides a layer
   if (k == 0) { // rain
-    float sp = 11. + 4. * s.w; vec3 dir = vec3(uWind.x * .9 + .5, -sp, .4); p = vec3(s.x * box.x, 0., s.z * box.z); float f = fract(s.y + t * sp / 10.); p.y = 9.5 - f * 10.; p.xz += dir.xz / sp * f * 10.;
-    p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz; vec3 dv = normalize(mat3(viewMatrix) * dir); size = .32 + .3 * s.w; mv = viewMatrix * vec4(p, 1.); vec2 d = normalize(dv.xy); mv.xy += (vec2(d.y, -d.x) * q.x * .16 - d * q.y) * size * 1.6; cell = 20.; a = .34 + .3 * s.w; tint = vec3(.72, .86, .98);
+    float r = fract(s.w * 7.31 + s.x * 3.7); bool near = r > .965; float w = near ? 1. : r * r, sp = 11. + 5. * w; vec3 dir = vec3(uWind.x * .9 + .5, -sp, .4); p = vec3(s.x * box.x, 0., s.z * box.z); float f = fract(s.y + t * sp / 10.); p.y = 9.5 - f * 10.; p.xz += dir.xz / sp * f * 10.;
+    p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz; vec3 dv = normalize(mat3(viewMatrix) * dir); vec2 d = normalize(dv.xy); mv = viewMatrix * vec4(p, 1.);
+    if (near) { free = true; float z = 5. + 5. * s.z, ph = fract(s.y + t * (1.5 + s.w * .6)), id = floor(s.y + t * (1.5 + s.w * .6)); mv.z = -z; mv.xy = z / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * vec2(fract(s.x + id * .618) * 2.2 - 1.1, 0.) + d * (ph - .5) * z / projectionMatrix[1][1] * 3.2; } // a few drops right in front of the lens
+    float wd = -mv.z * (near ? .009 : mix(.0052, .0085, w)); size = near ? 1.1 + .7 * s.w : mix(.42, .95, w); mv.xy += vec2(d.y, -d.x) * q.x * wd - d * q.y * size; cell = 20.; a = (near ? .3 : mix(.3, .72, w)) * mix(.95, 1.3, smoothstep(1.6, 2.6, uWind.x)); tint = mix(vec3(.62, .76, .92), vec3(.86, .95, 1.), w);
   } else if (k == 1 || k == 2) { // ground impacts
-    float per = k == 1 ? .85 : .32, c = t / per + s.w * 7., id = floor(c), f = fract(c); vec2 h = fract(vec2(s.x, s.z) + id * vec2(.754877, .569840)); p = vec3(h.x * box.x, -.2, h.y * box.z); p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
-    if (k == 1) { size = .06 + .34 * sqrt(f) * (.6 + .6 * s.w); mv = viewMatrix * vec4(p + vec3(q.x, .02, -q.y) * size, 1.); cell = 7.; a = (1. - f) * .6; tint = vec3(.86, .95, 1.); }
-    else { size = .15 + .08 * s.w; mv = viewMatrix * vec4(p + vec3(0., size * .4, 0.), 1.); mv.xy += q * vec2(.8 + f * .5, 1. - f * .55) * size; cell = 24.; a = (1. - f) * .85; tint = vec3(.88, .95, 1.); }
+    float per = k == 1 ? .85 : .32, c = t / per + s.w * 7., id = floor(c), f = fract(c); vec2 h = fract(vec2(s.x, s.z) + id * vec2(.754877, .569840)); p = vec3(h.x * box.x, .03, h.y * box.z); p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
+    if (k == 1) { size = .08 + .46 * sqrt(f) * (.6 + .6 * s.w); mv = viewMatrix * vec4(p + vec3(q.x, .02, -q.y) * size, 1.); cell = 7.; a = (1. - f) * .8; tint = vec3(.86, .95, 1.); }
+    else { size = .19 + .13 * s.w; mv = viewMatrix * vec4(p + vec3(0., size * .4, 0.), 1.); mv.xy += q * vec2(.8 + f * .5, 1. - f * .55) * size; cell = 24.; a = (1. - f) * .85; tint = vec3(.88, .95, 1.); }
   } else if (k == 3) { // snow
-    float sp = .55 + .55 * s.w; float f = fract(s.y + t * sp / 8.); p = vec3(s.x * box.x, 8. - f * 8.2, s.z * box.z); p.x += uWind.x * f * 5. + sin(t * .9 + s.w * 20.) * .3; p.z += cos(t * .7 + s.x * 30.) * .28; p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
-    size = mix(.05, .15, s.w * s.w); float r = t * (s.x - .5) * 2.; mv = viewMatrix * vec4(p, 1.); mv.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * q * size; cell = s.w > .8 ? 18. : 19.; a = smoothstep(0., .08, f) * smoothstep(1., .97, f) * .95; tint = vec3(1.);
+    float r0 = fract(s.w * 5.17 + s.z * 2.3); bool near = r0 > .95; float w = r0 * r0 * r0, sp = .55 + .75 * w; float f = fract(s.y + t * sp / 8.); veto = .6; p = vec3(s.x * box.x, 8. - f * 8.2, s.z * box.z); p.x += uWind.x * f * 5. + sin(t * .9 + s.w * 20.) * .3; p.z += cos(t * .7 + s.x * 30.) * .28; p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
+    size = mix(.07, .21, w); float r = t * (s.x - .5) * 2.; mv = viewMatrix * vec4(p, 1.); a = smoothstep(0., .08, f) * smoothstep(1., .97, f) * .95;
+    if (near) { free = true; float z = 6. + 5. * s.z, ph = fract(s.y + t * (.11 + .06 * s.w)), id = floor(s.y + t * (.11 + .06 * s.w)); mv.z = -z; mv.xy = z / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * vec2(fract(s.x + id * .618) * 2.3 - 1.15 + .3 * uWind.x * ph + .05 * sin(t * .8 + s.w * 20.), 1.15 - 2.3 * ph); size = .07 + .08 * s.w; a = .7; }
+    mv.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * q * size; cell = w > .5 && !near ? 18. : 19.; tint = vec3(.98, 1., 1.06);
   } else if (k == 4 || k == 5) { // blossom petals, autumn leaves riding the wind
     float sp = k == 4 ? .5 + .3 * s.w : .7 + .5 * s.w, f = fract(s.y + t * sp / 9.); p = vec3(s.x * box.x, 6.5 - f * 6.7, s.z * box.z); p.x += uWind.x * f * 7. + sin(f * 14. + s.w * 9.) * .5; p.z += cos(f * 11. + s.x * 9.) * .5; p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
     float r = t * (1.6 + s.w) + s.x * 40.; vec3 ax = normalize(vec3(cos(r), sin(r * .7) * .8, sin(r))), ay = normalize(cross(ax, vec3(sin(r * .53), .6, cos(r * .31)))); size = k == 4 ? .1 + .05 * s.w : .15 + .09 * s.w; mv = viewMatrix * vec4(p + (ax * q.x + ay * q.y) * size, 1.);
@@ -197,8 +201,8 @@ void main() {
     if (hall) p.xz += uRoom.xy; else p.xz = mod(p.xz - uCenter.xz + B.xz * .5, B.xz) - B.xz * .5 + uCenter.xz; float lit = .06; vec3 c = (uSunMat * vec4(p, 1.)).xyz; 
     if (hall) lit = max(.05, roofFilter(p).y * texture(tSun, c)); else lit = .35 * canopy(p); size = .02 + .035 * s.w; mv = viewMatrix * vec4(p, 1.); mv.xy += q * size * 1.6; cell = 27.; glow = 1.; a = lit * (.7 + .5 * sin(t * (.8 + s.w) + s.x * 50.)); tint = hall ? vec3(1., .85, .56) : vec3(1., .96, .72);
   }
-  if (outside && p.x > uRoom.x - .1 && p.z > uRoom.y - .1 && p.x < 18.2 && p.z < uRoom.w + .1 && p.y < 5. && uRoof.z > .5) on = 0.; // never indoors
-  if (outside) a *= 1. - overRoom(k == 0 ? p + vec3(0., size * .5, 0.) : p);
+  if (outside && !free && p.x > uRoom.x - .1 && p.z > uRoom.y - .1 && p.x < 18.2 && p.z < uRoom.w + .1 && uRoof.z > .5) on = 0.; // never indoors
+  if (k == 0) veto = .6; if (outside && !free) a *= 1. - veto * overRoom(k == 0 ? p + vec3(0., size * .5, 0.) : p); // drops that fall before the cut-away front may cross the picture of the hall
   vCol = vec4(tint, clamp(a, 0., 2.) * on); vMisc = vec2(cell, glow); gl_Position = on * a <= .003 ? vec4(2., 2., 2., 1.) : projectionMatrix * mv;
 }`;
 const WFRAG = /* glsl */`varying vec2 vUv; varying vec4 vCol; varying vec2 vMisc; ${SPRITE} void main() { vec4 c = sprite(vUv, vMisc.x, vCol.rgb, vCol.a, vMisc.y); if (c.a + c.r + c.g + c.b < .004) discard; gl_FragColor = c; }`;
@@ -209,8 +213,8 @@ export function createFx(scene) {
   const tAtlas = { value: atlas() }, u = { tAtlas, uLampP: shared.uLampP, uLampC: shared.uLampC, uLampN: shared.uLampN, uFxLight: shared.uFxLight, uTime: shared.uTime, tPaint: shared.tPaint };
   const m = new THREE.Mesh(pool.geo, pre(VERT, FRAG, u)); m.frustumCulled = false; m.renderOrder = 20; m.name = 'fx'; m.raycast = () => {}; scene.add(m);
 
-  const total = SHARE.reduce((a, b) => a + Math.round(b * tier), 0), wg = quads(total), seed = new Float32Array(total * 4), kind = new Float32Array(total * 2), r = rng('weather'); let q = 0;
-  SHARE.forEach((n, k) => { n = Math.round(n * tier); for (let i = 0; i < n; i++, q++) { for (let c = 0; c < 4; c++) seed[q * 4 + c] = r(); kind[q * 2] = k; kind[q * 2 + 1] = i / n; } }); wg.setAttribute('iSeed', new THREE.InstancedBufferAttribute(seed, 4)); wg.setAttribute('iKind', new THREE.InstancedBufferAttribute(kind, 2)); wg.instanceCount = total;
+  const share = SHARE.map((n, k) => Math.round(n * (k < 4 ? Math.max(tier, 0.72) : tier))), total = share.reduce((a, b) => a + b, 0), wg = quads(total), seed = new Float32Array(total * 4), kind = new Float32Array(total * 2), r = rng('weather'); let q = 0;
+  share.forEach((n, k) => { for (let i = 0; i < n; i++, q++) { for (let c = 0; c < 4; c++) seed[q * 4 + c] = r(); kind[q * 2] = k; kind[q * 2 + 1] = i / n; } }); wg.setAttribute('iSeed', new THREE.InstancedBufferAttribute(seed, 4)); wg.setAttribute('iKind', new THREE.InstancedBufferAttribute(kind, 2)); wg.instanceCount = total;
   const level = new Array(LAYERS.length).fill(0), want = [...level], sun = { tSun: { value: null }, uSunMat: { value: new THREE.Matrix4() } };
   const wm = new THREE.Mesh(wg, pre(WVERT, WFRAG, { ...u, ...sun, uLevel: { value: level }, uCenter: { value: new THREE.Vector3(6, 0, 7) }, uRoom: shared.uRoom, uRoof: shared.uRoof, uSunDir: shared.uSunDir, uDapple: shared.uDapple, uCloud: shared.uCloud, uWind: shared.uWind })); wm.frustumCulled = false; wm.renderOrder = 19; wm.name = 'weather'; wm.raycast = () => {}; scene.add(wm);
   let light = null; wm.onBeforeRender = (rn, sc, cam) => { // keep the weather volume where the camera looks
@@ -237,7 +241,7 @@ export function createFx(scene) {
     /** env = { hour, weather, season }; layers cross-fade */
     setWeather(e) {
       env = e; const w = e.weather, h = e.hour, calm = w === 'sunny' || w === 'cloudy', day = h > 6 && h < 19, dusk = h > 18.6; want.fill(0);
-      if (w === 'rain') { want[0] = 0.72; want[1] = 0.9; want[2] = 0.8; } if (w === 'storm') { want[0] = want[1] = want[2] = 1; } if (w === 'snow') want[3] = 1;
+      if (w === 'rain') { want[0] = 0.5; want[1] = 0.7; want[2] = 0.65; } if (w === 'storm') { want[0] = want[1] = want[2] = 1; } if (w === 'snow') want[3] = 1;
       if (calm && e.season === 'spring') want[4] = w === 'sunny' ? 0.75 : 0.45; if (e.season === 'autumn' && w !== 'rain' && w !== 'snow') want[5] = w === 'storm' ? 1 : 0.6; if (dusk && calm && (e.season === 'summer' || e.season === 'spring')) want[6] = e.season === 'summer' ? 1 : 0.5; if (day && w === 'sunny') { want[7] = 1; want[8] = e.season === 'winter' ? 0 : 0.8; }
     },
     get count() { return pool.n; }, kinds: KINDS,
