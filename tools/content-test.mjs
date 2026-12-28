@@ -23,7 +23,7 @@ function checkTree(where, person, tree, extraStarts = []) {
     for (const p of n.pick ?? []) { words += p.t.split(/\s+/).length; if (p.t.length > 90) bad(`${where}.${id}: choice too long to read on a phone, "${p.t}"`); } if (n.pick && !n.pick.some(p => !p.if)) bad(`${where}.${id}: every choice is conditional`); if (n.pick && n.to) bad(`${where}.${id}: has both pick and to`);
   }
 }
-for (const [id, tree] of Object.entries(trees)) { if (!isPerson(id)) bad(`tree for unknown person ${id}`); checkTree(`people.${id}`, id, tree); }
+for (const [id, tree] of Object.entries(trees)) { if (!isPerson(id)) bad(`tree for unknown person ${id}`); checkTree(`people.${id}`, id, tree, tree.nodes.before ? ['before'] : []); }
 for (const q of Object.values(quests)) {
   const w = q.id; if (!q.stages[q.first]) bad(`${w}: no first stage`); if (!q.title || !q.outcomes) bad(`${w}: needs a title and outcomes`); if (q.giver && !isPerson(q.giver)) bad(`${w}: no giver ${q.giver}`);
   for (const [k, s] of Object.entries(q.stages)) {
@@ -40,6 +40,7 @@ for (const [k, s] of Object.entries(D.shops)) for (const i of s.sells) if (!D.it
 { let n = 0; for (const q of Object.values(quests)) for (const [k, s] of Object.entries(q.stages)) for (const t of [s.touch, ...(s.touches ?? [])]) { const who = t && (t.at ?? s.at); if (!t || !isPerson(who)) continue; n++; S.reset(); S.data.quests[q.id] = { stage: k }; const w = E.wants().find(o => o.quest === q.id && o.talk === t.talk && o.id === (t.id ?? null)); if (!w) { bad(`${q.id}.${k}: ${t.label} is never offered`); continue; }
   for (const [wd, nd] of [[1, 1], [2.5, 0.4], [0.4, 2.5], [2.7, 2.7]]) if (!storyFirst(w, wd, { npc: who }, nd)) bad(`${q.id}.${k}: talking to ${who} hides "${t.label}"`); if (storyFirst(w, 2, { npc: 'somebody' }, 1)) bad(`${q.id}.${k}: hides a nearer person`); } S.reset();
   if (!/storyFirst\(w\.w, w\.d, near, nd\)/.test(fs.readFileSync(new URL('../src/game/quests.js', import.meta.url), 'utf8'))) bad('quests.js no longer asks storyFirst which prompt to show'); console.log(`${n} steps tied to a person come before small talk`); }
+{ let n = 0; S.data.cycle = 1; for (const id of Object.keys(trees)) for (const met of [false, true]) { S.data.flags = met ? Object.fromEntries(['Maud', 'Joss', 'Wick', 'Averil', 'Quill', 'Dorrit', 'Stile', 'Kes', 'Ansel', 'Ines', 'Gudra', 'Tobit', 'Linnet', 'Pym', 'Drey'].map(k => ['met' + k, true])) : {}; if (!E.begin(id)) continue; for (let i = 0; i < 9 && E.T.open && !E.T.picks; i++) E.T.next(); const at = E.T.picks?.findIndex(p => p.to === 'before') ?? -1; if (at >= 0) { E.T.choose(at); if (!E.T.open || E.T.who !== id) bad(`${id}: asking about before says nothing`); n++; } if (E.T.open) E.close(); } S.data.cycle = 0; S.data.flags = {}; if (n < 19) bad(`only ${n} of 38 meetings remember`); console.log(`${n} meetings remember the first ringing`); }
 const bases = ['content-extra.mjs'].filter(f => fs.existsSync(new URL(f, import.meta.url))); for (const f of bases) await (await import(new URL(f, import.meta.url))).default({ load, bad, D, placeOk, count: t => { words += t.split(/\s+/).length; lines++; }, world, makeEngine, isPerson });
 console.log(`${Object.keys(quests).length} quests, ${nodesN} conversation nodes, ${lines} lines, ${words} words`);
 // ---- 2. every branch. A state is the save plus where the conversation stands; each is visited once.

@@ -169,7 +169,7 @@ export async function createQuests(ctx) {
   const Q = ctx.quest = {
     g, where: posOf, get posts() { const h = hold.post(); return [...waypoints, ...L.posts(), ...(h ? [h] : [])]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id === 'hold' || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
     get prompt() { return near && !ctx.inputLocked ? near.text : ''; }, get playing() { return playing; },
-    begin() { S.reset(); start(); ctx.time.hour = 7.6; }, resume(key) { if (!S.load(key)) return false; start(); return true; },
+    begin() { S.reset(); start(); ctx.time.hour = 7.6; }, again() { if (!S.again()) return false; start(); ctx.time.hour = 7.6; return true; }, resume(key) { if (!S.load(key)) return false; start(); return true; },
     living: L, hold, at, folk, herbs: herbs.list, ambient: AMBIENT, ferries: { west: farBank, east: [places.landing[0] + 3, places.landing[1] + 3] }, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
     track(id) { if (id === 'hunt' ? S.data.hunt : g.active(id)) { S.data.tracked = id; events.emit('quest', { id, stage: g.stage(id), kind: 'track' }); } },
     list: E.list, engine: E, stand,

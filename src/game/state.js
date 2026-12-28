@@ -2,6 +2,7 @@
 import { makeFoes } from './foes.js';
 import { bells } from './wayside.js';
 import { runes, toggle, worn } from './runes.js';
+import { ringAgain } from './again.js';
 import { items, recipes, shops, skillById, tones, xpFor, repOf, MAX_LEVEL } from './data.js';
 export const SAVE_KEY = 'thornwake.save', AUTO_KEY = 'thornwake.auto', SETTINGS_KEY = 'thornwake.settings', VERSION = 2;
 const fresh = () => ({
@@ -99,6 +100,8 @@ export function makeState(ctx) {
     save() { const ok = S.write(SAVE_KEY, S.snapshot()); say(ok ? 'Saved.' : 'This browser would not store the save.', 'save'); return ok; },
     load(key) { const d = key ? S.read(key) : S.newest(); if (!d) return false; S.data = { ...fresh(), ...migrate(d) }; S.data.board.seed ||= (Math.random() * 2 ** 31) | 0; S.apply(); return true; },
     reset() { S.data = fresh(); S.data.board.seed = (Math.random() * 2 ** 31) | 0; S.apply(); },
+    /** The Second Ringing: the story from its first evening, with everything that she has become. Only after an ending. */
+    again() { if (!S.data.finale) return false; S.data = ringAgain(S.data, fresh(), items); S.apply(); return true; },
     teleport(x, z, yaw) { const p = ctx.player; if (p.teleport) p.teleport(x, z, yaw); else { p.position.set(x, ctx.ground.heightAt(x, z), z); if (yaw != null) p.yaw = yaw; } },
     apply() {
       S.buffs = {}; S.refresh(); const p = ctx.player, d = S.data;
