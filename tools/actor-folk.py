@@ -24,7 +24,7 @@ FOLK = {
    detail={'nose/nose-scale-depth-incr': .5, 'chin/chin-prominent-decr': .3, 'cheek/?-cheek-bones-incr': .4, 'forehead/forehead-temple-decr': .4}),
  'nell': dict(tall=1.68, sex=.0, age=.50, muscle=.5, weight=.42, race=(.62, .08, .30), skin='tan_f', eye='brown', coat=('linen', 0x4e5750), sleeve=.80, hem=.36, belt=0x534231, vest=('quilt', 0x604638), head=('kerchief', 'linen', 0x968767), hair=(.018, .013, .011), style='bun', tone=0xa19083,
    detail={'mouth/mouth-scale-vert-incr': .4, 'nose/nose-scale-horiz-incr': .3, 'cheek/?-cheek-bones-incr': .5, 'chin/chin-width-decr': .3}),
- 'peatman': dict(tall=1.79, sex=1.0, age=.66, muscle=.74, weight=.80, race=(.0, .25, .75), skin='fair_m', eye='brown', coat=('boucle', 0x3c332b), sleeve=.8, hem=1.0, belt=0x534231, hood=('wool', 0x3f443c), mantle=('wool', 0x3f443c, .24), head=None, hair=(.09, .045, .022), style='crop', beard=.13, moustache=True, pouches=1,
+ 'peatman': dict(tall=1.79, sex=1.0, age=.66, muscle=.74, weight=.80, race=(.0, .25, .75), skin='fair_m', eye='brown', coat=('boucle', 0x3c332b), sleeve=.8, hem=1.0, belt=0x534231, hood=('wool', 0x3f443c), mantle=('wool', 0x3f443c, .24), head=None, hair=(.09, .045, .022), style='crop', beard=.085, moustache=True, pouches=1,
    detail={'nose/nose-scale-horiz-incr': .5, 'cheek/?-cheek-volume-incr': .5, 'chin/chin-width-incr': .5, 'forehead/forehead-nubian-incr': .3}),
  'wren': dict(tall=1.61, sex=.0, age=.46, muscle=.45, weight=.40, race=(.0, .35, .65), skin='fair_f', eye='green', coat=('twill', 0x553d37), sleeve=.95, hem=.50, belt=0x2c251f, apron=('linen', 0x595f5e, .6), shawl=('boucle', 0x535345, .26), head=None, hair=(.17, .115, .062), style='plait',
    detail={'nose/nose-point-up': .3, 'mouth/mouth-scale-horiz-decr': .3, 'cheek/?-cheek-bones-incr': .4, 'eyes/?-eye-scale-incr': .2}),
@@ -38,6 +38,9 @@ FOLK = {
    detail={'cheek/?-cheek-volume-incr': .8, 'chin/chin-width-incr': .6, 'nose/nose-scale-horiz-incr': .5}),
 }
 
+def offhead(W):  # what lies on the shoulders stays there when the head turns or nods
+    h = [i for i, n in enumerate(BONES) if n in ('head', 'jaw') or n.startswith('lid') or n.startswith('eye')]; W = W.copy(); W[:, B('chest')[0]] += W[:, h].sum(1) + W[:, B('neck')[0]] * .5; W[:, B('neck')[0]] *= .5; W[:, h] = 0; return W
+FAR = 'far' in sys.argv  # Smooth draws everyone with the far models and its look is settled: rewrite them only on request
 def build(name, C):
     clear(); rng = np.random.default_rng(sum(map(ord, name))); b = Body(tall=C['tall'], sex=C['sex'], age=C['age'], muscle=C['muscle'], weight=C['weight'], height=.5, race=C['race'], detail={k: v for k, v in C['detail'].items() if os.path.exists(f"{MH}targets/{k.replace('?', 'l', 1)}.target")})
     miss = [k for k in C['detail'] if not os.path.exists(f"{MH}targets/{k.replace('?', 'l', 1)}.target")]
@@ -102,14 +105,19 @@ def build(name, C):
         v, f = shell(b, lambda v, W: fore(W) & (W[:, HANDS].sum(1) < .3) & (side(v, 'forearm', 'hand') > .45) & (side(v, 'forearm', 'hand') < .95), .014, 8); uv = torso_uv(b, v, f); m = cloth(b, *subdivide(v, f, uv), .01, .005); parts.append(mat(m, 'leather', 0x4a3020, .4))
     sc = Scalp(b); allbv = lambda: tree(parts)
     # draped ring: shawl, mantle or scarf
+    def neckout(y, n, pad):  # how far the neck reaches at each angle, so collars lie round it and not in it
+        hb = BVHTree.FromPolygons([Vector(p) for p in b.v], [q for q in b.body if b.w[q][:, B('neck', 'chest')].sum(1).min() > .7]); r = outline(hb, np.broadcast_to(y, n).astype(float), n, (0, J['neck'][2]), .16 * S, 6)[1]; return np.clip(r + pad, 0, .135 * S)
     def ring(depth, layer, tint, r0=.082, thick=.006, n=112, rows=30, lift=.02, back=0., frames=40, point=0.):
-        a = np.linspace(0, 2 * np.pi, n + 1)[:-1]; P = []; L_ = depth * S
+        a = np.linspace(0, 2 * np.pi, n + 1)[:-1]; P = []; L_ = depth * S; ro = neckout(ny + lift * S - .015, n, .022)
         for q in np.linspace(0, 1, rows):
-            d = q * L_ * (1 + point * (np.maximum(0, -np.cos(a)) ** 6 + .35 * np.maximum(0, np.cos(a)) ** 6)); r = r0 * S + d * .80; y = ny + lift * S - d * .50 - back * (1 + np.cos(a)) * .5 * .03; P.append(np.stack([np.sin(a) * r * 1.12, y, np.cos(a) * r * .92 + J['neck'][2]], 1))
-        v = np.array(P).reshape(-1, 3); f, uv = [], []
+            d = q * L_ * (1 + point * (np.maximum(0, -np.cos(a)) ** 6 + .35 * np.maximum(0, np.cos(a)) ** 6)); r = np.maximum(r0 * S, ro) + d * .80; y = ny + lift * S - d * .50 - back * (1 + np.cos(a)) * .5 * .03; P.append(np.stack([np.sin(a) * r * 1.12, y, np.cos(a) * r * .92 + J['neck'][2]], 1))
+        v = np.array(P).reshape(-1, 3); f, uv = [], []; tb = BVHTree.FromPolygons([Vector(p) for p in b.v], [q for q in b.body if headw(b.w[q]).max() < .05])
+        for k in range(len(v)):  # start above the shoulders, never inside them
+            h = tb.ray_cast(Vector((v[k, 0], ny + .12 * S, v[k, 2])), Vector((0, -1, 0)), .6)
+            if h[0] is not None: v[k, 1] = max(v[k, 1], h[0][1] + .016)
         for i in range(rows - 1):
             for j in range(n): k = (j + 1) % n; f.append([i * n + j, (i + 1) * n + j, (i + 1) * n + k, i * n + k]); uv.append(np.array([[j / n * 1.3, -i / rows * L_], [j / n * 1.3, -(i + 1) / rows * L_], [(j + 1) / n * 1.3, -(i + 1) / rows * L_], [(j + 1) / n * 1.3, -i / rows * L_]]))
-        pin = np.zeros((rows, n)); pin[:2] = 1; x = join([z for z in parts]); v = drape(v, f, uv, pin.reshape(-1), [bodycol, (cv, cf)] + ([(vv, vf)] if C.get('vest') else []), frames, .03, .4, 12, .9, gap=.012); W = b.weights(v); W = smooth(W, edges_of(f), 14, .5); m = cloth(b, v, f, uv, .014, thick, W); parts.append(mat(m, layer, tint)); return v, f
+        pin = np.zeros((rows, n)); pin[:2] = 1; x = join([z for z in parts]); y0 = v[:, 1].copy(); v = drape(v, f, uv, pin.reshape(-1), [bodycol, (cv, cf)] + ([(vv, vf)] if C.get('vest') else []), frames, .03, .4, 12, .9, gap=.012); v[:, 1] = np.minimum(v[:, 1], y0 + .004); W = offhead(b.weights(v)); W = smooth(W, edges_of(f), 14, .5); m = cloth(b, v, f, uv, .014, thick, W); parts.append(mat(m, layer, tint)); return v, f
     if C.get('shawl'): l, t, d = C['shawl']; ring(d, l, t, point=.45)
     if C.get('mantle'): l, t, d = C['mantle']; ring(d, l, t)
     def rolls(layer, tint, k=2, r=.026):
@@ -122,30 +130,38 @@ def build(name, C):
             h = tb.ray_cast(Vector([.045 * S + .02 * k, ny + (.03 - .30 * k) * S, .6]), Vector([0, 0, -1])); q.append(np.array(h[0]) + [0, 0, .006]); nn.append([0, 0, 1.])
         st = strap(smooth(np.array(q), np.array([[i, i + 1] for i in range(11)]), 5), np.array(nn), .085 * S, .008); st.w = b.weights(st.p); parts.append(mat(st, l, t))
     if C.get('hood'):  # worn down: a deep roll that opens into a soft bag behind
-        l, t = C['hood']; nphi, ns = 72, 22; ph = np.linspace(0, 2 * np.pi, nphi + 1)[:-1]; H = []; bag = np.exp(-((ph - np.pi) / .62) ** 2); wide = np.exp(-((ph - np.pi) / 1.25) ** 2); kp = [0, .16, .32, .46, .62, .80, 1]
+        l, t = C['hood']; nphi, ns = 72, 22; ph = np.linspace(0, 2 * np.pi, nphi + 1)[:-1]; H = []; ro = np.maximum(.082 * S, neckout(ny - .01, nphi, .012)) / S; bag = np.exp(-((ph - np.pi) / .62) ** 2); wide = np.exp(-((ph - np.pi) / 1.25) ** 2); kp = [0, .16, .32, .46, .62, .80, 1]
         for q in np.linspace(0, 1, ns):
-            ou = np.interp(q, kp, [.004, .010, .032, .046, .044, .036, .022]) + wide * np.interp(q, kp, [.020, .045, .085, .110, .105, .078, .030]); up = np.interp(q, kp, [-.012, .026, .040, .024, -.010, -.034, -.046]) + wide * np.interp(q, kp, [0, .012, .020, -.010, -.060, -.105, -.110]) + bag * np.interp(q, kp, [0, 0, .004, -.012, -.055, -.115, -.150]); r = (.082 + ou + .004 * np.sin(ph * 9 + 4 * np.sin(q * 5)) * np.sin(q * np.pi)) * S; H.append(np.stack([np.sin(ph) * r * (1.1 + .1 * wide), ny + .014 * S + up * S - .015 * (1 + np.cos(ph)), np.cos(ph) * r + J['neck'][2] + .01], 1))
+            ou = np.interp(q, kp, [.004, .010, .032, .046, .044, .036, .022]) + wide * np.interp(q, kp, [.020, .045, .085, .110, .105, .078, .030]); up = np.interp(q, kp, [-.012, .026, .040, .024, -.010, -.034, -.046]) + wide * np.interp(q, kp, [0, .012, .020, -.010, -.060, -.105, -.110]) + bag * np.interp(q, kp, [0, 0, .004, -.012, -.055, -.115, -.150]); r = (ro + ou + .004 * np.sin(ph * 9 + 4 * np.sin(q * 5)) * np.sin(q * np.pi)) * S; H.append(np.stack([np.sin(ph) * r * (1.1 + .1 * wide), ny + .014 * S + up * S - .015 * (1 + np.cos(ph)) - .030 * S * np.maximum(0, np.cos(ph)) ** .7, np.cos(ph) * r + J['neck'][2] + .01], 1))
         v = np.array(H).reshape(-1, 3); f = [[i * nphi + (j + 1) % nphi, i * nphi + j, (i + 1) * nphi + j, (i + 1) * nphi + (j + 1) % nphi] for i in range(ns - 1) for j in range(nphi)][::1]; f = [q[::-1] for q in f]; uv = [np.array([[(q[0] % nphi) + 0, i], [(q[0] % nphi) + 1, i], [(q[0] % nphi) + 1, i + 1], [(q[0] % nphi), i + 1]]) * .011 for q in f for i in [q[0] // nphi]]; hb = tree(parts); hold = np.repeat(np.interp(np.arange(ns), [0, 5, 6, ns], [1, 1, .5, .1]), nphi); e = edges_of(f)
-        for _ in range(5): v = push(smooth(v, e, 1, .3, hold), hb, .007)
+        g = v.reshape(ns, nphi, 3); rise = np.zeros((ns, nphi))  # laid on whatever is under it, and never pushed sideways into itself
+        for a_ in range(ns):
+            for b_ in range(nphi):
+                x_, y_, z_ = g[a_, b_]; h_ = hb.ray_cast(Vector((x_, ny + .10 * S, z_)), Vector((0, -1, 0)), .5)
+                if h_[0] is not None: rise[a_, b_] = max(0, h_[0][1] + .013 - y_)
+        for _ in range(6): m4 = (np.roll(rise, 1, 1) + np.roll(rise, -1, 1) + rise[np.r_[0, 0:ns - 1]] + rise[np.r_[1:ns, ns - 1]]) / 4; rise = np.maximum(rise, m4 * .97)
+        print('   hood front', [round(float(t), 3) for t in g[:, 0, 1] - ny], 'rise', [round(float(t), 3) for t in rise[:, 0]], 'r', [round(float(t), 3) for t in g[:, 0, 2] - J['neck'][2]], 'chin', J['jaw'], ny, 'parts', [round(float(max([-9, *x.p[(abs(x.p[:, 0]) < .03) & (x.p[:, 2] > J['neck'][2])][:, 1]])) - ny, 3) for x in parts])
+        g[:, :, 1] += rise; v = smooth(g.reshape(-1, 3), e, 2, .4)
         ob = obj_from(v, f); no = np.empty(len(v) * 3); ob.data.vertices.foreach_get('normal', no); bpy.data.objects.remove(ob); no = no.reshape(-1, 3)
-        if (no[(ns // 2) * nphi:, 1]).mean() < 0: f = [q[::-1] for q in f]; uv = [q[::-1] for q in uv]
-        W = b.weights(v) * .25; W[:, B('chest')[0]] += .6; W[:, B('neck')[0]] += .15; parts.append(mat(cloth(b, v, f, uv, .012, .006, W), l, t))
+        mid = v.reshape(ns, nphi, 3).mean(0); mid[:, 1] -= .02
+        if ((v - np.tile(mid, (ns, 1))) * no).sum() < 0: f = [q[::-1] for q in f]; uv = [q[::-1] for q in uv]
+        W = offhead(b.weights(v)) * .25; W[:, B('chest')[0]] += .6; W[:, B('neck')[0]] += .15; parts.append(mat(cloth(b, v, f, uv, .012, .006, W), l, t))
     # ---------- head: hair, beard, headwear ----------
     hp = []; HL = lambda y: np.interp(abs(y), [0, 18, 36, 48, 58, 70, 84, 104, 125, 150, 180], [47, 48, 43, 27, 9, -3, 4, -10, -24, -33, -36]) + (10 if C['sex'] > .5 and C['age'] > .7 else 0) * np.exp(-(y / 40) ** 2); hat = C.get('head'); style = C['style']; hidden = hat and hat[0] in ('wimple', 'kerchief')
     def add(c, N, w0, w1, col, v0=0., v1=.97, bone='head', shade=1.): m = card(c, N, w0, w1, col, v0, v1); m.tint[:] = np.clip(hair_c * rng.uniform(.65, 1.4) * shade, 0, 1); m.rigid(bone, BONES); hp.append(m)
     headtree = b.bvh
-    def scalp_cards(count, off, length, grav, w, el0=0, rows=5, bald=None, curl=0.):
+    def scalp_cards(count, off, length, grav, w, el0=0, rows=5, bald=None, curl=0., seg=8):
         """Locks rooted over the scalp, falling away from the crown and hanging under gravity."""
         for r in range(rows):
             for k in range(count):
                 y = (k + rng.uniform(.2, .8)) / count * 360 - 180; e = HL(y) + (88 - HL(y)) * ((r + rng.uniform(0, .8)) / rows) ** 1.1 + el0
                 if bald and bald(y, e): continue
-                d = sc.dir(y, min(e, 87)); p = sc.hit(d, .002); N0 = (p - sc.c) / np.linalg.norm(p - sc.c); out = sc.dir(y, 0); front = abs(y) < 60; g = np.array([0, -1., 0]) * grav + out * (.55 if not front else .75) * (1 if e > 40 else .35) + (np.array([math.copysign(.9, y), 0, -.2]) if front else 0); P = [p]; L_ = length * rng.uniform(.7, 1.15) * (.62 if front else 1); st_ = L_ / 7; dr = out * .6 + N0 * .5
+                d = sc.dir(y, min(e, 87)); p = sc.hit(d, .002); N0 = (p - sc.c) / np.linalg.norm(p - sc.c); out = sc.dir(y, 0) * (1 if seg > 5 else .25); front = abs(y) < 60; g = np.array([0, -1., 0]) * grav + out * (.55 if not front else .75) * (1 if e > 40 else .35) + (np.array([math.copysign(.9, y), 0, -.2]) if front else 0); P = [p]; L_ = length * rng.uniform(.7, 1.15) * (.62 if front else 1); st_ = L_ / 7; dr = out * .6 + N0 * (.5 if seg > 5 else .2)
                 for i in range(7):
-                    dr = dr * .55 + g * .45; dr /= np.linalg.norm(dr); q = P[-1] + dr * st_ + rng.normal(0, curl, 3); h = headtree.find_nearest(Vector(q)); s = (Vector(q) - h[0]).dot(h[1]); m_ = off + .002 * r
+                    dr = dr * .55 + g * .45; dr /= np.linalg.norm(dr); q = P[-1] + dr * st_ + rng.normal(0, curl, 3); h = headtree.find_nearest(Vector(q)); s = (Vector(q) - h[0]).dot(h[1]); m_ = off + .002 * r * min(1, 5 / rows)
                     if s < m_: q = np.array(h[0] + h[1] * m_)
                     P.append(q)
-                P = np.array(P); add(spline(P, 8), spline(P, 8) - sc.c, w * rng.uniform(.8, 1.2), w * .45, rng.integers(0, 3), 0 if off < .01 else .05)
+                P = np.array(P); add(spline(P, seg), spline(P, seg) - sc.c, w * rng.uniform(.8, 1.2), w * .45, rng.integers(0, 3), 0 if off < .01 else .05)
     if style in ('bun', 'plait'):
         gd = sc.dir(178, 8 if style == 'bun' else -26)
         for lay_, (cnt, lift, dy) in enumerate(((44, .0035, 0), (36, .0075, 12), (26, .0105, 30))):
@@ -164,8 +180,8 @@ def build(name, C):
             br = smooth(br, np.array([[i, i + 1] for i in range(59)]), 8, .5); en = np.interp(np.arange(60), [0, 10, 45, 59], [.8, 1, .8, .5])
             for k in range(3):
                 th = np.linspace(0, 26, 60) + k * 2.094; c = br + np.stack([np.sin(th) * .012 * en, th * 0, np.sin(2 * th) * .006 * en], 1); m = tube(c, .011 * en, 8, squash=.85); g = m.uv.copy(); m.uv = np.stack([.01 + g[:, 0] / max(g[:, 0].max(), 1e-6) * .23, .08 + np.abs((g[:, 1] / .16) % 2 - 1) * .5], 1); m.tint[:] = np.clip(hair_c * (.8 + .2 * k), 0, 1); m.mat[:, 3] = 1; k_ = np.clip((ny + .02 - m.p[:, 1]) / .12, 0, 1); m.w = np.zeros((len(m.p), len(BONES))); m.w[:, B('head')[0]] = 1 - k_; m.w[:, B('chest')[0]] = k_; hp.append(m)
-    elif style == 'crop': scalp_cards(26, .003, .022, .25, .016, rows=8, curl=.002)
-    elif style == 'shag': scalp_cards(26, .006, .105 * S, .75, .024, rows=6, curl=.003)
+    elif style == 'crop': scalp_cards(38, .0015, .026, .8, .015, rows=15, curl=.0012, seg=5)
+    elif style == 'shag': scalp_cards(26, .006, .105 * S, .75, .024, rows=6, curl=.003, bald=(lambda y, e: e > HL(y) + 16) if hat else None)
     elif style == 'fringe': scalp_cards(30, .005, .07, .8, .022, rows=5, bald=lambda y, e: e > 38 - 30 * (abs(y) < 62), curl=.002)
     elif style == 'tonsure': scalp_cards(34, .005, .045, .7, .020, rows=5, bald=lambda y, e: e > 44 - 60 * (abs(y) < 50), curl=.002)
     if C.get('beard'):
@@ -215,11 +231,11 @@ def build(name, C):
             if style in ('fringe', 'tonsure') and e > (44 if style == 'tonsure' else 38) - (55 if abs(y) < 55 else 0): g *= .12
             out.append(g)
         return np.array(out)
-    lowneck = ny - .10 * S; keepskin = (lambda v, W: (headw(W) + W[:, B('neck')[0]] > .3) & (v[:, 1] > ny - .06) | (W[:, HANDS].sum(1) > .02) | (fore(W) & (side(v, 'forearm', 'hand') > C['sleeve'] - .3)) | (v[:, 1] > lowneck) & (np.abs(v[:, 0]) < .09 * S) & (W[:, ARMS].sum(1) < .1)); sk = skin(b, keepskin, True, hl, hair_c * .55); skf = skin(b, keepskin, False, hl, hair_c * .55)
+    lowneck = ny - .10 * S; keepskin = (lambda v, W: (headw(W) + W[:, B('neck')[0]] > .3) & (v[:, 1] > ny - .06) | (W[:, HANDS].sum(1) > .02) | (fore(W) & (side(v, 'forearm', 'hand') > C['sleeve'] - .3)) | (v[:, 1] > lowneck) & (np.abs(v[:, 0]) < .09 * S) & (W[:, ARMS].sum(1) < .1)); sk = skin(b, keepskin, True, hl, hair_c * .55, True); skf = skin(b, keepskin, False, hl, hair_c * .55)
     if C.get('tone'): sk.tint *= 1
     ey = eyes(b); ft = features(b, {'joss': 7, 'luth': 9, 'hob': 9, 'fisher': 6, 'wick': 2}.get(name, 3), 2 if C['sex'] > .5 else 1); brow = ft.uv[:, 0] < .7; ft.tint[:] = np.where(brow[:, None], np.clip(hair_c * .5, .006, 1), .012); hair = join([ft] + hp); outfit = join(parts); d_ = outfit.p; sm_ = np.sin(d_[:, 0] * 23 + 4 * np.sin(d_[:, 1] * 11)) * np.sin(d_[:, 1] * 17 + 3 * np.sin(d_[:, 2] * 19)); dirt = np.clip(.30 + .35 * sm_ + .8 * np.clip((knee * 1.3 - d_[:, 1]) / knee, 0, 1) + .35 * np.clip(1 - np.abs(d_[:, 1] - waist) / .22, 0, 1) * (d_[:, 2] > cz), 0, 1); outfit.mat[:, 2] = np.maximum(outfit.mat[:, 2], dirt); outfit.tint = outfit.tint * (1 - .42 * dirt[:, None]) + np.array([.040, .031, .022]) * .42 * dirt[:, None]
     T_ = tree([sk, outfit, hair]); [ao(x, T_, r_, .15 * S) for x, r_ in ((sk, 32), (skf, 16), (outfit, 20), (hair, 12))]; oe = edges_of(outfit.tri.tolist()); outfit.mat[:, 1] = .38 + .62 * smooth(outfit.mat[:, 1], oe, 3, .5); hair.mat[:, 1] = .4 + .6 * hair.mat[:, 1]; meta = dict(height=C['tall'], kind='person', skin=C['skin'], eye=C['eye'])
-    near = dict(skin=decimate(sk, .5), eyes=decimate(ey, .4), hair=hair, outfit=decimate(outfit, min(1, 17000 / len(outfit.tri)))); fs = decimate(skf, min(1, 2300 / len(skf.tri))); far = dict(skin=fs, outfit=decimate(outfit, 2500 / len(outfit.tri)), hair=decimate(hair, min(1, 900 / len(hair.tri))))
-    JT = {k: J[k] for k in BONES}; print(' ', name, 'near', {k: len(m.tri) for k, m in near.items()}, 'far', {k: len(m.tri) for k, m in far.items()}); write_glb(OUT + f'folk_{name}.glb', JT, PARENT, near, BONES, meta); write_glb(OUT + f'folk_{name}_far.glb', JT, PARENT, far, BONES, meta)
+    near = dict(skin=decimate(sk, min(1, 21000 / len(sk.tri)), True), eyes=decimate(ey, .4), hair=hair, outfit=decimate(outfit, min(1, 18000 / len(outfit.tri)), True)); fs = decimate(skf, min(1, 2300 / len(skf.tri))); far = dict(skin=fs, outfit=decimate(outfit, 2500 / len(outfit.tri)), hair=decimate(hair, min(1, 900 / len(hair.tri))))
+    JT = {k: J[k] for k in BONES}; print(' ', name, 'near', {k: len(m.tri) for k, m in near.items()}, 'far', {k: len(m.tri) for k, m in far.items()}); write_glb(OUT + f'folk_{name}.glb', JT, PARENT, near, BONES, meta); FAR and write_glb(OUT + f'folk_{name}_far.glb', JT, PARENT, far, BONES, meta)
 if __name__ == '__main__':
     for n in [a for a in sys.argv[1:] if a in FOLK] or FOLK: print(n, flush=True); build(n, FOLK[n])

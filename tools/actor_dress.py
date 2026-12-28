@@ -185,12 +185,12 @@ def eyes(b):
     v, vt, f, ft, w, _ = b.fit(SYS + 'eyes/high-poly/high-poly.mhclo'); ok = [i for i, t in enumerate(ft) if not (vt[t][:, 0].min() > .84 and vt[t][:, 1].max() < .16)]; f, ft = [f[i] for i in ok], [ft[i] for i in ok]; ob = obj_from(v, f, [np.stack([vt[t][:, 0], 1 - vt[t][:, 1]], 1) for t in ft]); m = extract(ob); bpy.data.objects.remove(ob); m.w = np.zeros((len(m.p), len(BONES)))
     for s, g in (('L', m.p[:, 0] > 0), ('R', m.p[:, 0] <= 0)): m.w[g, B(f'eye.{s}')[0]] = 1
     return m
-def skin(b, keep, sub_face=True, hairline=None, hair=(0.3, 0.08, 0.03)):
+def skin(b, keep, sub_face=True, hairline=None, hair=(0.3, 0.08, 0.03), whole=False):
     """Visible skin only. The face gets one subdivision; the seam ring is shared, so nothing cracks."""
     ok = keep(b.v, b.w); ix = [i for i, q in enumerate(b.body) if ok[q].all()]; f = [b.body[i] for i in ix]; uv = [np.stack([b.vt[b.bodyt[i]][:, 0], 1 - b.vt[b.bodyt[i]][:, 1]], 1) for i in ix]; v, f, u = compact(b.v, f); W = b.w[u]
     head = W[:, B('head', 'jaw', 'lidU.L', 'lidU.R', 'lidD.L', 'lidD.R', 'neck')].sum(1) > .5; parts = []
-    for flag in (True, False):
-        sel = [i for i, q in enumerate(f) if head[q].all() == flag]
+    for flag in ((True,) if whole else (True, False)):  # whole: subdivide all of it, so no fine edge meets a coarse one
+        sel = list(range(len(f))) if whole else [i for i, q in enumerate(f) if head[q].all() == flag]
         if not sel: continue
         vv, ff, uu = compact(v, [f[i] for i in sel]); ob = obj_from(vv, ff, [uv[i] for i in sel]); groups(ob, W[uu])
         if flag and sub_face: apply(ob, ('SUBSURF', dict(levels=1, uv_smooth='PRESERVE_BOUNDARIES')))

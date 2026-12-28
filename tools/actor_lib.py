@@ -213,8 +213,12 @@ def solid(v, f, uv=None, bevel=0, sub=0, smooth=True, angle=0.6):
     if mods: apply(ob, *mods)
     if smooth: ob.data.shade_auto(True) if False else ob.data.set_sharp_from_angle(angle=angle)
     m = extract(ob); bpy.data.objects.remove(ob); return m
-def decimate(m, ratio):
-    ob = obj_from(m.p, m.tri, [m.uv[t] for t in m.tri]); me = ob.data
+def decimate(m, ratio, weld=False):
+    """weld: collapse across texture seams, so the two sides of a seam cannot part and show pinholes."""
+    if weld:
+        _, a, b = np.unique(np.round(m.p, 5), axis=0, return_index=True, return_inverse=True); b = b.reshape(-1); T = b[m.tri]; ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); ob = obj_from(m.p[a], T[ok], [m.uv[t] for t in m.tri[ok]])
+    else: ob = obj_from(m.p, m.tri, [m.uv[t] for t in m.tri])
+    me = ob.data
     # Carry every attribute through the collapse, then rebuild from the nearest original vertex.
     apply(ob, ('DECIMATE', dict(ratio=ratio))); e = extract(ob); bpy.data.objects.remove(ob)
     from mathutils.kdtree import KDTree

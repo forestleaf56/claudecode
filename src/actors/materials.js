@@ -6,16 +6,16 @@ const LAYERS = ['linen', 'wool', 'boucle', 'leather', 'hide', 'quilt', 'iron', '
 const DIR = './assets/actors/tex/';
 let shared = null;
 async function bitmap(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
-async function layerArray(prefix, size) {
+async function layerArray(prefix, size, lite) {
   const data = new Uint8Array(size * size * 4 * LAYERS.length), cv = document.createElement('canvas'); cv.width = cv.height = size;
   const g = cv.getContext('2d', { willReadFrequently: true });
-  for (const [i, n] of LAYERS.entries()) { const b = await bitmap(`${DIR}${prefix}_${n}.webp`); g.drawImage(b, 0, 0, size, size); b.close(); data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); }
+  for (const [i, n] of LAYERS.entries()) { const b = await bitmap(`${DIR}${prefix}_${n}${lite && prefix === 's' && n === 'shield' ? '_lite' : ''}.webp`); g.drawImage(b, 0, 0, size, size); b.close(); data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); }
   const t = new THREE.DataArrayTexture(data, size, size, LAYERS.length);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t;
 }
 export async function actorAssets(ctx) {
   return shared ??= (async () => {
-    const low = ctx.quality === 'low', size = low ? 512 : 1024, [nor, srf] = await Promise.all([layerArray('n', size), layerArray('s', size)]);
+    const low = ctx.quality === 'low', size = low ? 512 : 1024, [nor, srf] = await Promise.all([layerArray('n', size), layerArray('s', size, ctx.lite)]);
     nor.anisotropy = srf.anisotropy = low ? 2 : 8;
     const cache = new Map(), limit = low ? 1024 : 2048;
     const tex = (name, srgb, opt = {}) => {
@@ -25,7 +25,7 @@ export async function actorAssets(ctx) {
       })());
       return cache.get(name);
     };
-    return { soft: tierOf(ctx).taa, nor: { value: nor }, srf: { value: srf }, tex, low, hair: await tex('hair', false, { clamp: true }), uniforms: { uTime: { value: 0 } } };
+    return { soft: tierOf(ctx).taa, lite: ctx.lite, nor: { value: nor }, srf: { value: srf }, tex, low, hair: await tex('hair', false, { clamp: true }), uniforms: { uTime: { value: 0 } } };
   })();
 }
 const HEAD_V = /* glsl */`attribute vec4 _tint; attribute vec4 _mat; varying vec3 vTint; varying vec4 vMat; varying vec2 vU; varying vec3 vRest;\n`;
@@ -45,13 +45,13 @@ function patch(m, assets, uniforms, fn, key) {
 const swap = (s, chunk, code) => { s.fragmentShader = s.fragmentShader.replace(`#include <${chunk}>`, code); };
 
 /** Cloth, leather, metal, wood. glow drives emissive parts (lantern core). */
-export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow = 0xff9a3c, mark = [0, 0] } = {}) {
-  const u = { uMud: { value: mud }, uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: 3.2 }, uWet: { value: -10 }, uFlash: { value: 0 }, uMark: { value: new THREE.Vector3(0, ...mark) } }, m = new THREE.MeshStandardMaterial({ side, metalness: 0, roughness: 1 });
+export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow = 0xff9a3c, power = 3.2, slick = 0, mark = [0, 0] } = {}) {
+  const u = { uMud: { value: mud }, uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: power }, uSlick: { value: slick }, uWet: { value: -10 }, uFlash: { value: 0 }, uMark: { value: new THREE.Vector3(0, ...mark) } }, m = new THREE.MeshStandardMaterial({ side, metalness: 0, roughness: 1 });
   m.userData.u = u;
   return patch(m, assets, u, s => {
     // Trousers under a coat (extra = 0.5) are drawn a hand's width further back, so a raised knee never cuts through the skirt.
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n { float under = _mat.x > 11.5 ? 0.0 : clamp(1.0 - abs(_mat.w / 255.0 * 2.0 - 1.0), 0.0, 1.0); if (under > 0.0) { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + 0.18 * under / max(0.3, -mvPosition.z)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; } }`);
-    s.fragmentShader = `uniform float uMud, uGlowPower, uWet, uFlash; uniform vec3 uMark; uniform vec3 uGlow;\n` + s.fragmentShader;
+    s.fragmentShader = `uniform float uMud, uGlowPower, uWet, uFlash, uSlick; uniform vec3 uMark; uniform vec3 uGlow;\n` + s.fragmentShader;
     swap(s, 'map_fragment', /* glsl */`
       float layer = floor(vMat.x + 0.5); vec3 nTex = texture(uNor, vec3(vU, layer)).xyz, sTex = texture(uSrf, vec3(vU, layer)).xyz, big = texture(uSrf, vec3(vU * 0.13 + 0.37, 12.0)).xyz;
       float glowPart = step(12.5, layer) * step(layer, 13.5) * step(0.9, vMat.w);
@@ -71,7 +71,7 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
       // The wardens' mark, three cast rings, printed in lime on the back of the cloak and mostly worn away.
       if (uMark.z > 0.0 && isWax > 0.5 && vRest.z < -0.05) { float md = length(vec2(vRest.x, vRest.y - uMark.y)) / uMark.z, bandM = 0.0; for (int i = 0; i < 3; i++) bandM = max(bandM, 1.0 - smoothstep(0.050, 0.062, abs(md - 0.30 - 0.32 * float(i)))); bandM *= step(0.10, abs(vRest.x / uMark.z) + step(vRest.y, uMark.y)); base = mix(base, vec3(0.42, 0.38, 0.30) * mix(0.7, 1.15, sTex.g), bandM * mix(1.0, 0.35, crease) * mix(0.55, 1.0, smoothstep(0.75, 0.35, big.g)) * 0.75 * (1.0 - mudLine)); }
       diffuseColor.rgb = base; float actorAO = vMat.y * mix(1.0, nTex.b, 0.9);`);
-    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5 ? mix(0.80, 0.33, metalMask) + (nTex.b < 0.6 ? 0.1 : 0.0) : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);`);
+    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5 ? mix(0.80, ${assets.lite ? '0.33' : 'mix(0.44, 0.19, smoothstep(0.06, 0.34, base.r))'}, metalMask) + (nTex.b < 0.6 ? 0.1 : 0.0) : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);${assets.lite ? '' : ' if (uSlick > 0.0) roughnessFactor = mix(roughnessFactor, mix(0.22, 0.62, smoothstep(0.35, 0.75, big.g)), uSlick * step(2.5, layer) * step(layer, 4.5) * (1.0 - 0.6 * mudLine));'}`);
     swap(s, 'metalnessmap_fragment', 'float metalnessFactor = metalMask;');
     swap(s, 'normal_fragment_maps', /* glsl */`{ vec2 xy = (nTex.xy * 2.0 - 1.0) * vec2(1.0, 1.0); float z = sqrt(max(0.0, 1.0 - dot(xy, xy))); normal = normalize(actorFrame(-vViewPosition, normal, vU) * vec3(xy, z)); }
       { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0); diffuseColor.rgb *= 1.0 + rim * 1.1 * isSoft * (1.0 - wet); }`);
@@ -80,7 +80,8 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
   }, 'actor-outfit');
 }
 /** Skin: wrapped, red-shifted diffusion, two specular lobes and tiling pores over the scanned-tone map. */
-export function skinMaterial(assets, map, normalMap, { tint = 0xffffff, scatter = 1, oil = 1 } = {}) {
+/** The Smooth level keeps this simpler skin; its look is settled, so leave it alone. */
+function skinPlain(assets, map, normalMap, { tint = 0xffffff, scatter = 1, oil = 1 } = {}) {
   const u = { uScatter: { value: scatter }, uOil: { value: oil }, uSkinN: { value: normalMap }, uFlash: { value: 0 }, uWet: { value: -10 } }, m = new THREE.MeshStandardMaterial({ map, color: tint, metalness: 0, roughness: 0.5 }); m.userData.u = u;
   return patch(m, assets, u, s => {
     s.fragmentShader = `uniform float uScatter, uOil, uFlash, uWet; uniform sampler2D uSkinN;\n` + s.fragmentShader;
@@ -95,12 +96,30 @@ export function skinMaterial(assets, map, normalMap, { tint = 0xffffff, scatter 
       reflectedLight.directDiffuse += directLight.color * diffuseBRDF * (sss * (1.0 - F) + back * vec3(1.0, 0.28, 0.12));`));
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.5, 0.3) * uFlash * 0.3;');
     swap(s, 'aomap_fragment', AO.replace('reflectedLight.indirectDiffuse *= actorAO', 'reflectedLight.indirectDiffuse *= mix(vec3(actorAO), vec3(1.0), vec3(0.28, 0.08, 0.04))'));
-  }, 'actor-skin');
+  }, 'actor-skin-plain');
+}
+export function skinMaterial(assets, ...rest) { return (assets.lite ? skinPlain : skinRich)(assets, ...rest); }
+function skinRich(assets, map, normalMap, { tint = 0xffffff, scatter = 1, oil = 1, level = -10, sat = 1 } = {}) {
+  const u = { uScatter: { value: scatter }, uOil: { value: oil }, uSkinN: { value: normalMap }, uFlash: { value: 0 }, uWet: { value: -10 }, uSat: { value: sat } }, m = new THREE.MeshStandardMaterial({ map, color: tint, metalness: 0, roughness: 0.5 }); m.userData.u = u;
+  return patch(m, assets, u, s => {
+    s.fragmentShader = `uniform float uScatter, uOil, uFlash, uWet, uSat; uniform sampler2D uSkinN; vec3 skinSmooth;\n` + s.fragmentShader;
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      float scalp = vMat.w; diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, uSat); diffuseColor.rgb = mix(diffuseColor.rgb, vTint, scalp * 0.92) ; vec3 pore = texture(uNor, vec3(vU * 52.0, 14.0)).xyz; float poreS = texture(uSrf, vec3(vU * 52.0, 14.0)).g; diffuseColor.rgb *= mix(1.0, pow(poreS, 2.2) * 2.0, 0.26 * (1.0 - scalp)); float actorAO = vMat.y;`);
+    swap(s, 'roughnessmap_fragment', `float blotch = texture(uSrf, vec3(vU * 3.0, 12.0)).g; float roughnessFactor = mix(0.62, 0.42, uOil * 0.5) + (blotch - 0.6) * 0.42 + scalp * 0.25 + (1.0 - pore.b) * 0.3; ${level > 0 ? `{ vec3 f = vRest - vec3(0.0, ${level.toFixed(4)}, 0.0); float ax = abs(f.x), face = step(0.02, vRest.z); /* oil sits on the nose, brow and lips; cheeks stay matt */ float shine = 0.17 * smoothstep(0.022, 0.008, ax) * smoothstep(-0.058, -0.044, f.y) * smoothstep(0.012, -0.010, f.y) + 0.20 * smoothstep(0.030, 0.020, ax) * smoothstep(-0.088, -0.080, f.y) * smoothstep(-0.060, -0.067, f.y) + 0.11 * smoothstep(0.050, 0.020, ax) * smoothstep(0.014, 0.028, f.y) * smoothstep(0.075, 0.055, f.y) + 0.07 * smoothstep(0.020, 0.040, ax) * smoothstep(-0.040, -0.026, f.y) * smoothstep(-0.008, -0.018, f.y); roughnessFactor -= shine * face * (0.7 + 0.6 * blotch); }` : ''} roughnessFactor = max(roughnessFactor, 0.24); float wet = smoothstep(0.04, -0.03, vRest.y - uWet); roughnessFactor = mix(roughnessFactor, 0.2, wet); diffuseColor.rgb *= 1.0 - wet * 0.25;`);
+    swap(s, 'normal_fragment_maps', /* glsl */`vec3 smoothN = normal; { mat3 F = actorFrame(-vViewPosition, normal, vU); vec2 a = (texture2D(uSkinN, vU).xy * 2.0 - 1.0) * 1.0 + (pore.xy * 2.0 - 1.0) * 0.45; skinSmooth = smoothN; normal = normalize(F * vec3(a, 1.0)); }`);
+    swap(s, 'lights_physical_pars_fragment', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', /* glsl */`
+      vec3 w = mix(vec3(dot(skinSmooth, directLight.direction)), vec3(dot(geometryNormal, directLight.direction)), vec3(0.42, 0.58, 0.68)); vec3 wrap = vec3(0.40, 0.25, 0.19) * uScatter; /* red light travels furthest under the skin, so it sees the softer shape */ vec3 sss = saturate((w + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
+      float back = pow(saturate(dot(geometryViewDir, -normalize(directLight.direction + geometryNormal * 0.35))), 4.0) * 0.09 * uScatter;
+      vec3 lobe = BRDF_GGX(directLight.direction, geometryViewDir, geometryNormal, material) * 0.0;
+      reflectedLight.directDiffuse += directLight.color * diffuseBRDF * (sss * (1.0 - F) + back * vec3(1.0, 0.28, 0.12));`));
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.5, 0.3) * uFlash * 0.3;');
+    swap(s, 'aomap_fragment', AO.replace('reflectedLight.indirectDiffuse *= actorAO', 'reflectedLight.indirectDiffuse *= mix(vec3(actorAO), vec3(1.0), vec3(0.28, 0.08, 0.04))'));
+  }, 'actor-skin' + level.toFixed(4));
 }
 /** Eyes: the iris sits behind a wet cornea, lids darken the upper white. */
 /** Eyes: the scan gives the sclera and its veins; iris, pupil, limbal ring, lid shadow and one window-shaped catchlight are drawn on top so they stay crisp. */
 export function eyeMaterial(assets, map, { level = -10, iris = null } = {}) {
-  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.45, metalness: 0, specularIntensity: 0.12, clearcoat: 0.3, clearcoatRoughness: 0.05, envMapIntensity: 0.06 }); m.userData.u = {}; const c = new THREE.Color(iris ?? 0xffffff), g = x => x.toFixed(4);
+  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.45, metalness: 0, specularIntensity: 0.12, clearcoat: assets.lite ? 0.3 : 0.35, clearcoatRoughness: 0.05, envMapIntensity: assets.lite ? 0.06 : 0.05 }); m.userData.u = {}; const c = new THREE.Color(iris ?? 0xffffff), g = x => x.toFixed(4);
   return patch(m, assets, {}, s => {
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
       float actorAO = vMat.y * vMat.y; vec2 e0 = (vU - vec2(0.2940, 0.7030)) / 0.1130, e1 = (vU - vec2(0.7060, 0.2970)) / 0.1130; vec2 ed = dot(e0, e0) < dot(e1, e1) ? e0 : e1; float er = length(ed), ew = max(fwidth(er), 0.01);
@@ -109,18 +128,18 @@ export function eyeMaterial(assets, map, { level = -10, iris = null } = {}) {
       ic *= mix(1.0, 0.18, smoothstep(0.74, 1.0, er)); ic = mix(vec3(0.0015), ic, smoothstep(0.36 - ew, 0.40 + ew, er));
       diffuseColor.rgb = mix(ic, sclera, smoothstep(0.96 - ew, 1.06 + ew, er)); diffuseColor.rgb *= mix(0.35, 1.0, actorAO);
       ${level > 0 ? `diffuseColor.rgb *= mix(1.0, 0.28, smoothstep(-0.0010, 0.0058, vRest.y - ${g(level)}));` : ''}
-      vec2 cl = (ed - vec2(-0.40, -0.34)) / vec2(0.13, 0.17); float glint = 1.0 - smoothstep(1.0 - ew * 4.0, 1.0 + ew * 4.0, length(cl)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), glint * 0.85);`);
+      vec2 cl = (ed - vec2(-0.40, -0.34)) / ${assets.lite ? 'vec2(0.13, 0.17)' : 'vec2(0.14, 0.18)'}; float glint = 1.0 - smoothstep(1.0 - ew * 4.0, 1.0 + ew * 4.0, length(cl)); diffuseColor.rgb = mix(diffuseColor.rgb, ${assets.lite ? 'vec3(0.9), glint * 0.85' : 'vec3(1.3), glint * 0.92'});`);
     swap(s, 'aomap_fragment', AO);
   }, 'actor-eye' + level.toFixed(4) + iris);
 }
 /** Hair cards: two shifted anisotropic lobes along the strand, coverage sharpened so cut edges stay thin at any distance. */
-export function hairMaterial(assets, { gloss = 1, tint = 0xffffff } = {}) {
-  const u = { uGloss: { value: gloss }, uHair: { value: assets.hair }, uFlash: { value: 0 }, uFrame: veg.uFrame }, m = new THREE.MeshStandardMaterial({ color: tint, side: THREE.DoubleSide, roughness: 0.6, metalness: 0 }); m.userData.u = u;
+export function hairMaterial(assets, { gloss = 1, tint = 0xffffff, blend = false } = {}) { // blend: soft card edges for close views on phones, which have no temporal smoothing
+  const u = { uGloss: { value: gloss }, uHair: { value: assets.hair }, uFlash: { value: 0 }, uFrame: veg.uFrame }, m = new THREE.MeshStandardMaterial({ transparent: blend, color: tint, side: THREE.DoubleSide, roughness: 0.6, metalness: 0 }); m.userData.u = u;
   return patch(m, assets, u, s => {
     s.fragmentShader = `uniform float uGloss, uFlash, uFrame; uniform sampler2D uHair; vec3 hairT; float hairShift, hairRoot; vec3 hairTint;\n` + s.fragmentShader;
     swap(s, 'map_fragment', /* glsl */`vec4 hs = texture2D(uHair, vU); float solid = step(0.9, vMat.w); float cover = max(hs.a, solid);
-      if (solid < 0.5) { ${assets.soft ? 'cover = cover * mix(1.0, 0.72, step(0.4, vMat.w) * step(vU.x, 0.74)) * smoothstep(0.0, 0.30, vU.y + step(0.4, vMat.w)) * smoothstep(1.02, 0.86, vU.y - step(0.4, vMat.w)); if (cover < 0.05 + 0.80 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(0.06711056, 0.00583715))))) discard;' : 'cover = (cover - 0.42) / max(fwidth(cover), 0.02) + 0.5; if (cover < 0.5) discard;'} }
-      float strand = mix(hs.r, 0.62, step(0.4, vMat.w) * (1.0 - solid)); diffuseColor.rgb = vTint * diffuse * mix(0.32, 1.5, strand * strand) * (0.82 + 0.36 * hs.g); hairShift = (hs.g - 0.5) * 0.22; hairTint = vTint * diffuse; hairRoot = solid > 0.5 ? 1.0 : smoothstep(0.0, 0.26, vU.y); ${assets.soft ? '' : 'if (solid < 0.5 && vU.y < hs.g * hs.g * 0.17) discard;'} diffuseColor.rgb *= mix(0.45, 1.0, hairRoot); float actorAO = vMat.y * mix(0.62, 1.0, hs.b);`);
+      if (solid < 0.5) { ${assets.soft ? 'cover = cover * mix(1.0, 0.72, step(0.4, vMat.w) * step(vU.x, 0.74)) * smoothstep(0.0, 0.30, vU.y + step(0.4, vMat.w)) * smoothstep(1.02, 0.86, vU.y - step(0.4, vMat.w)); if (cover < 0.05 + 0.80 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(0.06711056, 0.00583715))))) discard;' : blend ? 'cover *= mix(1.0, 0.78, step(0.4, vMat.w) * step(vU.x, 0.74)); if (cover < 0.14) discard; diffuseColor.a = smoothstep(0.14, 0.62, cover) * smoothstep(0.0, 0.14, vU.y + step(0.4, vMat.w));' : 'cover = (cover - 0.42) / max(fwidth(cover), 0.02) + 0.5; if (cover < 0.5) discard;'} }
+      float strand = mix(hs.r, 0.62, step(0.4, vMat.w) * (1.0 - solid)); diffuseColor.rgb = vTint * diffuse * mix(0.32, 1.5, strand * strand) * (0.82 + 0.36 * hs.g); hairShift = (hs.g - 0.5) * 0.22; hairTint = vTint * diffuse; hairRoot = solid > 0.5 ? 1.0 : smoothstep(0.0, 0.26, vU.y); ${assets.soft || blend ? '' : 'if (solid < 0.5 && vU.y < hs.g * hs.g * 0.17) discard;'} diffuseColor.rgb *= mix(0.45, 1.0, hairRoot); float actorAO = vMat.y * mix(0.62, 1.0, hs.b);`);
     swap(s, 'roughnessmap_fragment', 'float roughnessFactor = 0.62;');
     swap(s, 'normal_fragment_maps', /* glsl */`{ mat3 F = actorFrame(-vViewPosition, normal, vU); hairT = normalize(F[1]); normal = normalize(normal + F[0] * (hs.g - 0.5) * 0.5); }`);
     swap(s, 'lights_physical_pars_fragment', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;', /* glsl */`
@@ -131,7 +150,7 @@ export function hairMaterial(assets, { gloss = 1, tint = 0xffffff } = {}) {
       .replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + 0.3 ) / 1.69 );'));
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.5, 0.3) * uFlash * 0.2;');
     swap(s, 'aomap_fragment', AO + ' reflectedLight.indirectSpecular *= hairTint * 2.2;');
-  }, 'actor-hair');
+  }, 'actor-hair' + blend);
 }
 export function hairDepth(assets) {
   const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
