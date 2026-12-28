@@ -25,7 +25,9 @@ const both = [...woods.slice(0, 4), ...painted.slice(0, 5)];
 // pieces that read as one dark mass against the floor: counters (pale top), chairs, case furniture, curios
 const dk = S('honey', 'Old walnut', WOOD.walnut, PAINT.teal, PAINT.mustard), counters = [S('honey', 'Walnut and ash', WOOD.walnut, WOOD.honey, PAINT.mustard), S('walnut', 'Smoked oak', WOOD.ebony, WOOD.honey, PAINT.cream), ...both.slice(2)];
 const smoked = S('walnut', 'Smoked oak', WOOD.ebony, PAINT.brick, PAINT.cream), oldWoods = [dk, smoked, ...woods.slice(2, 4)], oldBoth = [...oldWoods, ...painted.slice(0, 5)];
-const sofa = [S('teal', 'Verdigris', PAINT.teal, WOOD.walnut, PAINT.mustard), S('brick', 'Paprika', PAINT.brick, WOOD.walnut, PAINT.cream), S('rose', 'Dusty rose', PAINT.rose, WOOD.honey, PAINT.cream), S('sage', 'Sage', PAINT.sage, WOOD.honey, PAINT.rose), S('mustard', 'Mustard', PAINT.mustard, WOOD.walnut, PAINT.teal), S('plum', 'Damson', PAINT.plum, WOOD.ebony, PAINT.mustard)];
+const sofa = [S('teal', 'Verdigris', PAINT.teal, WOOD.walnut, PAINT.mustard), S('brick', 'Paprika', PAINT.brick, WOOD.walnut, PAINT.cream), S('rose', 'Dusty rose', PAINT.rose, WOOD.honey, PAINT.cream), S('sage', 'Sage', PAINT.sage, WOOD.honey, PAINT.rose), S('mustard', 'Mustard', PAINT.mustard, WOOD.walnut, PAINT.teal), S('plum', 'Damson', PAINT.plum, WOOD.ebony, PAINT.mustard), S('cream', 'Clotted cream', PAINT.cream, WOOD.walnut, PAINT.rose)];
+/** same styles, another one first: the first is only what the shop shows, saved items carry their own style id */
+const lead = (id, l) => [l.find((q) => q.id === id), ...l.filter((q) => q.id !== id)];
 const shade = [S('cream', 'Parchment', '#ffe7b5', WOOD.walnut, '#c8963c'), S('rose', 'Rosehip', '#f3a494', WOOD.walnut, '#c8963c'), S('teal', 'Lagoon', '#7fc7b8', WOOD.honey, '#c8963c'), S('mustard', 'Sunflower', '#f6c254', WOOD.ebony, '#c06a40')];
 const pots = [S('terracotta', 'Terracotta', '#c9663f', '#efd9ab', '#8a4a32'), S('teal', 'Verdigris', '#2f9c8f', '#f0d9a8', '#c9593f'), S('cream', 'Glazed cream', '#f1dfbb', '#4e7da0', '#b9513d'), S('navy', 'Inkwell', '#3d5c86', '#f3e3c2', '#e0ab3f'), S('rose', 'Rose glaze', '#d98b86', '#fbeed5', '#80506f')];
 const iron = [S('verdigris', 'Verdigris', '#3b8279', '#efe6d4', '#d9a441'), S('ink', 'Ink black', '#4b4350', '#efe6d4', '#c9663f'), S('ivory', 'Ivory', '#efe2c6', '#e6b9a8', '#3f9a92'), S('rust', 'Red oxide', '#a94e3a', '#efe6d4', '#e0ab3f')];
@@ -59,9 +61,9 @@ family('pantry', 2.1, [['Pantry Shelf', 90, 1, 2, 'Sacks below, jars above, onio
 const top = (n, y = 0.95, dx = 0.5) => ({ surface: n, h: y, anchors: { work: W(), surface: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * dx, y, z: 0 })) } });
 add('counter', 'Plank Counter', 'counter', [1, 1], 45, 1, 1, 'Sturdy, scrubbed and just the right height for leaning on.', { styles: counters, ...top(2) });
 add('counter_long', 'Long Counter', 'counter', [2, 1], 85, 1, 2, 'Two metres of elbow room.', { styles: counters, ...top(4, 0.95, 0.48) });
-add('counter_panel', 'Panelled Counter', 'counter', [1, 1], 160, 4, 3, 'Raised panels and a rounded lip.', { styles: [...painted, ...woods.slice(0, 2)], ...top(2) });
+add('counter_panel', 'Panelled Counter', 'counter', [1, 1], 160, 4, 3, 'Raised panels and a rounded lip.', { styles: [...lead('sage', painted), ...woods.slice(0, 2)], ...top(2) });
 add('counter_tile', 'Tiled Counter', 'counter', [1, 1], 240, 6, 4, 'Hand-glazed tiles, no two quite the same.', { styles: painted, ...top(2) });
-add('counter_marble', 'Marble Counter', 'counter', [1, 1], 420, 9, 6, 'Cool stone on a painted base. Pastry adores it.', { styles: painted, ...top(2) });
+add('counter_marble', 'Marble Counter', 'counter', [1, 1], 420, 9, 6, 'Cool stone on a painted base. Pastry adores it.', { styles: lead('cream', painted), ...top(2) });
 add('counter_corner', 'Corner Counter', 'counter', [1, 1], 95, 3, 2, 'Turns a row of counters into a proper bar.', { styles: counters, ...top(1) });
 add('counter_bar', 'Cooper\'s Bar', 'counter', [2, 1], 560, 8, 7, 'Built around two old barrels. Smells faintly of apples.', { styles: woods, ...top(4, 0.95, 0.48) });
 add('counter_open', 'Open Shelf Counter', 'counter', [1, 1], 190, 5, 4, 'Shows off your bowls and hides nothing.', { styles: counters, ...top(2) });
@@ -79,30 +81,30 @@ add('table_lace', 'Tablecloth Table', 'table', [1, 1], 260, 6, 6, 'A cloth that 
 add('table_mosaic', 'Mosaic Table', 'table', [1, 1], 380, 8, 7, 'Broken plates, put back together better.', { styles: iron, ...table(4, 0.26) });
 add('table_long', 'Trestle Table', 'table', [2, 1], 170, 3, 3, 'Seats four, or two and a very large map.', { styles: both, ...long(4) });
 add('table_farm', 'Farmhouse Feast Table', 'table', [3, 1], 480, 7, 8, 'Six people, one loaf, no hurry.', { styles: woods, ...long(6) });
-add('table_marble', 'Salon Table', 'table', [2, 1], 900, 11, 11, 'Fluted legs, brass feet and a slab of rose marble.', { styles: painted, ...long(4) });
+add('table_marble', 'Salon Table', 'table', [2, 1], 900, 11, 11, 'Fluted legs, brass feet and a slab of rose marble.', { styles: lead('cream', painted), ...long(4) });
 add('table_window', 'Window Bar', 'table', [2, 1], 210, 4, 4, 'A tall narrow bar for watching the street go by.', { styles: woods, places: 2, surface: 2, h: 0.95, anchors: { surface: [{ x: -0.48, y: 0.95, z: 0 }, { x: 0.48, y: 0.95, z: 0 }] } });
 
 // ---- seats ----
 const sit = (n = 1, y = 0.45, z = 0.02) => ({ seats: n, anchors: { seat: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 0.82, y, z, rot: 0 })) } });
 add('stool_square', 'Joiner\'s Stool', 'seat', [1, 1], 20, 1, 1, 'Four splayed legs and a seat cut from one plank.', { styles: both, h: 0.46, ...sit() });
 add('stool_round', 'Milking Stool', 'seat', [1, 1], 25, 1, 1, 'Three legs never wobble.', { styles: both, h: 0.46, ...sit() });
-add('stool_bar', 'Bar Stool', 'seat', [1, 1], 60, 3, 2, 'High perch with a padded top and a brass foot ring.', { styles: sofa, h: 0.7, ...sit(1, 0.68) });
+add('stool_bar', 'Bar Stool', 'seat', [1, 1], 60, 3, 2, 'High perch with a padded top and a brass foot ring.', { styles: lead('brick', sofa), h: 0.7, ...sit(1, 0.68) });
 add('chair_ladder', 'Ladderback Chair', 'seat', [1, 1], 45, 1, 2, 'Woven seat, gently curved rungs.', { styles: oldBoth, h: 1.05, ...sit() });
 add('chair_spindle', 'Spindle Chair', 'seat', [1, 1], 70, 2, 2, 'A fan of turned spindles under a steamed bow.', { styles: oldBoth, h: 1.05, ...sit() });
 add('chair_bistro', 'Bentwood Chair', 'seat', [1, 1], 95, 3, 3, 'Loops of steam-bent beech.', { styles: oldWoods, h: 1.0, ...sit() });
-add('chair_heart', 'Heartback Chair', 'seat', [1, 1], 110, 4, 4, 'Someone carved a heart in it. Nobody admits who.', { styles: [...painted, ...woods.slice(0, 1)], h: 1.05, ...sit() });
-add('chair_cushion', 'Tied Cushion Chair', 'seat', [1, 1], 140, 5, 4, 'A buttoned cushion with proper bows.', { styles: sofa, h: 1.0, ...sit(1, 0.5) });
+add('chair_heart', 'Heartback Chair', 'seat', [1, 1], 110, 4, 4, 'Someone carved a heart in it. Nobody admits who.', { styles: [...lead('rose', painted), ...woods.slice(0, 1)], h: 1.05, ...sit() });
+add('chair_cushion', 'Tied Cushion Chair', 'seat', [1, 1], 140, 5, 4, 'A buttoned cushion with proper bows.', { styles: lead('rose', sofa), h: 1.0, ...sit(1, 0.5) });
 add('chair_garden', 'Curlicue Garden Chair', 'seat', [1, 1], 120, 4, 3, 'Wrought iron with leaves in its back.', { styles: iron, h: 1.0, outdoor: true, ...sit() });
-add('pouf', 'Tufted Pouf', 'seat', [1, 1], 85, 3, 3, 'Half seat, half pudding.', { styles: sofa, h: 0.45, ...sit(1, 0.42, 0) });
-add('floor_cushion', 'Floor Cushions', 'seat', [1, 1], 65, 4, 3, 'A squashy stack for low tables.', { styles: sofa, h: 0.25, ...sit(1, 0.22, 0) });
+add('pouf', 'Tufted Pouf', 'seat', [1, 1], 85, 3, 3, 'Half seat, half pudding.', { styles: lead('mustard', sofa), h: 0.45, ...sit(1, 0.42, 0) });
+add('floor_cushion', 'Floor Cushions', 'seat', [1, 1], 65, 4, 3, 'A squashy stack for low tables.', { styles: lead('plum', sofa), h: 0.25, ...sit(1, 0.22, 0) });
 add('rocking_chair', 'Rocking Chair', 'seat', [1, 1], 320, 7, 7, 'Creaks in three-quarter time.', { styles: oldBoth, h: 1.15, ...sit() });
-add('armchair_wing', 'Wingback Armchair', 'seat', [1, 1], 420, 6, 8, 'Tall wings keep out draughts and small talk.', { styles: sofa, h: 1.2, ...sit(1, 0.47, 0.06) });
-add('armchair_tub', 'Tub Armchair', 'seat', [1, 1], 360, 5, 7, 'Round, plush and difficult to leave.', { styles: sofa, h: 0.9, ...sit(1, 0.46, 0.08) });
-add('sofa_two', 'Cottage Sofa', 'seat', [2, 1], 680, 7, 11, 'Two seats and a population of cushions.', { styles: sofa, h: 0.95, ...sit(2, 0.47, 0.08) });
-add('sofa_button', 'Buttoned Settee', 'seat', [2, 1], 1500, 12, 18, 'Rolled arms, deep buttons, secrets down the back.', { styles: sofa, h: 1.0, ...sit(2, 0.47, 0.08) });
-add('chaise', 'Swooning Chaise', 'seat', [2, 1], 1250, 11, 15, 'For poets and people pretending to be.', { styles: sofa, h: 0.95, ...sit(1, 0.47, 0.06) });
+add('armchair_wing', 'Wingback Armchair', 'seat', [1, 1], 420, 6, 8, 'Tall wings keep out draughts and small talk.', { styles: lead('mustard', sofa), h: 1.2, ...sit(1, 0.47, 0.06) });
+add('armchair_tub', 'Tub Armchair', 'seat', [1, 1], 360, 5, 7, 'Round, plush and difficult to leave.', { styles: lead('sage', sofa), h: 0.9, ...sit(1, 0.46, 0.08) });
+add('sofa_two', 'Cottage Sofa', 'seat', [2, 1], 680, 7, 11, 'Two seats and a population of cushions.', { styles: lead('cream', sofa), h: 0.95, ...sit(2, 0.47, 0.08) });
+add('sofa_button', 'Buttoned Settee', 'seat', [2, 1], 1500, 12, 18, 'Rolled arms, deep buttons, secrets down the back.', { styles: lead('rose', sofa), h: 1.0, ...sit(2, 0.47, 0.08) });
+add('chaise', 'Swooning Chaise', 'seat', [2, 1], 1250, 11, 15, 'For poets and people pretending to be.', { styles: lead('plum', sofa), h: 0.95, ...sit(1, 0.47, 0.06) });
 add('bench_plank', 'Plank Bench', 'seat', [2, 1], 75, 2, 2, 'Pegged joints, no nails.', { styles: both, h: 0.46, ...sit(2) });
-add('bench_nook', 'Reading Nook Bench', 'seat', [2, 1], 520, 8, 10, 'A storage bench heaped with cushions and a folded quilt.', { styles: painted, h: 1.0, ...sit(2, 0.5, 0.06) });
+add('bench_nook', 'Reading Nook Bench', 'seat', [2, 1], 520, 8, 10, 'A storage bench heaped with cushions and a folded quilt.', { styles: lead('navy', painted), h: 1.0, ...sit(2, 0.5, 0.06) });
 
 // ---- lights ----
 const lite = (h, extra = {}) => ({ styles: shade, h, light: true, ...extra });
@@ -179,7 +181,7 @@ add('easel_menu', 'Pavement Menu Board', 'decor', [1, 1], 45, 1, 2, 'Today\'s sp
 add('coat_stand', 'Coat Stand', 'decor', [1, 1], 60, 2, 3, 'One scarf has lived here since autumn.', deco(1.8, oldWoods));
 add('umbrella_stand', 'Umbrella Stand', 'decor', [1, 1], 40, 2, 2, 'Takes in strays.', { styles: pots, h: 0.95 });
 add('folding_screen', 'Painted Screen', 'decor', [2, 1], 560, 8, 9, 'Herons crossing a gold evening.', deco(1.75, oldWoods));
-add('sweet_stand', 'Sweet Jar Trolley', 'decor', [1, 1], 290, 5, 7, 'Pick and mix, mostly pick.', { styles: painted, h: 1.3 });
+add('sweet_stand', 'Sweet Jar Trolley', 'decor', [1, 1], 290, 5, 7, 'Pick and mix, mostly pick.', { styles: lead('rose', painted), h: 1.3 });
 add('tea_trolley', 'Tea Trolley', 'decor', [1, 1], 310, 6, 7, 'One wheel squeaks on principle.', { styles: iron, h: 0.95 });
 add('telescope', 'Rooftop Telescope', 'decor', [1, 1], 1700, 12, 14, 'Pointed firmly at the moon.', deco(1.5, oldWoods));
 add('news_rack', 'Newspaper Rack', 'decor', [1, 1], 85, 2, 3, 'All of yesterday, neatly folded.', deco(0.95));
@@ -211,9 +213,9 @@ add('cup_hooks', 'Cup Hook Rail', 'wall', [1, 0.3], 85, 3, 4, 'A mug for every r
 add('bunting', 'Patchwork Bunting', 'wall', [2, 0.2], 55, 1, 3, 'Triangles of leftover joy.', wall(2.9, rugs));
 
 // ---- pets ----
-add('cat_tree', 'Cat Tree', 'pet', [1, 1], 260, 4, 6, 'Three perches and a dangling mouse.', { styles: sofa, h: 1.6 });
-add('cat_bed', 'Cat Basket', 'pet', [1, 1], 80, 2, 4, 'Sized for one. Will contain two.', { styles: sofa, h: 0.35 });
-add('dog_bed', 'Dog Cushion', 'pet', [1, 1], 90, 3, 4, 'Bone included.', { styles: sofa, h: 0.3 });
+add('cat_tree', 'Cat Tree', 'pet', [1, 1], 260, 4, 6, 'Three perches and a dangling mouse.', { styles: lead('mustard', sofa), h: 1.6 });
+add('cat_bed', 'Cat Basket', 'pet', [1, 1], 80, 2, 4, 'Sized for one. Will contain two.', { styles: lead('rose', sofa), h: 0.35 });
+add('dog_bed', 'Dog Cushion', 'pet', [1, 1], 90, 3, 4, 'Bone included.', { styles: lead('brick', sofa), h: 0.3 });
 add('bird_cage', 'Songbird Perch', 'pet', [1, 1], 420, 7, 8, 'The door is always open. She stays for the seeds.', { styles: iron, h: 1.7 });
 add('pet_bowls', 'Snack Bowls', 'pet', [1, 1], 35, 1, 2, 'One says Fish. One says Also Fish.', { styles: pots, h: 0.15 });
 
@@ -251,7 +253,7 @@ add('lantern_post', 'Lantern Post', 'light', [1, 1], 380, 5, 8, 'Lights up just 
 add('fountain', 'Lily Fountain', 'decor', [2, 2], 3600, 12, 28, 'Wishes welcome. Exact change appreciated.', out(1.7, [S('stone', 'Honey stone', '#d9c19a', '#3f9a92'), S('grey', 'River stone', '#b3aca3', '#3b8f9a')]));
 add('bird_bath', 'Bird Bath', 'decor', [1, 1], 170, 4, 5, 'Splashing hours are dawn to dusk.', out(1.0, [S('stone', 'Honey stone', '#d9c19a', '#3f9a92'), S('grey', 'River stone', '#b3aca3', '#3b8f9a')]));
 add('beehive', 'Straw Beehive', 'decor', [1, 1], 460, 7, 8, 'Residents pay rent in honey.', out(1.15, woods));
-add('wheelbarrow', 'Blooming Wheelbarrow', 'plant', [1, 1], 240, 5, 8, 'Retired. Took up flowers.', out(0.9, painted));
+add('wheelbarrow', 'Blooming Wheelbarrow', 'plant', [1, 1], 240, 5, 8, 'Retired. Took up flowers.', out(0.9, lead('sage', painted)));
 add('stone_frog', 'Stone Frog', 'decor', [1, 1], 200, 6, 6, 'Holds a lily pad and several opinions.', out(0.75, [S('moss', 'Mossy', '#94a07c', '#6f9a4a'), S('stone', 'Honey stone', '#cdb48a', '#7f9d52')]));
 add('trellis', 'Vine Trellis', 'plant', [2, 1], 340, 6, 9, 'Purple clusters over a leaning lattice.', out(2.1, both));
 

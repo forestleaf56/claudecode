@@ -35,7 +35,7 @@ export function bakeItems(items) {
   return { group, release() { hidden.forEach((m) => { m.visible = true; }); group.children.forEach((m) => m.geometry.dispose()); group.removeFromParent(); } };
 }
 /** Lightweight look: transparent ghost used while placing. ok=true green, false red. */
-const ghosts = {}; export function ghostify(root, ok = true) { const k = ok ? 'ok' : 'no'; ghosts[k] ||= new THREE.MeshBasicMaterial({ color: ok ? 0xa8f0b4 : 0xf28a7a, transparent: true, opacity: 0.45, depthWrite: false }); root.traverse((o) => { if (o.isMesh && !o.userData.isOutline) { o.userData.mat0 ||= o.material; o.material = ghosts[k]; o.castShadow = false; } }); return root; }
-export function unghost(root) { root.traverse((o) => { if (o.userData.mat0) { o.material = o.userData.mat0; delete o.userData.mat0; } }); }
+const ghosts = {}; export function ghostify(root, ok = true) { const k = ok ? 'ok' : 'no'; ghosts[k] ||= new THREE.MeshBasicMaterial({ color: ok ? 0xa8f0b4 : 0xf28a7a, transparent: true, opacity: 0.45, depthWrite: false }); root.traverse((o) => { if (o.name === 'warm' || o.name === 'sheen') { o.visible = false; return; } /* light, not substance */ if (o.isMesh && !o.userData.isOutline) { o.userData.mat0 ||= o.material; o.material = ghosts[k]; o.castShadow = false; } }); return root; }
+export function unghost(root) { root.traverse((o) => { if (o.name === 'warm' || o.name === 'sheen') o.visible = true; if (o.userData.mat0) { o.material = o.userData.mat0; delete o.userData.mat0; } }); }
 export { setLamp, addOutline };
 export { createFood, createIngredient, FOOD_KINDS } from './food.js';

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../core/rng.js';
-import { toon } from '../render/toon.js';
+import { toon, shared } from '../render/toon.js';
 import { addOutline } from '../render/outline.js';
 import { map } from './paint.js';
 import { sprite, tex } from '../art/textures.js';
@@ -63,13 +63,13 @@ export function lathe(profile, seg = 14, o = {}) {
   const P = profile.filter((p, i) => !i || Math.hypot(p[0] - profile[i - 1][0], p[1] - profile[i - 1][1]) > 1e-5), n = P.length - 1, pos = [], nor = [], uv = [], cc = [];
   const bn = Array.from({ length: n }, (_, i) => { const dr = P[i + 1][0] - P[i][0], dy = P[i + 1][1] - P[i][1], l = Math.hypot(dr, dy); return [dy / l, -dr / l]; });
   const cr = Math.cos(o.crease ?? 0.95), vn = (i, j) => { const a = bn[i], b = bn[j]; if (!b) return a; if (a[0] * b[0] + a[1] * b[1] < cr) return a; const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); return [x / l, y / l]; };
-  const Rm = Math.max(...P.map((p) => p[0])), arc = [0]; if (!o.arc && !o.flute) seg = segFor(seg, Rm); for (let i = 0; i < n; i++) arc.push(arc[i] + Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])); const ou = rnd(0, 2), sweep = o.arc ?? TAU, a0 = o.a0 ?? 0;
+  const Rm = Math.max(...P.map((p) => p[0])), arc = [0]; if (!o.arc && !o.flute) seg = segFor(seg, Rm); let fl = o.flute ? (s) => 1 + o.flute * (s % 2 ? -1 : 1) : null; if (fl && DET > 1.5 && !o.arc) { const F = o.flute, ribs = seg >> 1, p1 = rnd(0, 6); /* close-up food: soft wobble or round ribs instead of a zigzag */ if (F <= 0.05) { seg = 30; fl = (s) => { const a = s / seg * TAU; return 1 + F * (0.7 * Math.sin(3 * a + p1) + 0.5 * Math.sin(5 * a - p1)); }; } else { seg = ribs * (ribs < 10 ? 4 : 2); fl = (s) => 1 + F * Math.cos(ribs * s / seg * TAU); } } for (let i = 0; i < n; i++) arc.push(arc[i] + Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])); const ou = rnd(0, 2), sweep = o.arc ?? TAU, a0 = o.a0 ?? 0;
   let last = null; const cols = P.map((p) => (last = p[2] ? col(p[2]) : last)); const rot = o.uvrot;
   for (let i = 0; i < n; i++) {
     const n0 = vn(i, i - 1), n1 = vn(i, i + 1), [r0, y0] = P[i], [r1, y1] = P[i + 1], c = cols[i] || { r: 1, g: 1, b: 1 };
     for (let s = 0; s < seg; s++) {
       const A = a0 + (s / seg) * sweep, B = a0 + ((s + 1) / seg) * sweep, sa = Math.sin(A), ca = Math.cos(A), sb = Math.sin(B), cb = Math.cos(B);
-      const v = (r, y, nn, sn, cs, q, a) => { const f = o.flute ? 1 + o.flute * (s % 2 === (q ? 1 : 0) ? 1 : -1) : 1; pos.push(r * sn * f, y, r * cs * f); nor.push(nn[0] * sn, nn[1], nn[0] * cs); const U = ((s + q) / seg) * Rm * sweep + ou; rot ? uv.push(a, U) : uv.push(U, a); cc.push(c.r, c.g, c.b); };
+      const v = (r, y, nn, sn, cs, q, a) => { const f = fl ? fl(s + q) : 1; pos.push(r * sn * f, y, r * cs * f); nor.push(nn[0] * sn, nn[1], nn[0] * cs); const U = ((s + q) / seg) * Rm * sweep + ou; rot ? uv.push(a, U) : uv.push(U, a); cc.push(c.r, c.g, c.b); };
       const a = () => v(r0, y0, n0, sa, ca, 0, arc[i]), b = () => v(r0, y0, n0, sb, cb, 1, arc[i]), cc2 = () => v(r1, y1, n1, sb, cb, 1, arc[i + 1]), d = () => v(r1, y1, n1, sa, ca, 0, arc[i + 1]);
       if (r0 > 1e-6) { a(); b(); cc2(); } if (r1 > 1e-6) { a(); cc2(); d(); }
     }
@@ -124,18 +124,21 @@ export function leaflet(L, W, fold = 0.3) {
   return geo(pos, nor, uv, cc, aS);
 }
 /** Lumpy radius multiplier shared by a bush core and the leaves rooted on it. */
-export const lump = (x, y, z, ph) => 1 + 0.13 * Math.sin(x * 4.1 + ph) * Math.cos(z * 3.7 - ph) + 0.09 * Math.sin(y * 5.3 + x * 2.2 + ph * 2);
-/** Overlapping curved leaves lying like shingles on a lumpy ellipsoid, plus the core itself. */
+export const lump = (x, y, z, ph) => 1 + 0.17 * Math.sin(x * 4.1 + ph) * Math.cos(z * 3.7 - ph) + 0.12 * Math.sin(y * 5.3 + x * 2.2 + ph * 2) + 0.05 * Math.sin(z * 9 + y * 7 + ph);
+/** A leafy mass on a lumpy ellipsoid: a dark hollow core, then big drooping leaves, a middle coat, and small sprigs that break the outline. The result carries `on(x,y,z)`, the radius of the coat in a direction. */
 export function foliage(rx, ry, rz, n, o = {}) {
   const cols = (o.cols || ['#66a546']).map(col), low = o.low ?? -0.6, L = o.L ?? 0.2, W = o.W ?? 0.15, ph = rnd(0, 6), list = [], m = new THREE.Matrix4(), q = new THREE.Quaternion();
   const shade = (g, dir, c, amt) => { const N = g.attributes.normal, C = g.attributes.color; for (let j = 0; j < N.count; j++) { const v = V(N.getX(j), N.getY(j), N.getZ(j)); if (v.dot(dir) < 0) v.negate(); v.multiplyScalar(amt).add(dir).normalize(); N.setXYZ(j, v.x, v.y, v.z); C.setXYZ(j, C.getX(j) * c.r, C.getY(j) * c.g, C.getZ(j) * c.b); } };
-  const core = pillow(2, 2, 2, { e: 1, ev: 1, center: true, nu: rx < 0.2 ? 9 : 14, nv: rx < 0.2 ? 6 : 9, fn: (p) => p.multiplyScalar(lump(p.x, p.y, p.z, ph) * 0.8) }); { const p = core.attributes.position, C = core.attributes.color, a = cols[0]; for (let i = 0; i < p.count; i++) { const s = 0.66 + 0.2 * p.getY(i); C.setXYZ(i, a.r * s, a.g * s, a.b * s); } } core.applyMatrix4(m.makeScale(rx, ry, rz)); if (core.attributes.aSmooth) core.deleteAttribute('aSmooth'); smooth(core); list.push(core);
-  for (let i = 0; i < n; i++) {
-    const y = 1 - (i + 0.2) / n * (1 - low), a = i * 2.39996 + rnd(-0.2, 0.2), s = Math.sqrt(Math.max(0, 1 - y * y)), d = V(s * Math.cos(a), y, s * Math.sin(a)), k = lump(d.x, d.y, d.z, ph) * rnd(0.8, 0.88), p = V(d.x * rx * k, d.y * ry * k, d.z * rz * k), out = V(d.x / rx, d.y / ry, d.z / rz).normalize();
-    const t = V(rnd(-1, 1), -0.55 - rnd(0, 0.6), rnd(-1, 1)).addScaledVector(d, 0.2); t.addScaledVector(out, -t.dot(out)).normalize(); const Y = t.multiplyScalar(0.8).addScaledVector(out, 0.6).normalize(), X = V().crossVectors(Y, out).normalize(), Z = V().crossVectors(X, Y); q.setFromRotationMatrix(m.makeBasis(X, Y, Z));
-    const sc = rnd(0.8, 1.2), g = leaf(L, W, { seg: 3, bend: -0.75, fold: 0.22, base: 0.86, tip: o.tip ?? 0.8 }); g.applyMatrix4(m.compose(p, q, V(sc, sc, sc))); xs(g, m); const c = cols[Math.floor(rnd(0, cols.length))].clone().multiplyScalar(0.86 + 0.2 * (y + 1) * 0.5 + rnd(-0.05, 0.05)); shade(g, out, c, 0.4); list.push(g);
+  const core = pillow(2, 2, 2, { e: 1, ev: 1, center: true, nu: rx < 0.2 ? 9 : 14, nv: rx < 0.2 ? 6 : 9, fn: (p) => p.multiplyScalar(lump(p.x, p.y, p.z, ph) * (0.7 + 0.07 * Math.sin(p.x * 23 + p.y * 17) * Math.sin(p.z * 19 + p.y * 13))) }); { const p = core.attributes.position, C = core.attributes.color, a = cols[0].clone().lerp(col('#1f3b3a'), 0.35); for (let i = 0; i < p.count; i++) { const s = 0.5 + 0.18 * p.getY(i); C.setXYZ(i, a.r * s, a.g * s, a.b * s); } } core.applyMatrix4(m.makeScale(rx, ry, rz)); if (core.attributes.aSmooth) core.deleteAttribute('aSmooth'); smooth(core); list.push(core);
+  // [share, scale, radius, how far the leaf stands off, light]
+  for (const [share, S, K0, off, lum] of [[0.8, 1.05, 0.7, 0.35, 0.8], [1.05, 0.8, 0.78, 0.5, 1], [0.75, 0.56, 0.8, 1.0, 1.12]]) { const N1 = Math.max(4, Math.round(n * share)), a0 = rnd(0, TAU);
+    for (let i = 0; i < N1; i++) {
+      const y = 1 - (i + 0.2) / N1 * (1 - low), a = a0 + i * 2.39996 + rnd(-0.3, 0.3), s = Math.sqrt(Math.max(0, 1 - y * y)), d = V(s * Math.cos(a), y, s * Math.sin(a)), k = lump(d.x, d.y, d.z, ph) * rnd(K0 - 0.04, K0 + 0.05), p = V(d.x * rx * k, d.y * ry * k, d.z * rz * k), out = V(d.x / rx, d.y / ry, d.z / rz).normalize();
+      const t = V(rnd(-1, 1), -0.45 - rnd(0, 0.6), rnd(-1, 1)).addScaledVector(d, 0.2); t.addScaledVector(out, -t.dot(out)).normalize(); const Y = t.multiplyScalar(0.8).addScaledVector(out, off * rnd(0.8, 1.2)).normalize(), X = V().crossVectors(Y, out).normalize(), Z = V().crossVectors(X, Y); q.setFromRotationMatrix(m.makeBasis(X, Y, Z));
+      const sc = S * rnd(0.85, 1.15), g = leaf(L, W, { seg: S > 0.9 ? 3 : 2, bend: -0.75, fold: 0.22, base: 0.86, tip: o.tip ?? 0.8 }); g.applyMatrix4(m.compose(p, q, V(sc, sc, sc))); xs(g, m); const c = cols[Math.floor(rnd(0, cols.length))].clone().multiplyScalar(lum * (0.84 + 0.22 * (y + 1) * 0.5 + rnd(-0.05, 0.05))); shade(g, out, c, 0.4); list.push(g);
+    }
   }
-  return join(list);
+  const r = join(list); r.on = (x, y, z) => lump(x, y, z, ph) * 0.98; return r;
 }
 /** Clump of leaflets on an ellipsoid shell; normals follow the clump for clean two-tone masses. */
 export function clump(rx, ry, rz, n, o = {}) {
@@ -150,6 +153,31 @@ export function clump(rx, ry, rz, n, o = {}) {
   }
   return join(list);
 }
+// ---------- living light: flames and glows move in the vertex shader, so a fire costs no per-frame script ----------
+/** Extra attributes of the flame and warm materials. aFl = height 0..1, phase, sway (metres), rise (metres, embers only); aOff = offset from an ember's centre. */
+const tag = (g, fl, off) => { const n = g.attributes.position.count, F = new Float32Array(n * 4), O = new Float32Array(n * 3); for (let i = 0; i < n; i++) { F.set(fl(i), i * 4); if (off) O.set(off(i), i * 3); } g.setAttribute('aFl', new THREE.BufferAttribute(F, 4)); g.setAttribute('aOff', new THREE.BufferAttribute(O, 3)); return g; };
+/** One curling flame tongue, a bellied leaf of fire on an S-shaped spine. lean = how far the tip drifts sideways, flat = thickness / width. */
+export function tongue(h, w, o = {}) {
+  const n = o.seg ?? 7, ph = o.ph ?? rnd(0, TAU), lean = o.lean ?? 0, flat = o.flat ?? 0.45, c0 = col(o.c0 || '#f0521c'), c1 = col(o.c1 || o.c0 || '#ff8a22'), pos = [], uv = [], cc = [], ts = [], rows = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, r = w * 0.5 * Math.sin(PI * Math.min(1, 0.2 + t * 0.8) ** 0.8) ** 1.15 * (1 - t * 0.3), x = lean * t * t + w * 0.16 * Math.sin(t * PI * 1.7), y = h * t; rows.push([[x - r, y, 0], [x, y, r * flat], [x + r, y, 0], [x, y, -r * flat]].map((q) => [...q, t])); }
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const a = rows[i][k], b = rows[i][(k + 1) % 4], c = rows[i + 1][(k + 1) % 4], d = rows[i + 1][k]; for (const q of i < n - 1 ? [a, b, c, a, c, d] : [a, b, d]) { pos.push(q[0], q[1], q[2]); uv.push(0, 0); ts.push(q[3]); const m = c0.clone().lerp(c1, q[3]); cc.push(m.r, m.g, m.b); } }
+  const g = geo(pos, new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), uv, cc); return tag(g, (i) => [ts[i], ph, (o.amp ?? w * 0.35), 0]);
+}
+/** Turns any upright shape of height h (base at y = 0) into a swaying flame. */
+export const flicker = (g, h, amp, ph = rnd(0, TAU)) => { const p = g.attributes.position; return tag(g, (i) => [Math.max(0, Math.min(1, p.getY(i) / h)), ph, amp, 0]); };
+/** Sparks (or steam puffs) that climb `rise` metres, shrinking as they go; a negative rise makes crumbs that hop up and fall back. */
+export const embers = (n, rx, rz, rise, r = 0.012, o = {}) => join0(Array.from({ length: n }, (_, i) => { const x = rnd(-rx, rx), z = rnd(-rz, rz), ph = i / n + rnd(0, 0.5 / n), g = plain(o.round ? new THREE.IcosahedronGeometry(r * rnd(0.7, 1.3), 1) : new THREE.OctahedronGeometry(r * rnd(0.7, 1.3), 0), o.cols ? o.cols[i % o.cols.length] : i % 3 ? '#ffb347' : '#ffe08a'), p = g.attributes.position, own = p.array.slice(); g.translate(x, 0, z); return tag(g, () => [0, ph, o.drift ?? 0.05, rise * rnd(0.98, 1.02)], (j) => [own[j * 3], own[j * 3 + 1], own[j * 3 + 2]]); }));
+const join0 = (l) => mergeGeometries(l), plain = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, k = col(c), C = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(C, i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g; };
+/** Soft pool of light: a fan (or part ring when r0 > 0) in the xy plane whose colour fades to nothing at the rim. For the additive 'warm' material. */
+export function pool(rx, ry, c, o = {}) {
+  const n = o.seg ?? 20, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, r0 = o.r0 ?? 0, k = col(c), pos = [], uv = [], cc = [], F = o.r0 ? [[0, 0.9], [0.3, 1], [0.65, 0.4], [1, 0]] : [[0, 1], [0.25, 0.86], [0.5, 0.5], [0.75, 0.17], [1, 0]];
+  const P = (a, f) => { const q = r0 + (1 - r0) * f[0]; return [Math.cos(a) * rx * q, Math.sin(a) * ry * q, f[1]]; };
+  for (let i = 0; i < n; i++) for (let j = 0; j < F.length - 1; j++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, p = P(a, F[j]), q = P(a, F[j + 1]), r = P(b, F[j + 1]), s = P(b, F[j]); for (const v of [p, q, r, p, r, s]) { pos.push(v[0], v[1], 0); uv.push(0, 0); cc.push(k.r * v[2], k.g * v[2], k.b * v[2]); } }
+  return geo(pos, pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), uv, cc);
+}
+/** Reflection streak along a polyline, w wide in x, fading out at both ends and leaning by `slant`. For the additive 'sheen' material. */
+export function streak(pts, w, c, slant = 0) { const n = pts.length - 1, k = col(c), pos = [], uv = [], cc = [], f = (i) => Math.sin(PI * (0.04 + 0.92 * i / n)) ** 0.7, R = (i) => { const q = w * (0.35 + 0.65 * f(i)) / 2, p = pts[i], x = p[0] + slant * i / n; return [[x - q, p[1], p[2], f(i)], [x + q, p[1], p[2], f(i)]]; };
+  for (let i = 0; i < n; i++) { const [a, b] = R(i), [d, e] = R(i + 1); for (const v of [a, b, e, a, e, d]) { pos.push(v[0], v[1], v[2]); uv.push(0, 0); cc.push(k.r * v[3], k.g * v[3], k.b * v[3]); } } return geo(pos, pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), uv, cc); }
 const xs = (g, m) => { const a = g.attributes.aSmooth; if (!a) return; const n = new THREE.Matrix3().getNormalMatrix(m), v = V(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix3(n).normalize(); a.setXYZ(i, v.x, v.y, v.z); } };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V(), _s = V();
 export function at(g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) { Array.isArray(s) ? _s.set(...s) : _s.setScalar(s); _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s); g.applyMatrix4(_m); if (_s.x * _s.y * _s.z < 0) flip(g); xs(g, _m); return g; }
@@ -178,16 +206,34 @@ export function material(name) {
   else if (kind === 'leaf') m = toon({ mode: 'cel', vertexColors: true, rim: 0.18, wind: 0.008 }); else if (kind === 'glass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, rim: 1, spec: 1, gloss: 60 });
   else if (kind === 'tintglass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.72, depthWrite: true, rim: 0.8, spec: 1, gloss: 50 });
   else if (kind === 'glow') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.userData.lamp = true; } else if (kind === 'fire') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.color.setScalar(1.55); }
+  else if (kind === 'flame') { m = living(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'flame'); m.color.setScalar(1.05); } else if (kind === 'warm') m = living(over({ blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), 'warm');
+  else if (kind === 'sheen') m = over({ blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
   else if (kind === 'art') m = toon({ mode: 'cel', map: map(arg), vertexColors: true, rim: 0.05 }); else if (kind === 'rug') m = P({ map: map(arg), rim: 0.02 }); else if (kind === 'cut') m = P({ map: map(arg), alphaTest: 0.5, side: 2 });
   else if (kind === 'spr') { const [n, q] = arg.split('|'); m = P({ map: sprite(n, q ? JSON.parse(q) : {}), alphaTest: 0.4, rim: 0.02 }); } else if (kind === 'tex') { const [n, v] = arg.split('|'); m = P({ map: tex(n, v ? { variant: v } : {}), rim: 0.1 }); }
   m.name = 'prop-' + name; mats.set(name, m); return m;
 }
+/** Hooks the moving-light shader onto a MeshBasicMaterial. Clones lose onBeforeCompile, so go through here (or cloneLight) every time. */
+function living(m, kind) {
+  m.userData.living = kind; m.customProgramCacheKey = () => 'prop-' + kind;
+  m.onBeforeCompile = (s) => { s.uniforms.uTime = shared.uTime;
+    if (kind === 'flame') { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFl; attribute vec3 aOff; uniform float uTime; varying float vLine;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      float fT = uTime, fP = aFl.y; vLine = aFl.w == 0. ? 1. : 0.;
+      if (aFl.w > 0.) { float k = fract(fT * (.34 + .16 * fract(fP * 7.3)) + fP); transformed -= aOff * min(1., k * k * 1.15 + step(k, .02)); transformed += vec3(sin(k * 9. + fP * 20.) * aFl.z, aFl.w * k, cos(k * 7. + fP * 13.) * aFl.z * .5); }
+      else if (aFl.w < 0.) { float k = fract(fT * 1.5 + fP); transformed -= aOff * smoothstep(.8, 1., k); transformed += vec3(sin(fP * 40.) * aFl.z * k, -aFl.w * 4. * k * (1. - k), cos(fP * 40.) * aFl.z * k); }
+      else { float t = aFl.x, q = t * sqrt(t), s1 = sin(fT * 5.2 + fP - t * 3.4), s2 = sin(fT * 11.7 + fP * 1.7 - t * 5.6), s3 = sin(fT * 6.6 + fP * 2.3) * .6 + sin(fT * 13.1 + fP * 3.1) * .4;
+        transformed.x += aFl.z * q * (s1 * .75 + s2 * .35); transformed.z += aFl.z * q * .4 * cos(fT * 6.1 + fP * 1.3 - t * 3.); transformed.y += aFl.z * t * (.9 * s3); }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLine;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = vLine;'); // sparks and steam stay free of ink
+    } else s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= .88 + .1 * sin(uTime * 7.3) + .07 * sin(uTime * 12.7 + 1.) + .05 * sin(uTime * 3.1);'); };
+  return m;
+}
+export const cloneLight = (m) => { const c = m.clone(); return m.userData.living ? living(c, m.userData.living) : c; };
+/** Light added over (or a sheen laid on) what is already drawn. The target's alpha is the ink mask, so it is left alone. */
+const over = (o) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, ...o });
 let lampSet = -1;
-export function setLamp(v = 0.6) { lampLevel.value = v; if (Math.abs(v - lampSet) < 0.004) return; lampSet = v; for (const m of mats.values()) if (m.userData.lamp) m.color.setRGB(0.86 + v * 0.95, 0.84 + v * 0.72, 0.8 + v * 0.5); }
+export function setLamp(v = 0.6) { lampLevel.value = v; if (Math.abs(v - lampSet) < 0.004) return; lampSet = v; for (const m of mats.values()) if (m.userData.lamp) m.color.setRGB(0.86 + v * 0.72, 0.84 + v * 0.36, 0.8 + v * 0.02); }
 setLamp(0.6);
 
 // ---------- builder ----------
-const NOINK = new Set(['spr', 'glow', 'fire', 'glass', 'pane', 'tintglass', 'rug', 'cut']);
+const NOINK = new Set(['spr', 'glow', 'fire', 'flame', 'warm', 'sheen', 'glass', 'pane', 'tintglass', 'rug', 'cut']);
 export class Builder {
   constructor(name = 'root', parent = null, pos = [0, 0, 0]) { this.name = name; this.parent = parent; this.pos = pos; this.b = new Map(); this.ink = []; this.nodes = parent ? parent.nodes : []; this.root = parent ? parent.root : this; this.X = null; if (!parent) { this.anchors = {}; this.setup = []; } this.nodes.push(this); }
   /** Everything added inside fn is transformed by (x,y,z,rx,ry,rz,s). */
@@ -221,7 +267,7 @@ export function instantiate(T) {
   for (const n of T.nodes) {
     const g = new THREE.Group(); g.name = n.name; g.position.set(...n.pos); (n.parent ? nodes[n.parent] : root).add(g); nodes[n.name] = g; let inked = null;
     if (n.ink) { _dummy.geometry = n.ink; inked = addOutline(_dummy, { width: T.inkW, color: 0x33202a }); if (inked) { g.add(inked); inked.castShadow = !g.userData.noShadow; inked.material.shadowSide = THREE.BackSide; } }
-    for (const { mat, geo: ge } of n.ms) { const m = new THREE.Mesh(ge, material(mat)); m.name = mat; const k = mat.split(':')[0]; m.castShadow = !inked && !NOINK.has(k); m.receiveShadow = !['glow', 'fire', 'glass', 'pane', 'lit'].includes(k); if (k === 'glass' || k === 'pane' || k === 'tintglass') m.renderOrder = 2; g.add(m); g.userData[k] = m; if (n.name === 'root') stat.push(m); }
+    for (const { mat, geo: ge } of n.ms) { const m = new THREE.Mesh(ge, material(mat)); m.name = mat; const k = mat.split(':')[0]; m.castShadow = !inked && !NOINK.has(k); m.receiveShadow = !['glow', 'fire', 'flame', 'warm', 'sheen', 'glass', 'pane', 'lit'].includes(k); if (k === 'glass' || k === 'pane' || k === 'tintglass' || k === 'warm') m.renderOrder = 2; if (k === 'sheen') m.renderOrder = 3; if (k === 'flame') m.frustumCulled = n.name === 'root'; g.add(m); g.userData[k] = m; if (n.name === 'root') stat.push(m); }
     if (inked && n.name === 'root') stat.push(inked);
   }
   root.userData.nodes = nodes; root.userData.static = stat; return { root, nodes };
