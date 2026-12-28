@@ -117,7 +117,7 @@ export function makeLiving(ctx, o) {
     },
     tick(dt) { // five times a second while playing
       const p = P().position; chase(); for (const w of list) { const d = Math.hypot(w.x - p.x, w.z - p.z), s = stateOf(w); w.f.visible = d < 170; if (w.lamp) w.lamp.visible = d < 170;
-        if (!s && !w.group && d < 60 && S.data.taken['g-' + w.id] == null) w.group = spawnGroup('bell', { kind: w.guard[0], n: w.guard[1], at: [w.x, w.z], r: 8 }); else if (w.group) { if (w.group.list.every(c => !live(c))) { w.group = null; S.data.taken['g-' + w.id] = Math.round(S.data.played); } else if (d > 170) { dismiss(w.group); w.group = null; } }
+        if (!s && !w.group && d < 60 && !S.data.quests[w.spare] && S.data.taken['g-' + w.id] == null) w.group = spawnGroup('bell', { kind: w.guard[0], n: w.guard[1], at: [w.x, w.z], r: 8 }); else if (w.group) { if (w.group.list.every(c => !live(c))) { w.group = null; S.data.taken['g-' + w.id] = Math.round(S.data.played); } else if (d > 170) { dismiss(w.group); w.group = null; } }
         if (s === 'mended' && !w.who && d < 110) { const [x, z] = stand(w.x - 2.4, w.z + 2, 0.4); w.who = person(w.folk, x, z, face(x, z, { x: w.x, z: w.z }), w.x | 0); } else if (w.who && d > 160) { w.who.remove(); w.who = null; } }
       if (ev) { ev.t += dt; const d = dist(ev.pos, p); if (d > 150 || (ev.done && !ev.phase && d > 70)) endEvent(); } else if (!ctx.combat?.engaged && !hunt()?.pos?.near && (evT -= dt) <= 0) { if (ground.villageAt(p.x, p.z) > 0.05 || !happen()) evT = 15; }
     },
