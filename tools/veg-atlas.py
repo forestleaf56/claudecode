@@ -53,14 +53,22 @@ def spray(seed, kind):
         y = r.random()
         if kind == 'sallow': return (.5 + r.normal() * .008, .62 + r.random() * .15, .62 + r.random() * .3)
         return (.5 - (.045 + .03 * r.random() if y > .9 else r.normal() * .008), .92 + r.random() * .15, .72 + r.random() * .34)
-    def leaves(pts, n, size, a0=.08):
+    def leaves(pts, n, size, a0=.08, hang=.25):
         T = np.linspace(a0, 1, n)
         for i, t in enumerate(T):
             q = t * (len(pts) - 1); k = min(int(q), len(pts) - 2); at = pts[k] + (pts[k + 1] - pts[k]) * (q - k); ax = L.norm(pts[k + 1] - pts[k]); sd = np.cross(ax, [0, 0, 1.]) * (1 if i % 2 else -1)
-            last = i == n - 1; d = ax * (1 if last else r.uniform(.25, .8)) + sd * (0 if last else r.uniform(.5, 1.1)) + np.array([0, -.25, r.normal() * .35])
+            last = i == n - 1; d = ax * (1 if last else r.uniform(.25, .8)) + sd * (0 if last else r.uniform(.5, 1.1)) + np.array([0, -hang, r.normal() * .35])
             src = (SALLOW if kind == 'sallow' else (BIRCH if r.random() < .6 else BIRCH2))[r.integers(4 if kind == 'sallow' else 6)]
             z = size * r.uniform(.68, 1.1) * (1 - .25 * t); st = at + L.norm(d) * z * .18; s.stem(np.stack([at, (at + st) / 2, st]), .0013, .0009) if kind != 'sallow' else 0
             s.leaf(src, at + L.norm(d) * z * (.12 if kind != 'sallow' else 0), d, z, r.uniform(0, .45), tint())
+    if kind == 'weep': # birch: a few long thin shoots that hang almost straight down, with air between them
+        n = 7; xs = (np.arange(n) - (n - 1) / 2) * .118 + r.normal(size=n) * .03; r.shuffle(xs)
+        s.stem(np.array([[xs.min() * .5, .455, 0], [0, .487, 0], [xs.max() * .5, .455, 0]]), .003, .003)
+        for i, x in enumerate(xs):
+            a = np.array([x * .45, .47, 0]); ln = r.uniform(.28, .82) if i else .9; k = np.linspace(0, 1, 16)[:, None]; bow = np.minimum(1, k * 3.2) ** .6; wob = np.cumsum(r.normal(0, .0045, (16, 3)), 0)
+            c = np.concatenate([a[0] + (x - a[0]) * bow + r.normal() * .05 * k * k, a[1] - ln * k, r.normal() * .05 * k], 1) + wob * k; c[:, 0] = np.clip(c[:, 0], -.44, .44); s.stem(c, .0024, .0008)
+            leaves(c, int(ln * 38), .056, .05, .7)
+        return s
     # Unit cell: x in -.5..5, y from .5 (attachment) down to -.5 (tip).
     main = curve(r, (0, .485, 0), (r.normal() * .06, -.36, 0), r.normal() * .05); s.stem(main, .0048, .0013)
     size = .068 if kind == 'birch' else .13; leaves(main, 24, size)
@@ -102,20 +110,20 @@ def load(p, mode='RGB', size=None):
     im = im.convert(mode)
     if size: im = im.resize((size, size), Image.LANCZOS)
     return np.asarray(im).astype(float) / 255
-def save(name, rgb, a=None, q=88):
+def save(name, rgb, a=None, q=88, aq=92):
     x = np.concatenate([rgb, a[..., None]], 2) if a is not None else rgb; im = Image.fromarray((np.clip(x, 0, 1) * 255 + .5).astype('u1'))
     for tag, k in (('', 1), ('_lo', 2)):
         i = im.resize((im.width // k, im.height // k), Image.BOX) if k > 1 else im
         if k > 1 and a is not None: # keep colour out of transparent texels
             c = Image.fromarray((np.clip(rgb, 0, 1) * 255 + .5).astype('u1')).resize(i.size, Image.BOX); i = Image.merge('RGBA', (*c.split(), i.split()[3]))
-        i.save(f'{L.TMP}/{name}{tag}.webp', quality=q, method=6, exact=True, alpha_quality=92); os.replace(f'{L.TMP}/{name}{tag}.webp', f'{L.OUT}/{name}{tag}.webp')
+        i.save(f'{L.TMP}/{name}{tag}.webp', quality=q, method=6, exact=True, alpha_quality=aq); os.replace(f'{L.TMP}/{name}{tag}.webp', f'{L.OUT}/{name}{tag}.webp')
     print('tex', name, im.size, os.path.getsize(f'{L.OUT}/{name}.webp') // 1024, 'KB')
 
 if __name__ == '__main__':
     what = sys.argv[1:] or ['spray', 'fir', 'bark']
     if 'spray' in what:
         setup(); A = np.zeros((2048, 2048, 4)); Nn = np.zeros((2048, 2048, 3)); Nn[:] = (.5, .5, 1); lf = np.zeros((2048, 2048))
-        for i, (sd, k) in enumerate([(11, 'birch'), (12, 'birch'), (13, 'birch'), (21, 'sallow')]):
+        for i, (sd, k) in enumerate([(11, 'weep'), (12, 'weep'), (13, 'birch'), (21, 'sallow')]):
             r = render(spray(sd, k), f'spray{i}'); y, x = (i // 2) * R, (i % 2) * R; al = r['albedo'][..., 3]
             A[y:y + R, x:x + R, :3] = r['albedo'][..., :3]; A[y:y + R, x:x + R, 3] = al; w = r['normal'][..., 3:]; Nn[y:y + R, x:x + R] = r['normal'][..., :3] * w + Nn[y:y + R, x:x + R] * (1 - w); lf[y:y + R, x:x + R] = r['leaf'][..., 0]
         rgb = dilate(A[..., :3], (A[..., 3] > .6) * 1.); save('leaf_d', rgb, A[..., 3]); lf = dilate(lf[..., None].repeat(3, 2), A[..., 3])[..., 0]; Nn[..., 2] = lf; save('leaf_n', Nn)

@@ -52,7 +52,7 @@ vec3 vegTrans = vec3( 0.0 );
 void RE_Direct_Veg( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
 	RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 	float nl = dot( geometryNormal, directLight.direction ), fwd = saturate( dot( geometryViewDir, - directLight.direction ) );
-	reflectedLight.directDiffuse += directLight.color * vegTrans * RECIPROCAL_PI * min( 0.95, saturate( 0.30 - nl * 0.60 ) + 0.8 * pow( fwd, 5.0 ) );
+	reflectedLight.directDiffuse += directLight.color * vegTrans * RECIPROCAL_PI * min( 1.15, saturate( 0.38 - nl * 0.62 ) + 0.8 * pow( fwd, 5.0 ) );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Veg
@@ -62,7 +62,7 @@ const LEAF_UV = /* glsl */`
 	vec4 tx = texture2D( map, vMapUv, LEAF_BIAS ); vec2 tsz = vec2( textureSize( map, 0 ) ), tdx = dFdx( vMapUv * tsz ), tdy = dFdy( vMapUv * tsz ); float tl = 0.5 * log2( max( max( dot( tdx, tdx ), dot( tdy, tdy ) ), 1.0 ) );
 	tx.a *= 1.0 + tl * COVER;
 	#ifdef VEG_DITHER
-		tx.a += ( vegIgn( gl_FragCoord.xy + 17.0 ) - 0.5 ) * 0.34 * smoothstep( 1.5, 4.0, tl );
+		tx.a += ( vegIgn( gl_FragCoord.xy + 17.0 ) - 0.5 ) * 0.18 * smoothstep( 1.5, 4.0, tl );
 	#endif
 `;
 // Every tree its own tone: most mid green, some deep and bluish, a few turning.
@@ -73,7 +73,7 @@ export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade
   m.shadowSide = leaf ? THREE.DoubleSide : THREE.FrontSide; const own = { uFade: { value: fade ?? new THREE.Vector4(-2, -1, 1e6, 1e6) }, uAmp: { value: new THREE.Vector3(...amp) }, tBark: { value: bark ?? null }, tBarkN: { value: barkN ?? null } }; m.userData.u = own; if (shrink) m.defines.VEG_SHRINK = '';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own); s.vertexShader = once(once(once(s.vertexShader, '#include <common>', '#include <common>\n' + VPARS(kind)), '#include <beginnormal_vertex>', `vec3 objectNormal = vegRot( normal );${kind === 'rock' ? ' objectNormal = vegTilt( objectNormal );' : ''}`), '#include <begin_vertex>', VMAIN(kind));
-    let f = once(s.fragmentShader, '#include <common>', `#include <common>\n#define COVER ${cover.toFixed(3)}\n${kind === 'leaf' ? '#define LEAF_BIAS -1.2' + (opts.taa ? '\n#define VEG_DITHER' : '') : '#define LEAF_BIAS -0.5'}\n${FADE_F} varying vec4 vC, vI; varying vec3 vObj; uniform sampler2D tBark, tBarkN; vec3 vegAlb; vec4 vegN; ${TONE}`);
+    let f = once(s.fragmentShader, '#include <common>', `#include <common>\n#define COVER ${cover.toFixed(3)}\n${kind === 'leaf' ? '#define LEAF_BIAS -0.9' + (opts.taa ? '\n#define VEG_DITHER' : '') : '#define LEAF_BIAS -0.5'}\n${FADE_F} varying vec4 vC, vI; varying vec3 vObj; uniform sampler2D tBark, tBarkN; vec3 vegAlb; vec4 vegN; ${TONE}`);
     f = once(f, '#include <map_fragment>', leaf ? `vegFade(); ${LEAF_UV} vegN = texture2D( normalMap, vMapUv ); vegAlb = tx.rgb * vec3( ${tint.map(x => x.toFixed(3)).join()} );
       ${kind === 'leaf' ? `vegAlb *= mix( 0.84, 1.14, vC.a ); vegAlb = vegTone( vegAlb, vI.xy, ${autumn.toFixed(2)} );` : 'vegAlb *= mix( vec3( 0.82, 0.9, 0.8 ), vec3( 1.16, 1.08, 0.9 ), vI.x );'}
       diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vC.r ), tx.a );` : kind === 'wood' ? `vegFade(); ${bark ? 'vec2 wu = vMapUv * vec2( 2.0, 1.7 );' : 'vec2 wu = vMapUv;'} vec4 tx = texture2D( map, wu ); vegN = texture2D( normalMap, wu );
@@ -120,10 +120,10 @@ export function impostorMaterial({ map, nrm, fade, low }) {
     let f = once(s.fragmentShader, '#include <common>', `#include <common>\n${FADE_F} varying vec4 vUv2, vI; varying float vW; varying vec2 vRotY; uniform sampler2D tN, tLeaf; varying vec2 vLeaf; vec3 vegAlb; vec4 vegN; ${TONE}`);
     f = once(f, '#include <map_fragment>', `vegFade(); vec4 tx = ${low ? 'texture2D( map, vW > 0.5 ? vUv2.zw : vUv2.xy )' : 'mix( texture2D( map, vUv2.xy ), texture2D( map, vUv2.zw ), vW )'}; vec2 tz = vec2( textureSize( map, 0 ) ), ta = dFdx( vUv2.xy * tz ); tx.a *= 1.0 + max( 0.0, log2( length( ta ) + 1e-4 ) ) * 0.24;
       float lfN = smoothstep( 330.0, 110.0, length( vViewPosition ) ); vec4 lf = texture2D( tLeaf, vLeaf * 0.55, -0.6 ), lf2 = texture2D( tLeaf, vLeaf.yx * 0.21 + 0.3 ); float leafy = lf.r * 0.68 + lf2.r * 0.32;
-      float solid = smoothstep( 0.05, 0.0, tx.g - tx.r * 0.92 ); tx.a += ( leafy - 0.5 ) * 1.15 * ( 1.0 - solid * 0.8 ) * mix( 0.45, 1.0, lfN ); tx.rgb *= mix( 1.0, mix( 0.62, 1.34, lf.g ), 0.9 * ( 1.0 - solid ) );
+      float solid = smoothstep( 0.05, 0.0, tx.g - tx.r * 0.92 ); tx.a += smoothstep( 0.03, 0.30, tx.a ) * ( leafy - 0.5 ) * 1.15 * ( 1.0 - solid * 0.8 ) * mix( 0.45, 1.0, lfN ); tx.rgb *= mix( 1.0, mix( 0.62, 1.34, lf.g ), 0.9 * ( 1.0 - solid ) );
       vegN = texture2D( tN, vW > 0.5 ? vUv2.zw : vUv2.xy ); vegN.a = saturate( ( vegN.a - 0.4 ) / 0.6 ); vegAlb = tx.rgb; float fol = smoothstep( 0.0, 0.05, tx.g - tx.r * 0.92 ); vegAlb = vegTone( vegAlb, vI.xy, fol * mix( 0.3, 0.9, smoothstep( 0.07, 0.12, tx.g ) ) ) * mix( vec3( 1.0 ), vec3( 0.77, 0.81, 0.81 ), fol * smoothstep( 0.06, 0.11, tx.g ) ); diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vegN.a ), tx.a );`);
     f = once(f, '#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 on = normalize( vegN.xyz * 2.0 - 1.0 ) + vec3( 0.0, 0.30, 0.0 ); on = vec3( on.x * vRotY.x + on.z * vRotY.y, on.y, on.z * vRotY.x - on.x * vRotY.y ); vec3 normal = normalize( ( viewMatrix * vec4( on, 0.0 ) ).xyz ), nonPerturbedNormal = normal;'); f = once(f, '#include <normal_fragment_maps>', '');
-    f = once(once(f, '#include <lights_physical_pars_fragment>', TRANS), '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.50, 0.6, 0.26 ) * fol * mix( 0.2, 1.0, vegN.a ) * 0.42;');
+    f = once(once(f, '#include <lights_physical_pars_fragment>', TRANS), '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.50, 0.6, 0.26 ) * fol * mix( 0.2, 1.0, vegN.a ) * 0.34;');
     // Beyond the shadow cascades the canopy still shades its own lower half.
     f = once(f, '#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n { float sh = mix( 0.45, 1.0, vegN.a ); reflectedLight.directDiffuse *= sh; }');
     s.fragmentShader = once(f, '#include <aomap_fragment>', FACING + 'reflectedLight.indirectDiffuse *= vegN.a; reflectedLight.indirectSpecular *= vegN.a * vegNv * 0.4; reflectedLight.directSpecular *= vegNv * 0.25;');

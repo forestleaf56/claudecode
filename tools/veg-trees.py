@@ -115,7 +115,7 @@ def spraycard(a, d, face, ln, cell, bendy):
 
 def birch(name, H, lean, crown, nb, budgets, stems=1, r0=.17):
     global rng; rng = np.random.default_rng(abs(hash(name)) % 1000 if False else sum(map(ord, name)))
-    cards, wood, trunks = [], [], []
+    cards, wood, trunks = [], [], []; cs = np.interp(crown, [1.1, 2.4], [.62, 1])
     for sidx in range(stems):
         h = H * (1 - .16 * sidx); yaw = rng.random() * 6.28; dd = np.array([math.cos(yaw), math.sin(yaw), 0]) * (lean + .13 * (stems > 1)); base = dd * (.9 if stems > 1 else 0); base[2] = -.35
         tr = bend(base, dd + [0, 0, 1], h, 15, -.10, .035); tr[0][2] = -.35; tt = np.linspace(0, 1, 16); rad = r0 * (1 - .12 * sidx) * ((1 - tt) ** .85 * .97 + .03) * h / 14; rad[0] *= 1.7; rad[1] *= 1.02
@@ -133,9 +133,9 @@ def birch(name, H, lean, crown, nb, budgets, stems=1, r0=.17):
                 q = .22 + .78 * (j + rng.random() * .5) / m; p, bx = at(b, min(q, .99)); sd = L.norm(np.cross(bx, [0, 0, 1])) * (1 if j % 2 else -1); sl = rng.uniform(.45, .95) * (1.15 - .4 * q) * min(1.2, ln / 1.7)
                 c = bend(p, bx * .55 + sd * rng.uniform(.5, 1.1) + [0, 0, rng.uniform(-.1, .5)], sl * 1.15, 4, .85, .14)
                 if sl > .5: wood.append(L.tube(c, np.linspace(.0085, .003, 5), 3, .1, .5))
-                for g in range(7 if sl > .5 else 4):
-                    pp, cx = at(c, [.98, .55, .2, .8, .38, .68, .9][g]); dr = L.norm(cx * .7 + [0, 0, -.85] + rng.normal(size=3) * .22 + sd * .2); fc = L.norm(np.r_[rng.normal(size=2), .25]); cards.append(spraycard(pp, dr, fc, rng.uniform(.34, .66), rng.integers(3), rng.uniform(-.05, .2)))
-            p, bx = at(b, .97); cards.append(spraycard(p, bx * .8 + [0, 0, -.6], L.norm(np.r_[rng.normal(size=2), .3]), .6, rng.integers(3), .15))
+                for g in range(5 if sl > .5 else 3):
+                    pp, cx = at(c, [.98, .55, .2, .8, .38, .68, .9][g]); dr = L.norm(cx * .7 + [0, 0, -.85] + rng.normal(size=3) * .22 + sd * .2); fc = L.norm(np.r_[rng.normal(size=2), .25]); hang = rng.random() < .10 + .42 * q * q; cards.append(spraycard(pp, L.norm(cx * .30 + [0, 0, -1] + rng.normal(size=3) * .14), L.norm(np.r_[rng.normal(size=2), 0]), rng.uniform(.42, .86) * cs, rng.integers(2), rng.uniform(-.05, .08)) if hang else spraycard(pp, L.norm(cx * .9 + sd * .3 + [0, 0, -.25] + rng.normal(size=3) * .3), fc, rng.uniform(.34, .58) * cs, 2, rng.uniform(-.05, .2)))
+            p, bx = at(b, .97); cards.append(spraycard(p, bx * .2 + [0, 0, -1], L.norm(np.r_[rng.normal(size=2), 0]), rng.uniform(.6, .95) * cs, rng.integers(2), .06))
     tr = M.join(trunks); tr.c[:, 3] = 0; ctr = np.array([0, 0, H * .58]); ax = lambda q: (q - ctr) / np.array([crown, crown, H * .42]) + [0, 0, .25]
     lods(name, cards, wood, tr, ax, ('birch', 'leaf'), crown, budgets, None)
 
