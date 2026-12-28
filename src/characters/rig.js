@@ -1,11 +1,12 @@
 // Skeleton, body proportions, pose solver (FK torso + IK limbs) and verlet spring bones.
 import * as THREE from 'three';
 import { clamp } from '../core/rng.js';
+import { buildIndex } from './looks.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 
-export const B = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, clavL: 5, upL: 6, foreL: 7, handL: 8, f1L: 9, f2L: 10, thL: 11, clavR: 12, upR: 13, foreR: 14, handR: 15, f1R: 16, f2R: 17, thR: 18, legL: 19, shinL: 20, footL: 21, toeL: 22, legR: 23, shinR: 24, footR: 25, toeR: 26, sway: 27, hb1: 28, hb2: 29, hb3: 30, hl1: 31, hl2: 32, hr1: 33, hr2: 34, sc1: 35, sc2: 36, hat: 37, cape: 38 };
-export const BONES = 39;
-const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 8, 9, 8, 2, 12, 13, 14, 15, 16, 15, 0, 19, 20, 21, 0, 23, 24, 25, 0, 4, 28, 29, 4, 31, 4, 33, 2, 35, 4, 2];
+export const B = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, clavL: 5, upL: 6, foreL: 7, handL: 8, f1L: 9, f2L: 10, thL: 11, clavR: 12, upR: 13, foreR: 14, handR: 15, f1R: 16, f2R: 17, thR: 18, legL: 19, shinL: 20, footL: 21, toeL: 22, legR: 23, shinR: 24, footR: 25, toeR: 26, sway: 27, hb1: 28, hb2: 29, hb3: 30, hl1: 31, hl2: 32, hr1: 33, hr2: 34, sc1: 35, sc2: 36, hat: 37, cape: 38, drL: 39, drR: 40 };
+export const BONES = 41;
+const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 8, 9, 8, 2, 12, 13, 14, 15, 16, 15, 0, 19, 20, 21, 0, 23, 24, 25, 0, 4, 28, 29, 4, 31, 4, 33, 2, 35, 4, 2, 5, 12];
 
 //             H     head  neck  hipY  waist shoulder arms        hand  limb girth, belly, foot
 const TABLE = {
@@ -36,7 +37,7 @@ const BUILD = {
   elder: [{ sw: 0.9, g: 0.86, nk: 1.3, stoop: 0.18 }, { H: 1.04, sw: 1.1, hw: 1.2, g: 1.16, belly: 0.085, stoop: -0.12 }, { stoop: 0.05, hw: 1.1, belly: 0.03 }, { H: 0.9, sw: 0.86, hw: 0.95, g: 0.82, stoop: 0.2 }, { H: 1.05, sw: 1.24, g: 1.16, nk: 0.8, belly: 0.05, stoop: -0.16 }],
 };
 export function dims(body, seed = 1) {
-  const t = TABLE[body], v = ((seed * 2654435761) >>> 0) / 4294967296, v2 = ((seed * 1597334677 + 77) >>> 0) / 4294967296, k = body === 'teen' ? 1 : 0.98 + v * 0.04, d = { body, ...t }, L = BUILD[body], m = L[Math.floor(((Math.abs(seed) * 0.6180339887 + 0.13) % 1) * L.length)], f = (q) => m[q] ?? 1;
+  const t = TABLE[body], v = ((seed * 2654435761) >>> 0) / 4294967296, v2 = ((seed * 1597334677 + 77) >>> 0) / 4294967296, k = body === 'teen' ? 1 : 0.98 + v * 0.04, d = { body, ...t }, L = BUILD[body], m = L[buildIndex(seed, L.length)], f = (q) => m[q] ?? 1;
   const tall = f('H') * k; for (const q of ['nk', 'U', 'F']) d[q] *= tall; d.H *= tall; d.hipY *= (m.hipY ?? f('H')) * k; d.nk *= f('nk'); d.hd *= f('hd') * (1 + (tall - 1) * 0.3); d.hand *= f('hand') * (1 + (tall - 1) * 0.5); d.foot *= 1 + (tall - 1) * 0.5;
   d.wide = body === 'teen' ? 1 : 0.96 + v2 * 0.08; d.sw *= d.wide * f('sw'); d.hw *= d.wide * f('hw'); d.g *= (0.5 + 0.5 * d.wide) * f('g'); d.belly = body === 'stout' ? d.belly * f('belly') : d.belly + (m.belly || 0); d.stoop += m.stoop || 0;
   d.chinY = d.H - d.hd; d.neckY = d.chinY - d.nk; d.shY = d.neckY - 0.032 * (d.H / 1.6); d.legX = d.hw * 0.56; d.kneeY = d.ank + (d.hipY - d.ank) * 0.51;
@@ -50,7 +51,7 @@ function joints(d, dyn) {
   s(0, 0, d.hipsY); s(1, 0, d.spineY); s(2, 0, d.chestY); s(3, 0, d.neckY - 0.01, -0.012); s(4, 0, d.chinY + 0.02, -0.006);
   for (const [k, m] of [[0, 1], [7, -1]]) { const S = [d.sw * 0.92 * m, d.shY - d.g * 0.034]; s(5 + k, 0.03 * m, d.shY); s(6 + k, S[0], S[1]); s(7 + k, S[0] + dx * d.U * m, S[1] + dy * d.U); const h = [S[0] + dx * d.arm * m, S[1] + dy * d.arm]; s(8 + k, ...h); const f = (l, x = 0, z = 0) => [h[0] + dx * l * m + x * m, h[1] + dy * l, z]; s(9 + k, ...f(d.hand * 0.5)); s(10 + k, ...f(d.hand * 0.74)); s(11 + k, ...f(d.hand * 0.16, 0, d.hand * 0.14)); }
   for (const [k, m] of [[0, 1], [4, -1]]) { s(19 + k, d.legX * m, d.hipY); s(20 + k, d.legX * m, d.kneeY, 0.004); s(21 + k, d.legX * m, d.ank, -0.01); s(22 + k, d.legX * m, d.ank * 0.35, d.foot * 0.3); }
-  s(27, 0, d.hipY + 0.02); for (let b = 28; b < BONES; b++) { const q = dyn[b]; s(b, ...(q?.at || [0, d.headC, 0])); } return p;
+  p[B.drL] = p[B.upL].clone(); p[B.drR] = p[B.upR].clone(); s(27, 0, d.hipY + 0.02); for (let b = 28; b < B.drL; b++) { const q = dyn[b]; s(b, ...(q?.at || [0, d.headC, 0])); } return p;
 }
 
 // pose vector layout -----------------------------------------------------------------------------------------------
@@ -94,6 +95,8 @@ export class Rig {
     const dir = this._d ||= V(), pole = this._p ||= V(), n = this._n ||= V(), up = this._u ||= V(), fo = this._f ||= V();
     dir.copy(T).normalize(); pole.set(p[o + 4] * m, p[o + 5], p[o + 6]).applyQuaternion(q1.copy(this.q[2]).slerp(q2.identity(), sp)); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const ca = clamp((U * U + l * l - F * F) / (2 * U * l), -1, 1), sa = Math.sqrt(1 - ca * ca); up.copy(dir).multiplyScalar(ca).addScaledVector(pole, sa); fo.copy(T).addScaledVector(up, -U).normalize(); n.crossVectors(dir, pole);
+    // loose cloth over the arm: follows where the upper arm points but never its twist, and slides back towards the shoulder as the arm goes up
+    { const b = B.drL + s, d0 = this.d.belly, c = this.q[5 + k]; this.place(b); t1.copy(up).applyQuaternion(q1.copy(c).invert()); t1.z *= 1 - Math.min(0.75, 0.25 + d0 * 2.6); t1.normalize(); const lift = clamp(0.5 - 0.5 * t1.dot(S.dir)); q2.setFromUnitVectors(S.dir, t1); this.set(b, q3.copy(c).multiply(q2)); this.bones[b].scale.setScalar(1 - 0.2 * lift); }
     this.set(6 + k, basis(q2, up, n).multiply(S.inv)); this.place(7 + k); const qf = this._qf ||= Q(); basis(qf, fo, n).multiply(S.inv);
     // hand: relative to the forearm, blended to an explicit world (root space) fingers/palm frame
     const qh = this._qh ||= Q(); qh.copy(qf).multiply(q1.setFromEuler(eu.set(p[o + 7], p[o + 8] * m, p[o + 9] * m, 'YXZ')));

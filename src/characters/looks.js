@@ -42,6 +42,12 @@ export const LOOK_OPTIONS = {
     glasses: ['none', 'round', 'square', 'halfmoon', 'tiny'],
   },
 };
+/** which build of n a seed stands for */
+export const buildIndex = (seed, n) => Math.floor(((Math.abs(seed) * 0.6180339887 + 0.13) % 1) * n);
+/** builds whose outline is close to the plain one [how many there are, the plain ones] */
+const PLAIN = { child: [4, [0]], teen: [4, [0, 3]], adult: [6, [1, 4]], stout: [5, [2]], elder: [5, [2]] };
+/** two crowd seeds in three that land on a plain build move on to the next striking one */
+const crowdSeed = (body, seed) => { const [n, plain] = PLAIN[body]; if (seed % 3) while (plain.includes(buildIndex(seed, n))) seed++; return seed; };
 export const EXPRESSIONS = ['neutral', 'happy', 'joy', 'sad', 'angry', 'surprised', 'sleepy', 'love', 'shy', 'smug'];
 export const ANIMS = ['idle', 'walk', 'run', 'sit', 'sitEat', 'sitDrink', 'sitTalk', 'sitRead', 'wave', 'cheer', 'brew', 'knead', 'chop', 'sweep', 'wipe', 'carry', 'carryWalk', 'talk', 'think', 'sad', 'angry', 'sleep', 'water', 'pickup', 'dance', 'point'];
 export const PET_ANIMS = ['idle', 'walk', 'sit', 'sleep', 'stretch', 'play', 'eat'];
@@ -90,7 +96,7 @@ const LONG = ['pixie', 'bob', 'wavy', 'long', 'hime', 'ponytail', 'highPony', 'b
 export function randomLook(rng = Math.random, tags = []) {
   const T = new Set([].concat(tags || [])), r = () => rng(), pick = (a) => a[Math.min(a.length - 1, Math.floor(r() * a.length))], chance = (p) => r() < p;
   const wpick = (o) => { const e = Object.entries(o); let s = r() * e.reduce((a, b) => a + b[1], 0); for (const [k, w] of e) if ((s -= w) <= 0) return k; return e[0][0]; };
-  const body = LOOK_OPTIONS.body.find((b) => T.has(b)) || wpick({ adult: 46, teen: 18, stout: 13, elder: 14, child: 9 });
+  const body = LOOK_OPTIONS.body.find((b) => T.has(b)) || wpick({ adult: 43, teen: 15, stout: 18, elder: 15, child: 9 });
   const old = body === 'elder', kid = body === 'child', fem = chance(0.5);
   let color = pick(HAIR.slice(0, 10)); if (old) color = pick(HAIR.slice(10, 13)); else if (chance(0.12)) color = pick(HAIR.slice(13));
   const skin = SKIN[Math.min(8, Math.floor(r() ** 1.35 * 9))]; if (SKIN.indexOf(skin) > 5 && !old && chance(0.8)) color = pick(HAIR.slice(0, 3));
@@ -125,7 +131,7 @@ export function randomLook(rng = Math.random, tags = []) {
       eyes: old ? pick(['narrow', 'droopy', 'calm', 'round']) : kid ? pick(['wide', 'round', 'sparkle']) : pick(fem ? ['round', 'almond', 'wide', 'droopy', 'sparkle', 'calm'] : ['round', 'almond', 'sharp', 'calm', 'narrow']),
       eyeColor: pick(EYES), brows: old && !fem ? 'bushy' : pick(fem ? ['soft', 'thin', 'arched'] : ['soft', 'thick', 'straight', 'bushy']), nose: kid ? 'button' : pick(LOOK_OPTIONS.face.nose),
       mouth: pick(LOOK_OPTIONS.face.mouth), beard, blush: pick(kid || fem ? ['soft', 'rosy', 'freckles', 'soft'] : ['none', 'soft', 'none', 'freckles']), glasses: chance(old || outfit === 'scholar' ? 0.5 : 0.14) ? pick(['round', 'square', 'halfmoon', 'tiny']) : 'none',
-    }, seed: Math.floor(r() * 1e6),
+    }, seed: crowdSeed(body, Math.floor(r() * 1e6)),
   });
 }
 

@@ -38,6 +38,16 @@ test('no clip pops when it starts, loops or hands over to another', () => {
   }
   assert.deepEqual(bad, []);
 });
+test('gestures arrive instead of snapping, also with long arms', () => {
+  for (const [body, seed] of [['adult', 4], ['stout', 8], ['adult', 8], ['child', 1]]) for (const n of ['wave', 'cheer', 'point']) { // seed 8 = the tallest builds
+    const c = createCharacter(look(body, seed)), m = meter(c, [B.handL, B.handR]), arm = c.rig.d.arm; c.setAnim('idle'); run(c, 40, m); c.setAnim(n, { loop: true }); const p = peak(c, 90, m); assert.ok(p < arm * 0.2, `${body} ${n}: ${p.toFixed(3)} m in one frame, arm ${arm.toFixed(2)}`); c.dispose();
+  }
+});
+test('cloth settles into its seated shape without a jump', () => {
+  const c = createCharacter({ ...look('stout', 3), outfit: { style: 'robe' } }), mesh = c.root.children.find((o) => o.isSkinnedMesh); c.setAnim('idle'); run(c, 20); const at = () => Float32Array.from(mesh.geometry.attributes.position.array), full = mesh.geometry.userData.sit.attributes.position.array, start = at(); let prev = start, worst = 0, total = 0;
+  for (let i = 0; i < start.length; i++) total = Math.max(total, Math.abs(full[i] - start[i])); c.setAnim('sit'); for (let k = 0; k < 40; k++) { c.update(DT); const now = at(); for (let i = 0; i < now.length; i++) worst = Math.max(worst, Math.abs(now[i] - prev[i])); prev = now; }
+  assert.deepEqual(prev, Float32Array.from(full)); assert.ok(worst < total * 0.1, `${worst} of ${total}`); c.dispose();
+});
 test('the same calls give the same pose', () => {
   const pose = () => { const c = createCharacter(look('adult')); c.setAnim('walk', { speed: 1 }); run(c, 77); const p = c.rig.pos[B.toeL].toArray(); c.dispose(); return p; }; assert.deepEqual(pose(), pose());
 });

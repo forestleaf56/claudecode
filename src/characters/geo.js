@@ -91,7 +91,7 @@ export class SkinBuilder {
    * rect [x0,y0,x1,y1] cloth-atlas rectangle, plus every grid option.
    */
   loft(rings, o = {}) {
-    const rr = refine(rings, this.detail ? o.sub ?? 2 : 1), angs = o.angs || angles(o.seg || 14), rows = [], rowCol = [];
+    const rr = refine(rings, this.detail || o.fine ? o.sub ?? 2 : 1), angs = o.angs || angles(o.seg || 14), rows = [], rowCol = [];
     const T = o.xf, pt = (r, a, k = 1) => { const e = 2 / r.e, cu = signPow(Math.cos(a), e) * k, cv = signPow(Math.sin(a), e) * k; return [r.c[0] + r.u[0] * cu + r.v[0] * cv, r.c[1] + r.u[1] * cu + r.v[1] * cv, r.c[2] + r.u[2] * cu + r.v[2] * cv]; };
     const push = (row, col) => { rows.push(T ? row.map(T) : row); rowCol.push(col); };
     const along = (i, s, amt) => { const a = rr[i].c, b = rr[i + s].c, l = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) || 1; return [(a[0] - b[0]) / l * amt, (a[1] - b[1]) / l * amt, (a[2] - b[2]) / l * amt]; };

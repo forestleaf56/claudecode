@@ -2,7 +2,10 @@
 import { hor, smooth, lerp } from './geo.js';
 import { B } from './rig.js';
 import * as C from './cloth.js';
+import { rectUV } from './geo.js';
 const { shade, rgba, INK, RECT } = C, PI = Math.PI, FRONT = PI / 2;
+/** cloth that hangs in loose folds: u + 1 asks the shader for hardly any crease ink */
+const soft = (rect) => { const f = rectUV(rect); return (...a) => { const p = f(...a); return [p[0] + 1, p[1]]; }; };
 const fold0 = (n = 7) => (g, W, H, r) => { C.folds(g, W, H, r, n, INK, { y0: 0.55, y1: 0.98, w: 0.011, a: 0.3 }); for (const m of [-1, 1]) { C.fold(g, W / 2 + m * W * 0.2, H * 0.26, W / 2 + m * W * 0.12, H * 0.38, 0, 0.01, INK, 0.28); C.fold(g, W / 2 + m * W * 0.22, H * 0.34, W / 2 + m * W * 0.15, H * 0.44, 0, 0.008, INK, 0.24); } };
 const placket = (g, W, H, y0, y1, n, c, r = 0.009) => { C.line(g, [W / 2 - 0.012, y0 * H, W / 2 - 0.012, y1 * H], 0.004, rgba(INK, 0.6)); C.line(g, [W / 2 + 0.014, y0 * H, W / 2 + 0.014, y1 * H], 0.003, rgba(INK, 0.3)); for (let i = 0; i < n; i++) C.button(g, W / 2, lerp(y0, y1, (i + 0.5) / n) * H, r, c); };
 const skirtPaint = (extra) => (g, W, H, r) => { C.folds(g, W, H, r, 11, INK, { y0: 0.06, y1: 0.94, w: 0.014, a: 0.26, slant: 0.04 }); extra?.(g, W, H, r); };
@@ -12,7 +15,7 @@ const cuffLine = (g, W, H) => C.dash(g, [0, H - 0.028, W, H - 0.028], 0.0035, rg
 
 /** open-front jacket / cardigan / vest shell */
 function coat(k, { col, q = 0.026, y1, gap = 0.16, gapTop = 0.34, flare = 0.02, paint, trim, sway = 0.2, pleats = 0 }) {
-  const d = k.d, top = d.neckY - 0.012, ys = [top, d.shY + 0.012, d.shY - 0.03, lerp(d.shY, d.spineY, 0.42), d.spineY + 0.02, d.hipsY - 0.01], n0 = ys.length; for (let y = d.hipY - 0.07; y > y1 + 0.05; y -= 0.1) ys.push(y); ys.push(y1 + 0.028, y1);
+  const d = k.d, top = d.neckY - 0.012, ys = [top, d.shY + 0.012, d.shY - 0.03, ...k.trunk(0.02), d.hipsY - 0.01], n0 = ys.length; for (let y = d.hipY - 0.07; y > y1 + 0.05; y -= 0.1) ys.push(y); ys.push(y1 + 0.028, y1);
   const rr = ys.map((y, i) => { const g = k.ring(Math.max(y, d.hipY - 0.05), q), t = Math.max(0, (d.hipsY - y) / (d.hipsY - y1 || 1)); if (i >= n0 || t > 0) { g.c[1] = y; g.u[0] += flare * t; g.v[2] += flare * t * 0.8; } return g; }); if (trim) { rr[rr.length - 2].col = trim; rr[rr.length - 1].col = trim; }
   const e = (t) => { const y = top - t * (top - y1); return y > d.chestY ? lerp(gap, gapTop, smooth(d.chestY, top, y)) : gap + (1 - smooth(y1, d.spineY, y)) * 0.1; };
   k.b.shell(rr, { arc: [FRONT, FRONT + 2 * PI], edge0: e, edge1: (t) => -e(t), seg: k.b.detail ? 30 : 20, sub: 1, col, w: k.wGar(sway), sit: k.sitMap, rect: RECT.TOR, angUV: true, th: 0.014 });
@@ -35,7 +38,7 @@ export const OUTFITS = {
     k.torso({ col: b, q: 0.012, y1: d.hipsY, rect: RECT.TOR, paint: (g, W, H, r) => { fold0()(g, W, H, r); C.line(g, [W / 2, H * 0.1, W / 2, H], 0.03, a); C.diamonds(g, 0.0001, 0, 0, 0, a); for (let i = 0; i < 5; i++) { const y = H * (0.2 + i * 0.18); g.fillStyle = b; g.beginPath(); g.moveTo(W / 2, y - 0.02); g.lineTo(W / 2 + 0.013, y); g.lineTo(W / 2, y + 0.02); g.lineTo(W / 2 - 0.013, y); g.fill(); } for (const m of [-1, 1]) C.line(g, [W / 2 + m * 0.017, H * 0.1, W / 2 + m * 0.017, H], 0.004, rgba(INK, 0.6)); } });
     k.skirt({ y0: d.spineY - 0.005, y1, flare: 0.075, q: 0.016, col: b, hemCol: a, hemH: 0.034, pleats: 6, depth: 0.007, paint: skirtPaint((g, W, H) => { C.diamonds(g, W, H * 0.68, 0.022, 14, a); }) }); k.band({ y: d.spineY - 0.004, h: 0.036, col: '#7a4a34', q: 0.026 }); k.buckle(d.spineY - 0.004, 0.028, c);
     // cap sleeves
-    for (let s = 0; s < 2; s++) k.b.loft([k.armRing(s, -0.05, 0.05 * d.g, 0.05 * d.g), k.armRing(s, 0.012, 0.074 * d.g, 0.074 * d.g), k.armRing(s, 0.07 * k.k, 0.078 * d.g, 0.078 * d.g, { col: a, hard: 1 }), k.armRing(s, 0.092 * k.k, 0.08 * d.g, 0.08 * d.g, { col: a })], { seg: 10, sub: 1, col: b, w: k.wArm(s), lipB: 0.014 });
+    for (let s = 0; s < 2; s++) k.b.loft([k.armRing(s, -0.06 * d.g, 0.056 * d.g, 0.056 * d.g, { off: -0.012 }), k.armRing(s, -0.022 * d.g, 0.068 * d.g, 0.069 * d.g, { off: -0.01 }), k.armRing(s, 0.012, 0.074 * d.g, 0.075 * d.g, { off: -0.004 }), k.armRing(s, 0.07 * k.k, 0.078 * d.g, 0.078 * d.g, { col: a, hard: 1 }), k.armRing(s, 0.092 * k.k, 0.08 * d.g, 0.08 * d.g, { col: a })], { seg: 10, sub: 1, col: b, w: k.wArm(s), lipB: 0.014 });
     k.collar({ col: a, spread: 0.3 });
   },
   overalls(k, [a, b, c]) {
@@ -96,11 +99,11 @@ export const OUTFITS = {
     const d = k.d; k.legs({ col: k.trouser, tuck: 1 }); k.feet({ cuffCol: b }); k.torso({ col: a, q: 0, rect: null }); k.arms({ len: 0.96, col: a, cuff: shade(a, -0.16), loose: 0.92 });
     const under = shade(a, -0.14), z = k.zf, be = d.belly, [dx, dy] = d.dirL, sx = d.sw * 0.92, sy = d.shY - d.g * 0.034, yE = sy + dy * d.U + 0.02 * k.k, y0 = d.neckY + 0.03, ra = 0.056 * d.g + 0.032, armX = (y) => sx + (sy - y) * (dx / -dy), W = (y) => armX(y) + ra, drop = 0.115 * k.k + be * 0.3, L = (t) => lerp(d.shY, yE, t);
     const rr = [hor(y0, 0.07 * z, 0.058 * z, -0.088 * z), hor(d.neckY - 0.004, 0.105 * z, 0.078 * z, -0.1 * z), hor(d.shY + 0.04 * d.g, sx + 0.02, 0.112 * z, -0.118 * z), hor(d.shY - 0.002, sx + 0.062 * d.g + 0.016, 0.13 * z, -0.13 * z), hor(L(0.3), W(L(0.3)), 0.146 * z + be * 0.55, -0.142 * z), hor(L(0.66), W(L(0.66)) + 0.008, 0.166 * z + be, -0.158 * z), hor(yE, W(yE) + 0.02, 0.182 * z + be * 1.08, -0.176 * z)], WE = W(yE);
-    const w = (p) => { const s = p[0] > 0 ? 0 : 7, ax = Math.abs(p[0]), al = (ax - sx) * dx + (p[1] - sy) * dy, xa = armX(Math.max(p[1], yE)), t = smooth(xa * 0.34, xa * 0.92, ax) * smooth(-0.075, 0.05, al) * (1 - 0.9 * smooth(0.1 - be * 0.3, 0.25 + be * 0.7, Math.abs(p[2]))), base = k.wTor(p), q = 1 - t; return [2, (base[1] + base[3] + base[5]) * q, 3, base[7] * q, B.clavL + s, base[9] * q, B.upL + s, t]; };
+    const w = (p) => { const s = p[0] > 0 ? 0 : 7, ax = Math.abs(p[0]), al = (ax - sx) * dx + (p[1] - sy) * dy, xa = armX(Math.max(p[1], yE)), t = smooth(xa * 0.2, xa * 1.02, ax) * smooth(-0.1, 0.12, al) * 0.94 * (1 - Math.min(0.85, be * 4.6) * smooth(0.05, 0.13 * z + be * 0.7, Math.abs(p[2]))), base = k.wTor(p), q = 1 - t; return [2, (base[1] + base[3] + base[5]) * q, 3, base[7] * q, B.clavL + s, base[9] * q, B.drL + (s ? 1 : 0), t]; };
     const xf = (p) => [p[0], p[1] - drop * smooth(d.shY, yE, p[1]) * (1 - smooth(0.12, 0.86, Math.abs(p[0]) / WE)), p[2]];
-    k.b.loft(rr, { seg: k.b.detail ? 28 : 22, sub: 1, col: a, w, xf, rect: RECT.TOR, capA: null, lipA: 0.01, lipB: 0.012, mod: (A, t) => 1 + Math.cos(A * 7) * 0.014 * t });
-    k.b.loft([hor(yE + 0.016, WE + 0.008, 0.168 * z + be * 0.96, -0.166 * z), hor(yE + 0.03, WE * 0.76, 0.12 * z + be * 0.8, -0.12 * z)], { seg: k.b.detail ? 28 : 22, sub: 1, col: under, w, xf, capA: null, capB: 'flat' }); // closed underside: a raised arm never shows an empty tube
-    k.cloth.on('TOR', PI * WE * 1.6, y0 - yE + drop, (g, W, H, r) => { knit(g, W, H, 0.045, 0.12); C.line(g, [0, H * 0.4, W, H * 0.4], 0.034, b); C.zig(g, W, H * 0.4, 0.012, 18, 0.009, c); C.line(g, [0, H * 0.66, W, H * 0.66], 0.05, c); C.diamonds(g, W, H * 0.66, 0.02, 18, b); C.zig(g, W, H * 0.85, 0.014, 20, 0.011, b); C.folds(g, W, H, r, 9, INK, { y0: 0.4, w: 0.018, a: 0.2 }); });
+    k.b.loft(rr, { seg: k.b.detail ? 28 : 22, sub: 1, col: a, w, xf, uv: soft(RECT.TOR), capA: null, lipA: 0.01, lipB: 0.012, mod: (A, t) => 1 + Math.cos(A * 7) * 0.014 * t });
+    k.b.at(2, () => k.b.loft([hor(yE + 0.016, WE + 0.008, 0.168 * z + be * 0.96, -0.166 * z), hor(yE + 0.03, WE * 0.76, 0.12 * z + be * 0.8, -0.12 * z)], { seg: k.b.detail ? 28 : 22, sub: 1, col: under, w, xf, capA: null, capB: 'flat' })); // closed underside: a raised arm never shows an empty tube
+    k.cloth.on('TOR', PI * WE * 1.6, y0 - yE + drop, (g, W, H, r) => { knit(g, W, H, 0.045, 0.12); C.line(g, [0, H * 0.4, W, H * 0.4], 0.034, b); C.zig(g, W, H * 0.4, 0.012, 18, 0.009, c); C.line(g, [0, H * 0.66, W, H * 0.66], 0.05, c); C.diamonds(g, W, H * 0.66, 0.02, 18, b); C.zig(g, W, H * 0.85, 0.014, 20, 0.011, b); C.folds(g, W, H, r, 5, INK, { y0: 0.55, w: 0.018, a: 0.12 }); });
     k.b.loft([hor(d.neckY + 0.052, 0.062 * z, 0.05 * z, -0.082 * z), hor(d.neckY + 0.034, 0.078 * z, 0.066 * z, -0.096 * z), hor(d.neckY + 0.006, 0.086 * z, 0.072 * z, -0.1 * z)], { seg: 14, sub: 1, col: shade(a, -0.16), w: k.wTor, capA: null, lipA: 0.012, lipB: 0.01 });
   },
   fisherman(k, [a, b, c]) {

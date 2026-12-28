@@ -28,7 +28,7 @@ export const views = {
   },
   // one clip sampled over time
   strip: async ({ engine, params }) => {
-    stage(engine); const n = +(params.n || 7), a = params.anim || 'walk', T = +(params.T || 1), cs = []; for (let i = 0; i < n; i++) { const c = createCharacter(look({ hero: '0', ...params })); c.root.position.x = (i - (n - 1) / 2) * +(params.gap || 1.1); c.root.rotation.y = +(params.rot ?? 1.2); furniture(engine, c.root.position.x, 0, c.root.rotation.y, a); c.setAnim(a, { loop: true, speed: +(params.speed || 1) }); if (/carry/.test(a)) { const t = mesh(rbox(0.42, 0.025, 0.28, 0.01), toon({ color: 0x8a5a38 })); c.setHeld(t, 'tray'); } engine.scene.add(c.root); for (let k = 0; k < 20; k++) c.update(0.05); for (let k = 0; k < i / n * T; k += 0.02) c.update(0.02); cs.push(c); }
+    stage(engine); const n = +(params.n || 7), a = params.anim || 'walk', T = +(params.T || 1), cs = []; for (let i = 0; i < n; i++) { const c = createCharacter(look({ hero: '0', ...params })); c.root.position.x = (i - (n - 1) / 2) * +(params.gap || 1.1); c.root.rotation.y = +(params.rot ?? 1.2); furniture(engine, c.root.position.x, 0, c.root.rotation.y, a); if (params.prev) c.setAnim(params.prev, { loop: true }); else c.setAnim(a, { loop: true, speed: +(params.speed || 1) }); if (/carry/.test(a)) { const t = mesh(rbox(0.42, 0.025, 0.28, 0.01), toon({ color: 0x8a5a38 })); c.setHeld(t, 'tray'); } engine.scene.add(c.root); for (let k = 0; k < 20; k++) c.update(0.05); if (params.prev) c.setAnim(a, { loop: true }); for (let k = 0; k < i / n * T; k += 0.02) c.update(0.02); cs.push(c); }
     cam(engine, 0, +(params.cy || 0.75), 0, +(params.dist || 9), +(params.pitch ?? 0.12)); return { cs };
   },
   faces: async ({ engine, params }) => {

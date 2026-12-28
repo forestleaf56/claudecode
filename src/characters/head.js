@@ -1,14 +1,14 @@
 // Head sculpt, ears, sculpted hair, beards, glasses and hats. All sizes in head heights (hd), chin = 0, crown = 1.
 import { smooth, lerp, clamp, norm, sag, hor } from './geo.js';
 import { B } from './rig.js';
-import { shade, rgba, INK } from './cloth.js';
+import { shade, rgba, mixc, isDark, INK } from './cloth.js';
 import { rng } from '../core/rng.js';
-// face silhouettes: cheeks, jaw, chin drop, temples (relative)
-const SHAPES = [[0, 0, 0, 0], [0.05, 0.22, -0.012, -0.02], [-0.05, 0.02, 0.028, -0.03], [0.02, -0.2, 0.03, 0.035], [-0.02, 0.42, 0.012, 0], [0.09, 0.34, -0.006, -0.03]];
+import { traits } from './face.js';
 const PI = Math.PI, RAD = PI / 180, HC = [0, 0.55, -0.035], HR = [0.445, 0.47, 0.455];
 export const FACE = { au: 2.4, y0: -0.02, yh: 0.92 }; // face decal projection: angle span, y range
 /** clump silhouette: holds its width, then an S-shaped taper to a soft point */
 const TIP = (t) => Math.min(1, 0.72 + t * 1.6) * (1 - 0.94 * smooth(0.42, 1.0, t));
+const SOFT = () => [-6, 0]; // hair lying flat on the skull: only a whisper of crease ink
 const HEADW = [4, 1], scarfLine = (q) => (q < 70 ? 40 : lerp(38, -30, smooth(70, 150, q)));
 
 export class HeadKit {
@@ -18,18 +18,29 @@ export class HeadKit {
   sph(az, el, r = 1) { const a = az * RAD, e = el * RAD, c = Math.cos(e); return [HC[0] + Math.sin(a) * c * HR[0] * r, HC[1] + Math.sin(e) * HR[1] * r, HC[2] + Math.cos(a) * c * HR[2] * r]; }
   head() {
     const { d, look } = this, f = look.face, body0 = d.body, adult = ['adult', 'stout', 'elder'].includes(d.body), jaw = d.body === 'stout' ? 0.055 : d.body === 'child' ? 0.03 : adult ? 0.012 : 0.01, S = (z1, y1, z2, y2, w, e = 2.25) => sag([z1, y1], [z2, y2], w, { e });
-    const F = this.shape = SHAPES[body0 === 'stout' ? ((this.look.seed | 0) >>> 2) % 2 ? 5 : 4 : body0 === 'elder' ? [1, 2, 3][((this.look.seed | 0) >>> 2) % 3] : ((this.look.seed | 0) >>> 2) % 5]; const rr = [S(0.325, 0.006, 0.03, 0.06, 0.098 + jaw, 2.05), S(0.366, 0.052, -0.08, 0.115, 0.182 + jaw, 2.1), S(0.378, 0.12, -0.22, 0.17, 0.262 + jaw, 2.15), S(0.386, 0.2, -0.34, 0.235, 0.328 + jaw * 0.9), S(0.388, 0.28, -0.415, 0.3, 0.376 + jaw * 0.6), S(0.384, 0.36, -0.455, 0.37, 0.408 + jaw * 0.3), S(0.386, 0.45, -0.475, 0.45, 0.42), S(0.396, 0.56, -0.48, 0.55, 0.422), S(0.392, 0.67, -0.47, 0.66, 0.415), S(0.352, 0.79, -0.42, 0.79, 0.375), S(0.26, 0.9, -0.31, 0.9, 0.285), S(0.13, 0.97, -0.18, 0.97, 0.155)];
-    rr.forEach((r) => { const y = r.c[1], jw = 1 - smooth(0.08, 0.3, y), ck = Math.exp(-(((y - 0.27) / 0.12) ** 2)), bw = smooth(0.5, 0.72, y); r.u[0] *= 1 + F[1] * jw + F[0] * ck + F[3] * bw; const dy = -F[2] * (1 - smooth(0.0, 0.26, y)); r.c[1] += dy; r.c[2] += (F[2] > 0 ? 0.25 : 0.1) * -dy * 0; });
-    const A = this.b.detail ? [0, 9, 20, 34, 50, 68, 90, 114, 140, 166] : [0, 12, 30, 52, 78, 110, 148], angs = []; for (const a of [...A].reverse()) if (a) angs.push(PI / 2 - a * RAD); for (const a of A) angs.push(PI / 2 + a * RAD);
-    const big = adult ? 1.45 : 1.1, N = { button: [0.04, 0.285, 0.3], small: [0.03, 0.285, 0.2], pointed: [0.07, 0.295, 0.25], round: [0.066, 0.285, 0.75], long: [0.088, 0.272, 0.5] }[f.nose].map((v, i) => (i ? v : v * big)), P = this.P;
-    const nose = (p) => { const x = Math.abs(p[0]); if (p[2] < 0.2 || x > 0.11) return p; const q = Math.exp(-((x / (0.028 + N[2] * 0.03)) ** 2)), up = p[1] > N[1] ? 0.085 : 0.045, h = Math.exp(-(((p[1] - N[1]) / up) ** 2)); return [p[0], p[1], p[2] + N[0] * q * h]; };
+    const tr = traits(look), F = this.shape = tr.jaw; void body0; const rr = [S(0.325, 0.006, 0.03, 0.06, 0.098 + jaw, 2.05), S(0.366, 0.052, -0.08, 0.115, 0.182 + jaw, 2.1), S(0.378, 0.12, -0.22, 0.17, 0.262 + jaw, 2.15), S(0.386, 0.2, -0.34, 0.235, 0.328 + jaw * 0.9), S(0.388, 0.28, -0.415, 0.3, 0.376 + jaw * 0.6), S(0.384, 0.36, -0.455, 0.37, 0.408 + jaw * 0.3), S(0.386, 0.45, -0.475, 0.45, 0.42), S(0.396, 0.56, -0.48, 0.55, 0.422), S(0.392, 0.67, -0.47, 0.66, 0.415), S(0.352, 0.79, -0.42, 0.79, 0.375), S(0.26, 0.9, -0.31, 0.9, 0.285), S(0.13, 0.97, -0.18, 0.97, 0.155)];
+    rr.forEach((r) => { const y = r.c[1], jw = 1 - smooth(0.08, 0.3, y), ck = Math.exp(-(((y - 0.27) / 0.12) ** 2)), bw = smooth(0.5, 0.72, y); r.u[0] *= 1 + F[1] * jw + F[0] * ck + F[3] * bw; const dy = -F[2] * (1 - smooth(0.0, 0.26, y)); r.c[1] += dy; r.c[2] += F[4] * (1 - smooth(0.02, 0.2, y)) * 0.5; r.v[2] += F[4] * (1 - smooth(0.02, 0.2, y)) * 0.5; });
+    const bare = /^bald/.test(look.hair.style) && !this.look.accessories.some((a) => /Hat|Cap|beret|beanie|headscarf/.test(a)), A = this.b.detail || bare ? [0, 9, 20, 34, 50, 68, 90, 114, 140, 166] : [0, 12, 30, 52, 78, 110, 148], angs = []; for (const a of [...A].reverse()) if (a) angs.push(PI / 2 - a * RAD); for (const a of A) angs.push(PI / 2 + a * RAD);
+    const P = this.P;
     const col = this.kit.skin, cy = this.o[1] + 0.5 * this.s;
-    const uv = (i, j, t, s, p) => { const x = (p[0] - this.o[0]) / this.s / this.kidK, y = (p[1] - this.o[1]) / this.s, z = (p[2] - this.o[2]) / this.s / this.kidK; let a = Math.atan2(x, z + 0.03); if (j === 0 && a > 0) a -= 2 * PI; return [4.5 + a / FACE.au, clamp((y - FACE.y0) / FACE.yh, -0.5, 1.5)]; };
+    const uv = (i, j, t, s, p) => { const x = (p[0] - this.o[0]) / this.s / this.kidK, y = (p[1] - this.o[1]) / this.s, z = (p[2] - this.o[2]) / this.s / this.kidK; let a = Math.atan2(x, z + 0.03); if (s === 1 && a > 0) a -= 2 * PI; /* the closing seam at the back must not squeeze the whole face into one strip */ return [4.5 + a / FACE.au, clamp((y - FACE.y0) / FACE.yh, -0.5, 1.5)]; };
     // shading normals follow a soft egg so the two-tone terminator stays clean over the face
     const normal = (p, n) => { const z = (p[2] - this.o[2]) / this.s, y = (p[1] - this.o[1]) / this.s, k = smooth(-0.15, 0.2, z) * smooth(0.02, 0.14, y) * 0.94, e = norm([p[0] / this.s * 0.95, 0.3 + (p[1] - cy) / this.s * 0.45, 0.8 + (p[2] - this.o[2]) / this.s * 0.7]); return norm([lerp(n[0], e[0], k), lerp(n[1], e[1], k), lerp(n[2], e[2], k)]); };
-    this.b.loft(rr, { angs, sub: 2, col, w: HEADW, xf: (p) => P(...nose(p)), uv, normal, bulge: 0.3 });
+    this.b.loft(rr, { angs, sub: 2, fine: bare, col, w: HEADW, xf: (p) => P(...p), uv, normal, bulge: 0.3 });
+    this.nose(f.nose, tr, adult, col, normal);
     if (d.body === 'stout') this.b.loft([sag([0.3, 0.03], [-0.16, 0.13], 0.27), sag([0.31, -0.03], [-0.2, 0.06], 0.3), sag([0.25, -0.085], [-0.2, 0.0], 0.24)], { seg: 10, sub: 1, col, uv: () => [3, 1.4], w: (p) => [4, 0.6, 3, 0.4], xf: this.xf });
-    for (const m of [1, -1]) { const c = P(0.418 * m, 0.4, -0.055), n = [m, 0.1, 0.42]; this.kit.blob(c, [0.062 * this.s, 0.098 * this.s, 0.05 * this.s], n, col, HEADW, 9); this.kit.blob(P(0.443 * m, 0.4, -0.036), [0.03 * this.s, 0.056 * this.s, 0.022 * this.s], n, shade(col, -0.2), HEADW, 7); }
+    for (const m of [1, -1]) { const c = P(0.418 * m, 0.4, -0.055), n = [m, 0.1, 0.42]; this.kit.blob(c, [0.062 * this.s, 0.098 * this.s, 0.05 * this.s], n, col, HEADW, this.b.detail ? 9 : 8); this.kit.blob(P(0.443 * m, 0.4, -0.036), [0.03 * this.s, 0.056 * this.s, 0.022 * this.s], n, shade(col, -0.2), HEADW, this.b.detail ? 7 : 5); }
+  }
+  /** a real little solid, so every nose has its own profile and its own ink: rings from the bridge to the base [y, half width, how far it stands out] */
+  nose(kind, tr, adult, col, normal) {
+    const v = tr.variant, k = (adult ? 1.5 : 0.95) * tr.nose, deep = isDark(col), N = {
+      button: [[0.335, 0.02, 0.0], [0.3, 0.036, 0.036], [0.272, 0.04, 0.05], [0.245, 0.03, 0.022]],
+      small: [[0.32, 0.014, 0.0], [0.29, 0.024, 0.024], [0.262, 0.028, 0.034], [0.243, 0.02, 0.01]],
+      pointed: [[0.41, 0.015, 0.002], [0.345, 0.022, 0.042], [0.285, 0.028, 0.078], [0.252, 0.028, 0.05]],
+      round: [[0.375, 0.022, 0.0], [0.33, 0.046, 0.05], [0.285, 0.062, 0.07], [0.246, 0.05, 0.05]],
+      long: v < 0.5 ? [[0.44, 0.017, 0.006], [0.36, 0.025, 0.066], [0.27, 0.031, 0.1], [0.216, 0.03, 0.05]] : [[0.44, 0.017, 0.01], [0.375, 0.028, 0.092], [0.28, 0.029, 0.094], [0.21, 0.026, 0.066]], // straight and drooping, or with a bump
+    }[kind], rr = N.map(([y, w, z]) => sag([0.378 + z * k, y + tr.noseY], [0.34, y + tr.noseY + 0.004], w * (0.55 + 0.45 * k), { e: 1.8 }));
+    this.b.at(2, () => this.b.loft(rr, { seg: this.b.detail ? 10 : 6, fine: true, sub: 2, col: kind === 'round' ? mixc(col, deep ? '#b8503c' : '#ee7f68', 0.3) : mixc(col, deep ? '#c06a4c' : '#ec8a6c', 0.24), shade: (p, t, j) => { const n = this.b.detail ? 10 : 6, a = Math.cos(-PI / 2 + ((j % n) / n) * 2 * PI); return (1 - 0.5 * smooth(0.66, 0.9, t)) * (1 - (deep ? 0.24 : 0.34) * smooth(0.2, 0.6, -a)) * (deep ? 1.12 : 1); }, w: HEADW, xf: this.xf, uv: () => [3, 1.4], capA: null, bulge: 0.25, normal: (p, n) => { const e = normal(p, n); return norm([lerp(e[0], n[0], 0.7), lerp(e[1], n[1], 0.7), lerp(e[2], n[2], 0.7)]); } }));
   }
   // ---------------------------------------------------------------- hair
   hairW = (p) => { if (!this.chain) return HEADW; const y = p[1], c = this.chain, a = smooth(c[0] + 0.02, c[0] - 0.04, y), b = smooth(c[1] + 0.05, c[1] - 0.05, y), e = smooth(c[2] + 0.05, c[2] - 0.05, y), bk = smooth(0.05, -0.08, p[2]); const k = a * bk; return [4, 1 - k, B.hb1, k * (1 - b), B.hb2, k * b * (1 - e), B.hb3, k * b * e]; };
@@ -45,7 +56,7 @@ export class HeadKit {
   strand(...a) { this.b.at(this.chain ? 0 : 1, () => this._strand(...a)); }
   _strand(pts, W, T, o = {}) {
     const s = this.s, hd = this.b.detail; if (o.flat) o = { ...o, open: true, seg: hd ? 7 : 4, n: Math.round((o.n || 5) * (hd ? 1.8 : 1)) }; else o = { ...o, seg: hd ? Math.max(9, o.seg || 0) : Math.min(5, o.seg || 5), n: Math.round((o.n || 5) * (hd ? 1.7 : 1)) }; pts = this.clip(pts); if (!pts) return; const q = pts.map((p) => this.P(...p)), c = this.P(...HC);
-    this.b.lock(q, W * s, T * s, { n: 5, seg: 6, e: 2, normal: this.massN(c), out: (p) => [p[0] - c[0], Math.max(-0.2 * s, p[1] - c[1]), p[2] - c[2]], w: this.hairW, col: o.col || this.tone(), under: 0.55, prof: TIP, ...o });
+    this.b.lock(q, W * s, T * s, { n: 5, seg: 6, e: 2, normal: this.massN(c), out: (p) => [p[0] - c[0], Math.max(-0.2 * s, p[1] - c[1]), p[2] - c[2]], w: this.hairW, col: o.col || this.tone(), under: 0.55, prof: TIP, ...(o.flat ? { uv: SOFT } : {}), ...o });
   }
   /** hair shades as one mass: lock normals lean towards the skull normal */
   massN(c, k = 0.55) { return (p, n) => { const e = norm([p[0] - c[0], (p[1] - c[1]) * 0.9, p[2] - c[2]]); return norm([lerp(n[0], e[0], k), lerp(n[1], e[1], k), lerp(n[2], e[2], k)]); }; }
@@ -58,7 +69,7 @@ export class HeadKit {
   /** scalp shell with a hairline */
   cap(line, th = 0.05, lump) {
     const n = this.b.detail ? 40 : 20, R = this.b.detail ? 11 : 5, rows = []; for (let i = 0; i <= R; i++) rows.push(Array.from({ length: n }, (_, j) => { const az = (j / n) * 360 - 180, el = lerp(90, line(az), (i / R) ** 0.85); let r = 1 + th * (i === R ? 0.35 : 1) + (lump && i < R ? lump(az, el) : 0); const p = this.sph(az, el, r); return this.covered(p) ? this.P(...this.sph(az, el, Math.min(r, 1.0))) : this.P(...p); }));
-    rows.push(Array.from({ length: n }, (_, j) => { const az = (j / n) * 360 - 180; return this.P(...this.sph(az, line(az) + 1, 0.95)); })); this.b.grid(rows, { col: this.base, w: HEADW });
+    rows.push(Array.from({ length: n }, (_, j) => { const az = (j / n) * 360 - 180; return this.P(...this.sph(az, line(az) + 1, 0.95)); })); this.b.grid(rows, { col: this.base, w: HEADW, uv: SOFT });
   }
   /** hanging curtain lock: leaves the skull at (az,el) and falls to y1 */
   fall(az, el, y1, W, T, { flare = 0, r = 1.1, curl = 0, ...o } = {}) { const a = this.sph(az, Math.min(87, el + 58), 1.0), b = this.sph(az, el, r), c = [b[0] * (1 + flare * 0.4), lerp(b[1], y1, 0.55), HC[2] + (b[2] - HC[2]) * (1 + flare * 0.3)], e = [b[0] * (1 + flare) - Math.sign(b[0]) * curl, y1, HC[2] + (b[2] - HC[2]) * (1 + flare) - Math.sign(b[2] - HC[2]) * curl], v = 0.86 + this.r() * 0.3; this.strand([a, b, c, e], W * v, T, { n: 6, ...o }); }
@@ -144,7 +155,7 @@ export class HeadKit {
       case 'topHat': { const t = tilt(-7, 0.72, 0.04), col = shade(c1, -0.35); lf([H(1.5, 0.45), H(1.49, 0.485), H(1.2, 0.46), H(0.93, 0.475, { col: c3, hard: 1 }), H(0.8, 0.49, { col, hard: 1 }), H(0.775, 0.52), H(0.75, 0.68), H(0.775, 0.735), H(0.74, 0.735), H(0.72, 0.6)], { col, xf: t, bulge: 0.05 }); break; }
       case 'headscarf': { const n = 24, rows = [], ln = (az) => scarfLine(Math.abs(az)); for (let i = 0; i <= 6; i++) rows.push(Array.from({ length: n }, (_, j) => { const az = (j / n) * 360 - 180; return this.P(...this.sph(az, lerp(90, ln(az), i / 6), 1.13 + (i === 6 ? 0.012 : 0))); })); rows.push(Array.from({ length: n }, (_, j) => { const az = (j / n) * 360 - 180; return this.P(...this.sph(az, ln(az), 1.0)); })); this.b.grid(rows, { col: c3, w: HEADW, rowCol: rows.map((_, i) => (i === 5 ? c2 : c3)) }); this.kit.bow(this.P(0, 0.34, -0.55), 0.17 * this.s, [0, 0, -1], c3, HEADW); break; }
       case 'flowerCrown': { const cols = [c1, c2, c3, '#f7d9dc']; for (let i = 0; i < 13; i++) { const az = i / 13 * 360, p = this.sph(az, 36 + 5 * Math.cos(az * RAD), 1.19), n = [p[0], 0.25, p[2] - HC[2]], q = this.P(...p); i % 2 ? this.kit.blob(q, [0.055 * this.s, 0.036 * this.s, 0.03 * this.s], n, '#6b9a4a', HEADW, 5) : (this.kit.blob(q, [0.078 * this.s, 0.078 * this.s, 0.04 * this.s], n, cols[(i / 2) % 4 | 0], HEADW, 6), this.kit.blob(this.P(p[0] * 1.06, p[1] + 0.008, HC[2] + (p[2] - HC[2]) * 1.06), [0.03 * this.s, 0.03 * this.s, 0.03 * this.s], n, '#f0c35a', HEADW, 5)); } break; }
-      case 'headband': { const rows = []; for (let i = 0; i <= 18; i++) { const g = lerp(-100, 100, i / 18) * RAD, r = 1.08, x = Math.sin(g) * HR[0] * r * 1.02, y = HC[1] + Math.cos(g) * HR[1] * r, z = HC[2] + 0.13 * Math.cos(g) + 0.02; const ux = Math.sin(g), uy = Math.cos(g); rows.push([[-0.07, 1], [0.02, 0.8], [0.02, -0.8], [-0.07, -1]].map(([h, s]) => this.P(x + ux * h, y + uy * h, z + s * 0.055))); } this.b.grid(rows, { col: c3, w: HEADW, wrap: true }); break; }
+      case 'headband': { const rows = []; for (let i = 0; i <= 18; i++) { const g = lerp(-100, 100, i / 18) * RAD, r = 1.08, x = Math.sin(g) * HR[0] * r * 1.02, y = HC[1] + Math.cos(g) * HR[1] * r, z = HC[2] + 0.13 * Math.cos(g) + 0.02; const ux = Math.sin(g), uy = Math.cos(g); rows.push([[-0.07, 1.15], [0.004, 0.8], [0.004, -0.8], [-0.07, -1.15]].map(([h, s]) => this.P(x + ux * h, y + uy * h, z + s * 0.05))); } this.b.grid(rows, { col: c3, w: HEADW, wrap: true }); break; }
       case 'hairBow': this.kit.bow(this.P(0.3, 0.98, 0.02), 0.2 * this.s, [0.45, 0.5, 0.6], c3, HEADW, false); break;
       case 'hairFlower': { const p = this.sph(62, 26, 1.17), n = [0.8, 0.3, 0.6]; for (let i = 0; i < 5; i++) { const g = i * 1.257; this.kit.blob(this.P(p[0] + Math.sin(g) * 0.03 * 0.6, p[1] + Math.cos(g) * 0.075, p[2] - Math.sin(g) * 0.075), [0.055 * this.s, 0.055 * this.s, 0.03 * this.s], n, c3, HEADW, 6); } this.kit.blob(this.P(p[0] + 0.025, p[1], p[2] + 0.015), [0.035 * this.s, 0.035 * this.s, 0.03 * this.s], n, '#f0c35a', HEADW, 6); break; }
       case 'earrings': for (const m of [1, -1]) this.kit.blob(this.P(0.44 * m, 0.27, -0.03), [0.03 * this.s, 0.04 * this.s, 0.03 * this.s], [m, 0, 0.3], '#ecc25a', HEADW, 6); break;
