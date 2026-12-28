@@ -12,7 +12,7 @@ const WOODS = {
   harbour: { p: ['#64877a', '#5a7c70', '#6e9284', '#527166', '#688a7a'], grain: '#476a5e', gap: '#33483f', knot: '#446056', worn: '#9d8262' },
   honey: { p: ['#c29260', '#b18352', '#cfa06c', '#a57a50', '#bb8c5e'], grain: '#7f5236', gap: '#3e2419', knot: '#6b3b22' },
   walnut: { p: ['#8a5a3a', '#7a4c31', '#966643', '#6e4430', '#845539'], grain: '#4d2c20', gap: '#2a1815', knot: '#3f241b' },
-  dark: { p: ['#74492f', '#6d442c', '#7a4f34', '#6a412c', '#70482f'], grain: '#40251c', gap: '#241514', knot: '#38201a' },
+  dark: { p: ['#72482f', '#6f462e', '#754a31', '#6e452e', '#71472f'], grain: '#40251c', gap: '#241514', knot: '#38201a' },
   light: { p: ['#d8ae74', '#cfa268', '#e2bd86', '#c79a62', '#d6a971'], grain: '#a4713f', gap: '#6a4529', knot: '#8d5c34' },
   white: { p: ['#ded6c4', '#d3cab6', '#e8e2d2', '#cbc2ae', '#d9d3c6'], grain: '#a99c86', gap: '#6e6258', knot: '#94846e' },
   grey: { p: ['#a59a88', '#988c7b', '#b2a896', '#8d8377', '#a89a82'], grain: '#6f655c', gap: '#3e3a3c', knot: '#5c5250' },
@@ -23,10 +23,10 @@ const WOODS = {
   sage: { p: ['#9fae84', '#94a47a', '#abb991', '#899a72', '#a0ad80'], grain: '#6b7b55', gap: '#3f4a38', knot: '#62704e', worn: '#b98d5c' },
 };
 /** Shades wood into a layout (a along, c across, d edge). s = px scale of the grain, 1 at 512 px/m. */
-function wood(L, O, w, { s = 1, worn = 0.3, bevel = 5, knots = 0.6, lines = 1, ring = 1, wrapped = false, seam = 1, vv = 0.09 } = {}) {
+function wood(L, O, w, { s = 1, worn = 0.3, bevel = 5, knots = 0.6, lines = 1, ring = 1, wrapped = false, seam = 1, vv = 0.09, hue = 0.05 } = {}) {
   const { S, F, H, R, G, B, r } = L, { a: N1, b: N2, c: N3, d: N4, M } = F, { id, d, a, c } = O, n = O.n; const gr = hex(w.grain), gap = hex(w.gap), kn = hex(w.knot), wc = hex(w.worn || mix(hex(w.p[2]), [255, 240, 205], 0.35));
   const col = [], ox = [], oy = [], kx = [], ky = [], kr = [], ph = [], dir = [];
-  for (let i = 0; i < n; i++) { col.push(vary(r.pick(w.p), r, vv, 0.05)); ox.push(r() * S | 0); oy.push(r() * S | 0); const k = r() < knots; kx.push(k ? r.range(0.15, 0.85) : -9); ky.push(r.range(0.25, 0.75)); kr.push(r.range(7, 13) * s); ph.push(r() * 9); dir.push(r() < 0.5 ? -1 : 1); }
+  for (let i = 0; i < n; i++) { col.push(vary(r.pick(w.p), r, vv, hue)); ox.push(r() * S | 0); oy.push(r() * S | 0); const k = r() < knots; kx.push(k ? r.range(0.15, 0.85) : -9); ky.push(r.range(0.25, 0.75)); kr.push(r.range(7, 13) * s); ph.push(r() * 9); dir.push(r() < 0.5 ? -1 : 1); }
   const cellL = new Float32Array(n), cellW = new Float32Array(n); for (let i = 0; i < L.n; i += 7) { const q = id[i]; if (a[i] > cellL[q]) cellL[q] = a[i]; if (c[i] > cellW[q]) cellW[q] = c[i]; }
   const fq = wrapped ? 36 / S : 1 / (13 * s), fb = wrapped ? 9 / S : 1 / (47 * s), hf = wrapped ? 0 : 1;
   for (let i = 0; i < L.n; i++) {
@@ -56,8 +56,8 @@ function woodAccents(g, L, O, w, { chips = 10, cracks = 4, vertical = false } = 
   for (let k = 0; k < chips; k++) { const e = (r() * L.n) | 0, y = (e / S) | 0, x = e % S, q = O.d[e]; if (q > 9 || q < 0) continue; const f = vertical ? S : 1; if (Math.abs(O.d[(e + 5 * f) % L.n] - O.d[(e - 5 * f + L.n) % L.n]) > 1.5) continue; const s = 3 + r() * 6; wrap(g, S, x, y, 20, () => { g.rotate(r() * 0.4 + (vertical ? 1.57 : 0)); g.fillStyle = dk; g.beginPath(); g.ellipse(0, 0, s * 1.6, s * 0.45, 0, 0, 7); g.fill(); g.fillStyle = lt; g.beginPath(); g.ellipse(1, s * 0.42, s * 1.3, s * 0.2, 0, 0, 7); g.fill(); }); }
 }
 function plankRows(r, n, segs, jit = 0.12) { const hs = Array.from({ length: n }, () => 1 + (r() - 0.5) * 2 * jit), t = hs.reduce((a, b) => a + b); let last = 0; return hs.map((h, row) => { let s = (last + 0.28 + r() * 0.44) % 1; last = s; const cells = [], k = Array.isArray(segs) ? segs[row % segs.length] : segs; let p = s; for (let i = 0; i < k; i++) { const l = i === k - 1 ? 1 - (p - s) : (1 / k) * (0.85 + r() * 0.3); cells.push([p % 1, l]); p += l; } return { h: h / t, cells }; }); }
-function planks(L, o, { rows = 8, segs = 1, w = 'honey', gap = 1.6, round = 5, wob = 2.2, vertical = false, nails = true, s = 1, knots, bevel, lines, jit, cracks = 4, worn = 0.3, ring, ends = true, seam, vv, emb = 0.34 } = {}) {
-  const W = WOODS[w], O = courses(L.S, plankRows(L.r, rows, segs, jit), { gap, round, wob, vertical, ends }); wood(L, O, W, { worn: o.worn ?? worn, s, knots, bevel, lines, ring, seam, vv }); L.drift(0.07, 0.03); L.moss(o.moss || 0, undefined, undefined, 0.6, 6);
+function planks(L, o, { rows = 8, segs = 1, w = 'honey', gap = 1.6, round = 5, wob = 2.2, vertical = false, nails = true, s = 1, knots, bevel, lines, jit, cracks = 4, worn = 0.3, ring, ends = true, seam, vv, hue, drift = 0.07, emb = 0.34 } = {}) {
+  const W = WOODS[w], O = courses(L.S, plankRows(L.r, rows, segs, jit), { gap, round, wob, vertical, ends }); wood(L, O, W, { worn: o.worn ?? worn, s, knots, bevel, lines, ring, seam, vv, hue }); L.drift(drift, drift * 0.43); L.moss(o.moss || 0, undefined, undefined, 0.6, 6);
   const g = L.finish({ dab: vertical ? 'v' : 'h', pull: 0.55, emboss: emb, tone: 0.34, tint: o.tint });
   if (nails) for (const q of O.rows) for (const e of q.cells) for (const [dx, k] of [[11 * s, 0], [e.l - 11 * s, 1]]) for (const f of [0.24, 0.76]) { const x = (e.s + dx) % L.S, y = q.y + q.h * f; nail(g, vertical ? y : x, vertical ? x : y, 3.3 * s); }
   woodAccents(g, L, O, W, { vertical, cracks }); return g;
@@ -112,7 +112,7 @@ export const MATS = {};
 const add = (name, size, px, c, gen, def = {}) => { MATS[name] = { size, px, c, gen, def }; };
 
 add('woodFloor', 4, 1, ['#a3835f', '#6f523b'], (L, o) => { const v = { honey: {}, walnut: { w: 'walnutfloor' }, white: { w: 'limewash', worn: 0.4 }, cherry: { w: 'cherryfloor' }, teal: { w: 'harbour', worn: 0.5 }, grey: { w: 'grey' }, wide: { rows: 7, w: 'light' } }[o.variant || 'honey'] || {}; return planks(L, o, { w: 'oak', rows: 9, segs: [1, 2, 1, 2, 1], s: 0.95, gap: 1.5, round: 4, seam: 0.85, emb: 0.24, vv: 0.07, bevel: 3, cracks: 6, ...v }); });
-add('woodDark', 1.5, 1, ['#74492f', '#40251c'], (L, o) => planks(L, o, { rows: 6, w: 'dark', nails: false, s: 1.25, worn: 0.36, knots: 0.8, ends: false, seam: 0.5, vv: 0.035, gap: 1 }));
+add('woodDark', 1.5, 1, ['#74492f', '#40251c'], (L, o) => planks(L, o, { rows: 6, w: 'dark', nails: false, s: 1.25, worn: 0.36, knots: 0.8, ends: false, seam: 0.4, vv: 0.012, hue: 0.012, gap: 1, ring: 0.6, drift: 0.02 }));
 add('woodLight', 1.5, 1, ['#d8ae74', '#a4713f'], (L, o) => planks(L, o, { rows: 6, w: 'light', nails: false, s: 1.25, worn: 0.25, knots: 0.7 }));
 add('woodPaint', 1.5, 1, ['#5f9a8f', '#b98d5c'], (L, o) => planks(L, o, { rows: 6, w: WOODS[o.variant] ? o.variant : 'teal', nails: false, s: 1.25, worn: 0.5, lines: 0.6 }));
 add('beam', 1, 0.5, ['#74492f', '#40251c'], (L, o) => { const O = layoutArrays(L.S), W = WOODS[o.variant] || WOODS.dark, { S, H, F } = L; O.n = 1; // jointless timber: wraps freely for beams, legs and rails
