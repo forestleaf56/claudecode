@@ -58,7 +58,7 @@ export class SkinBuilder {
       _c.set(color); const cr = _c.r, cg = _c.g, cb = _c.b, start = this.n;
       for (let j = 0; j < cc; j++) {
         const p = rows[i][j % C], n = N[i][j % C], l = (Math.hypot(...n) || 1) * sg; let q = [n[0] / l, n[1] / l, n[2] / l];
-        if (o.sit) { const z = o.sit(p); if (z !== p) this.sit.set(this.n, z); } this.pos.push(...p); this.smo.push(...q); if (o.normal) q = o.normal(p, q); this.nor.push(...q);
+        if (o.sit) { const z = o.sit(p, i / (R - 1)); if (z !== p) this.sit.set(this.n, z); } this.pos.push(...p); this.smo.push(...q); if (o.normal) q = o.normal(p, q); this.nor.push(...q);
         const k = o.shade ? o.shade(p, i / (R - 1), j) : 1; this.col.push(cr * k, cg * k, cb * k);
         const t = i / (R - 1); if (o.uv) this.uv.push(...o.uv(i, j, t, j / (cc - 1), p)); else this.uv.push(-3, 0);
         this.weights(W ? W(p, t, j) : o.w || [0, 1]); this.n++;

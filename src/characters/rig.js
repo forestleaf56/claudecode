@@ -19,7 +19,9 @@ export const ARM_A = 0.42; // bind arm angle from vertical
 export function dims(body, seed = 1) {
   const t = TABLE[body], v = ((seed * 2654435761) >>> 0) / 4294967296, v2 = ((seed * 1597334677 + 77) >>> 0) / 4294967296, k = body === 'teen' ? 1 : 0.965 + v * 0.07, d = { body, ...t };
   for (const q of ['H', 'nk', 'hipY', 'U', 'F', 'hd']) d[q] = t[q] * (q === 'hd' ? 1 + (k - 1) * 0.3 : k);
-  d.wide = body === 'teen' ? 1 : 0.95 + v2 * 0.12; const v3 = ((seed * 69069 + 5) >>> 0) % 5, fr = body === 'adult' || body === 'stout' ? [1.15, 1, 0.94, 1.07, 1][v3] : 1; d.sw *= d.wide * fr; d.hw *= d.wide * (fr > 1.1 ? 0.95 : 1); d.g *= 0.5 + 0.5 * d.wide;
+  d.wide = body === 'teen' ? 1 : 0.95 + v2 * 0.12; const v3 = ((seed * 69069 + 5) >>> 0) % 5, fr = body === 'adult' ? [1.26, 1, 0.88, 1.1, 0.96][v3] : body === 'stout' ? [1.24, 0.98, 1.08, 0.94, 1.16][v3] : body === 'elder' ? [0.92, 1.08, 1, 0.88, 1.14][v3] : 1;
+  if (body === 'stout') { d.belly *= [0.72, 1.18, 1, 1.3, 0.85][v3]; if (v3 === 0 || v3 === 4) for (const q of ['H', 'hipY']) d[q] *= 1.07; } // barrel-chested giants next to short round ones
+  if (body === 'elder') { d.stoop *= [1.5, 0.7, 1.15, 1.6, 0.6][v3]; d.belly += [0, 0.07, 0.02, 0, 0.09][v3]; } d.sw *= d.wide * fr; d.hw *= d.wide * (fr > 1.1 ? 0.95 : 1); d.g *= 0.5 + 0.5 * d.wide;
   d.chinY = d.H - d.hd; d.neckY = d.chinY - d.nk; d.shY = d.neckY - 0.032 * (d.H / 1.6); d.legX = d.hw * 0.56; d.kneeY = d.ank + (d.hipY - d.ank) * 0.51;
   const T = d.neckY - d.hipY; d.T = T; d.hipsY = d.hipY + T * 0.06; d.spineY = d.hipY + T * 0.26; d.chestY = d.hipY + T * 0.56; d.arm = d.U + d.F;
   d.dirL = [Math.sin(ARM_A), -Math.cos(ARM_A), 0]; d.headC = d.chinY + d.hd * 0.55; return d;
