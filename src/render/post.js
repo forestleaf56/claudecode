@@ -163,7 +163,7 @@ export class Post {
   render(scene, camera, time) {
     const L = this.look, G = this.grade, r = this.r, H = this.hgt, tan = Math.tan((camera.fov * Math.PI) / 360); let u;
     this.cam.value.set(camera.near, camera.far); r.setClearAlpha(1);
-    r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); this.depthU.value = this.main.depthTexture;
+    r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); this.depthU.value = this.main.depthTexture; if (quality.plain) return this.finish(this.main.texture, null, false, camera, time);
     u = this.ao.u; u.uTan.value = tan; u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.ao, this.aoT); if (this.aoB) { this.blur.u.tMap.value = this.aoT.texture; this.blur.u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.blur, this.aoB); }
     const sun = this.shadow.light?.shadow, shafts = this.useShafts && sun?.map && G.shaft * L.shafts > 0.02;
     if (shafts) {
@@ -183,7 +183,11 @@ export class Post {
       let s = half; this.chain.forEach(([d], i) => { u = this.down.u; u.tMap.value = s.texture; u.uPx.value.set(0.5 / s.width, 0.5 / s.height); u.uThr.value = i ? 0 : 0.92; this.pass(this.down, d); s = d; });
       for (let i = this.chain.length - 2; i >= 0; i--) { const lo = i === this.chain.length - 2 ? this.chain[i + 1][0] : this.chain[i + 1][1]; u = this.up.u; u.tMap.value = lo.texture; u.tAdd.value = this.chain[i][0].texture; u.uPx.value.set(1 / lo.width, 1 / lo.height); this.pass(this.up, this.chain[i][1]); }
     }
-    u = this.final.u; u.tMap.value = src; u.tBloom.value = this.useBloom ? this.chain[0][1].texture : null; u.uBloom.value = this.useBloom ? G.bloom * L.bloom * 0.4 : 0; u.tDof.value = dof ? this.h[1].texture : null; u.uDof.value = dof ? 1 : 0; if (dof) u.uHPx.value.set(1 / this.h[1].width, 1 / this.h[1].height);
+    this.finish(src, this.useBloom, dof, camera, time);
+  }
+  /** Grade to screen. */
+  finish(src, bloom, dof, camera, time) {
+    const L = this.look, G = this.grade, u = this.final.u; u.tMap.value = src; u.tBloom.value = bloom ? this.chain[0][1].texture : null; u.uBloom.value = bloom ? G.bloom * L.bloom * 0.4 : 0; u.tDof.value = dof ? this.h[1].texture : null; u.uDof.value = dof ? 1 : 0; if (dof) u.uHPx.value.set(1 / this.h[1].width, 1 / this.h[1].height);
     u.uExp.value = L.exposure * G.exp; u.uSat.value = L.saturation * G.sat; u.uCon.value = L.contrast * G.con; u.uVig.value = L.vignette * G.vig * 1.6; u.uFade.value = L.fade; u.uTime.value = time % 100; u.uAspect.value = camera.aspect; u.uLift.value.copy(G.lift).convertLinearToSRGB(); u.uGain.value.copy(G.gain).convertLinearToSRGB();
     this.pass(this.final, null);
   }

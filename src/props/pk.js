@@ -25,7 +25,8 @@ function geo(pos, nor, uv, colr, aS) {
 const EDGE = 1.32;
 /** Detail follows size: at game distance 1 m is ~100 px, so tiny parts get fewer segments. Food raises it for close-ups. */
 let DET = 1; export const setDetail = (v) => { DET = v; };
-const segFor = (seg, r) => Math.max(5, Math.min(Math.round(seg * Math.max(1, DET)), Math.round((5 + r * 62) * DET)));
+let HERO = 0; /** hero pieces (stations) keep rims over 6 cm round */ export const setHero = (v) => { HERO = v; };
+const segFor = (seg, r) => (HERO && r >= 0.066 && seg > 8) ? Math.max(r > 0.11 ? 24 : 20, Math.min(seg, 30)) : HERO && r > 0.045 && seg > 8 ? 13 : Math.max(5, Math.min(Math.round(seg * Math.max(1, DET)), Math.round((5 + r * 62) * DET)));
 /** Chamfered box, base-centred at y=0 (44 tris). grain runs along the longest side. o: b bevel, taper top scale [x,z]|n, wonk metres of corner jitter, center, edge brightness, grain 'x|y|z' */
 export function box(w, h, d, o = {}) {
   const small = (o.b ?? 0.018) < 0.0045 || Math.max(w, h, d) < 0.045, b = small ? 0 : Math.min(o.b ?? 0.018, w * 0.49, h * 0.49, d * 0.49), H = [w / 2, h / 2, d / 2], I = H.map((q) => q - b), ek = o.edge ?? EDGE;
@@ -122,6 +123,20 @@ export function leaflet(L, W, fold = 0.3) {
   for (const t of [[a, c, d], [a, d, b], [a, d, c], [a, b, d]]) { const n = V().subVectors(t[1], t[0]).cross(V().subVectors(t[2], t[0])).normalize(); t.forEach((p) => { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(p.x, p.y); const k = p === a ? 0.75 : p === d ? 1.15 : 1; cc.push(k, k, k); const s = S.get(p); aS.push(s.x, s.y, s.z); }); }
   return geo(pos, nor, uv, cc, aS);
 }
+/** Lumpy radius multiplier shared by a bush core and the leaves rooted on it. */
+export const lump = (x, y, z, ph) => 1 + 0.13 * Math.sin(x * 4.1 + ph) * Math.cos(z * 3.7 - ph) + 0.09 * Math.sin(y * 5.3 + x * 2.2 + ph * 2);
+/** Overlapping curved leaves lying like shingles on a lumpy ellipsoid, plus the core itself. */
+export function foliage(rx, ry, rz, n, o = {}) {
+  const cols = (o.cols || ['#66a546']).map(col), low = o.low ?? -0.6, L = o.L ?? 0.2, W = o.W ?? 0.15, ph = rnd(0, 6), list = [], m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const shade = (g, dir, c, amt) => { const N = g.attributes.normal, C = g.attributes.color; for (let j = 0; j < N.count; j++) { const v = V(N.getX(j), N.getY(j), N.getZ(j)); if (v.dot(dir) < 0) v.negate(); v.multiplyScalar(amt).add(dir).normalize(); N.setXYZ(j, v.x, v.y, v.z); C.setXYZ(j, C.getX(j) * c.r, C.getY(j) * c.g, C.getZ(j) * c.b); } };
+  const core = pillow(2, 2, 2, { e: 1, ev: 1, center: true, nu: rx < 0.2 ? 9 : 14, nv: rx < 0.2 ? 6 : 9, fn: (p) => p.multiplyScalar(lump(p.x, p.y, p.z, ph) * 0.8) }); { const p = core.attributes.position, C = core.attributes.color, a = cols[0]; for (let i = 0; i < p.count; i++) { const s = 0.66 + 0.2 * p.getY(i); C.setXYZ(i, a.r * s, a.g * s, a.b * s); } } core.applyMatrix4(m.makeScale(rx, ry, rz)); if (core.attributes.aSmooth) core.deleteAttribute('aSmooth'); smooth(core); list.push(core);
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.2) / n * (1 - low), a = i * 2.39996 + rnd(-0.2, 0.2), s = Math.sqrt(Math.max(0, 1 - y * y)), d = V(s * Math.cos(a), y, s * Math.sin(a)), k = lump(d.x, d.y, d.z, ph) * rnd(0.8, 0.88), p = V(d.x * rx * k, d.y * ry * k, d.z * rz * k), out = V(d.x / rx, d.y / ry, d.z / rz).normalize();
+    const t = V(rnd(-1, 1), -0.55 - rnd(0, 0.6), rnd(-1, 1)).addScaledVector(d, 0.2); t.addScaledVector(out, -t.dot(out)).normalize(); const Y = t.multiplyScalar(0.8).addScaledVector(out, 0.6).normalize(), X = V().crossVectors(Y, out).normalize(), Z = V().crossVectors(X, Y); q.setFromRotationMatrix(m.makeBasis(X, Y, Z));
+    const sc = rnd(0.8, 1.2), g = leaf(L, W, { seg: 3, bend: -0.75, fold: 0.22, base: 0.86, tip: o.tip ?? 0.8 }); g.applyMatrix4(m.compose(p, q, V(sc, sc, sc))); xs(g, m); const c = cols[Math.floor(rnd(0, cols.length))].clone().multiplyScalar(0.86 + 0.2 * (y + 1) * 0.5 + rnd(-0.05, 0.05)); shade(g, out, c, 0.4); list.push(g);
+  }
+  return join(list);
+}
 /** Clump of leaflets on an ellipsoid shell; normals follow the clump for clean two-tone masses. */
 export function clump(rx, ry, rz, n, o = {}) {
   const L = o.L ?? 0.13, W = o.W ?? 0.09, list = [], cols = (o.cols || ['#ffffff']).map(col), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), lowest = o.low ?? -0.55;
@@ -159,6 +174,7 @@ export function material(name) {
   const P = (o) => toon({ mode: 'paint', vertexColors: true, ...o });
   if (kind === 'wood') m = P({ map: map('grain'), rim: 0.12, shade: '#c9b4e0' }); else if (kind === 'cloth') m = P({ map: map(arg || 'weave'), rim: 0.14 }); else if (kind === 'stone') m = P({ map: map('stone'), rim: 0.1 });
   else if (kind === 'cel') m = toon({ mode: 'cel', vertexColors: true, rim: 0.3, spec: 0.12, gloss: 18 }); else if (kind === 'shine') m = toon({ mode: 'cel', vertexColors: true, rim: 0.42, spec: 1, gloss: 46 });
+  else if (kind === 'lit') m = toon({ mode: 'cel', vertexColors: true, rim: 0.2, spec: 0.35, gloss: 40, emissive: '#ffc27a', emissiveIntensity: 0.2 }); else if (kind === 'pane') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.08, depthWrite: false, rim: 0.3, spec: 0.6, gloss: 60 });
   else if (kind === 'leaf') m = toon({ mode: 'cel', vertexColors: true, rim: 0.18, wind: 0.008 }); else if (kind === 'glass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, rim: 1, spec: 1, gloss: 60 });
   else if (kind === 'tintglass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.72, depthWrite: true, rim: 0.8, spec: 1, gloss: 50 });
   else if (kind === 'glow') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.userData.lamp = true; } else if (kind === 'fire') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.color.setScalar(1.55); }
@@ -171,13 +187,13 @@ export function setLamp(v = 0.6) { lampLevel.value = v; if (Math.abs(v - lampSet
 setLamp(0.6);
 
 // ---------- builder ----------
-const NOINK = new Set(['spr', 'glow', 'fire', 'glass', 'tintglass', 'rug', 'cut']);
+const NOINK = new Set(['spr', 'glow', 'fire', 'glass', 'pane', 'tintglass', 'rug', 'cut']);
 export class Builder {
   constructor(name = 'root', parent = null, pos = [0, 0, 0]) { this.name = name; this.parent = parent; this.pos = pos; this.b = new Map(); this.ink = []; this.nodes = parent ? parent.nodes : []; this.root = parent ? parent.root : this; this.X = null; if (!parent) { this.anchors = {}; this.setup = []; } this.nodes.push(this); }
   /** Everything added inside fn is transformed by (x,y,z,rx,ry,rz,s). */
   group(tr, fn) { const old = this.X; const m = new THREE.Matrix4().compose(V(tr[0] || 0, tr[1] || 0, tr[2] || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(tr[3] || 0, tr[4] || 0, tr[5] || 0)), Array.isArray(tr[6]) ? V(...tr[6]) : V(1, 1, 1).multiplyScalar(tr[6] ?? 1)); this.X = old ? old.clone().multiply(m) : m; fn(this); this.X = old; return this; }
   add(mat, g, c = '#ffffff', x, y, z, rx, ry, rz, s, o = {}) {
-    if (Array.isArray(g)) g = join(g); if (o.ao || o.fn) paint(g, c, o); else paint(g, c);
+    if (this.root.lit && /^(cel|shine|wood|cloth)$/.test(mat)) mat = 'lit'; if (Array.isArray(g)) g = join(g); if (o.ao || o.fn) paint(g, c, o); else paint(g, c);
     if (x !== undefined || rx) at(g, x, y, z, rx, ry, rz, s); if (this.X) { g.applyMatrix4(this.X); if (this.X.determinant() < 0) flip(g); xs(g, this.X); }
     const k = mat.split(':')[0]; if (!this.b.has(mat)) this.b.set(mat, []); this.b.get(mat).push(g); if ((!NOINK.has(k) || o.ink) && o.ink !== false) this.ink.push(g); return g;
   }
@@ -205,7 +221,7 @@ export function instantiate(T) {
   for (const n of T.nodes) {
     const g = new THREE.Group(); g.name = n.name; g.position.set(...n.pos); (n.parent ? nodes[n.parent] : root).add(g); nodes[n.name] = g; let inked = null;
     if (n.ink) { _dummy.geometry = n.ink; inked = addOutline(_dummy, { width: T.inkW, color: 0x33202a }); if (inked) { g.add(inked); inked.castShadow = !g.userData.noShadow; inked.material.shadowSide = THREE.BackSide; } }
-    for (const { mat, geo: ge } of n.ms) { const m = new THREE.Mesh(ge, material(mat)); m.name = mat; const k = mat.split(':')[0]; m.castShadow = !inked && !NOINK.has(k); m.receiveShadow = !['glow', 'fire', 'glass'].includes(k); if (k === 'glass' || k === 'tintglass') m.renderOrder = 2; g.add(m); g.userData[k] = m; if (n.name === 'root') stat.push(m); }
+    for (const { mat, geo: ge } of n.ms) { const m = new THREE.Mesh(ge, material(mat)); m.name = mat; const k = mat.split(':')[0]; m.castShadow = !inked && !NOINK.has(k); m.receiveShadow = !['glow', 'fire', 'glass', 'pane', 'lit'].includes(k); if (k === 'glass' || k === 'pane' || k === 'tintglass') m.renderOrder = 2; g.add(m); g.userData[k] = m; if (n.name === 'root') stat.push(m); }
     if (inked && n.name === 'root') stat.push(inked);
   }
   root.userData.nodes = nodes; root.userData.static = stat; return { root, nodes };

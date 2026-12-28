@@ -16,12 +16,15 @@
 // }
 // The default style is styles[0]. colors: [main, second, accent].
 const S = (id, name, ...colors) => ({ id, name, colors });
-export const WOOD = { honey: '#efb566', walnut: '#a66c42', cherry: '#c0663f', birch: '#f8e6c4', driftwood: '#c9b99e', ebony: '#765443' };
+export const WOOD = { honey: '#f4d29c', walnut: '#875138', cherry: '#a94d35', birch: '#fbeed6', driftwood: '#c9b99e', ebony: '#5f3f3e' };
 export const PAINT = { cream: '#f3e3c2', teal: '#3f9a92', rose: '#d98b86', sage: '#94ae78', navy: '#41608a', mustard: '#e0ab3f', brick: '#b9513d', plum: '#80506f', sky: '#86bccb' };
-const woods = [S('honey', 'Honey oak', WOOD.honey, PAINT.teal, PAINT.mustard), S('walnut', 'Walnut', WOOD.walnut, PAINT.brick, PAINT.cream), S('birch', 'Pale birch', WOOD.birch, PAINT.sage, PAINT.rose), S('cherry', 'Cherry', WOOD.cherry, PAINT.navy, PAINT.mustard), S('ebony', 'Smoked oak', WOOD.ebony, PAINT.plum, PAINT.cream)];
+const woods = [S('honey', 'Worn ash', WOOD.honey, PAINT.teal, PAINT.mustard), S('walnut', 'Walnut', WOOD.walnut, PAINT.brick, PAINT.cream), S('birch', 'Pale birch', WOOD.birch, PAINT.sage, PAINT.rose), S('cherry', 'Cherry', WOOD.cherry, PAINT.navy, PAINT.mustard), S('ebony', 'Smoked oak', WOOD.ebony, PAINT.plum, PAINT.cream)];
 const painted = [S('teal', 'Verdigris', PAINT.teal, WOOD.honey, PAINT.mustard), S('cream', 'Clotted cream', PAINT.cream, WOOD.walnut, PAINT.brick), S('rose', 'Dusty rose', PAINT.rose, WOOD.birch, PAINT.teal), S('sage', 'Sage', PAINT.sage, WOOD.honey, PAINT.cream), S('navy', 'Harbour blue', PAINT.navy, WOOD.honey, PAINT.mustard), S('brick', 'Paprika', PAINT.brick, WOOD.walnut, PAINT.cream)];
-const cabinet = [S('honey', 'Honey oak', WOOD.honey, WOOD.walnut, PAINT.teal), ...painted.slice(0, 5), S('walnut', 'Walnut', WOOD.walnut, WOOD.honey, PAINT.brick)];
+const cabinet = [S('honey', 'Walnut and ash', WOOD.walnut, WOOD.honey, PAINT.teal), ...painted.slice(0, 5), S('walnut', 'Smoked oak', WOOD.ebony, WOOD.honey, PAINT.brick)];
 const both = [...woods.slice(0, 4), ...painted.slice(0, 5)];
+// pieces that read as one dark mass against the floor: counters (pale top), chairs, case furniture, curios
+const dk = S('honey', 'Old walnut', WOOD.walnut, PAINT.teal, PAINT.mustard), counters = [S('honey', 'Walnut and ash', WOOD.walnut, WOOD.honey, PAINT.mustard), S('walnut', 'Smoked oak', WOOD.ebony, WOOD.honey, PAINT.cream), ...both.slice(2)];
+const smoked = S('walnut', 'Smoked oak', WOOD.ebony, PAINT.brick, PAINT.cream), oldWoods = [dk, smoked, ...woods.slice(2, 4)], oldBoth = [...oldWoods, ...painted.slice(0, 5)];
 const sofa = [S('teal', 'Verdigris', PAINT.teal, WOOD.walnut, PAINT.mustard), S('brick', 'Paprika', PAINT.brick, WOOD.walnut, PAINT.cream), S('rose', 'Dusty rose', PAINT.rose, WOOD.honey, PAINT.cream), S('sage', 'Sage', PAINT.sage, WOOD.honey, PAINT.rose), S('mustard', 'Mustard', PAINT.mustard, WOOD.walnut, PAINT.teal), S('plum', 'Damson', PAINT.plum, WOOD.ebony, PAINT.mustard)];
 const shade = [S('cream', 'Parchment', '#ffe7b5', WOOD.walnut, '#c8963c'), S('rose', 'Rosehip', '#f3a494', WOOD.walnut, '#c8963c'), S('teal', 'Lagoon', '#7fc7b8', WOOD.honey, '#c8963c'), S('mustard', 'Sunflower', '#f6c254', WOOD.ebony, '#c06a40')];
 const pots = [S('terracotta', 'Terracotta', '#c9663f', '#efd9ab', '#8a4a32'), S('teal', 'Verdigris', '#2f9c8f', '#f0d9a8', '#c9593f'), S('cream', 'Glazed cream', '#f1dfbb', '#4e7da0', '#b9513d'), S('navy', 'Inkwell', '#3d5c86', '#f3e3c2', '#e0ab3f'), S('rose', 'Rose glaze', '#d98b86', '#fbeed5', '#80506f')];
@@ -54,14 +57,14 @@ family('pantry', 2.1, [['Pantry Shelf', 90, 1, 2, 'Sacks below, jars above, onio
 
 // ---- counters ----
 const top = (n, y = 0.95, dx = 0.5) => ({ surface: n, h: y, anchors: { work: W(), surface: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * dx, y, z: 0 })) } });
-add('counter', 'Plank Counter', 'counter', [1, 1], 45, 1, 1, 'Sturdy, scrubbed and just the right height for leaning on.', { styles: both, ...top(2) });
-add('counter_long', 'Long Counter', 'counter', [2, 1], 85, 1, 2, 'Two metres of elbow room.', { styles: both, ...top(4, 0.95, 0.48) });
+add('counter', 'Plank Counter', 'counter', [1, 1], 45, 1, 1, 'Sturdy, scrubbed and just the right height for leaning on.', { styles: counters, ...top(2) });
+add('counter_long', 'Long Counter', 'counter', [2, 1], 85, 1, 2, 'Two metres of elbow room.', { styles: counters, ...top(4, 0.95, 0.48) });
 add('counter_panel', 'Panelled Counter', 'counter', [1, 1], 160, 4, 3, 'Raised panels and a rounded lip.', { styles: [...painted, ...woods.slice(0, 2)], ...top(2) });
 add('counter_tile', 'Tiled Counter', 'counter', [1, 1], 240, 6, 4, 'Hand-glazed tiles, no two quite the same.', { styles: painted, ...top(2) });
 add('counter_marble', 'Marble Counter', 'counter', [1, 1], 420, 9, 6, 'Cool stone on a painted base. Pastry adores it.', { styles: painted, ...top(2) });
-add('counter_corner', 'Corner Counter', 'counter', [1, 1], 95, 3, 2, 'Turns a row of counters into a proper bar.', { styles: both, ...top(1) });
+add('counter_corner', 'Corner Counter', 'counter', [1, 1], 95, 3, 2, 'Turns a row of counters into a proper bar.', { styles: counters, ...top(1) });
 add('counter_bar', 'Cooper\'s Bar', 'counter', [2, 1], 560, 8, 7, 'Built around two old barrels. Smells faintly of apples.', { styles: woods, ...top(4, 0.95, 0.48) });
-add('counter_open', 'Open Shelf Counter', 'counter', [1, 1], 190, 5, 4, 'Shows off your bowls and hides nothing.', { styles: both, ...top(2) });
+add('counter_open', 'Open Shelf Counter', 'counter', [1, 1], 190, 5, 4, 'Shows off your bowls and hides nothing.', { styles: counters, ...top(2) });
 
 // ---- tables ----
 const table = (n, r, y = 0.72) => ({ places: n, surface: n, h: y, anchors: { surface: n === 1 ? [{ x: 0, y, z: 0 }] : n === 2 ? [{ x: 0, y, z: r }, { x: 0, y, z: -r }] : Array.from({ length: n }, (_, i) => ({ x: Math.sin(i * PI * 2 / n) * r, y, z: Math.cos(i * PI * 2 / n) * r })) } });
@@ -84,15 +87,15 @@ const sit = (n = 1, y = 0.45, z = 0.02) => ({ seats: n, anchors: { seat: Array.f
 add('stool_square', 'Joiner\'s Stool', 'seat', [1, 1], 20, 1, 1, 'Four splayed legs and a seat cut from one plank.', { styles: both, h: 0.46, ...sit() });
 add('stool_round', 'Milking Stool', 'seat', [1, 1], 25, 1, 1, 'Three legs never wobble.', { styles: both, h: 0.46, ...sit() });
 add('stool_bar', 'Bar Stool', 'seat', [1, 1], 60, 3, 2, 'High perch with a padded top and a brass foot ring.', { styles: sofa, h: 0.7, ...sit(1, 0.68) });
-add('chair_ladder', 'Ladderback Chair', 'seat', [1, 1], 45, 1, 2, 'Woven seat, gently curved rungs.', { styles: both, h: 1.05, ...sit() });
-add('chair_spindle', 'Spindle Chair', 'seat', [1, 1], 70, 2, 2, 'A fan of turned spindles under a steamed bow.', { styles: both, h: 1.05, ...sit() });
-add('chair_bistro', 'Bentwood Chair', 'seat', [1, 1], 95, 3, 3, 'Loops of steam-bent beech.', { styles: woods, h: 1.0, ...sit() });
+add('chair_ladder', 'Ladderback Chair', 'seat', [1, 1], 45, 1, 2, 'Woven seat, gently curved rungs.', { styles: oldBoth, h: 1.05, ...sit() });
+add('chair_spindle', 'Spindle Chair', 'seat', [1, 1], 70, 2, 2, 'A fan of turned spindles under a steamed bow.', { styles: oldBoth, h: 1.05, ...sit() });
+add('chair_bistro', 'Bentwood Chair', 'seat', [1, 1], 95, 3, 3, 'Loops of steam-bent beech.', { styles: oldWoods, h: 1.0, ...sit() });
 add('chair_heart', 'Heartback Chair', 'seat', [1, 1], 110, 4, 4, 'Someone carved a heart in it. Nobody admits who.', { styles: [...painted, ...woods.slice(0, 1)], h: 1.05, ...sit() });
 add('chair_cushion', 'Tied Cushion Chair', 'seat', [1, 1], 140, 5, 4, 'A buttoned cushion with proper bows.', { styles: sofa, h: 1.0, ...sit(1, 0.5) });
 add('chair_garden', 'Curlicue Garden Chair', 'seat', [1, 1], 120, 4, 3, 'Wrought iron with leaves in its back.', { styles: iron, h: 1.0, outdoor: true, ...sit() });
 add('pouf', 'Tufted Pouf', 'seat', [1, 1], 85, 3, 3, 'Half seat, half pudding.', { styles: sofa, h: 0.45, ...sit(1, 0.42, 0) });
 add('floor_cushion', 'Floor Cushions', 'seat', [1, 1], 65, 4, 3, 'A squashy stack for low tables.', { styles: sofa, h: 0.25, ...sit(1, 0.22, 0) });
-add('rocking_chair', 'Rocking Chair', 'seat', [1, 1], 320, 7, 7, 'Creaks in three-quarter time.', { styles: both, h: 1.15, ...sit() });
+add('rocking_chair', 'Rocking Chair', 'seat', [1, 1], 320, 7, 7, 'Creaks in three-quarter time.', { styles: oldBoth, h: 1.15, ...sit() });
 add('armchair_wing', 'Wingback Armchair', 'seat', [1, 1], 420, 6, 8, 'Tall wings keep out draughts and small talk.', { styles: sofa, h: 1.2, ...sit(1, 0.47, 0.06) });
 add('armchair_tub', 'Tub Armchair', 'seat', [1, 1], 360, 5, 7, 'Round, plush and difficult to leave.', { styles: sofa, h: 0.9, ...sit(1, 0.46, 0.08) });
 add('sofa_two', 'Cottage Sofa', 'seat', [2, 1], 680, 7, 11, 'Two seats and a population of cushions.', { styles: sofa, h: 0.95, ...sit(2, 0.47, 0.08) });
@@ -150,7 +153,7 @@ add('rug_moon', 'Moon and Stars Rug', 'rug', [2, 2], 480, 9, 9, 'For evenings th
 add('rug_mat', 'Welcome Mat', 'rug', [1, 1], 25, 1, 1, 'Says hello so you do not have to.', { ...rug(), styles: [S('straw', 'Straw', '#d1a462', '#7a4b30', '#3f8a80'), S('brick', 'Madder', '#b14d3e', '#f3dcae', '#f3dcae'), S('sage', 'Meadow', '#88a267', '#fbf0d5', '#c8705c')] });
 
 // ---- storage ----
-const store = (h) => ({ styles: both, h });
+const store = (h) => ({ styles: oldBoth, h });
 add('barrels', 'Barrel Pair', 'storage', [1, 1], 65, 1, 2, 'One for cider, one for sitting beside.', { styles: woods, h: 0.95 });
 add('crates', 'Fruit Crates', 'storage', [1, 1], 50, 1, 2, 'Apples, pears and one suspicious turnip.', store(0.85));
 add('sacks', 'Flour Sacks', 'storage', [1, 1], 35, 1, 1, 'Slumped like old friends.', { h: 0.75, styles: [S('linen', 'Linen', '#e6d2a8', '#b9513d'), S('jute', 'Jute', '#c39a62', '#3f7f7a')] });
@@ -163,48 +166,48 @@ add('spice_drawers', 'Apothecary Drawers', 'storage', [1, 1], 520, 7, 8, 'Twenty
 add('hutch_jars', 'Jam Hutch', 'storage', [1, 1], 230, 4, 6, 'Last summer, in jars.', store(1.6));
 
 // ---- decor ----
-const deco = (h, styles = both) => ({ styles, h });
+const deco = (h, styles = oldBoth) => ({ styles, h });
 add('stove_wood', 'Potbelly Stove', 'decor', [1, 1], 450, 4, 11, 'Ticks as it warms. Attracts cats.', { ...deco(2.6, iron), light: true });
 add('hearth', 'River Stone Hearth', 'decor', [2, 1], 2400, 11, 26, 'A real fire, a crooked mantel and stockings if you like.', { styles: [S('stone', 'River stone', '#a79c8c', WOOD.walnut), S('brick', 'Old brick', '#b3593f', WOOD.honey), S('slate', 'Slate', '#7f8894', WOOD.ebony)], h: 2.2, light: true });
 add('gramophone', 'Morning Gramophone', 'decor', [1, 1], 750, 7, 12, 'A brass flower that sings.', deco(1.5));
-add('piano', 'Honky Upright Piano', 'decor', [2, 1], 3200, 10, 24, 'Two keys stick. They were not the good ones.', { ...deco(1.35, [...woods, painted[0], painted[2]]) });
-add('cello', 'Cello on a Stand', 'decor', [1, 1], 980, 9, 12, 'Leaning there, waiting for a rainy day.', deco(1.4, woods));
+add('piano', 'Honky Upright Piano', 'decor', [2, 1], 3200, 10, 24, 'Two keys stick. They were not the good ones.', { ...deco(1.35, [...oldWoods, painted[0], painted[2]]) });
+add('cello', 'Cello on a Stand', 'decor', [1, 1], 980, 9, 12, 'Leaning there, waiting for a rainy day.', deco(1.4, oldWoods));
 add('fish_tank', 'Bubbling Aquarium', 'decor', [1, 1], 860, 8, 13, 'Four fish, one castle, endless drama.', { ...deco(1.45), light: true });
-add('globe', 'Wanderer\'s Globe', 'decor', [1, 1], 380, 6, 7, 'Spin it. Point. Plan nothing.', deco(1.15, woods));
-add('clock_tall', 'Grandfather Clock', 'decor', [1, 1], 1250, 10, 15, 'Five minutes slow since anyone can remember.', deco(2.2, woods));
+add('globe', 'Wanderer\'s Globe', 'decor', [1, 1], 380, 6, 7, 'Spin it. Point. Plan nothing.', deco(1.15, oldWoods));
+add('clock_tall', 'Grandfather Clock', 'decor', [1, 1], 1250, 10, 15, 'Five minutes slow since anyone can remember.', deco(2.2, oldWoods));
 add('easel_menu', 'Pavement Menu Board', 'decor', [1, 1], 45, 1, 2, 'Today\'s specials in your best chalk hand.', { ...deco(1.15), outdoor: true });
-add('coat_stand', 'Coat Stand', 'decor', [1, 1], 60, 2, 3, 'One scarf has lived here since autumn.', deco(1.8, woods));
+add('coat_stand', 'Coat Stand', 'decor', [1, 1], 60, 2, 3, 'One scarf has lived here since autumn.', deco(1.8, oldWoods));
 add('umbrella_stand', 'Umbrella Stand', 'decor', [1, 1], 40, 2, 2, 'Takes in strays.', { styles: pots, h: 0.95 });
-add('folding_screen', 'Painted Screen', 'decor', [2, 1], 560, 8, 9, 'Herons crossing a gold evening.', deco(1.75, woods));
+add('folding_screen', 'Painted Screen', 'decor', [2, 1], 560, 8, 9, 'Herons crossing a gold evening.', deco(1.75, oldWoods));
 add('sweet_stand', 'Sweet Jar Trolley', 'decor', [1, 1], 290, 5, 7, 'Pick and mix, mostly pick.', { styles: painted, h: 1.3 });
 add('tea_trolley', 'Tea Trolley', 'decor', [1, 1], 310, 6, 7, 'One wheel squeaks on principle.', { styles: iron, h: 0.95 });
-add('telescope', 'Rooftop Telescope', 'decor', [1, 1], 1700, 12, 14, 'Pointed firmly at the moon.', deco(1.5, woods));
+add('telescope', 'Rooftop Telescope', 'decor', [1, 1], 1700, 12, 14, 'Pointed firmly at the moon.', deco(1.5, oldWoods));
 add('news_rack', 'Newspaper Rack', 'decor', [1, 1], 85, 2, 3, 'All of yesterday, neatly folded.', deco(0.95));
-add('orrery', 'Clockwork Orrery', 'decor', [1, 1], 7800, 18, 32, 'The whole sky, on a table, ticking.', deco(1.55, woods));
+add('orrery', 'Clockwork Orrery', 'decor', [1, 1], 7800, 18, 32, 'The whole sky, on a table, ticking.', deco(1.55, oldWoods));
 add('dragon_teapot', 'The Great Teapot', 'decor', [1, 1], 12000, 20, 45, 'A teapot big enough to nap in, glazed by a lost workshop.', { h: 1.5, styles: [S('teal', 'Verdigris', '#2f9c8f', '#f6dfa6', '#c9593f'), S('navy', 'Inkwell', '#3d5c86', '#f6ead0', '#e0ab3f'), S('brick', 'Cinnabar', '#c04b39', '#f6dfa6', '#2f8f86')] });
 
 // ---- wall ----
-const wall = (h, styles = woods) => ({ wall: true, h, styles });
+const wall = (h, styles = oldWoods) => ({ wall: true, h, styles });
 const gilt = [S('gilt', 'Gilt frame', '#e0a43a', '#8a5535'), S('walnut', 'Walnut frame', '#8a5535', '#e0a43a'), S('cream', 'Cream frame', '#f1e0bd', '#d98b86'), S('teal', 'Teal frame', '#3f9a92', '#e0a43a')];
 add('painting_hills', 'Harvest Hills', 'wall', [1, 0.2], 80, 1, 3, 'Oils on board. Slightly crooked.', wall(2.5, gilt));
 add('painting_sea', 'Harbour at Dawn', 'wall', [2, 0.2], 260, 4, 6, 'You can nearly hear the gulls.', wall(2.5, gilt));
 add('painting_pears', 'Two Pears, Arguing', 'wall', [1, 0.2], 110, 3, 4, 'A still life with tension.', wall(2.5, gilt));
 add('painting_cat', 'Portrait of a Proud Cat', 'wall', [1, 0.2], 320, 6, 7, 'The eyes follow the fish.', wall(2.5, gilt));
 add('gallery_wall', 'Gallery of Small Things', 'wall', [2, 0.2], 540, 9, 10, 'Pressed leaves, moths, a button.', wall(2.6, gilt));
-add('shelf_jars', 'Jar Shelf', 'wall', [1, 0.4], 60, 1, 3, 'Pickles, preserves and good intentions.', wall(2.1, both));
-add('shelf_plates', 'Plate Rail', 'wall', [2, 0.4], 140, 3, 5, 'Hand-painted plates too nice to eat off.', wall(2.2, both));
-add('shelf_books', 'Book Shelf', 'wall', [1, 0.4], 75, 2, 4, 'Cookbooks with floury fingerprints.', wall(2.1, both));
-add('clock_round', 'Station Clock', 'wall', [1, 0.2], 90, 2, 3, 'Tells the time, more or less.', wall(2.4, both));
-add('clock_cuckoo', 'Cuckoo Clock', 'wall', [1, 0.4], 480, 8, 9, 'A tiny house with a tiny, punctual resident.', wall(2.5, woods));
+add('shelf_jars', 'Jar Shelf', 'wall', [1, 0.4], 60, 1, 3, 'Pickles, preserves and good intentions.', wall(2.1, oldBoth));
+add('shelf_plates', 'Plate Rail', 'wall', [2, 0.4], 140, 3, 5, 'Hand-painted plates too nice to eat off.', wall(2.2, oldBoth));
+add('shelf_books', 'Book Shelf', 'wall', [1, 0.4], 75, 2, 4, 'Cookbooks with floury fingerprints.', wall(2.1, oldBoth));
+add('clock_round', 'Station Clock', 'wall', [1, 0.2], 90, 2, 3, 'Tells the time, more or less.', wall(2.4, oldBoth));
+add('clock_cuckoo', 'Cuckoo Clock', 'wall', [1, 0.4], 480, 8, 9, 'A tiny house with a tiny, punctual resident.', wall(2.5, oldWoods));
 add('mirror_oval', 'Oval Mirror', 'wall', [1, 0.2], 150, 3, 5, 'Makes the room, and you, look bigger.', wall(2.4, gilt));
 add('mirror_sun', 'Sunburst Mirror', 'wall', [1, 0.2], 620, 10, 10, 'Radiant. Knows it.', wall(2.5, gilt));
-add('herb_rack', 'Drying Herb Rack', 'wall', [1, 0.4], 70, 2, 4, 'Thyme, sage, lavender, garlic.', wall(2.3, woods));
-add('menu_board', 'Chalk Menu Board', 'wall', [2, 0.2], 120, 2, 4, 'Swirly lettering, small drawings of cake.', wall(2.5, woods));
-add('pan_rack', 'Copper Pan Rail', 'wall', [1, 0.4], 210, 5, 6, 'Five pans, biggest to smallest.', wall(2.1, woods));
-add('mandolin', 'Hung Mandolin', 'wall', [1, 0.2], 170, 4, 5, 'Taken down on Thursdays.', wall(2.3, woods));
-add('fiddle', 'Fiddle and Bow', 'wall', [1, 0.2], 240, 6, 6, 'Plays best after closing.', wall(2.3, woods));
+add('herb_rack', 'Drying Herb Rack', 'wall', [1, 0.4], 70, 2, 4, 'Thyme, sage, lavender, garlic.', wall(2.3, oldWoods));
+add('menu_board', 'Chalk Menu Board', 'wall', [2, 0.2], 120, 2, 4, 'Swirly lettering, small drawings of cake.', wall(2.5, oldWoods));
+add('pan_rack', 'Copper Pan Rail', 'wall', [1, 0.4], 210, 5, 6, 'Five pans, biggest to smallest.', wall(2.1, oldWoods));
+add('mandolin', 'Hung Mandolin', 'wall', [1, 0.2], 170, 4, 5, 'Taken down on Thursdays.', wall(2.3, oldWoods));
+add('fiddle', 'Fiddle and Bow', 'wall', [1, 0.2], 240, 6, 6, 'Plays best after closing.', wall(2.3, oldWoods));
 add('tapestry', 'Woven Tapestry', 'wall', [1, 0.2], 360, 7, 8, 'A stag, a moon, a lot of patience.', wall(2.7, rugs));
-add('cup_hooks', 'Cup Hook Rail', 'wall', [1, 0.3], 85, 3, 4, 'A mug for every regular.', wall(2.0, both));
+add('cup_hooks', 'Cup Hook Rail', 'wall', [1, 0.3], 85, 3, 4, 'A mug for every regular.', wall(2.0, oldBoth));
 add('bunting', 'Patchwork Bunting', 'wall', [2, 0.2], 55, 1, 3, 'Triangles of leftover joy.', wall(2.9, rugs));
 
 // ---- pets ----
@@ -257,3 +260,7 @@ for (const [type, it] of Object.entries(ITEMS)) { it.type = type; it.styles ||= 
 export const styleOf = (type, id) => { const s = ITEMS[type]?.styles || []; return s.find((q) => q.id === id) || s[0] || { id: 'default', name: '', colors: ['#d99a55', '#8a5535', '#3f9a92'] }; };
 /** Footprint after rotation (rot = quarter turns). */
 export const footprint = (type, rot = 0) => { const [w, d] = ITEMS[type].size; return rot % 2 ? [d, w] : [w, d]; };
+
+const WS = new Set(Object.values(WOOD));
+/** true for the bare-timber colours of the palette */
+export const isWood = (c) => WS.has(c);

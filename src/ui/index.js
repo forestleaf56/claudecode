@@ -107,9 +107,11 @@ export function createUI(ctx) {
   applySettings();
   const hud = (U.hud = createHud(U)); const thumbs = (U.thumbs = createThumbs(U)); const scenes = (U.scenes = createScenes(U)); const book = (U.book = createBook(U)); const build = (U.build = createBuild(U)); const mini = (U.mini = createMinigames(U)); scenes.loading(0, 'Opening the shutters');
 
+  let deaf = 0; // the press that ends a minigame or a chat must not reach the world behind it
   function route(dt) {
     const L = layers.at(-1); focus.show(L?.id !== 'mini' && (input.device === 'gamepad' || (input.device === 'kbm' && !!input.lastKey)));
     if (input.consume('fullscreen')) fullscreen();
+    if (L?.id === 'mini' || L?.id === 'dialogue') deaf = 0.6; else if (!L && deaf > 0) { deaf -= dt; input.consume('interact'); input.consume('confirm'); input.taps.length = 0; }
     if (!L) { if (ctx.playing) hud.input(dt); input.taps.length = 0; return; }
     if (L.onInput?.(input, dt)) return;
     for (const d of ['up', 'down', 'left', 'right']) if (input.pressed(d)) focus.move(d);

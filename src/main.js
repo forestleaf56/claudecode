@@ -1,7 +1,8 @@
 // Boot + frame loop. Wires engine, sim, view, UI, input and audio together. Contract: ARCHITECTURE.md.
 import { Engine } from './render/engine.js';
 import { createFx } from './render/fx.js';
-import { setTier } from './core/quality.js';
+import { capTier, setTier } from './core/quality.js';
+import { guard } from './core/guard.js';
 import { bus } from './core/bus.js';
 import { save } from './core/save.js';
 import { warmTextures, CORE_TEXTURES } from './art/textures.js';
@@ -18,7 +19,8 @@ const canvas = document.getElementById('c');
 
 async function boot() {
   const stored = save.read(), settings = stored?.data?.settings || {};
-  setTier(params.get('quality') || settings.quality || 'auto');
+  const start = guard.begin(); capTier(params.has('quality') ? 0 : start.level);
+  setTier(params.get('quality') || (start.trusted && settings.quality) || 'auto'); // after a freeze the saved choice is not trusted
   const game = createGame({ bus }), input = createInput({ bus, canvas }), audio = createAudio({ bus });
   const ctx = { game, bus, input, audio, save, hasSave: !!stored, savedAt: stored?.at, playing: false };
   const ui = createUI(ctx); ctx.ui = ui;
@@ -31,6 +33,8 @@ async function boot() {
   progress(0.46, 'Laying the cobbles'); await breathe();
   const fx = createFx(engine.scene); ctx.fx = fx;
   if (stored) { try { game.load(stored.data); } catch (e) { console.error('save could not be loaded', e); game.newGame({}); ctx.hasSave = false; } } else if (!game.state) game.newGame({});
+  if (!start.trusted) game.state.settings.quality = 'auto';
+  const setQuality = engine.setQuality.bind(engine); engine.setQuality = (name) => { guard.step('quality ' + name); const q = setQuality(name); setTimeout(() => guard.done(), 3000); return q; };
   const env = createEnvironment({ scene: engine.scene, engine, fx }); ctx.env = env;
   progress(0.58, 'Setting the tables'); await breathe();
   const view = createView({ game, engine, env, fx, bus }); ctx.view = view;
@@ -59,8 +63,10 @@ async function boot() {
   window.__THREE_INFO = () => ({ ...engine.renderer.info.render });
   window.__advance = (sec, dt = 1 / 30) => { for (let k = 0; k < sec; k += dt) step(dt); engine.renderer.info.autoReset = false; engine.renderer.info.reset(); engine.render(); };
   progress(0.68, 'Polishing the cups'); await breathe(); step(1 / 30);
-  if (!manual) { progress(0.72, 'Warming the oven'); await breathe(); await engine.precompile((p) => progress(0.72 + p * 0.22, 'Warming the oven')); }
-  progress(0.95, 'Opening the shutters'); await breathe(); engine.render(); progress(1, 'Door is open'); ui.ready?.();
+  canvas.addEventListener('webglcontextlost', () => { store(); guard.retry('context lost'); });
+  addEventListener('pagehide', () => guard.leave());
+  let painted = 0; if (!manual) await engine.warmUp(async (name, p) => { progress(0.7 + p * 0.29, start.last ? `Trying gentler graphics (stopped at ${start.last})` : p < 1 ? 'Warming the oven' : 'Opening the shutters'); if (performance.now() - painted > 60 || p === 1) { await breathe(); painted = performance.now(); } guard.step(name); });
+  engine.render(); progress(1, 'Door is open'); ui.ready?.(); if (!manual) setTimeout(() => guard.done(), 1500);
   if (!manual) {
     let last = performance.now();
     const frame = (now) => { requestAnimationFrame(frame); if (document.hidden) { last = now; return; } const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); engine.render(); };
@@ -68,4 +74,4 @@ async function boot() {
   }
   window.__ready = true;
 }
-boot().catch((e) => { console.error(e); document.getElementById('ui').innerHTML = '<p style="position:absolute;inset:auto 0 45% 0;text-align:center;color:#f4e6cc;font:18px sans-serif;padding:0 2rem">The café could not open on this device: WebGL 2 is required. Try updating your browser.</p>'; window.__bootError = String(e.stack || e); });
+boot().catch((e) => { console.error(e); if (/^gpu:/.test(e.message) && guard.retry(e.message)) return; document.getElementById('ui').innerHTML = '<p style="position:absolute;inset:auto 0 45% 0;text-align:center;color:#f4e6cc;font:18px sans-serif;padding:0 2rem">The café could not open in this browser. Please try updating it, or open the game in Firefox.</p>'; window.__bootError = String(e.stack || e); });

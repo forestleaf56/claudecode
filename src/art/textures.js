@@ -29,6 +29,17 @@ export function normalOf(name, opts = {}) {
   for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) { const A = ((y - 1) & M) * S, B = ((y + 1) & M) * S, l = (x - 1) & M, r = (x + 1) & M; const dx = (h[A + r] + 2 * h[y * S + r] + h[B + r] - h[A + l] - 2 * h[y * S + l] - h[B + l]) * 0.7, dy = (h[B + l] + 2 * h[B + x] + h[B + r] - h[A + l] - 2 * h[A + x] - h[A + r]) * 0.7, n = 1 / Math.sqrt(dx * dx + dy * dy + 1); d[i * 4] = (-dx * n * 0.5 + 0.5) * 255; d[i * 4 + 1] = (dy * n * 0.5 + 0.5) * 255; d[i * 4 + 2] = (n * 0.5 + 0.5) * 255; d[i * 4 + 3] = 255; }
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.copy(src.repeat); t.anisotropy = 4; cache.set(k, t); return t;
 }
+const CUTOUT = new Set(['leafCluster', 'flower', 'grassBlades', 'leafScatter', 'mossPatch']);
+/** Mip chain for alpha-tested cards: colour averaged by alpha (no dark or pale fringes), alpha rescaled per level so the card keeps its coverage and never thins out or grows pinholes. */
+function cutoutMips(im, cut = 0.4) {
+  const out = [im]; let w = im.width, h = im.height, s = im.data; const cover = (d, k) => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] * k >= cut * 255) n++; return n / (d.length / 4); }, want = cover(s, 1);
+  while (w > 1 || h > 1) {
+    const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), m = new ImageData(W, H), d = m.data; for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) { let r = 0, g = 0, b = 0, a = 0, t = 0; for (let q = 0; q < 4; q++) { const i = (Math.min(h - 1, y * 2 + (q >> 1)) * w + Math.min(w - 1, x * 2 + (q & 1))) * 4, k = s[i + 3] + 0.5; r += s[i] * k; g += s[i + 1] * k; b += s[i + 2] * k; a += s[i + 3]; t += k; } d[o] = r / t; d[o + 1] = g / t; d[o + 2] = b / t; d[o + 3] = a / 4; }
+    s = new Uint8ClampedArray(d); if (W >= 4 && H >= 4) { let lo = 0.5, hi = 4; for (let q = 0; q < 7; q++) { const k = (lo + hi) / 2; if (cover(d, k) < want) lo = k; else hi = k; } for (let i = 3; i < d.length; i += 4) d[i] = d[i] * hi; }
+    out.push(m); w = W; h = H;
+  }
+  return out;
+}
 const LETTERED = new Set(['chalkMenu', 'poster', 'signboard', 'labels']), redo = []; let fontsIn = false, fontJob = null;
 const pixels = (c) => { const im = c.getContext('2d').getImageData(0, 0, c.width, c.height); bleed(c, im); return im; };
 /** Loads the lettering fonts; lettered sprites drawn before they arrived are repainted in place. */
@@ -39,13 +50,13 @@ loadFonts();
 /** Non-tiling painted sprite with alpha. userData: { aspect (w/h), canvas }. */
 export function sprite(name, opts = {}) {
   const k = 's:' + key(name, opts); if (cache.has(k)) return cache.get(k); const t0 = performance.now(), c = drawSprite(name, opts), w = c.width, h = c.height, im = pixels(c); if (LETTERED.has(name) && !fontsIn) redo.push([name, opts, k]); sweep();
-  const t = new THREE.Texture(im); t.name = name; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.userData = { aspect: w / h, canvas: c }; t.needsUpdate = true; stats['sprite ' + name] = performance.now() - t0; cache.set(k, t); return t;
+  const t = new THREE.Texture(im); t.name = name; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (CUTOUT.has(name)) { t.mipmaps = cutoutMips(im); t.generateMipmaps = false; } else t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.userData = { aspect: w / h, canvas: c }; t.needsUpdate = true; stats['sprite ' + name] = performance.now() - t0; cache.set(k, t); return t;
 }
-/** Fills colour under transparent pixels so mipmaps and alpha tests never show dark fringes. */
+/** Fills colour under transparent and near-transparent texels, finest level first, so filtering never pulls in dark or stray fringes. */
 function bleed(c, im) {
   const w = c.width, h = c.height, d = im.data; let any = false; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { any = true; break; } if (!any) return;
-  const lv = [32, 8, 2].map((q) => { const W = Math.max(1, Math.min(w, Math.ceil(w / (w / q))) | 0), H = W, s = document.createElement('canvas'); s.width = W; s.height = H; const g = s.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; let src = c, sw = w, sh = h; while (sw > W * 2 && sh > H * 2) { const n = document.createElement('canvas'); n.width = sw = sw >> 1; n.height = sh = sh >> 1; const f = n.getContext('2d'); f.drawImage(src, 0, 0, sw, sh); src = n; } g.drawImage(src, 0, 0, W, H); return { W, H, d: g.getImageData(0, 0, W, H).data }; });
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { if (d[i + 3] > 3) continue; for (const L of lv) { const j = (((y / h) * L.H) | 0) * L.W * 4 + (((x / w) * L.W) | 0) * 4; if (L.d[j + 3] > 24) { d[i] = L.d[j]; d[i + 1] = L.d[j + 1]; d[i + 2] = L.d[j + 2]; break; } } }
+  const lv = []; let src = c, W = w, H = h; while (W > 2 && H > 2) { W >>= 1; H >>= 1; const n = document.createElement('canvas'); n.width = W; n.height = H; const f = n.getContext('2d', { willReadFrequently: true }); f.imageSmoothingQuality = 'medium'; f.drawImage(src, 0, 0, W, H); src = n; lv.push({ W, H, d: f.getImageData(0, 0, W, H).data }); }
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { if (d[i + 3] > 40) continue; for (const L of lv) { const j = (Math.min(L.H - 1, ((y / h) * L.H) | 0) * L.W + Math.min(L.W - 1, ((x / w) * L.W) | 0)) * 4; if (L.d[j + 3] > 48) { d[i] = L.d[j]; d[i + 1] = L.d[j + 1]; d[i + 2] = L.d[j + 2]; break; } } }
 }
 /** Names used by the café on first load. Entries may be 'name', ['name', opts] or ['sprite:name', opts]. */
 export const CORE_TEXTURES = ['woodFloor', 'woodDark', 'woodLight', 'plaster', 'plasterRose', 'wallpaper', 'brick', 'stoneWall', 'cobble', 'dirt', 'grass', 'roofTile', 'tileFloor', 'slate', 'metal', 'copper', 'brass', 'linen', 'fabricStripe', 'rug', 'leather', 'wicker', 'bark', 'leaf', 'soil', 'marble', 'chalkboard'];

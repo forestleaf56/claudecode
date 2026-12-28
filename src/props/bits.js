@@ -1,7 +1,11 @@
 // Reusable hand-made bits: crockery, jars, books, baskets, pots, flowers, cabinets. All draw into a Builder.
 import { THREE, PI, TAU, box, lathe, tube, slab, pillow, ball, leaf, leaflet, clump, join, at, paint, rnd, pick, col, mixc, dark, light, circleShape, crease } from './pk.js';
 import { CELL } from './paint.js';
-export const BRASS = '#e2a93c', COPPER = '#d2743f', IRON = '#54495a', STEEL = '#b9c0c6', CREAM = '#f7e8c8', WALNUT = '#8a5535', HONEY = '#efb566', LEAF = ['#5d9a3c', '#79b04a', '#4a8540', '#94c058'], INK = '#33202a';
+import { isWood } from './catalog.js';
+/** [top, frame] for a two-tone piece: pale top on dark legs, or a timber top on a painted frame */
+export const two = (c, c2) => (isWood(c) ? [c, frameOf(c)] : [isWood(c2) ? c2 : light(c, 0.3), dark(c, 0.06)]);
+export const frameOf = (c) => { const k = col(c); return k.r * 0.3 + k.g * 0.6 + k.b * 0.1 > 0.36 ? mixc(c, '#5b3230', 0.8) : dark(c, 0.3); };
+export const BRASS = '#e2a93c', COPPER = '#d98a55', IRON = '#54495a', STEEL = '#b9c0c6', CREAM = '#f7e8c8', WALNUT = '#8a5535', HONEY = '#efb566', LEAF = ['#5d9a3c', '#79b04a', '#4a8540', '#94c058'], INK = '#33202a';
 export const JAM = ['#c8412f', '#e08a2e', '#8b3352', '#d9b23c', '#7f9d52', '#b3543a', '#e2674f', '#5b7f5a'];
 export const POTTERY = ['#2f9c8f', '#d98b86', '#4e7da0', '#e0ab3f', '#b9513d', '#f3e3c2', '#94ae78'];
 
@@ -31,10 +35,10 @@ export function jar(b, x, y, z, o = {}) {
 export function bottle(b, x, y, z, o = {}) { const r = o.r ?? 0.045, h = o.h ?? 0.26, c = o.c ?? pick(['#4d7f55', '#a34a35', '#3f7f8f', '#c98a35']), k = '#c79a63'; b.m(lathe([[0, 0, dark(c, 0.3)], [r, 0.005], [r * 1.02, h * 0.1, c], [r, h * 0.24, o.label ?? CREAM], [r, h * 0.42, c], [r * 0.98, h * 0.55, light(c, 0.25)], [r * 0.36, h * 0.74, c], [r * 0.36, h * 0.9, dark(c, 0.2)], [r * 0.44, h * 0.92, k], [r * 0.34, h], [0, h]], 9), '#fff', x, y, z, o.rx || 0, 0, o.rz || 0); }
 export function tin(b, x, y, z, w, h, c, band = CREAM) { b.m(box(w, h, w, { b: 0.012 }), c, x, y, z); b.d(box(w * 0.62, h * 0.4, 0.006, { b: 0.002 }), band, x, y + h * 0.28, z + w / 2 + 0.002); b.m(lathe([[w * 0.32, 0], [w * 0.36, 0.01], [w * 0.36, h * 0.12], [0, h * 0.16]], 9), light(c, 0.3), x, y + h, z); }
 export function book(b, x, y, z, w, h, d, c, o = {}) { // standing, spine toward +z
-  b.group([x, y, z, o.rx || 0, o.ry || 0, o.rz || 0], () => { b.c(box(w, h, d, { b: 0.008, wonk: 0.002, edge: 1.15 }), c); b.d(box(w * 0.7, h * 0.93, d * 0.9, { b: 0.002 }), '#f3e4c2', 0, h * 0.045, -d * 0.02); b.d(box(w * 1.03, h * 0.05, 0.01, { b: 0.002 }), light(c, 0.55), 0, h * 0.76, d / 2); b.d(box(w * 1.03, h * 0.05, 0.01, { b: 0.002 }), light(c, 0.55), 0, h * 0.18, d / 2); }); }
+  b.group([x, y, z, o.rx || 0, o.ry || 0, o.rz || 0], () => { b.c(box(w, h, d, { b: 0.008, wonk: 0.002, edge: 1.15 }), c); b.d(box(w * 0.7, h * 0.93, d * 0.9, { b: 0 }), '#f3e4c2', 0, h * 0.045, -d * 0.02); b.d(box(w * 1.03, h * 0.05, 0.01, { b: 0 }), light(c, 0.55), 0, h * 0.76, d / 2); b.d(box(w * 1.03, h * 0.05, 0.01, { b: 0 }), light(c, 0.55), 0, h * 0.18, d / 2); }); }
 export const BOOKS = ['#b9513d', '#3f7f8a', '#e0ab3f', '#80506f', '#6f8f5a', '#41608a', '#f0dcb4', '#c9734a', '#2f5f5a', '#a83f4a'];
 /** fills a shelf span with books (and a gap filler) */
-export function bookRow(b, x0, x1, y, z, h = 0.24, d = 0.17) { let x = x0; while (x < x1 - 0.03) { const w = rnd(0.032, 0.062), hh = h * rnd(0.74, 1); if (x + w > x1) break; const lean = rnd() < 0.1 && x > x0 + 0.05 ? 0.16 : 0; book(b, x + w / 2 + (lean ? 0.02 : 0), y, z + rnd(-0.01, 0.012), w, hh, d, pick(BOOKS), { rz: lean }); x += w + (lean ? 0.045 : 0.003); } }
+export function bookRow(b, x0, x1, y, z, h = 0.24, d = 0.17) { let x = x0; while (x < x1 - 0.03) { const w = rnd(0.046, 0.08), hh = h * rnd(0.74, 1); if (x + w > x1) break; const lean = rnd() < 0.1 && x > x0 + 0.05 ? 0.16 : 0; book(b, x + w / 2 + (lean ? 0.02 : 0), y, z + rnd(-0.01, 0.012), w, hh, d, pick(BOOKS), { rz: lean }); x += w + (lean ? 0.045 : 0.003); } }
 export function bookPile(b, x, y, z, n = 3, s = 1) { for (let i = 0; i < n; i++) { const c = pick(BOOKS), h = rnd(0.032, 0.055) * s; b.group([x + rnd(-0.01, 0.01), y, z + rnd(-0.01, 0.01), 0, rnd(-0.5, 0.5), 0], () => { b.c(box(0.22 * s, h, 0.16 * s, { b: 0.007 }), c); b.d(box(0.21 * s, h * 0.6, 0.165 * s, { b: 0.002 }), '#f6e8c8', 0.006, h * 0.2, 0.002); }); y += h; } return y; }
 export function candle(b, x, y, z, h = 0.12, r = 0.022, c = '#fdeec8') { b.c(lathe([[0, 0], [r * 1.25, 0], [r * 1.05, h * 0.16], [r, h * 0.94], [r * 0.6, h], [0, h * 0.95]], 8), c, x, y, z); flame(b, x, y + h * 0.98, z, r * 1.5); }
 export function flame(b, x, y, z, s = 0.03, mat = 'fire') { b.add(mat, lathe([[0, 0, '#ff8a2e'], [s * 0.75, s * 0.9, '#ffb43f'], [s * 0.55, s * 1.9, '#ffe08a'], [0, s * 3.4]], 7), '#fff', x, y, z); }

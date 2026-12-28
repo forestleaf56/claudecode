@@ -27,11 +27,30 @@ export class Engine {
     this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.rig.aspect = w / h; this.camera.updateProjectionMatrix();
     this.outW = Math.round(w * d); this.outH = Math.round(h * d); this.post.setSize(this.outW, this.outH, this.adapt.scale);
   }
-  /** Builds every shader before the first frame without blocking the page: all are handed to the driver at once and polled. Gives up waiting after `limit` ms (the first frame then waits for the rest). */
-  async precompile(onProgress, limit = 20000) {
-    const r = this.renderer, t0 = performance.now(); if (!import.meta.env?.DEV) r.debug.checkShaderErrors = false; // reading logs forces a stall
-    const old = r.getRenderTarget(); r.setRenderTarget(this.post.main); r.compile(this.scene, this.camera); for (const q of Object.values(this.post)) if (q?.material?.isShaderMaterial) r.compile(q._mesh, this.camera); /* the quad's own mesh: another geometry would give a different program */ r.setRenderTarget(old);
-    for (;;) { const all = r.info.programs, n = all.filter((p) => p.isReady()).length; onProgress?.(all.length ? n / all.length : 1); if (n >= all.length || performance.now() - t0 > limit) return; await new Promise((f) => setTimeout(f, 30)); }
+  /**
+   * Draws the first frame in small steps, one material or screen effect at a time, so a slow driver keeps the page alive and a stuck one can be named.
+   * step(name, 0..1) runs before each step and may be async. Throws Error('gpu:<name>') when a step does not finish within `limit` ms.
+   */
+  async warmUp(step, limit = 12000) {
+    const r = this.renderer, gl = r.getContext(), post = this.post, quads = Object.entries(post).filter(([, q]) => q?.material?.isShaderMaterial), seen = new Map(), all = [];
+    if (!import.meta.env?.DEV) r.debug.checkShaderErrors = false; // reading logs forces a stall
+    const finish = async (name) => { // waits for the GPU without blocking the page
+      const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl.flush();
+      while (!gl.isContextLost() && f && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED) { if (performance.now() - t0 > limit) throw new Error('gpu:' + name); await new Promise((k) => setTimeout(k, 4)); }
+      if (f) gl.deleteSync(f); if (gl.isContextLost()) throw new Error('gpu:' + name);
+    };
+    this.scene.updateMatrixWorld(); this.contacts.update(this.lighting.lamp);
+    this.scene.traverseVisible((o) => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.layers.test(this.camera.layers)) return; all.push([o, o.layers.mask, o.frustumCulled]); const m = [].concat(o.material)[0], k = m.uuid + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(k)) seen.set(k, [o, m.name || o.name || o.parent?.name || m.type]); });
+    const total = seen.size + quads.length + 1; let n = 0; const small = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, depthBuffer: false });
+    try {
+      for (const [o] of all) o.layers.mask = 0;
+      for (const [o, name] of seen.values()) { // shadow and colour shader of one object
+        await step(name, n++ / total); o.layers.mask = this.camera.layers.mask; o.frustumCulled = false;
+        r.setRenderTarget(post.main); r.clear(); r.render(this.scene, this.camera); o.layers.mask = 0; await finish(name);
+      }
+    } finally { for (const [o, mask, cull] of all) { o.layers.mask = mask; o.frustumCulled = cull; } }
+    if (!quality.plain) for (const [name, q] of quads) { await step('screen ' + name, n++ / total); post.pass(q, small); await finish('screen ' + name); }
+    small.dispose(); await step('whole picture', 1); this.render(); await finish('whole picture');
   }
   /** 'low' | 'medium' | 'high' | 'auto'. Rebuilds shadow map, targets and shader variants (not already-built geometry density). */
   setQuality(name) { setTier(name); this.adapt.reset(); this.lighting.applyQuality(); refreshToon(); this.resize(); this.onQuality?.(quality); return quality; }

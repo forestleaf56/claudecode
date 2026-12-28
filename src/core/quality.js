@@ -11,4 +11,7 @@ export function detectTier() {
   if (mobile) return mem <= 3 || cores <= 4 ? 'low' : 'medium';
   return mem <= 4 || cores <= 2 ? 'medium' : 'high';
 }
-export function setTier(name) { if (name === 'auto') name = detectTier(); Object.assign(quality, { name }, TIERS[name]); return quality; }
+let cap = 0;
+/** Start-up guard level: 1 keeps 'auto' on low, 2 also turns every screen effect off whatever was chosen. */
+export function capTier(level) { cap = level; }
+export function setTier(name) { if (cap > 1) name = 'low'; else if (name === 'auto') name = cap ? 'low' : detectTier(); Object.assign(quality, { name, plain: cap > 1 }, TIERS[name]); if (quality.plain) Object.assign(quality, { bloom: false, shadow: 512, foliage: 0.3 }); return quality; }

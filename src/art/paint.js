@@ -139,16 +139,16 @@ export function voronoi(S, pts, { gap = 5, round = 14, warp = 8, sx = 1, sy = 1 
   // candidate lists per bucket
   const rad = 2.1 * Math.sqrt((S * S) / n) * Math.max(1, sx / sy, sy / sx) ** 0.5, cand = [];
   for (let by = 0; by < B; by++) for (let bx = 0; bx < B; bx++) { const l = [], X = (bx + 0.5) * bs, Y = (by + 0.5) * bs;
-    pts.forEach((p, id) => { let x = p[0] - X, y = p[1] - Y; x -= Math.round(x / S) * S; y -= Math.round(y / S) * S; const q = Math.hypot(x * sx, y * sy); if (q < rad) l.push([q, (x + X) * sx, (y + Y) * sy, id]); });
-    l.sort((p, q) => p[0] - q[0]); cand.push(new Float64Array(l.slice(0, 16).flatMap((q) => q.slice(1)))); }
+    pts.forEach((p, id) => { let x = p[0] - X, y = p[1] - Y; x -= Math.round(x / S) * S; y -= Math.round(y / S) * S; const q = Math.hypot(x * sx, y * sy); const w = p[2] || 0; if (q < rad + w) l.push([q - w, (x + X) * sx, (y + Y) * sy, id, w * w]); });
+    l.sort((p, q) => p[0] - q[0]); cand.push(new Float64Array(l.slice(0, 18).flatMap((q) => q.slice(1)))); }
   const dl = buf('vd', h * h), il = buf('vi', h * h), kr = round;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < h; x++, i++) {
     const X0 = x * 2, Y0 = y * 2, w = Y0 * S + X0; const X = X0 + F.c[w] * warp, Y = Y0 + F.c[((Y0 + 300) & (S - 1)) * S + X0] * warp;
     let bx = Math.floor(X / bs), by = Math.floor(Y / bs), ax = 0, ay = 0; if (bx < 0) { bx += B; ax = S; } else if (bx >= B) { bx -= B; ax = -S; } if (by < 0) { by += B; ay = S; } else if (by >= B) { by -= B; ay = -S; }
     const L = cand[by * B + bx], px = (X + ax) * sx, py = (Y + ay) * sy; let bd = 1e9, bi = 0;
-    for (let k = 0; k < L.length; k += 3) { const ex = L[k] - px, ey = L[k + 1] - py, e = ex * ex + ey * ey; if (e < bd) { bd = e; bi = k; } }
-    const qx = L[bi], qy = L[bi + 1]; let m = 1e3;
-    for (let k = 0; k < L.length; k += 3) { if (k === bi) continue; const ex = L[k] - qx, ey = L[k + 1] - qy, len = Math.sqrt(ex * ex + ey * ey); const t = ((L[k] + qx) * 0.5 - px) * (ex / len) + ((L[k + 1] + qy) * 0.5 - py) * (ey / len);
+    for (let k = 0; k < L.length; k += 4) { const ex = L[k] - px, ey = L[k + 1] - py, e = ex * ex + ey * ey - L[k + 3]; if (e < bd) { bd = e; bi = k; } }
+    const qx = L[bi], qy = L[bi + 1], qw = L[bi + 3]; let m = 1e3;
+    for (let k = 0; k < L.length; k += 4) { if (k === bi) continue; const ex = L[k] - qx, ey = L[k + 1] - qy, len = Math.sqrt(ex * ex + ey * ey); const t = ((L[k] + qx) * 0.5 - px) * (ex / len) + ((L[k + 1] + qy) * 0.5 - py) * (ey / len) + (qw - L[k + 3]) / (2 * len);
       const u = kr - Math.abs(m - t); m = (m < t ? m : t) - (u > 0 ? (u * u) / (4 * kr) : 0); }
     dl[i] = m - gap; il[i] = L[bi + 2];
   }
@@ -159,6 +159,12 @@ export function voronoi(S, pts, { gap = 5, round = 14, warp = 8, sx = 1, sy = 1 
 /** Jittered courses of points (rubble walls, cobbles). rows, cols, jitter 0..1. */
 export function coursed(S, rows, cols, jit, r) {
   const pts = [], h = S / rows; for (let j = 0; j < rows; j++) { let x = (j & 1 ? 0.5 : 0) + r() * 0.3; const ws = []; for (let i = 0; i < cols; i++) ws.push(1 + (r() * 2 - 1) * jit); const t = ws.reduce((a, b) => a + b); ws.forEach((w) => { x += (w / t) * cols; pts.push([((((x - (w / t) * cols * 0.5) / cols) % 1) + 1) % 1 * S, (((j + 0.5 + (r() - 0.5) * jit * 0.55) * h) + S) % S]); }); }
+  return pts;
+}
+/** Paving points [x,y,weight]: courses of three heights with stones of three widths, bent by slow periodic waves. */
+export function paving(S, heights, r, { bend = 0.055, jit = 0.2 } = {}) {
+  const pts = [], tot = heights.reduce((a, b) => a + b), A = bend * S, k = 6.28318 / S, p1 = r() * 6, p2 = r() * 6, p3 = r() * 6; let y = 0;
+  for (const H of heights) { const h = (H / tot) * S, ws = []; let t = 0; while (t < S - h * 0.5) { const w = h * [0.8, 1.15, 1.7][(r() * 3) | 0] * (0.9 + r() * 0.2); ws.push(w); t += w; } let x = r() * S; for (const q of ws) { const w = (q / t) * S, cx = x + w / 2, cy = y + h / 2 + (r() - 0.5) * jit * h; x += w; const X = cx + A * 0.7 * Math.sin(k * cy + p1) + A * 0.25 * Math.sin(2 * k * cy + p2), Y = cy + A * Math.sin(k * cx + p3) + A * 0.45 * Math.sin(2 * k * cx + p1); pts.push([((X % S) + S) % S, ((Y % S) + S) % S, Math.sqrt(w * h) * 0.42]); } y += h; }
   return pts;
 }
 /** Rounded-rect courses: bricks / planks / slabs. rows = array of row heights (fractions), each row = [[start,len],...] in fractions. */
