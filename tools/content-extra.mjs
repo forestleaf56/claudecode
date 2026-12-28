@@ -28,7 +28,8 @@ export default async function ({ load, bad, D, placeOk, count, world, makeEngine
     for (const n of Object.keys(e.nodes)) if (!reached.has(n)) bad(`${w}: node ${n} is never said`);
   }
   console.log(`${bells.length} bells, ${named.length} named hunts, ${seen.size} of 3000 slips distinct, ${events.length} road events`);
-  await sticks({ load, bad, isPerson }); await runeTest(bad, bells); await taps(bad);
+  await sticks({ load, bad, isPerson }); await runeTest(bad, bells);
+  { const { finds, pages, setDone } = await load('finds.js'), { siteIds, site } = await load('sites.js'), seen = new Set(); let w = 0; for (const [k, [name, list]] of Object.entries(finds)) { if (!siteIds.includes(k)) bad(`finds: no place ${k}`); if (!name || list.length < 4) bad(`finds: ${k} is thin`); if (!setDone(k, pages.map(p => p.id)) || setDone(k, [`${k}.0`])) bad(`finds: ${k} is never whole`); } for (const p of pages) { w += p.text.split(/\s+/).length; if (seen.has(p.text)) bad(`finds: ${p.id} twice`); seen.add(p.text); if (p.text.length > 330) bad(`finds: ${p.id} is ${p.text.length} characters`); if (/\s\s|—/.test(p.text)) bad(`finds: ${p.id} has stray characters`); const s = site(p.place); if (Math.hypot(p.x - s.x, p.z - s.z) > 155) bad(`finds: ${p.id} is far from ${p.place}`); for (const q of pages) if (q !== p && Math.hypot(p.x - q.x, p.z - q.z) < 3) bad(`finds: ${p.id} hides ${q.id}`); } if (pages.length < 60) bad(`${pages.length} finds`); console.log(`${pages.length} things to read in ${Object.keys(finds).length} places, ${w} words`); } await taps(bad);
   console.log(`${await frames(bad)} fight timings tried at 8 to 60 frames a second`);
 }
 // The same fight at 60, 30, 20 and 8 frames a second: a slow phone must not change what a well-timed press does.

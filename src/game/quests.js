@@ -34,7 +34,7 @@ export async function createQuests(ctx) {
   }
   // The later cast is brought in as the player comes near, so that a phone never holds more figures than it needs.
   // The towns fill their own spots with villagers: whoever turns up where one of the cast stands gives way.
-  let crowd = 0; function yieldSpot() { const n = ctx.npcs; if (!Array.isArray(n) || n.length === crowd) return; for (let i = n.length - 1; i >= 0; i--) { const v = n[i]; if (v.id || v.place === 'harrowmere' || !v.remove) continue; for (const id in people) { const o = folk[id].position; if (Math.abs(o.x - v.position.x) < 0.9 && Math.abs(o.z - v.position.z) < 0.9) { v.remove(); break; } } } crowd = n.length; }
+  let crowd = 0, latest = null; function yieldSpot() { const n = ctx.npcs; if (!Array.isArray(n) || (n.length === crowd && n.at(-1) === latest)) return; for (let i = n.length - 1; i >= 0; i--) { const v = n[i]; if (v.id || v.place === 'harrowmere' || !v.remove) continue; for (const id in people) { const o = folk[id].position; if (Math.abs(o.x - v.position.x) < 0.9 && Math.abs(o.z - v.position.z) < 0.9) { v.remove(); break; } } } crowd = n.length; latest = n.at(-1); }
   function arrive(p) { yieldSpot(); for (const id in folk) { const f = folk[id], c = f.due; if (!c || Math.hypot(f.position.x - p.x, f.position.z - p.z) > 150) continue; f.due = null; Promise.resolve(ctx.addNpc({ id, name: c.name, x: f.position.x, z: f.position.z, yaw: f.yaw, model: c.model, tint: c.tint, job: c.job })).catch(e => { console.error('[people]', e); f.due = c; }); break; } }
   const posOf = id => npcOf(id)?.position ?? folk[id].position;
   // ---- places

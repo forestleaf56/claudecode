@@ -52,6 +52,7 @@ export const items = {
   gatewedge: { name: 'A founder\'s wedge', kind: 'charm', value: 110, health: 18, stamina: 8, note: '+18 health, +8 stamina. Off the crane that hung the gate bell. Dorrit did not say why she was giving it to you.' },
   secondnail: { name: 'The second nail', kind: 'charm', value: 0, stamina: 24, note: '+24 stamina. Quill bought a box. She says that it is in case of more.' },
   mendedbadge: { name: 'A mended badge', kind: 'charm', value: 0, health: 16, recharge: 0.05, note: '+16 health, and tones return 5% sooner. The new pin is a darning needle.' },
+  daybook: { name: 'The book of what was written', kind: 'charm', value: 0, health: 20, stamina: 20, recharge: 0.08, note: '+20 health, +20 stamina, and tones return 8% sooner. Everybody who wrote something down, and what it was on.' },
   longscarf: { name: 'A scarf, too long', kind: 'charm', value: 0, health: 14, stamina: 10, note: '+14 health, +10 stamina. There were two in the pannier the next week.' },
   // quest
   clapper: { name: "Marrow's clapper", kind: 'quest', value: 0, note: 'Sawn through at the shank. Not rusted. Sawn.' },

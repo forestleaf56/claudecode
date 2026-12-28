@@ -2,6 +2,7 @@
 import { bells, FAULT } from './wayside.js';
 import { named, slip, rng } from './hunts.js';
 import { events as happenings } from './events.js';
+import { finds, pages, setDone } from './finds.js';
 import { traits } from './foes.js';
 import { items, tones, REP } from './data.js';
 import { near as from } from './sites.js';
@@ -54,6 +55,12 @@ export function makeLiving(ctx, o) {
   function mend(w) {
     if (stateOf(w) === 'mended') return; S.data.bells[w.id] = 'mended'; song.w = null; dress(w); g.respect(w.people, 10); S.xp(90 + S.data.level * 8); S.save === undefined || events.emit('bellmended', w); sfx('discover', w.pos); ctx.fx?.toll(w.pos, 16); events.emit('tones:reset');
     events.emit('discover', { name: w.name, sub: 'The bell is mended', at: [w.x, w.z] }); if (w.group) { dismiss(w.group); w.group = null; } tellBell(w, [['', w.done]]);
+  }
+  // What people wrote down. A whole place read through is worth something; everything read is worth more.
+  function read(f) {
+    S.data.finds.push(f.id); S.xp(12); o.focus(f.pos); const whole = setDone(f.place, S.data.finds), all = S.data.finds.length >= pages.length, say = [['', f.text]];
+    if (whole) say.push(['', `That is the last of it here. You put it in your book under "${finds[f.place][0]}".`]); if (all) say.push(['', 'And that is the last page of the book. You had thought that it would be heavier.']);
+    E.tell('page', { start: () => 'a', nodes: { a: { say, do() { if (whole) { S.xp(60); S.give('belldrops', 2); } if (all) S.give('daybook'); } } } });
   }
   const quiet = (x, z) => list.some(w => stateOf(w) === 'mended' && Math.hypot(w.x - x, w.z - z) < w.calm);
   // ---- hunts
@@ -113,16 +120,18 @@ export function makeLiving(ctx, o) {
       for (const b of boards) offer(b.pos, 2.8, rec()?.s === 'proof' ? 'Hand in the proof' : 'Read the board', () => events.emit('board'));
       const h = hunt(), r = rec(); if (h && r?.s === 'clues') for (const c of h.clues) if (!r.marks.includes(c.i)) offer(c.pos, 3.4, 'Look closer', () => { r.marks.push(c.i); if (c.trait) S.foes.know(c.trait); S.xp(15); o.focus(c.pos); const last = r.marks.length === h.clues.length; if (last) { r.s = 'lair'; h.traits.forEach(S.foes.know); } E.tell('clue', { start: () => 'a', nodes: { a: { say: [['', c.text], ...(c.trait ? [['', `${traits[c.trait].name}. ${traits[c.trait].weak}`]] : [])] } } }); if (last) events.emit('quest', { id: 'hunt', kind: 'step' }); });
       if (ev && (!ev.done || ev.phase) && beaten() && !(ev.phase == null && ev.done)) offer(ev.pos, 3.6, ev.phase ? (ev.folk[0] ? 'Speak again' : ev.e.label) : ev.e.label, talkEvent);
+      for (const f of pages) if (Math.abs(f.x - p.x) < 4 && Math.abs(f.z - p.z) < 4 && !S.data.finds.includes(f.id)) offer(f.pos ??= new THREE.Vector3(f.x, ctx.ground.heightAt(f.x, f.z), f.z), 3.8, `Read what is on the ${f.on}`, () => read(f));
       return best;
     },
     tick(dt) { // five times a second while playing
-      const p = P().position; chase(); for (const w of list) { const d = Math.hypot(w.x - p.x, w.z - p.z), s = stateOf(w); w.f.visible = d < 170; if (w.lamp) w.lamp.visible = d < 170;
+      const p = P().position; chase(); if (!ctx.combat?.engaged) for (const f of pages) if (Math.abs(f.x - p.x) < 13 && Math.abs(f.z - p.z) < 13 && !f.told && !S.data.finds.includes(f.id)) { f.told = true; events.emit('notice', { text: `There is something written on the ${f.on} here.`, kind: 'note' }); break; }
+      for (const w of list) { const d = Math.hypot(w.x - p.x, w.z - p.z), s = stateOf(w); w.f.visible = d < 170; if (w.lamp) w.lamp.visible = d < 170;
         if (!s && !w.group && d < 60 && !S.data.quests[w.spare] && S.data.taken['g-' + w.id] == null) w.group = spawnGroup('bell', { kind: w.guard[0], n: w.guard[1], at: [w.x, w.z], r: 8 }); else if (w.group) { if (w.group.list.every(c => !live(c))) { w.group = null; S.data.taken['g-' + w.id] = Math.round(S.data.played); } else if (d > 170) { dismiss(w.group); w.group = null; } }
         if (s === 'mended' && !w.who && d < 110) { const [x, z] = stand(w.x - 2.4, w.z + 2, 0.4); w.who = person(w.folk, x, z, face(x, z, { x: w.x, z: w.z }), w.x | 0); } else if (w.who && d > 160) { w.who.remove(); w.who = null; } }
       if (ev) { ev.t += dt; const d = dist(ev.pos, p); if (d > 150 || (ev.done && !ev.phase && d > 70)) endEvent(); } else if (!ctx.combat?.engaged && !hunt()?.pos?.near && (evT -= dt) <= 0) { if (ground.villageAt(p.x, p.z) > 0.05 || !happen()) evT = 15; }
     },
     frame(dt, t) { sky(dt); for (const w of list) { if (!w.f.visible) continue; if (w.swing > 0) w.swing = Math.max(0, w.swing - dt * 0.4); if (stateOf(w)) w.f.userData.pivot.rotation.x = Math.sin(t * (w.swing > 0 ? 5 : 1.2)) * (0.03 + (w.swing ?? 0) * 0.35); } },
-    reload() { cache.clear(); prey = null; song.w = null; endEvent(); evT = 80; for (const w of list) { w.group = null; if (w.who) { w.who.remove(); w.who = null; } dress(w); } },
+    reload() { for (const f of pages) f.told = false; cache.clear(); prey = null; song.w = null; endEvent(); evT = 80; for (const w of list) { w.group = null; if (w.who) { w.who.remove(); w.who = null; } dress(w); } },
   };
   list.forEach(dress); return api;
 }

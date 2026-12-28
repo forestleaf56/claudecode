@@ -4,13 +4,16 @@ import { items, recipes, shops, branches, skillById, xpFor, MAX_LEVEL, REP, repO
 import { traits, DIFFICULTY } from '../game/foes.js';
 import { bells } from '../game/wayside.js';
 import { PLAYERS, NEED, table, purse, settle } from '../game/ninefold.js';
+import { finds, pages as leaves, setDone } from '../game/finds.js';
 import { runes, SLOTS, owned, slotOpen, worn } from '../game/runes.js';
 import { named } from '../game/hunts.js';
 import { SAVE_KEY, AUTO_KEY } from '../game/state.js';
+import { site } from '../game/sites.js';
 import { icon } from './icons.js';
 import { drawChart, toSheet } from './chart.js';
 const KIND = { herb: 'Herbs', spoil: 'Spoils', tincture: 'Tinctures', axe: 'Axes', coat: 'Coats', charm: 'Charms', quest: 'Kept things' }, ORDER = ['tincture', 'axe', 'coat', 'charm', 'herb', 'spoil', 'quest'];
 const ACTIONS = { attack: 'Swing', heavy: 'Heavy swing', block: 'Guard, tap to parry', dodge: 'Dodge', jump: 'Jump', sprint: 'Run', interact: 'Use, talk, gather', cast: 'Sound the chosen tone', tone1: 'Toll', tone2: 'Ember', tone3: 'Stillness', toneNext: 'Next tone', heal: 'Drink Redthread', lockon: 'Lock on', lantern: 'Lantern', inventory: 'Satchel', map: 'Chart', journal: 'Journal' };
+const siteName = id => site(id).name;
 export function makeMenus(ctx, root, api) {
   const S = ctx.game, Q = ctx.quest, { events } = ctx, { label, settings, saveSettings } = api, tick = name => events.emit('sfx', { name });
   const stack = []; let tab = 'satchel', page = {}, chart = null;
@@ -104,9 +107,10 @@ export function makeMenus(ctx, root, api) {
     reach() {
       const D = S.data, meter = v => `<div class="meter" role="img" aria-label="${v} of 100"><i style="left:${50 + Math.min(0, v) / 2}%;width:${Math.abs(v) / 2}%"></i></div>`, mended = bells.filter(b => D.bells[b.id] === 'mended'), met = Object.keys(foes).filter(k => D.kills?.[k]), known = Object.keys(traits).filter(t => D.bestiary['trait:' + t]), paid = named.filter(n => D.hunts[n.id]?.s === 'paid');
       const entry = (id, name, small, v = '') => `<div class="f row" role="button" tabindex="-1" data-id="${id}"><span class="g">${name}<small>${small}</small></span><span class="v">${v}</span></div>`;
-      const text = { ...Object.fromEntries(bells.map(b => ['bell-' + b.id, D.bells[b.id] === 'mended' ? [b.name, b.done] : D.bells[b.id] ? [b.name, 'Mended, and humming. It wants its phrase sounded back.'] : ['A silent bell', 'The old road-book lists it. Nobody has said where it stood, only that it has stopped.']])), ...Object.fromEntries(known.map(t => ['t-' + t, [traits[t].name, traits[t].weak]])), ...Object.fromEntries(met.map(k => ['k-' + k, [foes[k].name, foes[k].text ?? '']])), ...Object.fromEntries(paid.map(n => ['h-' + n.id, [n.name, n.end]])) };
+      const text = { ...Object.fromEntries(Object.entries(finds).map(([k, [name, list]]) => { const mine = list.filter((_, i) => D.finds.includes(`${k}.${i}`)); return ['f-' + k, mine.length ? [name, mine.map(m => `<b>On the ${m[2]}.</b> ${m[3]}`).join('</p><p class="q">')] : [siteName(k), 'People have written things down here, on whatever they had.']]; })), ...Object.fromEntries(bells.map(b => ['bell-' + b.id, D.bells[b.id] === 'mended' ? [b.name, b.done] : D.bells[b.id] ? [b.name, 'Mended, and humming. It wants its phrase sounded back.'] : ['A silent bell', 'The old road-book lists it. Nobody has said where it stood, only that it has stopped.']])), ...Object.fromEntries(known.map(t => ['t-' + t, [traits[t].name, traits[t].weak]])), ...Object.fromEntries(met.map(k => ['k-' + k, [foes[k].name, foes[k].text ?? '']])), ...Object.fromEntries(paid.map(n => ['h-' + n.id, [n.name, n.end]])) };
       return { cls: 'reach', hints: [], html: `<div class="col"><h3>How you stand</h3>${Object.entries(REP).map(([k, r]) => { const v = D.rep[k] ?? 0; return `<div class="stand"><span>${r.name}</span><b>${repOf(v).name}</b>${meter(v)}</div>`; }).join('')}
-          <h3>Wayside bells, ${mended.length} of ${bells.length}</h3>${bells.map(b => entry('bell-' + b.id, D.bells[b.id] ? b.name : 'A silent bell', D.bells[b.id] === 'mended' ? 'Mended' : D.bells[b.id] ? 'Waiting for its phrase' : 'Not mended')).join('')}</div>
+          <h3>Wayside bells, ${mended.length} of ${bells.length}</h3>${bells.map(b => entry('bell-' + b.id, D.bells[b.id] ? b.name : 'A silent bell', D.bells[b.id] === 'mended' ? 'Mended' : D.bells[b.id] ? 'Waiting for its phrase' : 'Not mended')).join('')}
+          <h3>Written down, ${D.finds.length} of ${leaves.length}</h3>${Object.entries(finds).map(([k, [name, list]]) => { const n = list.filter((_, i) => D.finds.includes(`${k}.${i}`)).length; return entry('f-' + k, n ? name : siteName(k), n ? `${n} of ${list.length}` : 'Nothing read yet', setDone(k, D.finds) ? 'All read' : ''); }).join('')}</div>
           <div class="col"><div class="detail" style="min-height:8em"></div>${met.length ? `<h3>Beasts</h3>${met.map(k => entry('k-' + k, foes[k].name, `${D.kills[k]} put down`)).join('')}` : ''}${known.length ? `<h3>What they can be</h3>${known.map(t => entry('t-' + t, traits[t].name, traits[t].weak)).join('')}` : ''}${paid.length ? `<h3>Named, and ended</h3>${paid.map(n => entry('h-' + n.id, n.name, `Level ${n.level}`)).join('')}` : ''}${D.board.done ? `<p class="hint">${D.board.done} slips taken down from the boards.</p>` : ''}</div>`,
         focus(f) { const t = text[f.dataset.id], b = root.querySelector('.reach .detail'); if (t && b) b.innerHTML = `<h2>${t[0]}</h2><p class="q">${t[1]}</p>`; } };
     },
