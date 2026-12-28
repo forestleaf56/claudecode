@@ -31,9 +31,9 @@ export function decalMaterial(cloth, face, key = 'character', opts = {}) {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>').replace('#include <color_fragment>', `#include <color_fragment>
       { vec4 dc = texture2D(uCloth, vDec), df = texture2D(uFaceMap, vDec - vec2(4., 0.)); vec4 dd = vDec.x > 2. ? df : dc; if (dd.a > .004) diffuseColor.rgb = mix(diffuseColor.rgb, pow(min(dd.rgb / dd.a, vec3(1.)), vec3(2.2)), dd.a); }`)
       // faces stay readable: never darker than a soft portrait light, whatever the head or hat does
-      .replace('#include <opaque_fragment>', 'if (vDec.x > 2.) outgoingLight = max(outgoingLight, diffuseColor.rgb * clamp(uFaceLight * 1.1 + .12, .26, .95) * (1. + uSkinLift * vec3(.3, .2, .14)));\nif (vDec.x > 2.) { float mx = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight *= mx > .5 ? (.5 + .3 * (1. - exp(-(mx - .5) / .3))) / mx : 1.; } /* hue-preserving shoulder: pale skin stays warm instead of clipping to white */\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'if (vDec.x > 2.) outgoingLight = max(outgoingLight, diffuseColor.rgb * clamp(uFaceLight * 1.1 + .12, .26, .95) * (1. + uSkinLift * vec3(.3, .2, .14)));\nif (vDec.x > 2.) { float mx = dot(outgoingLight, vec3(.2126, .7152, .0722)); outgoingLight *= mx > .4 ? (.4 + .24 * (1. - exp(-(mx - .4) / .24))) / mx : 1.; } /* hue-preserving shoulder: pale skin stays warm instead of clipping to white */\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal8`; return m;
+  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal10`; return m;
 }
 /** triangles are sorted by importance: the shadow map and the ink shell only draw the part of the index they need */
 export function limitDraws(m) { m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(0, g.userData.shadowCount); m.onAfterShadow = (r, ob, c, sc, g) => g.setDrawRange(0, Infinity); }

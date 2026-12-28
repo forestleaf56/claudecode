@@ -79,6 +79,7 @@ export class BodyKit {
       if (kind === 'boot') rr.push(S(0.071, yT + 0.012, -0.08, yT + 0.006, 0.069 * g, { col: cc, hard: 1 }), S(0.07, yT - 0.034, -0.077, yT - 0.038, 0.069 * g, { col, hard: 1 }), S(0.05, 0.135, -0.062, 0.12, 0.047 * g)); else if (kind === 'wellies') rr.push(S(0.084, yT, -0.094, yT, 0.083 * g, { col: cc, hard: 1 }), S(0.082, yT - 0.03, -0.091, yT - 0.03, 0.08 * g, { col, hard: 1 }), S(0.05, 0.14, -0.064, 0.13, 0.05 * g)); else rr.push(S(0.04, yT, -0.056, yT, 0.04 * g));
       rr.push(S(0.062, 0.1, -0.076, 0.06, 0.047), S(0.085, 0.09, -0.078, 0.022, 0.05), S(0.108, 0.08, -0.03, 0.008, 0.054, { e: 2.6 }), S(0.14, 0.072, 0.06, 0.006, 0.06, { e: 2.6 }), S(0.17, 0.056, 0.12, 0.008, 0.058, { e: 2.5 }), S(0.185, 0.036, 0.165, 0.012, 0.04));
       const w = (p) => { const z = p[2] / K, y = p[1], sh = smooth(a - 0.015, a + 0.035, y) * smooth(0.12, 0.05, z), t = smooth(0.06, 0.1, z) * (1 - sh); return [B.shinL + f, sh, B.footL + f, 1 - sh - t, B.toeL + f, t]; };
+      if (kind === 'shoe') this.b.loft([hor(a + 0.11 * K, 0.036 * g, 0.036 * g, -0.042 * g, { x }), hor(a + 0.045 * K, 0.034 * g, 0.035 * g, -0.041 * g, { x }), hor(a - 0.012, 0.036 * g, 0.036 * g, -0.046 * g, { x })], { seg: this.b.detail ? 10 : 6, sub: 1, col: '#e6d8bd', w, capA: 'flat', capB: null }); // sock: the ankle stays joined when the foot rolls
       this.b.loft(rr, { seg: this.b.detail ? 14 : 7, sub: 2, col, w, capA: 'flat', bulge: 0.35 });
       // welt + heel
       const so = (y) => { const m = [[-0.082, 0.035], [-0.06, 0.049], [-0.01, 0.047], [0.05, 0.057], [0.1, 0.066], [0.15, 0.06], [0.186, 0.035]]; const L = m.map(([z, q]) => [x + q * K, y, z * K]), R = m.map(([z, q]) => [x - q * K, y, z * K]).reverse(); return [...L, ...R]; };
@@ -146,8 +147,8 @@ export class BodyKit {
   }
   _strap(pts, w, t, col, wt) { this.b.lock(pts, w, t, { n: this.b.detail ? 8 : 6, seg: 4, e: 3, under: 0.4, cy: this.d.chestY, out: (p) => [p[0] * 0.7, Math.max(0, p[1] - this.d.shY + 0.05) * 3, p[2] + 0.004], prof: () => 1, col, w: wt }); }
   _bow(c, r, n, col, w, tails = true) {
-    const f = norm(n), sx = [f[2], 0, -f[0]], P = (x, y, z) => [c[0] + sx[0] * x + f[0] * z, c[1] + y + f[1] * z, c[2] + sx[2] * x + f[2] * z];
-    for (const m of [1, -1]) { this.b.lock([P(0, 0, 0.004), P(r * 0.62 * m, r * 0.2, r * 0.25), P(r * 1.15 * m, r * 0.12, r * 0.1), P(r * 1.2 * m, -r * 0.05, 0.0)], r * 0.46, r * 0.26, { n: 4, seg: 6, out: () => f, prof: (t) => 0.4 + 0.75 * Math.sin(Math.min(1, t * 1.25) * 1.9), col, w, e: 2 }); if (tails) this.b.lock([P(0, 0, 0), P(r * 0.3 * m, -r * 0.7, r * 0.22), P(r * 0.62 * m, -r * 1.55, r * 0.12)], r * 0.26, r * 0.08, { n: 3, seg: 4, out: () => f, prof: (t) => 0.6 + t * 0.6, col: shade(col, -0.06), w }); }
+    const f = norm(n), sl = this.sk && n[2] < 0 ? 0.55 : 0, sx = [f[2], 0, -f[0]], P = (x, y, z) => [c[0] + sx[0] * x + f[0] * z, c[1] + y + f[1] * z, c[2] + sx[2] * x + f[2] * z];
+    for (const m of [1, -1]) { this.b.lock([P(0, 0, 0.004), P(r * 0.62 * m, r * 0.2, r * 0.25), P(r * 1.15 * m, r * 0.12, r * 0.1), P(r * 1.2 * m, -r * 0.05, 0.0)], r * 0.46, r * 0.26, { n: 4, seg: 6, out: () => f, prof: (t) => 0.4 + 0.75 * Math.sin(Math.min(1, t * 1.25) * 1.9), col, w, e: 2 }); if (tails) this.b.lock([P(0, 0, 0), P(r * 0.3 * m, -r * 0.7, r * (0.22 + sl * 0.7)), P(r * 0.62 * m, -r * 1.55, r * (0.12 + sl * 1.55))], r * 0.26, r * 0.08, { n: 3, seg: 4, out: () => f, prof: (t) => 0.6 + t * 0.6, col: shade(col, -0.06), w }); }
     this.blob(P(0, 0, r * 0.12), [r * 0.26, r * 0.3, r * 0.3], f, shade(col, -0.05), w);
   }
   /** thick knitted scarf: loop + hanging tail on spring bones */
