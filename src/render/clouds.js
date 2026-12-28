@@ -32,7 +32,12 @@ uniform sampler3D tShape, tDetail; uniform sampler2D tWeather; uniform vec4 uClo
 // uCloud: coverage, density, stratus, cirrus. uLayer: base, thickness
 float cloudMap( vec3 p, float h, out float top ) {
 	vec2 w = textureLod( tWeather, ( p.xz + uWind ) / 26000.0, 0.0 ).rg;
+#ifdef RICH
+	// A slow field lifts whole neighbourhoods together, so clouds gather in banks
+	float bank = textureLod( tWeather, ( p.zx + uWind.yx ) / 71000.0 + 0.41, 0.0 ).g - 0.5, c = smoothstep( -0.04, 0.46, w.r - 1.0 + uCloud.x + bank * 0.34 ); c = mix( c, 1.0, uCloud.z );
+#else
 	float c = smoothstep( 0.0, 0.42, w.r - 1.0 + uCloud.x ); c = mix( c, 1.0, uCloud.z );
+#endif
 	top = mix( mix( 0.26, 1.0, w.g * w.g ) * mix( 0.55, 1.0, c ), 0.8, uCloud.z * 0.7 ); return c;
 }
 float cloudDensity( vec3 p, float h, bool fine ) {
@@ -43,14 +48,25 @@ float cloudDensity( vec3 p, float h, bool fine ) {
 	vec3 q = p + vec3( uWind.x, 0.0, uWind.y ) * 1.15; q.x += h * 420.0;
 	float s = textureLod( tShape, q / vec3( 5600.0, 4400.0, 5600.0 ), 0.0 ).r;
 	// Coverage raises the threshold and also thins the edge, so a cloud never ends in a wall where the weather map runs out
+#ifdef RICH
+	float d = saturate( ( s * prof - ( 1.0 - c ) * 0.76 ) / ( 0.24 + 0.76 * c ) ) * smoothstep( 0.04, 0.46, c );
+#else
 	float d = saturate( ( s * prof - ( 1.0 - c ) * 0.82 ) / ( 0.18 + 0.82 * c ) ) * smoothstep( 0.0, 0.32, c );
+#endif
 	if ( d <= 0.0 ) return 0.0;
 	d = saturate( d * 1.9 );
 	if ( fine ) {
 		// Detail finer than the march can resolve fades to its mean with distance instead of tearing the edge
 		float fd = smoothstep( 7000.0, 20000.0, length( p.xz ) ), e = textureLod( tShape, q.zxy / 1730.0, 0.0 ).r * 0.45 + mix( textureLod( tDetail, q / 610.0, 0.0 ).r, 0.5, fd * 0.6 ) * 0.33 + mix( textureLod( tDetail, q.yzx / 233.0, 0.0 ).r, 0.5, fd ) * 0.22;
+#ifdef RICH
+		// A cloud ends in a thin veil, not a wall: density climbs slowly inwards, and torn shreds of the finest noise hang in the rim
+		float e0 = e, rim = d; e = mix( 1.0 - e, e, saturate( f * 6.0 ) ); e = saturate( ( 1.0 - e ) * 1.55 - 0.17 ) * mix( 1.0, 0.86, c );
+		d *= mix( 0.50, 1.0, c ); d = saturate( ( d - e ) / ( 1.0 - e ) );
+		float core = smoothstep( 0.0, 0.72, d ), shred = smoothstep( 0.0, 0.35, rim ) * ( 1.0 - core ) * smoothstep( 0.46, 0.80, 1.0 - e0 ); d = d * mix( 0.07, 1.0, core * core ) + shred * 0.045;
+#else
 		e = mix( 1.0 - e, e, saturate( f * 6.0 ) ); // Small clouds are mostly edge: they erode harder and stay thin
 		e = saturate( ( 1.0 - e ) * 1.55 - 0.17 ) * mix( 1.0, 0.86, c ); d *= mix( 0.62, 1.0, c ); d = saturate( ( d - e ) / ( 1.0 - e ) ); d *= mix( 0.35, 1.0, smoothstep( 0.0, 0.5, d ) );
+#endif
 	}
 	return d * uCloud.y * mix( 0.45, 1.0, saturate( f * 2.5 ) );
 }
@@ -83,7 +99,12 @@ void main() {
 				for ( int k = 0; k < LSTEPS; k ++ ) { q += s; vec3 lp = p + uLight * q; od += cloudDensity( lp, ( lp.y - uLayer.x ) / uLayer.y, k < 2 ) * s; q += s * 0.35; s *= 2.0; }
 				float pow_ = mix( 1.0, 1.0 - exp( - ( od + d * 60.0 ) * 1.6 ), 0.55 * saturate( 0.6 - c * 0.6 ) );
 				vec3 S = uSunE * ( ph0 * exp( - od ) + 1.2 * ph1 * exp( - od * 0.42 ) + 1.15 * ph2 * exp( - od * 0.17 ) ) * 1.75 * pow_;
+#ifdef RICH
+				// Volume: crevices and bases lose the sky, crowns keep it
+				S *= 1.10 - 0.16 * exp( - od * 0.6 ) * saturate( 1.0 - h * 2.2 ); S += mix( uAmbBot, uAmbTop, saturate( h * 1.5 ) ) * ( 0.26 + 0.82 * saturate( h * 1.5 ) ) * exp( - d * 26.0 );
+#else
 				S += mix( uAmbBot, uAmbTop, saturate( h * 1.5 ) ) * ( 0.42 + 0.58 * saturate( h * 1.6 ) ) * exp( - d * 14.0 );
+#endif
 				S += vec3( 0.75, 0.82, 1.0 ) * uFlash * exp( - od * 0.2 );
 				float a_ = 1.0 - exp( - d * st ); L += S * a_ * T; tw += t * a_ * T; ts += a_ * T; T *= 1.0 - a_;
 			} else if ( sub < 0.9 ) sub += 0.06;
@@ -133,7 +154,11 @@ vec3 h3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p
 vec3 stars( vec3 v ) {
 	float a = uTime * 0.0006; vec3 r = v; r.xy = mat2( cos( a ), sin( a ), -sin( a ), cos( a ) ) * r.xy; vec3 s = vec3( 0.0 );
 	for ( int l = 0; l < 2; l ++ ) { float f = l == 0 ? 62.0 : 130.0; vec3 c = floor( r * f ), hh = h3( c + float( l ) * 71.0 ); vec3 p = normalize( c + 0.2 + 0.6 * h3( c + 17.0 ) ); float d = length( p - r ) / uPixel;
+#ifdef RICH
+		float m = pow( hh.x, l == 0 ? 22.0 : 12.0 ) * ( l == 0 ? 1.0 : 0.16 ) * step( l == 0 ? 0.62 : 0.80, hh.y ); s += m * exp( - d * d * 2.6 ) * mix( vec3( 1.0, 0.82, 0.66 ), vec3( 0.72, 0.84, 1.0 ), hh.z ); }
+#else
 		float m = pow( hh.x, l == 0 ? 16.0 : 9.0 ) * ( l == 0 ? 1.0 : 0.22 ) * step( 0.45, hh.y ); s += m * exp( - d * d * 1.5 ) * mix( vec3( 1.0, 0.82, 0.66 ), vec3( 0.72, 0.84, 1.0 ), hh.z ); }
+#endif
 	float band = exp( - pow( abs( dot( r, normalize( vec3( 0.45, 0.35, 0.82 ) ) ) ) * 4.2, 2.0 ) ), n = textureLod( tShape, r * 1.7, 0.0 ).r, n2 = textureLod( tShape, r * 4.9 + 0.3, 0.0 ).r;
 	return s * 0.26 + vec3( 0.75, 0.85, 1.1 ) * band * ( 0.2 + 0.8 * n ) * mix( 0.4, 1.0, n2 ) * smoothstep( 0.15, 0.7, n * 0.5 + n2 * 0.5 ) * 0.012;
 }
@@ -180,7 +205,7 @@ export async function createClouds(ctx, { width, height, steps, lsteps, tilePixe
   const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
   const mk = () => { const t = rt(width, height, { wrapS: THREE.RepeatWrapping }); t.drift = new THREE.Vector2(); t.light = 1; return t; };
   let A = mk(), B = mk(), C = mk(); const E = rt(envWidth, envWidth / 4, { wrapS: THREE.RepeatWrapping }), Q = still ? null : rt(width / 4, height / 4, { wrapS: THREE.RepeatWrapping });
-  const defines = hdr ? {} : { ENCODE: 1 };
+  const defines = { ...(hdr ? {} : { ENCODE: 1 }), ...(ctx.lite ? {} : { RICH: 1 }) }; // Smooth keeps its own, settled look
   const shared = { tSky: { value: tSky }, uSunDir: { value: new THREE.Vector4() }, uMoonDir: { value: new THREE.Vector4() }, uOver: { value: new THREE.Vector4() }, tShape: { value: tShape }, tDetail: { value: tDetail }, tWeather: { value: tWeather },
     uCloud: { value: new THREE.Vector4() }, uLayer: { value: new THREE.Vector4(1350, 1900, 0, 0) }, uWind: { value: new THREE.Vector2() } };
   const mu = { ...shared, tCirrus: { value: tCirrus }, uLight: { value: new THREE.Vector3() }, uSunE: { value: new THREE.Color() }, uSunHi: { value: new THREE.Color() }, uAmbTop: { value: new THREE.Color() }, uAmbBot: { value: new THREE.Color() }, uTile: { value: new THREE.Vector4(0, 0, 1, 1) }, uFlash: { value: 0 } };
