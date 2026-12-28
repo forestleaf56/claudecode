@@ -96,7 +96,7 @@ C.opaque_fragment += /* glsl */`
 	{ const vec3 W = vec3( 0.2126, 0.7152, 0.0722 ); gl_FragColor.a = clamp( dot( reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular, W ) / ( dot( outgoingLight, W ) + 1e-5 ), 0.0, 1.0 ); }
 #endif
 `;
-// Extras the entry phones go without: rain rings and darker wet soil. Call before any material compiles.
+// Extras the entry phones go without: rain rings, darker wet soil, and fill light on people. Call before any material compiles.
 export function installRich(rings) {
 C.lights_pars_begin = C.lights_pars_begin.replace('uniform sampler2D twFarShadow;', () => `uniform sampler2D twFarShadow;
 	vec2 twRing( vec2 p, float t ) { vec2 c = floor( p ), h = fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); float a = fract( t + h.x + h.y * 3.7 ); vec2 q = p - c - 0.3 - 0.4 * h; float d = length( q ), w = d - a * 0.42; return q / max( d, 1e-3 ) * sin( w * 46.0 ) * exp( - w * w * 420.0 ) * ( 1.0 - a ); }
@@ -112,6 +112,13 @@ swap('lights_fragment_begin', 'vec3 geometryNormal = normal;', `vec3 geometryNor
 C.lights_fragment_maps += `
 #if defined( RE_IndirectSpecular ) && defined( STANDARD ) && defined( TW_UBO )
 	radiance *= 1.0 - 0.75 * twAmb.a * smoothstep( 0.14, 0.34, material.roughness );
+#endif
+`;
+// People and beasts turned away from the sun: the light a bright meadow throws back at them, strongest where they face the viewer
+C.lights_fragment_end += `
+#if defined( TW_FILL ) && defined( RE_IndirectDiffuse ) && defined( TW_UBO )
+	{ float away = 1.0 - smoothstep( -0.15, 0.55, dot( geometryNormal, ( viewMatrix * vec4( twSun.xyz, 0.0 ) ).xyz ) ); vec3 fill = ( twAmb.rgb * 2.1 + twSunCol.rgb * vec3( 1.0, 0.94, 0.82 ) * 0.110 * smoothstep( 0.0, 0.35, twSun.y ) ) * ( 0.35 + 0.65 * saturate( dot( geometryNormal, geometryViewDir ) ) ) * away;
+	RE_IndirectDiffuse( fill, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
 #endif
 `;
 }

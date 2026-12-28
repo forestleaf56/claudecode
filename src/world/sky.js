@@ -121,7 +121,7 @@ export async function createSky(ctx) {
   const keys = ['cover', 'dens', 'strat', 'cirrus', 'over', 'sun', 'haze', 'fog', 'mist', 'rain', 'wind'];
   // Closed meshes cast from their lit faces: casting from the back, three's default, leaks light where things touch the ground
   const side = m => { if (m.shadowSide === null && m.side === THREE.FrontSide) m.shadowSide = THREE.FrontSide; };
-  const tag = o => { if (!o.castShadow || !o.material) return; tagCaster(o, tier.shadow.splits.length); if (Array.isArray(o.material)) o.material.forEach(side); else side(o.material); };
+  const tag = o => { if (o.isSkinnedMesh && !ctx.lite) for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial && m.defines && m.defines.TW_FILL === undefined) { m.defines.TW_FILL = ''; m.needsUpdate = true; } if (!o.castShadow || !o.material) return; tagCaster(o, tier.shadow.splits.length); if (Array.isArray(o.material)) o.material.forEach(side); else side(o.material); };
   let tick = 0;
   const api = {
     update(dt, t) {
