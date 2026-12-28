@@ -14,14 +14,15 @@ export const boxOf = (type, x, z, rot) => { const [w, d] = footprint(type, rot);
 const hit = (a, b) => a.x0 < b.x1 - 0.01 && a.x1 > b.x0 + 0.01 && a.z0 < b.z1 - 0.01 && a.z1 > b.z0 + 0.01;
 
 export const STARTER = [
-  ['pantry', 0.5, 0.5, 0], ['sink', 1.5, 0.5, 0], ['espresso', 2.5, 0.5, 0], ['kettle', 3.5, 0.5, 0], ['prep', 4.5, 0.5, 0], ['oven', 5.5, 0.5, 0],
+  // 1.5 and 2.5 stay free: the hearth burns there and must be seen from the front right
+  ['pantry', 0.5, 0.5, 0], ['espresso', 3.5, 0.5, 0], ['kettle', 4.5, 0.5, 0], ['prep', 5.5, 0.5, 0], ['oven', 6.5, 0.5, 0], ['sink', 7.5, 0.5, 0],
   ['barrels', 0.5, 3.5, 0], ['counter', 1.5, 3.5, 0], ['counter', 2.5, 3.5, 0], ['display', 3.5, 3.5, 0], ['register', 4.5, 3.5, 0],
   ['table_round', 8.5, 3.5, 0, 'walnut'], ['chair_ladder', 7.5, 3.5, 1], ['chair_ladder', 9.5, 3.5, 3],
   ['table_square', 10.5, 6.5, 0], ['chair_ladder', 10.5, 5.5, 0], ['chair_ladder', 10.5, 7.5, 2],
   ['table_round', 2.5, 6.5, 0], ['chair_ladder', 1.5, 6.5, 1], ['chair_ladder', 3.5, 6.5, 3],
   ['rug_round', 8, 4, 0, 'teal'], ['rug_braid', 3, 7, 0], ['rug_mat', 5.5, 8.5, 0], ['rug_mat', 6.5, 8.5, 0],
-  ['plant_fern', 0.5, 8.5, 0], ['plant_snake', 11.5, 0.5, 0], ['plant_fern', 11.5, 8.5, 0, 'teal'], ['bookcase', 8.5, 0.5, 0], ['lamp_floor', 7.5, 0.5, 0], ['easel_menu', 8.5, 8.5, 2], ['sacks', 6.5, 0.5, 0],
-  ['shelf_jars', 1.5, 0, 0], ['herb_rack', 3.5, 0, 0], ['clock_round', 6.5, 0, 0], ['painting_hills', 10.5, 0, 0], ['bunting', 9, 0, 0],
+  ['plant_fern', 0.5, 8.5, 0], ['plant_snake', 11.5, 0.5, 0], ['plant_fern', 11.5, 8.5, 0, 'teal'], ['bookcase', 8.5, 0.5, 0], ['lamp_floor', 9.5, 0.5, 0], ['easel_menu', 8.5, 8.5, 2], ['sacks', 0.5, 2.5, 0],
+  ['herb_rack', 3.5, 0, 0], ['clock_round', 7.5, 0, 0], ['painting_hills', 10.5, 0, 0], ['bunting', 9, 0, 0],
 ];
 
 export function installWorld(G) {
@@ -70,7 +71,15 @@ export function installWorld(G) {
     }
     for (const [k, o] of old) if (!G.seatMap.has(k) && o.who) G.seatLost?.(o.who); // furniture moved from under someone
     w.queueLines = w.registers.filter((r) => r.ok).map((r) => ({ reg: r, slots: queueSlots(r) }));
-    G.computeCozy(); G.worldChanged?.(); G.emit('dirty:items', {});
+    G.freeTrapped(); G.computeCozy(); G.worldChanged?.(); G.emit('dirty:items', {});
+  };
+  /** furniture set down around someone must never wall them in: they step out to the nearest reachable floor */
+  G.freeTrapped = () => {
+    const nav = G.nav, fl = G.flood, E = G.entities; for (const e of [E?.hero, ...(E?.staff || [])]) {
+      if (!e || e.sit) continue; const c = nav.cellAt(e.x, e.z); if (c >= 0 && fl[c]) continue; let best = -1, bd = 1e9;
+      for (let i = 0; i < fl.length; i++) if (fl[i]) { const d = Math.hypot(nav.px(i) - e.x, nav.pz(i) - e.z); if (d < bd) { bd = d; best = i; } }
+      if (best >= 0) { e.x = nav.px(best); e.z = nav.pz(best); e.path = null; }
+    }
   };
   const queueSlots = (r) => {
     const nav = G.nav, out = [{ x: r.front.x, z: r.front.z }], path = nav.path(r.front.x, r.front.z, DOOR.x, DOOR.z - 0.6) || []; let px = r.front.x, pz = r.front.z, need = 0.78;

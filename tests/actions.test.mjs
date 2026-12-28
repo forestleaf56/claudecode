@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { finite } from './checks.mjs'; import { createGame } from '../src/game/index.js'; import { bus } from '../src/core/bus.js';
-const make = () => { const g = createGame({ bus }); g.newGame({ seed: 3 }); return g; };
+const make = (seed = 3) => { const g = createGame({ bus }); g.newGame({ seed }); return g; };
 test('every action survives nonsense without throwing or corrupting the save', () => {
   const junk = [undefined, null, NaN, Infinity, -1, 1e9, '', 'nope', '__proto__', 'constructor', {}, [], { id: 'x', kind: 'station' }, true], g = make(); let n = 0;
   for (const phase of ['prep', 'open']) { if (phase === 'open') { while (g.scene) g.act.endDialogue(); g.act.openCafe(); } for (const [name, f] of Object.entries(g.act)) { if (name === 'newGame') continue; for (const a of junk) for (const b of [undefined, NaN, -5, 'x', {}]) { let r; try { r = f(a, b, a, b); } catch (e) { assert.fail(`act.${name}(${String(typeof a === 'object' ? JSON.stringify(a) : a)}, ${String(b)}) threw ${e.stack}`); } if (r && typeof r === 'object' && 'ok' in r) assert.equal(typeof r.ok, 'boolean', name); n++; } } for (let i = 0; i < 100; i++) g.update(0.1); finite(g.state); assert.ok(g.state.money >= 0 && g.state.gems >= 0); }
@@ -26,6 +26,12 @@ test('day one: the tutorial chains by itself and the first guest is ready to ord
   assert.ok(g.act.interact({ kind: 'customer', id: e.id, x: e.x, z: e.z }).ok); step(200, () => e.state === 'waiting'); assert.equal(e.state, 'waiting', 'the order is taken on arrival'); assert.ok(Math.hypot(g.entities.hero.x - e.x, g.entities.hero.z - e.z) > 0.45, 'hero stands beside the guest');
 });
 test('tapping a queued guest: the hero goes behind the till, waits and takes the order', () => {
-  const g = make(); for (let i = 0; i < 5; i++) { g.update(0.05); calm(g); } g.act.openCafe(); const G = g._G; let e = null; for (let i = 0; i < 6000 && !e; i++) { calm(g); g.update(0.05); const p = [...G.queues.values()].flat()[0]; e = p?.m[0]; } assert.ok(e, 'someone queues');
+  let g, G, e = null; for (let seed = 1; seed <= 8 && !e; seed++) { // whether anyone queues on the first morning is up to chance
+    g = make(seed); G = g._G; for (let i = 0; i < 5; i++) { g.update(0.05); calm(g); } g.act.openCafe(); for (let i = 0; i < 6000 && !e; i++) { calm(g); g.update(0.05); e = [...G.queues.values()].flat()[0]?.m[0]; } } assert.ok(e, 'someone queues');
   const r = g.act.interact({ kind: 'customer', id: e.id, x: e.x, z: e.z }); assert.ok(r.ok, r.reason); let near = 9; for (let i = 0; i < 500 && !e.wants.length; i++) { calm(g); g.update(0.05); near = Math.min(near, Math.hypot(g.entities.hero.x - e.x, g.entities.hero.z - e.z)); } assert.ok(e.wants.length, 'order taken without a second press'); assert.ok(near > 0.6, `hero kept ${near} m away`);
+});
+test('furniture set down around the hero never walls them in', () => {
+  const g = make(), G = g._G, h = g.entities.hero; while (g.scene) g.act.endDialogue(); h.x = 1.25; h.z = 8.75; assert.ok(G.flood[G.nav.cellAt(h.x, h.z)], 'starts on open floor');
+  for (const [type, x, z] of [['plant_fern', 2.5, 8.5], ['plant_fern', 1.5, 7.5]]) { g.state.items.push({ uid: G.uid(), type, x, z, rot: 0, style: 'default' }); G.rebuild(); }
+  assert.ok(G.flood[G.nav.cellAt(h.x, h.z)], `trapped at ${h.x},${h.z}`); assert.ok(g.act.moveTo(6, 4.5).ok);
 });
