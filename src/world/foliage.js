@@ -38,7 +38,7 @@ export function blob(G, r, [cx, cy, cz], [rx, ry, rz], n, size, cell, pl, { wind
   }
 }
 /** Full tree: gnarly trunk, boughs, 5-8 leafy masses. */
-export function tree(b, x, z, { h = 4.5, s = 1, kind = 'oak', season = 0, seed = 1, y = 0, leaves = 1, lean = 0, trunk = 1 } = {}) {
+export function tree(b, x, z, { h = 4.5, s = 1, kind = 'oak', season = 0, seed = 1, y = 0, leaves = 1, lean = 0, trunk = 1, far = false } = {}) {
   const r = rng('tree' + seed), bare = season === 3 && kind !== 'pine', pl = pal(kind, season), T = h * 0.42, th = 0.2 * s * trunk;
   b.at(x, y, z, r() * 6.28 * 0, () => {
     const trunkPts = [[0, -0.1, 0], [lean * 0.2 + 0.05, T * 0.5, 0.03], [lean * 0.6, T, 0]]; bark(b, trunkPts, th * 1.25, th * 0.75, r);
@@ -47,7 +47,7 @@ export function tree(b, x, z, { h = 4.5, s = 1, kind = 'oak', season = 0, seed =
     for (let i = 0; i < N; i++) { const a = i * 2.4 + r(), q = i === 0 ? 0.15 : (0.7 + (i % 3) * 0.28 + r() * 0.2) * s, yy = i === 0 ? h * 0.88 : T + (0.16 + (i % 2) * 0.24 + r() * 0.24) * (h - T), p = [top[0] + Math.cos(a) * q * 1.15, yy, top[2] + Math.sin(a) * q * 1.05]; M.push(p); bark(b, [top.map((v, k) => v - (k === 1 ? r() * T * 0.3 : 0)), [(top[0] + p[0]) / 2 + (r() - 0.5) * 0.2, (top[1] + p[1]) / 2 - 0.08, (top[2] + p[2]) / 2], p], th * 0.5, th * 0.16, r); }
     const G = new Geo();
     if (bare) M.forEach((p) => { for (let k = 0; k < 7; k++) card(G, p[0] + (r() - 0.5) * 0.7 * s, p[1] + (r() - 0.3) * 0.7 * s, p[2] + (r() - 0.5) * 0.7 * s, 1.35 * s, 1.35 * s, 'twig', { roll: r() * 6.28, c: mixc([0.42, 0.3, 0.24], [0.95, 0.97, 1], r() < 0.25 ? 0.8 : 0.1), wind: 0.05 }); });
-    else M.forEach((p, i) => { const R = (i === 0 ? 0.86 : 0.5 + r() * 0.3) * s, bl = kind === 'cherry' && season === 0, hi = (p[1] - T) / (h - T); blob(G, r, p, [R * 1.1, R * 0.74, R], Math.round((bl ? 74 : 92) * leaves * Math.max(0.6, R / s)), (bl ? 0.74 : 0.6) * Math.sqrt(s), kind === 'cherry' && season === 0 ? 'blossom' : kind === 'teal' ? 'point' : 'broad', kind === 'cherry' && season === 0 ? [[0.66, 0.42, 0.55], [0.95, 0.82, 0.87], [1.2, 1.12, 1.08]] : pl, { wind: 0.1, rough: 0.4, dark: 0.74 + 0.34 * Math.min(1, hi) }); });
+    else M.forEach((p, i) => { const R = (i === 0 ? 0.86 : 0.5 + r() * 0.3) * s, bl = kind === 'cherry' && season === 0, hi = (p[1] - T) / (h - T); blob(G, r, p, [R * 1.1, R * 0.74, R], Math.round((bl ? 74 : 92) * leaves * (far ? 0.6 : 1) * Math.max(0.6, R / s)), (bl ? 0.74 : 0.6) * (far ? 1.26 : 1) * Math.sqrt(s), kind === 'cherry' && season === 0 ? 'blossom' : kind === 'teal' ? 'point' : 'broad', kind === 'cherry' && season === 0 ? [[0.66, 0.42, 0.55], [0.95, 0.82, 0.87], [1.2, 1.12, 1.08]] : pl, { wind: 0.1, rough: 0.4, dark: 0.74 + 0.34 * Math.min(1, hi) }); });
     b.add('leaf', G);
   });
 }

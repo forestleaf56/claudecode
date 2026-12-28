@@ -4,10 +4,26 @@ import { toon, shared } from '../render/toon.js';
 import { foliageAtlas, canvasTex } from './sprites.js';
 import { rng } from '../core/rng.js';
 export const live = {}; // materials/uniforms the environment animates
+/** Boards: broad honey to umber drift, trodden paler lane from the door, painted contact shade along walls, posts, hearth and low walls. */
+const FLOOR = /* glsl */`
+{ vec2 p = vWPos.xz; vec4 q1 = texture2D(tPaint, p * .07 + .2), q2 = texture2D(tPaint, p * .31); float n = q2.g - .5;
+  diffuseColor.rgb *= mix(vec3(.66, .62, .66), vec3(1.0, .95, .86), smoothstep(.32, .68, q1.g * .65 + q2.b * .35));
+  float lane = smoothstep(1.7, .3, abs(p.x - 6. + (p.y - 5.) * .12) + n * .9) * smoothstep(1.5, 4., p.y); diffuseColor.rgb *= 1. + .13 * lane;
+  float dw = max(min(p.x - .04, p.y - .04) + n * .12, 0.), dl = max(min(12. - p.x, 9. - p.y) + n * .1, 0.), dp = 9.; vec2 a;
+  a = abs(p - vec2(3., .06)) - .17; dp = min(dp, length(max(a, 0.))); a = abs(p - vec2(7., .06)) - .17; dp = min(dp, length(max(a, 0.))); a = abs(p - vec2(.06, 4.)) - .17; dp = min(dp, length(max(a, 0.))); a = abs(p - vec2(.05)) - .2; dp = min(dp, length(max(a, 0.))); a = abs(p - vec2(1.5, .2)) - vec2(1., .36); dp = min(dp, length(max(a, 0.)) * 1.3);
+  float ao = 1. - (1. - .52 * exp(-dw * 5.) - .28 * exp(-dw * 1.4)) * (1. - .62 * exp(-(dp + n * .05) * 9.)) * (1. - .42 * exp(-dl * 5.));
+  diffuseColor.rgb *= mix(vec3(1.), vec3(.2, .11, .17), ao); }`;
+/** Sun patches: slivers whose neighbourhood is mostly shade are faded out; north windows lay a pale sky pane on the boards. */
+const FLOOR_LIGHT = [
+  ['gobo = hall; veil = rf.y * inHall;', `if (rf.y > .01) { float pm = length(vec3(uSunMat[0][0], uSunMat[1][0], uSunMat[2][0])), s = 0.; for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472 + .4; s += sunShadow(vec2(cos(an), sin(an)) * (k < 3 ? .2 : .13) * pm, wN); } float keep = smoothstep(.34, .56, s / 6.); hall = mix(min(hall, rf.x), hall, keep); rf.y *= keep; }
+    gobo = hall; veil = rf.y * inHall;`],
+  ['col += alb * uSun * vec3(.2, .05, -.01) * edge * gobo;', `col += alb * uSun * vec3(.2, .05, -.01) * edge * gobo;
+{ vec2 p = wP.xz; float u = min(abs(p.x - 5. - p.y * .12), abs(p.x - 9. - p.y * .12)), v = p.y; float pane = smoothstep(.72, .6, u + br.b * .1) * smoothstep(.35, .55, v + br.a * .12) * smoothstep(2.25, 1.9, v + br.a * .2 + u * u * .5); pane *= 1. - .55 * smoothstep(.05, .02, abs(u - .25)); pane *= 1. - .55 * smoothstep(.055, .025, abs(fract(v * 1.75 + .1) - .5) / 1.75); col += alb * uSkyCol * vec3(1.15, 1., .8) * pane * .62 * (1. - .5 * smoothstep(1., 2.2, v)) * (1. - uWet * .5); }`],
+];
 export function initMats() {
   if (live.ready) return live; live.ready = true; const m = (n, t, o = {}, d) => defMat(n, { map: T(t), ...o }, d);
   m('wood', 'woodDark'); m('woodL', 'woodLight'); m('plank', 'woodFloor'); m('plaster', 'plaster'); m('rose', 'plasterRose'); m('brick', 'brick'); m('stone', 'stoneWall'); m('roof', 'roofTile'); m('slate', 'slate'); m('stripe', 'fabricStripe'); m('soil', 'soil'); m('bark', 'bark');
-  live.floor = m('floor', 'woodFloor', { snow: false }, { cast: false }); live.wall = m('wall', 'wallpaper', { snow: false }); live.consFloor = m('tile', 'tileFloor', { snow: false }, { cast: false });
+  live.floor = m('floor', 'woodFloor', { snow: false }, { cast: false, id: 'floor', frag: FLOOR, swaps: FLOOR_LIGHT }); live.wall = m('wall', 'wallpaper', { snow: false }); live.consFloor = m('tile', 'tileFloor', { snow: false }, { cast: false });
   defMat('vc', { mode: 'cel', rim: 0.22, spec: 0.28, gloss: 26 }); defMat('vcp', { mode: 'paint' }); defMat('vcd', { mode: 'paint', side: THREE.DoubleSide }, { noFlip: true });
   defMat('far', { mode: 'paint' }, { cast: false }); // distant roofs/walls: vertex colour only
   const at = foliageAtlas();
@@ -22,7 +38,8 @@ export function initMats() {
  gl_FragColor.a = 0.;`); }; live.paneK = { value: 0 }; defMat('pane', live.pane, { cast: false, receive: false });
   live.bulb = new THREE.MeshBasicMaterial({ vertexColors: true }); live.bulb.onBeforeCompile = (s) => { s.uniforms.uK = live.paneK; s.uniforms.uTime = shared.uTime; s.uniforms.uWind = shared.uWind; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWind; uniform float uTime; uniform vec3 uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
     { float p = position.x * .55 + position.z * .4, a = aWind * (sin(uTime * 1.7 + p) * .7 + sin(uTime * 2.9 + p * 2.3) * .3) * (.35 + .5 * length(uWind.xz)); transformed.x += a * .5; transformed.z += a; transformed.y += a * a * .3; }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uK;').replace('#include <opaque_fragment>', 'float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); outgoingLight *= mix(1., mix(.95, mix(1.15, 2.3, smoothstep(.25, .6, min(diffuseColor.b, min(diffuseColor.r, diffuseColor.g)))), uK), step(.45, mx));\n#include <opaque_fragment>\ngl_FragColor.a = 0.;'); }; defMat('bulb', live.bulb, { cast: false, receive: false, wind: true });
-  live.winMaps = [0, 1, 2, 3].map(skyPane); live.win = new THREE.MeshBasicMaterial({ map: live.winMaps[0], fog: false }); defMat('win', live.win, { cast: false, receive: false });
+  live.winMaps = [0, 1, 2, 3].map(skyPane); live.win = new THREE.MeshBasicMaterial({ map: live.winMaps[0], fog: false }); live.dull = { value: 0 }; live.win.onBeforeCompile = (s) => { s.uniforms.uDull = live.dull; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDull;').replace('#include <map_fragment>', `#include <map_fragment>
+    { float l = dot(diffuseColor.rgb, vec3(.3, .5, .2)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.1, .17, .2), vec3(.5, .62, .74), smoothstep(.25, 1.1, l)) , uDull); }`); }; defMat('win', live.win, { cast: false, receive: false });
   live.glass = new THREE.MeshBasicMaterial({ vertexColors: true, map: glassTex(), transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide }); defMat('glass', live.glass, { cast: false, receive: false, order: 5 });
   live.fall = new THREE.MeshBasicMaterial({ vertexColors: true, map: fallTex(), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide }); defMat('fall', live.fall, { cast: false, receive: false, order: 6 });
   live.halo = new THREE.MeshBasicMaterial({ vertexColors: true, map: haloTex(), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, fog: false }); defMat('halo', live.halo, { cast: false, receive: false, order: 9 });

@@ -2,16 +2,19 @@
 import * as THREE from 'three';
 import { boxUV } from '../core/kit.js';
 import { rng } from '../core/rng.js';
-import { toon } from '../render/toon.js';
+import { toon, shared } from '../render/toon.js';
 import { tex, TEX } from '../art/textures.js';
 export { THREE, boxUV, rng };
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const R0 = rng('world-kit');
 
 /* ---------- uniforms shared by every world material ---------- */
-export const U = { uGlowK: { value: 0 }, uGlow: { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowC: { value: new THREE.Color(1.0, 0.56, 0.22) }, uGreen: { value: 0 } };
+export const MAX_GLOW = 20;
+export const U = { uGlowK: { value: 0 }, uGlow: { value: Array.from({ length: MAX_GLOW }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowN: { value: 0 }, uFire: { value: new THREE.Vector4(1.5, 0.5, 0.42, 0) }, uGlowC: { value: new THREE.Color(1.0, 0.56, 0.22) }, uGreen: { value: 0 } };
 export const NOISE = /* glsl */`
-float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+/** Expanding rings where drops land: one drop per cell, moved and re-timed every cycle. */
+float ringAt(vec2 p, float cell, float T) { vec2 q = p / cell, g = floor(q); float h = h21(g + 1.7), s = T * (.8 + .5 * h) + h * 9., k = floor(s), t = s - k; vec2 c = .5 + (vec2(h21(g + mod(k, 31.) * .37), h21(g + 3.1 + mod(k, 29.) * .71)) - .5) * .36; float d = length(q - g - c); return (smoothstep(.055, .0, abs(d - t * .3)) + .6 * smoothstep(.04, .0, abs(d - t * .17))) * (1. - t) * step(.3, h21(g + mod(k, 23.) * .13)); }`;
 /** Boot prints in snow: two walkers on the street, one from the street to the door. */
 const FOOT = /* glsl */`
 float trail(float s, float u, float w) { float id = floor(s / .36), side = mod(id, 2.) * 2. - 1., c = w * sin(id * .21) + side * .115; vec2 d = vec2((fract(s / .36) - .5) * .36 / .125, (u - c) / .06); return 1. - smoothstep(.7, 1.1, dot(d, d)); }
@@ -29,21 +32,34 @@ const WORLD_FRAG = /* glsl */`
   diffuseColor.rgb *= mix(vec3(.86, .85, .93), vec3(1.12, 1.07, .97), smoothstep(.3, .7, q1.g * .6 + q2.g * .4)); }`;
 /** Fake local lamp light on scenery (characters get real lights from the render rig). */
 const GLOW_FRAG = /* glsl */`
-if (uGlowK > .01) { float gl = 0.; for (int i = 0; i < 14; i++) { vec3 dv = uGlow[i].xyz - vWPos; float r = uGlow[i].w; float a = max(0., 1. - dot(dv, dv) / (r * r)); gl += a * a * (.45 + .55 * max(0., dot(normalize(dv), normalize(vWN)))); }
- if (vWPos.y < 3.5 && vWPos.z > -.4 && vWPos.z < 9.3) gl += (vWPos.x > -.1 && vWPos.x < 12.05) ? .55 : (vWPos.x > 12. && vWPos.x < 18.2) ? uGreen : 0.; // lamplit rooms: even amber fill
- gl = min(gl, 1.3); gl = mix(gl, floor(gl * 4. + .5) / 4., .3); totalEmissiveRadiance += diffuseColor.rgb * uGlowC * gl * uGlowK; }
+if (uGlowK > .01) { float gl = 0., pool = 0.; for (int i = 0; i < ${MAX_GLOW}; i++) { if (i >= uGlowN) break; vec3 dv = uGlow[i].xyz - vWPos; float r = abs(uGlow[i].w), a = 1. - dot(dv, dv) / (r * r); if (a <= 0.) continue; a *= a * (.45 + .55 * max(0., dot(normalize(dv), normalize(vWN)))); if (uGlow[i].w < 0.) pool += a * 3.; else gl += a; }
+ if (vWPos.y < 3.5 && vWPos.z > -.4 && vWPos.z < 9.3) gl += (vWPos.x > -.1 && vWPos.x < 12.05) ? .42 : (vWPos.x > 12. && vWPos.x < 18.2) ? uGreen : 0.; // lamplit rooms: even amber fill
+ gl = min(gl, 1.2); pool = min(pool, 1.7); pool = mix(pool, floor(pool * 4. + texture2D(tPaint, vWPos.xz * .4).b) * .25, .3); totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .62, .13) * pool * uGlowK; gl = mix(gl, floor(gl * 4. + .5) / 4., .3); totalEmissiveRadiance += diffuseColor.rgb * uGlowC * gl * uGlowK; }
+if (uFire.w > .01 && vWPos.z > -.62 && vWPos.x > -.05) { // the hearth throws a flickering pool on brick and boards
+ vec3 dv = uFire.xyz - vWPos; float a = max(0., 1. - dot(dv, dv) / 4.6); a *= a * (.3 + .7 * max(0., dot(normalize(dv), normalize(vWN)))); a = mix(a, floor(a * 6. + texture2D(tPaint, vWPos.xz * .5).b) / 6., .35);
+ totalEmissiveRadiance += (min(diffuseColor.rgb, vec3(.5)) * .9 + .05) * mix(vec3(1., .26, .05), vec3(1., .5, .16), a) * a * uFire.w; }
 #include <emissivemap_fragment>`;
 
+/** Edits to the shared surface shader for scenery: overcast windows throw no sun patch, puddles are shallow pools with rings instead of long pale streaks, lamps never burn a surface to white. */
+const WEATHER = [
+  ['vec2 rf = roofFilter(wP);', 'vec2 rf = roofFilter(wP); rf.y *= 1. - min(1., uWet * 1.4);'],
+  ['vec3 albS = mix(', 'lampL *= vec3(1., .86, .66) / (1. + .55 * max(lampL.r, max(lampL.g, lampL.b))); vec3 albS = mix('],
+  ['float pn = texture2D(tPaint, wP.xz * .083).g', 'float pn = .125 + texture2D(tPaint, wP.xz * .083).g * .45 + texture2D(tPaint, wP.xz * .27 + .4).g * .37'],
+  ['streak = texture2D(tPaint, vec2(wP.x * .5 - wP.z * .27, (wP.z + wP.x * .5) * .06) + uTime * .004).g', 'streak = texture2D(tPaint, wP.xz * .19 + uTime * .004).g'],
+  ['vec3 refl = alb * .1 + uSkyCol * (.12 + .5 * smoothstep(.4, .75, streak));', 'alb = mix(alb, alb * vec3(.62, .68, .8), wetUp * smoothstep(.5, .6, pn)); vec3 refl = alb * .2 + uSkyCol * vec3(.8, .95, 1.1) * (.2 + .34 * smoothstep(.44, .58, streak));'],
+  ['+ glint * lampL * wetUp * (.5 + puddle);', '+ glint * lampL * wetUp * (.5 + puddle); if (wN.y > .9 && uWet > .5) col += uSkyCol * (ringAt(wP.xz, .5, uTime) + ringAt(wP.zx + 7.3, .74, uTime * .8)) * wetUp * (.05 + .6 * puddle);'],
+];
 /** Extends a toon() material with world features. frag: glsl after color_fragment, uniforms: extra uniforms. */
-export function patch(m, id, { uniforms = {}, pars = '', frag = WORLD_FRAG, noFlip = false } = {}) {
+export function patch(m, id, { uniforms = {}, pars = '', frag = WORLD_FRAG, noFlip = false, swaps = [] } = {}) {
   const prev = m.onBeforeCompile, pk = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => {
     prev.call(m, s, r); Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VPARS}`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VAPPLY}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VPARS} uniform float uGlowK, uGreen; uniform vec3 uGlowC; uniform vec4 uGlow[14];\n${NOISE}\n${FOOT}\n${pars}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VPARS} uniform float uGlowK, uGreen; uniform vec3 uGlowC; uniform vec4 uGlow[${MAX_GLOW}], uFire; uniform int uGlowN;\n${NOISE}\n${FOOT}\n${pars}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${frag}`).replace('#include <emissivemap_fragment>', GLOW_FRAG)
       .replace('float sn = uSnowfall * outdoor', 'float sn = uSnowfall * outdoor * (wP.x > 12. && wP.x < 18.05 && wP.z > .0 && wP.z < 9. && wP.y < 3. ? 0. : 1.)') // no snow under glass
       .replace('alb = mix(alb, sc, sn * .95);', 'sc = mix(sc, vec3(.38, .49, .78), foot(wP.xz)); alb = mix(alb, sc, sn * .95);');
+    for (const [a, b] of [...WEATHER, ...swaps]) { if (!s.fragmentShader.includes(a)) console.warn('world: shader text moved:', a.slice(0, 50)); s.fragmentShader = s.fragmentShader.replace(a, () => b); }
     if (noFlip) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
   };
   m.customProgramCacheKey = () => `${pk()}|w|${id}`;
@@ -54,9 +70,9 @@ export const T = (n, fallback = 'plaster') => tex(has(n) || fallback);
 
 /* ---------- material registry ---------- */
 export const MATS = {};
-export function defMat(name, opts, { cast = true, receive = true, wind = false, order = 0, noFlip = false } = {}) {
+export function defMat(name, opts, { cast = true, receive = true, wind = false, order = 0, noFlip = false, frag, swaps, uniforms, id } = {}) {
   let m = opts.isMaterial ? opts : toon({ mode: 'paint', vertexColors: true, key: `w:${name}`, ...opts, ...(wind ? { windAttr: true, wind: 1 } : {}) });
-  if (!opts.isMaterial) m = patch(m, noFlip ? 'nf' : 'std', { noFlip });
+  if (!opts.isMaterial) m = patch(m, id || (noFlip ? 'nf' : 'std'), { noFlip, frag, swaps, uniforms });
   MATS[name] = { mat: m, cast, receive, wind, order, cull: m.side === THREE.FrontSide }; if (cast) m.shadowSide = THREE.DoubleSide; return m;
 }
 
@@ -146,12 +162,15 @@ export function vary(hex, amt = 0.08, r = R0) { const c = new THREE.Color(hex), 
 export const xf = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), Array.isArray(s) ? V(...s) : V(s, s, s)));
 
 /* ---------- batches ---------- */
+/** Pieces too small to leave a readable shadow go into the '~' twin of their material, which skips the shadow pass. */
+const tiny = (g, lim) => { g.computeBoundingBox(); const b = g.boundingBox, s = b.max.distanceTo(b.min); return s < lim; };
+const matOf = (k) => MATS[k.endsWith('~') ? k.slice(0, -1) : k];
 export class Batch {
   constructor() { this.m = new Map(); this.st = [new THREE.Matrix4()]; }
   at(x, y, z, ry, fn, { s = 1, rx = 0, rz = 0 } = {}) { this.st.push(this.st.at(-1).clone().multiply(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry || 0, rz)), Array.isArray(s) ? V(...s) : V(s, s, s)))); fn(this); this.st.pop(); return this; }
   add(mat, g, color, o) {
     if (g instanceof Geo) g = g.build(); if (g.index) g = g.toNonIndexed(); if (!g.attributes.uv) boxUV(g); if (color !== undefined && color !== null || !g.attributes.color) col(g, color ?? 0xffffff, o);
-    g.applyMatrix4(this.st.at(-1)); if (!this.m.has(mat)) this.m.set(mat, []); this.m.get(mat).push(g); return g;
+    if (MATS[mat] && (o?.cast === false || (o?.cast === undefined && tiny(g, mat === 'vc' || mat === 'vcp' ? 0.42 : 0.3)))) mat += '~'; g.applyMatrix4(this.st.at(-1)); if (!this.m.has(mat)) this.m.set(mat, []); this.m.get(mat).push(g); return g;
   }
   point(x, y, z) { return V(x, y, z).applyMatrix4(this.st.at(-1)); }
 }
@@ -173,22 +192,57 @@ export class Parts {
   constructor(parent) { this.parent = parent; this.defs = new Map(); this.built = new Map(); this.meshes = new Map(); this.sig = new Map(); this.active = new Set(); }
   def(name, fn) { this.defs.set(name, fn); return this; }
   invalidate(name) { this.built.delete(name); this.ver = (this.ver || 0) + 1; this.vers ??= {}; this.vers[name] = this.ver; }
-  part(name) { if (!this.built.has(name)) { const b = new Batch(); this.defs.get(name)(b); const o = new Map(); b.m.forEach((l, k) => { const g = concat(l.map((q) => (MATS[k]?.cull ? cullAway(q) : q)).filter((q) => q.attributes.position.count), true); if (g.attributes.position.count) o.set(k, g); }); this.built.set(name, o); } return this.built.get(name); }
+  part(name) { if (!this.built.has(name)) { const b = new Batch(); this.defs.get(name)(b); const o = new Map(); b.m.forEach((l, k) => { const D = matOf(k), g = concat(l.map((q) => (D?.cull ? cullAway(q) : q)).filter((q) => q.attributes.position.count), true); if (g.attributes.position.count) o.set(k, D?.order ? g : slice(g)); }); this.built.set(name, o); } return this.built.get(name); }
   compose(names) {
     const by = new Map(); this.active = new Set(names);
     for (const n of names) { if (!this.defs.has(n)) continue; this.part(n).forEach((g, k) => { if (!by.has(k)) by.set(k, []); by.get(k).push([n, g]); }); }
     this.meshes.forEach((m, k) => { m.visible = by.has(k); if (!m.visible) this.sig.delete(k); });
     by.forEach((l, k) => {
       const sig = l.map(([n]) => `${n}${this.vers?.[n] || ''}`).join(); if (this.sig.get(k) === sig) return; this.sig.set(k, sig);
-      const D = MATS[k]; if (!D) { console.warn('world: no material', k); return; } let m = this.meshes.get(k);
+      const D = matOf(k); if (!D) { console.warn('world: no material', k); return; } let m = this.meshes.get(k);
       const g = cat(l.map((q) => q[1]), D.wind);
-      if (!m) { m = new THREE.Mesh(g, D.mat); m.name = `world:${k}`; m.castShadow = D.cast; m.receiveShadow = D.receive; m.renderOrder = D.order; m.matrixAutoUpdate = false; this.parent.add(m); this.meshes.set(k, m); } else { m.geometry.dispose(); m.geometry = g; }
+      if (!m) { m = new THREE.Mesh(g, D.mat); m.name = `world:${k}`; m.castShadow = D.cast && !k.endsWith('~'); if (!D.order) { m.onBeforeRender = (r, sc, cam) => cellsFor(m, 0, cam); m.onBeforeShadow = (r, ob, cam, sh) => cellsFor(m, 1, sh, cam); } m.receiveShadow = D.receive; m.renderOrder = D.order; m.matrixAutoUpdate = false; this.parent.add(m); this.meshes.set(k, m); } else { m.geometry.dispose(); m.geometry = g; }
       g.computeBoundingSphere();
     });
   }
 }
+/* The set is much larger than any one view. Triangles are stored by ground cell, and each mesh draws through an index that lists only the cells its camera
+   (screen or shadow) can see. The cell test runs once per camera move, the index is rewritten only when a mesh gains or loses a cell. */
+const CELL = 2.5, NX = 32, NZ = 24, NC = NX * NZ, clampi = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v | 0), cellAt = (x, z) => clampi((z + 32) / CELL, NZ) * NX + clampi((x + 40) / CELL, NX);
+const cellBox = new Float32Array(NC * 6); for (let i = 0; i < NC * 6; i++) cellBox[i] = i % 6 < 3 ? 1e9 : -1e9;
+function slice(g) { // a part only learns the cell of each triangle; the one copy into cell order happens in cat()
+  const p = g.attributes.position.array, n = p.length / 9, ids = new Uint16Array(n), cnt = new Int32Array(NC);
+  for (let i = 0, o = 0; i < n; i++, o += 9) {
+    const q = ids[i] = cellAt((p[o] + p[o + 3] + p[o + 6]) / 3, (p[o + 2] + p[o + 5] + p[o + 8]) / 3), b = q * 6; cnt[q]++;
+    for (let k = 0; k < 3; k++) { const u = p[o + k], v = p[o + k + 3], w = p[o + k + 6], lo = u < v ? (u < w ? u : w) : v < w ? v : w, hi = u > v ? (u > w ? u : w) : v > w ? v : w; if (lo < cellBox[b + k]) cellBox[b + k] = lo; if (hi > cellBox[b + k + 3]) cellBox[b + k + 3] = hi; }
+  }
+  g.userData.ids = ids; g.userData.cnt = cnt; return g;
+}
+const FR = new THREE.Frustum(), FE = new THREE.Frustum(), EM = new THREE.Matrix4(), PM = new THREE.Matrix4(), BX = new THREE.Box3(), view = () => ({ m: new THREE.Matrix4().makeScale(0, 0, 0), eye: new THREE.Matrix4(), on: new Uint8Array(NC), ver: 0 }), VIEWS = [view(), view()];
+export const cullStats = { views: VIEWS, writes: 0 };
+/** eye: for the shadow map, the screen camera. A caster counts only if its box, swept down along the sunlight, can touch the picture. */
+function see(v, cam, eye) {
+  PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (eye) EM.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse); if (PM.equals(v.m) && (!eye || EM.equals(v.eye))) return; v.m.copy(PM); if (eye) { v.eye.copy(EM); FE.setFromProjectionMatrix(EM, eye.coordinateSystem, eye.reversedDepth); } const sd = shared.uSunDir.value; FR.setFromProjectionMatrix(PM, cam.coordinateSystem, cam.reversedDepth); let diff = false;
+  for (let q = 0, b = 0; q < NC; q++, b += 6) { let on = 0; if (cellBox[b] < 1e8) { BX.min.set(cellBox[b] - 0.5, cellBox[b + 1] - 0.3, cellBox[b + 2] - 0.5); BX.max.set(cellBox[b + 3] + 0.5, cellBox[b + 4] + 0.3, cellBox[b + 5] + 0.5); on = FR.intersectsBox(BX) ? 1 : 0;
+      if (on && eye) { const k = Math.min(30, (BX.max.y + 0.8) / Math.max(sd.y, 0.2)), x = sd.x * k, z = sd.z * k; BX.min.y = -0.8; if (x > 0) BX.min.x -= x; else BX.max.x -= x; if (z > 0) BX.min.z -= z; else BX.max.z -= z; on = FE.intersectsBox(BX) ? 1 : 0; } } if (v.on[q] !== on) { v.on[q] = on; diff = true; } }
+  if (diff) v.ver++;
+}
+function cellsFor(m, which, cam, eye) {
+  const g = m.geometry, d = g.userData, v = VIEWS[which]; if (!d.off) return; see(v, cam, eye); const T3 = d.off[NC] * 3; let l = (d.lists ??= [null, null])[which];
+  if (!g.index) g.setIndex(new THREE.BufferAttribute(new Uint32Array(T3 * 2), 1).setUsage(THREE.DynamicDrawUsage)); // first half: screen, second half: shadow map
+  if (!l) l = d.lists[which] = { at: which * T3, n: 0, ver: -1, on: new Uint8Array(NC).fill(2) };
+  if (l.ver !== v.ver) { l.ver = v.ver; let same = true; for (let q = 0; q < NC; q++) if (d.off[q + 1] > d.off[q] && l.on[q] !== v.on[q]) { same = false; l.on[q] = v.on[q]; }
+    if (!same) { const a = g.index.array; let n = l.at; for (let q = 0; q < NC; q++) if (v.on[q]) for (let i = d.off[q] * 3, e = d.off[q + 1] * 3; i < e; i++) a[n++] = i; l.n = n - l.at; if (l.n) { g.index.addUpdateRange(l.at, l.n); g.index.needsUpdate = true; } cullStats.writes++; } }
+  if (l.n) g.setDrawRange(l.at, l.n); else g.setDrawRange(0, -1);
+}
 function cat(list, wind) {
   let n = 0; list.forEach((g) => { n += g.attributes.position.count; }); const out = new THREE.BufferGeometry();
+  if (list.every((g) => g.userData.ids)) {
+    const off = new Int32Array(NC + 1), to = new Int32Array(n / 3); for (const g of list) { const c = g.userData.cnt; for (let q = 0; q < NC; q++) off[q + 1] += c[q]; } for (let q = 0; q < NC; q++) off[q + 1] += off[q];
+    const at = off.slice(); let t = 0; for (const g of list) { const id = g.userData.ids; for (let i = 0; i < id.length; i++) to[t++] = at[id[i]]++; }
+    for (const k of ['position', 'normal', 'uv', 'color', ...(wind ? ['aWind'] : [])]) { const f = list[0].attributes[k], w = f.itemSize * 3, a = new f.array.constructor(n * f.itemSize); t = 0; for (const g of list) { const src = g.attributes[k].array; for (let i = 0; i < src.length; t++) { let d = to[t] * w; for (const e = i + w; i < e;) a[d++] = src[i++]; } } out.setAttribute(k, new THREE.BufferAttribute(a, f.itemSize, f.normalized)); }
+    out.userData = { off }; return out;
+  }
   for (const k of ['position', 'normal', 'uv', 'color', ...(wind ? ['aWind'] : [])]) { const f = list[0].attributes[k], a = new f.array.constructor(n * f.itemSize); let o = 0; for (const g of list) { a.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(a, f.itemSize, f.normalized)); }
   return out;
 }
