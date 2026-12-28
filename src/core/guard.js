@@ -5,11 +5,11 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null;
 const write = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* blocked: no memory between visits */ } };
 let rec = null, live = false;
 export const guard = {
-  /** Level for this start. Chrome on Android starts at 1 until told otherwise. */
-  begin(ua = navigator.userAgent) {
-    const old = read(), chromium = /Android/.test(ua) && /Chrome\//.test(ua); let level = old?.level ?? (chromium ? 1 : 0), fails = old?.fails || 0;
+  /** Level for this start. */
+  begin() {
+    const old = read(); let level = old?.level ?? 0, fails = old?.fails || 0;
     if (old && !old.ok) { fails++; level = Math.min(MAX, level + 1); }
-    rec = { level, fails, ok: true, at: '', last: old && !old.ok ? old.at : '' }; return { level, last: rec.last, fails, trusted: old ? !!old.ok : !chromium }; // trusted: a saved quality choice may be used
+    rec = { level, fails, ok: true, at: '', last: old && !old.ok ? old.at : '' }; return { level, last: rec.last, fails, trusted: old ? !!old.ok : true }; // trusted: a saved quality choice may be used
   },
   get level() { return rec?.level || 0; },
   /** Note what is about to happen; survives a frozen page. */

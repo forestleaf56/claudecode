@@ -69,7 +69,7 @@ async function boot() {
   engine.render(); progress(1, 'Door is open'); ui.ready?.(); if (!manual) setTimeout(() => guard.done(), 1500);
   if (!manual) {
     let last = performance.now();
-    const frame = (now) => { requestAnimationFrame(frame); if (document.hidden) { last = now; return; } const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); engine.render(); };
+    const frame = (now) => { requestAnimationFrame(frame); if (document.hidden) { last = now; return; } const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = Math.max(last, now); /* a frame's timestamp can lie before the moment loading ended: time must never run backwards */ step(dt); engine.render(); };
     requestAnimationFrame(frame);
   }
   window.__ready = true;

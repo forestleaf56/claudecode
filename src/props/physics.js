@@ -10,7 +10,7 @@ export class Spring {
 export class Sway {
   constructor(obj, { len = 0.6, damp = 0.55, breeze = 0.012, seed = Math.random() * 9 } = {}) { this.o = obj; this.w2 = 9.8 / len; this.c = damp; this.b = breeze; this.s = seed; this.x = this.z = this.vx = this.vz = 0; this.rx = obj.rotation.x; this.rz = obj.rotation.z; }
   kick(ax = 1, az = 0) { this.vx += ax; this.vz += az; }
-  step(dt, t) { const f = this.b * this.w2; let n = Math.ceil(dt / 0.016) || 1; const h = dt / n; while (n--) { this.vx += (-this.w2 * Math.sin(this.x) - this.vx * this.c + Math.sin(t * 0.9 + this.s) * f) * h; this.vz += (-this.w2 * Math.sin(this.z) - this.vz * this.c + Math.sin(t * 1.23 + this.s * 2) * f * 0.8) * h; this.x += this.vx * h; this.z += this.vz * h; } this.o.rotation.x = this.rx + this.x; this.o.rotation.z = this.rz + this.z; }
+  step(dt, t) { const f = this.b * this.w2; if (!(dt > 0)) return; dt = Math.min(dt, 0.1); let n = Math.ceil(dt / 0.016); const h = dt / n; while (n--) { this.vx += (-this.w2 * Math.sin(this.x) - this.vx * this.c + Math.sin(t * 0.9 + this.s) * f) * h; this.vz += (-this.w2 * Math.sin(this.z) - this.vz * this.c + Math.sin(t * 1.23 + this.s * 2) * f * 0.8) * h; this.x += this.vx * h; this.z += this.vz * h; } this.o.rotation.x = this.rx + this.x; this.o.rotation.z = this.rz + this.z; }
 }
 /** Squash & stretch with preserved volume. poke(1) = a good bounce. */
 export class Squash {
