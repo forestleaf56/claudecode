@@ -3,6 +3,7 @@
 import { items, recipes, shops, branches, skillById, xpFor, MAX_LEVEL, REP, repOf, foes } from '../game/data.js';
 import { traits, DIFFICULTY } from '../game/foes.js';
 import { bells } from '../game/wayside.js';
+import { PLAYERS, NEED, table, purse, settle } from '../game/ninefold.js';
 import { named } from '../game/hunts.js';
 import { SAVE_KEY, AUTO_KEY } from '../game/state.js';
 import { icon } from './icons.js';
@@ -125,6 +126,25 @@ export function makeMenus(ctx, root, api) {
     draw();
   }
   events.on('shop', shop);
+  // ---- Ninefold. The whole table is redrawn once for each stick laid, and never between.
+  events.on('ninefold', ({ who }) => {
+    const P = PLAYERS[who]; if (!P) return; const recs = () => S.data.nine ??= {}, name = Q.folk[who]?.name ?? 'Your opponent', left = () => purse(who, recs()[who], S.data.played); let t = null, stake = 0;
+    const l = open('ninefold', el('book'), { act: {
+      stake(n) { stake = +n; if (S.data.coin < stake || left() < stake) return tick('dull'); S.pay(-stake); t = table(who); draw(); },
+      lay(n) { if (!t.lay(+n)) return; tick(t.last[2] < 0 ? 'pick' : t.last[2] > 0 ? 'dull' : 'tick'); if (t.over) finish(); draw(); }, again() { t = null; draw(); },
+    } });
+    function finish() { const r = recs()[who] = settle(who, recs()[who], stake, t.over, S.data.played); if (t.over === 'you') S.pay(stake * 2); else if (t.over === 'even') S.pay(stake); if (r.won === 1 && t.over === 'you') { S.xp(25); if (!S.count('ninthstick') && Object.keys(PLAYERS).every(k => recs()[k]?.won)) S.give('ninthstick'); } }
+    const stick = (n, cls, at = '') => `<div class="stick ${cls}" ${at}><b>${n || ''}</b>${n ? `<i style="--n:${n}"></i>` : ''}</div>`, folds = n => '<u class="on"></u>'.repeat(Math.min(n, NEED)) + '<u></u>'.repeat(Math.max(0, NEED - n));
+    function draw() {
+      const r = recs()[who]; let body;
+      if (!t) { const has = left(), can = [5, 10, 25, 50].filter(n => n <= P.purse); body = `<div class="page opts"><div class="col"><h3>${has < 5 ? `${name} is cleaned out` : 'What shall we play for?'}</h3>${can.map(n => `<div class="f row ${n > has || n > S.data.coin ? 'dis' : ''}" role="button" tabindex="-1" data-id="k${n}" data-a="stake:${n}"><span class="g">${n} clips</span></div>`).join('')}</div><div class="col"><p class="hint">High takes the fold. A stick exactly one under slips beneath, and takes it. Drawn folds wait for the next. Five folds wins.</p>${r ? `<p class="hint">Won ${r.won}, lost ${r.lost}.${r.lost + r.won > 2 ? ` ${P.habit}` : ''}</p>` : ''}</div></div>`; }
+      else { const [m, y, w] = t.last ?? [], word = t.over ? P.say[t.over === 'you' ? 2 : t.over === 'them' ? 1 : 0] : !t.last ? P.say[0] : w ? `${w < 0 ? 'You take it' : `${name} takes it`}${Math.abs(m - y) === 1 ? ', from beneath' : ''}.` : 'Drawn. It waits.';
+        body = `<div class="nine"><div class="side"><span>${name}</span><span class="folds">${folds(t.me)}</span></div><div class="lot small">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => stick(n, t.mine.includes(n) ? '' : 'gone')).join('')}</div><div class="laid">${stick(m, 'big')}<p>${word}${t.pot && !t.over ? `<small>${t.pot} waiting</small>` : ''}${t.over ? `<small>${t.over === 'you' ? `You win ${stake} clips` : t.over === 'them' ? `You lose ${stake} clips` : 'The stakes go back'}</small>` : ''}</p>${stick(y, 'big')}</div><div class="side"><span>You</span><span class="folds">${folds(t.you)}</span></div>${t.over ? `<div class="btns">${btn('Another', 'again', 'btn', 'data-first')}${btn('That will do', 'back')}</div>` : `<div class="lot">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => t.yours.includes(n) ? stick(n, 'f', `role="button" tabindex="-1" data-id="n${n}" data-a="lay:${n}" aria-label="Lay the ${n}"`) : stick(n, 'gone')).join('')}</div>`}</div>`; }
+      l.node.innerHTML = `<nav class="tabs"><span>Ninefold${t ? `, for ${stake} clips` : ''}</span>${btn(t && !t.over ? 'Leave the stake' : 'Close', 'back', 'x')}</nav>${body}<div class="foot"></div>`; page = { hints: [['uiAccept', t && !t.over ? 'Lay' : 'Choose']] }; foot(l);
+      focus(l.node.querySelector('[data-first]') ?? l.node.querySelector('.lot .f') ?? l.node.querySelector('.page .f:not(.dis)') ?? l.node.querySelector('.f'), true);
+    }
+    draw();
+  });
   events.on('bench', () => { // the forge at Tarnhold: a smith's work without the smith's price, and a finer edge
     const l = open('bench', el('book'), { act: { craft(k) { if (!S.craft(k, true)) tick('dull'); draw(); }, temper() { if (!S.temper()) tick('dull'); draw(); } } });
     function draw() {

@@ -5,10 +5,10 @@ const up = (g, r) => !!g.flags['hold-' + r], raise = (g, r) => { g.flag('hold-' 
 const has = (g, n) => Object.entries(n).every(([k, v]) => (k === 'coin' ? g.S.data.coin : g.count(k)) >= v), spend = (g, n) => { for (const [k, v] of Object.entries(n)) k === 'coin' ? g.pay(-v) : g.take(k, v); };
 /** What each room costs. Friends and good standing bring some of it with them. */
 export const COST = {
-  hall: () => ({ coin: 60, ironscrap: 2 }), garden: g => g.rep('unlisted') >= 10 ? { bogbean: 2 } : { bogbean: 4, sallowbark: 3 }, forge: g => g.trust('joss') > 1 ? { ironscrap: 3 } : { ironscrap: 5, coin: 80 },
-  beds: g => g.rep('harrowmere') >= 10 ? { reedcord: 3 } : { reedcord: 5, coin: 60 }, maproom: g => g.trust('kes') > 1 ? { coin: 30 } : { coin: 120, lampglass: 1 }, belloft: g => g.trust('tamsin') > 1 ? { reedcord: 4 } : { reedcord: 4, coin: 90 },
+  hall: () => ({ coin: 30, ironscrap: 2 }), garden: g => g.rep('unlisted') >= 10 ? { bogbean: 1 } : { bogbean: 3, sallowbark: 2 }, forge: g => g.trust('joss') > 1 ? { ironscrap: 2 } : { ironscrap: 3, coin: 40 },
+  beds: g => g.rep('harrowmere') >= 10 ? { reedcord: 2 } : { reedcord: 3, coin: 25 }, maproom: g => g.trust('kes') > 1 ? { coin: 10 } : { coin: 50 }, belloft: g => g.trust('tamsin') > 1 ? { reedcord: 2 } : { reedcord: 2, coin: 35 },
 };
-const ITEM = { coin: 'clips', ironscrap: 'iron scrap', bogbean: 'bogbean', sallowbark: 'sallow bark', reedcord: 'reed cord', lampglass: 'lamp glass' };
+const ITEM = { coin: 'clips', ironscrap: 'iron scrap', bogbean: 'bogbean', sallowbark: 'sallow bark', reedcord: 'reed cord' };
 export const price = (g, r) => Object.entries(COST[r](g)).map(([k, v]) => `${v} ${ITEM[k]}`).join(', ');
 const FREE = ['garden', 'forge', 'beds', 'maproom', 'belloft'], left = g => FREE.filter(r => !up(g, r));
 // One room: what lies there, what is needed, and what happens when it is done.

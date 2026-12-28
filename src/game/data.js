@@ -45,6 +45,7 @@ export const items = {
   falsepaper: { name: 'Kate Ashby\'s paper', kind: 'quest', value: 0, note: 'A perfectly good name.' },
   childlabel: { name: 'A child\'s label', kind: 'charm', value: 0, health: 12, stamina: 8, note: '+12 health, +8 stamina. The name has been ruled through, and written in again above.' },
   emberlantern: { name: 'A very small lantern', kind: 'charm', value: 0, health: 10, recharge: 0.08, note: '+10 health, and tones return 8% sooner. Red glass, a thumb high.' },
+  ninthstick: { name: 'The ninth stick', kind: 'charm', value: 0, health: 12, stamina: 12, recharge: 0.06, note: '+12 health, +12 stamina, and tones return 6% sooner. Everybody has lost to you once.' },
   plumbbob: { name: 'Pym\'s plumb bob', kind: 'charm', value: 90, health: 10, stamina: 12, note: '+10 health, +12 stamina. It always knows which way is down.' },
   birchboard: { name: 'A blue-lettered board', kind: 'charm', value: 0, health: 24, note: '+24 health. Your own name. Ansel says that it is only in case.' },
   // quest

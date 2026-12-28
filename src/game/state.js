@@ -8,7 +8,7 @@ const fresh = () => ({
   items: { redthread: 2, wardenaxe: 1, quiltcoat: 1 }, equip: { axe: 'wardenaxe', coat: 'quiltcoat', charm: null },
   tones: ['toll'], quests: {}, tracked: 'main', flags: {}, taken: {}, found: ['harrowmere'], kills: {}, ending: null, played: 0,
   rep: { harrowmere: 0, saltmarket: 0, unlisted: 0 }, trust: {}, finale: null,
-  bells: {}, hunts: {}, hunt: null, board: { seed: 0, at: 0, done: 0 }, bestiary: {}, finds: [], events: {}, practice: {}, difficulty: 1, cycle: 0,
+  bells: {}, hunts: {}, hunt: null, board: { seed: 0, at: 0, done: 0 }, bestiary: {}, finds: [], nine: {}, events: {}, practice: {}, difficulty: 1, cycle: 0,
   at: null, health: null, hour: null,
 });
 // Saves from older versions gain what they lack and lose nothing.

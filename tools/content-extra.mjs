@@ -28,7 +28,7 @@ export default async function ({ load, bad, D, placeOk, count, world, makeEngine
     for (const n of Object.keys(e.nodes)) if (!reached.has(n)) bad(`${w}: node ${n} is never said`);
   }
   console.log(`${bells.length} bells, ${named.length} named hunts, ${seen.size} of 3000 slips distinct, ${events.length} road events`);
-  await taps(bad);
+  await sticks({ load, bad, isPerson }); await taps(bad);
   console.log(`${await frames(bad)} fight timings tried at 8 to 60 frames a second`);
 }
 // The same fight at 60, 30, 20 and 8 frames a second: a slow phone must not change what a well-timed press does.
@@ -67,3 +67,9 @@ export async function taps(bad) {
     tap(); ctx.inputLocked = true; frame(); ctx.inputLocked = false; want(frame() + frame(), 0, 'a tap that a menu swallowed');
   } finally { for (const k in old) old[k] ? Object.defineProperty(globalThis, k, old[k]) : delete globalThis[k]; }
 }
+// Ninefold: the rule, every opponent's play from many seeds, and nobody unbeatable or hopeless.
+async function sticks({ load, bad, isPerson }) {
+    const { PLAYERS, turn, table, purse, settle, REFILL } = await load('ninefold.js'); for (let a = 1; a < 10; a++) for (let b = 1; b < 10; b++) if (turn(a, b) !== -turn(b, a) && a !== b) bad(`ninefold: ${a} against ${b} is not even-handed`); if (turn(3, 4) !== 1 || turn(4, 3) !== -1 || turn(3, 5) !== -1 || turn(6, 6) !== 0) bad('ninefold: the rule as Stile tells it does not hold');
+    const out = []; for (const who in PLAYERS) { if (!isPerson(who)) bad(`ninefold: nobody called ${who}`); let won = 0; const N = 3000; let x = 7; const r = () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; for (let k = 0; k < N; k++) { const t = table(who, r); let n = 0; while (!t.over && n++ < 10) t.lay(t.yours[Math.floor(r() * t.yours.length)]); if (!t.over || t.me + t.you + t.pot !== n) bad(`ninefold: ${who}'s game does not add up`); won += t.over === 'you'; } const w = won / N; out.push(`${who} ${Math.round(w * 100)}%`); if (w < 0.2 || w > 0.6) bad(`ninefold: random play beats ${who} ${Math.round(w * 100)}% of the time`); }
+    let rec; for (let i = 0; i < 9; i++) { const s = 10; if (purse('stile', rec, 100) < s) break; rec = settle('stile', rec, s, 'you', 100); } if (rec.won !== 6 || purse('stile', rec, 100) !== 0 || purse('stile', rec, 100 + REFILL) !== 60) bad('ninefold: the purse does not empty and fill'); console.log('ninefold, won by playing at random: ' + out.join(', '));
+  }

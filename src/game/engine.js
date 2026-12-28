@@ -13,6 +13,7 @@ import { HERO, cast } from './cast.js';
 import { people, trees } from './people.js';
 import { questFiles } from './quests/index.js';
 import { REP, repOf } from './data.js';
+import { PLAYERS } from './ninefold.js';
 export const nameOf = id => id?.[0] === '@' ? id.slice(1) : id === 'isaura' ? HERO : (cast[id] ?? people[id])?.name ?? '';
 /** Whether what a quest wants touched beats the nearest other prompt. Its person's own small talk never hides it, however they stand. */
 export const storyFirst = (want, wd, near, nd) => !!want && (wd < nd || !!near?.climb || (!!near?.npc && near.npc === want.at));
@@ -61,7 +62,7 @@ export async function makeEngine(ctx, hooks = {}) {
   }
   /** A conversation that belongs to no quest: a road event, a clue, a bell. */
   function tell(id, t, phase) { tree = t; T.owner = null; T.touch = null; const n = phase ?? t.start(g); if (!n) { tree = null; return false; } T.id = id; T.open = true; hooks.opened?.(id, null); enter(n); return true; }
-  const topicsFor = id => Object.values(quests).flatMap(q => (q.talk?.[id]?.topics ?? []).filter(t => t.if(g)).map(t => ({ t: t.t, topic: q.id, to: t.to, do: t.do })));
+  const topicsFor = id => [...Object.values(quests).flatMap(q => (q.talk?.[id]?.topics ?? []).filter(t => t.if(g)).map(t => ({ t: t.t, topic: q.id, to: t.to, do: t.do }))), ...(PLAYERS[id] && id !== 'stile' && S.data.flags.sticks ? [{ t: 'Have you time for a game of sticks?', do: g => g.play(id) }] : [])];
   function enter(n) {
     if (n === 'hub') { tree = own(T.id); T.owner = null; n = tree.start(g); }
     const src = tree.nodes[n]; if (!src) throw new Error(`no node ${T.id}.${n}`); node = { id: n, ...src }; node.say = typeof src.say === 'function' ? src.say(g) : src.say; line = 0; show();
