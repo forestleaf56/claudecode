@@ -5,12 +5,14 @@ import { U, WIND, TRANS, FACING } from './shader.js';
 import { ss } from './biome.js';
 import { grassCards } from './cards.js';
 const sphere = new THREE.Sphere();
-export function groundTextures(ground, B) {
+export function groundTextures(ground, B, trees) {
+  // Shade from the trees that really stand there: glades and cut sight lines inside the woods stay lush.
+  const N = 513, canopy = new Float32Array(N * N); for (const t of trees) { const R = t.t.startsWith('sal') || t.t === 'birchS' || t.t === 'sapB' ? 3 : 7.5, u = (t.x + HALF) / 4, v = (t.z + HALF) / 4, r = R / 4; for (let j = Math.max(0, Math.ceil(v - r)); j <= Math.min(N - 1, v + r); j++) for (let i = Math.max(0, Math.ceil(u - r)); i <= Math.min(N - 1, u + r); i++) canopy[j * N + i] += .62 * (1 - Math.hypot(i - u, j - v) / r); }
   const h = new THREE.DataTexture(ground.height, GRID, GRID, THREE.RedFormat, THREE.FloatType); h.needsUpdate = true;
   const m = new THREE.DataTexture(ground.mask, GRID, GRID); m.magFilter = m.minFilter = THREE.LinearFilter; m.needsUpdate = true;
   // r: grass cover, g: forest shade, b: length, a: dryness. 4 m cells.
-  const n = 513, d = new Uint8Array(n * n * 4); for (let j = 0, p = 0; j < n; j++) for (let i = 0; i < n; i++, p += 4) { const x = i * 4 - HALF, z = j * 4 - HALF, y = ground.heightAt(x, z), f = B.forest(x, z, y), hi = ss(100, 190, y), v = B.villageAt(x, z), wet = B.wetAt(x, z); let rd = B.roadAt(x, z); for (let k = 0; k < 6; k++) rd = Math.max(rd, B.roadAt(x + 3.6 * Math.cos(k * 1.047), z + 3.6 * Math.sin(k * 1.047)) * .8); const a = B.noise(x / 23, z / 23), b = B.noise(x / 57 + 9, z / 57);
-    d[p] = 255 * (1 - .50 * f) * (1 - .55 * hi * (.6 + .4 * a)) * (1 - ss(185, 245, y)) * (1 - .12 * ss(.4, .9, v)); d[p + 1] = 255 * f; d[p + 2] = 255 * Math.min(1, Math.max(.12, (.60 + .24 * b + .16 * a) * (1 - .5 * hi) * (1 - .30 * f) * (1 - .38 * ss(.1, .8, rd)) * (1 - .30 * ss(.2, .8, v)) * (1 + .25 * wet))); d[p + 3] = 255 * Math.min(1, Math.max(0, .34 + .42 * b + .2 * a + .45 * hi - .35 * wet - .2 * f)); }
+  const n = 513, d = new Uint8Array(n * n * 4); for (let j = 0, p = 0; j < n; j++) for (let i = 0; i < n; i++, p += 4) { const x = i * 4 - HALF, z = j * 4 - HALF, y = ground.heightAt(x, z), f = Math.min(1, canopy[p >> 2]), hi = ss(100, 190, y), v = B.villageAt(x, z), wet = B.wetAt(x, z); let rd = B.roadAt(x, z); for (let k = 0; k < 6; k++) rd = Math.max(rd, B.roadAt(x + 3.6 * Math.cos(k * 1.047), z + 3.6 * Math.sin(k * 1.047)) * .8); const a = B.noise(x / 23, z / 23), b = B.noise(x / 57 + 9, z / 57);
+    d[p] = 255 * (1 - .50 * f) * (1 - .55 * hi * (.6 + .4 * a)) * (1 - ss(185, 245, y)) * (1 - .12 * ss(.4, .9, v)); d[p + 1] = 255 * f; d[p + 2] = 255 * Math.min(1, Math.max(.12, (.50 + .13 * b + .10 * a + .50 * B.tallAt(x, z) * (1 - .3 * f)) * (1 - .5 * hi) * (1 - .30 * f) * (1 - .38 * ss(.1, .8, rd)) * (1 - .30 * ss(.2, .8, v)) * (1 + .25 * wet))); d[p + 3] = 255 * Math.min(1, Math.max(0, .26 + .18 * B.tallAt(x, z) + .42 * b + .2 * a + .45 * hi - .35 * wet - .2 * f)); }
   const c = new THREE.DataTexture(d, n, n); c.magFilter = c.minFilter = THREE.LinearFilter; c.needsUpdate = true; return { h, m, c };
 }
 const rnd = s => () => { s = Math.imul(s ^ (s >>> 15), 1 | s); s = (s + Math.imul(s ^ (s >>> 7), 61 | s)) ^ s; return ((s ^ (s >>> 14)) >>> 0) / 4294967296; };
@@ -41,6 +43,8 @@ const VM = /* glsl */`
 	float slope = length( g.yz ) * 0.5, n1 = textureLod( tWind, w * 0.013, 0.0 ).r, n2 = textureLod( tWind, w * 0.047 + 0.5, 0.0 ).g;
 	float road = smoothstep( 0.72, 0.22, mk.r + ( r2 - 0.5 ) * 0.25 + ( n2 - 0.5 ) * 0.3 ), dens = cv.r * ROADK * smoothstep( 0.62, 1.05, g.x + r2 * 0.25 ) * ( 1.0 - smoothstep( 0.18, 0.42, mk.g ) ) * ( 1.0 - smoothstep( 0.62, 1.05, slope + ( n2 - 0.5 ) * 0.5 ) );
 	float clr = textureLod( tClear, ( w + ${HALF}.0 ) / ${HALF * 2}.0, 0.0 ).r; dens *= 1.0 - smoothstep( 0.45, 0.95, clr + ( r2 - 0.5 ) * 0.3 );
+	// Worn soil, by the rule the ground shader paints it with.
+	vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ); float gf = mix( textureLod( tGN, w / 7.3, 0.0 ).a, 0.5, smoothstep( 50.0, 160.0, dist ) ), bare = smoothstep( 0.56, 0.76, ga.b * 0.6 + gf * 0.4 + ( gb.r - 0.5 ) * 0.3 ); dens *= 1.0 - WORN * bare;
 	dens *= mix( 1.0, smoothstep( 0.2, 0.5, n2 * 0.6 + ck * 0.5 ), 0.22 ); float edge = smoothstep( uRing.y, uRing.y + uRing.w, dist ) * ( 1.0 - smoothstep( uRing.z - uRing.w, uRing.z, dist ) );
 	if ( r1 < dens * edge ) {
 		// Species drift in and out in patches: x is fine blue-green fescue, y is tall bent with straw heads; the rest is broad meadow grass.
@@ -51,7 +55,7 @@ const VM = /* glsl */`
 			L = cv.b * uBlade.y * mix( 0.78, 1.25, r2 ) * mix( 0.8, 1.2, n1 ) * mix( 0.30, 1.0, road ) * ( 1.0 - 0.7 * clr ) * mix( 1.0, 0.74, vS.x ) * mix( 1.0, mix( 0.7, 1.45, fract( r2 * 47.0 ) ), vS.y ) * mix( 1.0, 1.25, vS.z ); float cell = vS.z > 0.5 ? 3.0 : vS.x > 0.5 ? 0.0 : vS.y > 0.5 && fract( r2 * 23.0 ) < 0.38 ? 2.0 : fract( r2 * 9.7 ) < 0.72 ? 1.0 : fract( r2 * 31.0 ) < 0.8 ? 0.0 : 2.0;
 			vU = vec2( ( cell + 0.5 + 0.49 * position.x * ( r1 * 71.0 - floor( r1 * 71.0 ) > 0.5 ? 1.0 : -1.0 ) ) * 0.25, position.y * 0.985 + 0.004 );
 		#endif
-		float t = position.y, side = position.x; float lean = 0.30 + 0.55 * fract( r1 * 91.7 / max( dens, 0.05 ) ) + 0.25 * ck; vec2 out2 = w - cc; float ang = r2 * 6.2832; vec2 face = normalize( vec2( cos( ang ), sin( ang ) ) * 0.75 + normalize( out2 + 1e-4 ) * 0.8 + ( ch - 0.5 ) * 0.9 );
+		L *= ( 1.0 - 0.4 * bare ) * mix( 1.0, STAND, smoothstep( 0.55, 0.88, cv.b ) * ( 1.0 - 0.4 * cv.g ) ); float t = position.y, side = position.x; float lean = 0.30 + 0.55 * fract( r1 * 91.7 / max( dens, 0.05 ) ) + 0.25 * ck; vec2 out2 = w - cc; float ang = r2 * 6.2832; vec2 face = normalize( vec2( cos( ang ), sin( ang ) ) * 0.75 + normalize( out2 + 1e-4 ) * 0.8 + ( ch - 0.5 ) * 0.9 );
 		vec2 gu = vegGust( w ); float wd = uWind.z, push = ( 0.12 + 0.95 * gu.x ) * wd + 0.10 * wd * sin( uTime * ( 2.6 + r2 ) + r1 * 60.0 + dot( w, uWind.xy ) * 1.4 );
 		vec2 bend = face * lean + uWind.xy * push * 1.15 + uWind.yx * vec2( -1.0, 1.0 ) * gu.y * 0.16 * wd;
 		vec2 pd = w - uPlayer.xz; float pl = length( pd ), pk = ( 1.0 - smoothstep( 0.2, 0.95, pl ) ) * step( abs( g.x - uPlayer.y ), 1.2 ); bend = mix( bend, pd / max( pl, 0.05 ) * 2.4, pk ); L *= 1.0 - 0.35 * pk;
@@ -66,13 +70,13 @@ const VM = /* glsl */`
 		vec2 vr = normalize( vec2( -view.z, view.x ) ); float eo = abs( dot( sd, vr ) ); sd = normalize( mix( vr * sign( dot( sd, vr ) + 1e-4 ), sd, smoothstep( 0.0, 0.55, eo ) ) );
 		float wi = uBlade.x * mix( 0.7, 1.3, fract( r1 * 57.0 ) ) * ( 1.0 + dist * uBlade.z ) * mix( 1.0, 0.45, tall ) * mix( 0.40, 1.0, smoothstep( 0.06, 0.42, L ) ) * mix( 1.0, 0.62, vS.x ) * mix( 1.0, 0.74, vS.y ); float pr = t < 0.99 ? mix( 0.72, 1.0, smoothstep( 0.0, 0.3, t ) ) * ( 1.0 - 0.45 * t * t ) : 0.0;
 		#ifdef GRASS_CARD
-			wi = uBlade.x * mix( 0.8, 1.25, fract( r1 * 57.0 ) ) * ( 1.0 + dist * uBlade.z ) * mix( 0.55, 1.0, smoothstep( 0.05, 0.35, L ) ); pr = 1.0;
+			wi = uBlade.x * mix( 0.8, 1.25, fract( r1 * 57.0 ) ) * ( 1.0 + dist * uBlade.z ) * mix( 0.48, 1.0, smoothstep( 0.05, 0.40, L ) ); pr = 1.0;
 		#endif
 		p.xz += sd * side * wi * pr; vec3 nn = normalize( cross( vec3( sd.x, 0.0, sd.y ), tan3 ) ); if ( dot( nn, view ) < 0.0 ) nn = - nn; vUp = normalize( vec3( - g.y, 2.0, - g.z ) );
 		objectNormal = normalize( mix( nn + vec3( sd.x, 0.0, sd.y ) * side * 0.45, vUp, 0.45 + 0.4 * smoothstep( 8.0, 45.0, dist ) ) ); transformed = vec3( w.x, g.x - 0.02, w.y ) + p;
 		vG = vec4( t, side, ck, r2 ); // The same macro colour the terrain paints, so meadow and ground agree at every distance.
-		vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ), gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vB = vec4( vec3( 0.0445, 0.0660, 0.0170 ) * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), gs ) * ( 0.72 + 0.56 * gn ), max( smoothstep( 12.0, 75.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) );
-		vH = vec4( cv.a * 0.45 + gs * 0.30 - 0.12 + ( n1 - 0.5 ) * 0.6, cv.g, gu.x * wd, tall );
+		vec4 gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vB = vec4( vec3( 0.0445, 0.0660, 0.0170 ) * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), gs ) * ( 0.72 + 0.56 * gn ), max( smoothstep( 12.0, 75.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) );
+		vB.rgb *= mix( 0.86, 1.16, smoothstep( 0.25, 0.8, cv.b ) ); vH = vec4( cv.a * 0.45 + gs * 0.30 - 0.12 + ( n1 - 0.5 ) * 0.6, cv.g, gu.x * wd, tall );
 	} }
 `;
 export function createGrass(ctx, tex, Q, clears) {
@@ -97,10 +101,10 @@ export function createGrass(ctx, tex, Q, clears) {
 		float rib = abs( vG.y );
 	#endif
 	 vegAlb *= mix( 1.16, 0.94, smoothstep( 0.0, 0.35, rib ) ) * mix( 0.86, 1.12, vG.z );
-	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.85, 0.6, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 ); vegAo = mix( mix( 0.46, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
+	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.74, 0.5, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 ); vegAo = mix( mix( 0.46, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')
         .replace('#include <aomap_fragment>', FACING + 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * vegNv * GLOSS * 0.35; reflectedLight.directSpecular *= vegAo * vegNv * GLOSS * 0.5;');
-    }; mat.defines.GLOSS = Q.low ? '0.35' : '1.0'; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CARD_FAT = Q.low ? '0.20' : '0.36'; mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
+    }; mat.defines.WORN = c.card ? '0.98' : '0.60'; mat.defines.STAND = Q.low ? '1.25' : '1.55'; mat.defines.GLOSS = Q.low ? '0.35' : '1.0'; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CARD_FAT = Q.low ? '0.20' : '0.36'; mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
     const blades = Math.round(c.tile * c.tile * c.density), base = tileGeometry(blades, c.segs, 77 + i, c.card), per = (c.segs * 2 - (c.card ? 0 : 1)) * 3, cap = Math.ceil((2 * c.r1 / c.tile + 3) ** 2 * .8);
     const parts = Q.low || c.card ? [.5, 1] : [.25, .5, .68, .84, 1]; for (const [pi, part] of parts.entries()) { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setDrawRange(0, Math.ceil(blades * part) * per); const it = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', it); g.instanceCount = 0;
       const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; group.add(m); rings.push({ c, part, prev: parts[pi - 1] ?? .015, g, it, cap, m }); }

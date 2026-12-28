@@ -26,13 +26,15 @@ export function createBiome(ground) {
     if (f > 0) f *= .10 + .90 * ss(-.26, .16, noise(x / 21 + 8, z / 21 - 21) * .62 + noise(x / 47 - 3, z / 47 + 61) * .5 + (f - .62) * .55 + (m - .5) * .5);
     return f * (1 - ss(.05, .5, villageAt(x, z))) * (1 - ss(.02, .4, waterAt(x, z)));
   }
+  // How high the meadow stands: 0 cropped turf, 1 a stand of tall grass. Stands are a few strides to a stone's throw across.
+  const tallAt = (x, z) => ss(-.10, .20, noise(x / 19 + 41, z / 19 - 7) * .62 + noise(x / 8.3 - 5, z / 8.3 + 23) * .45);
   // Tall things keep out of the lines of sight that the named views need.
   function sight(x, z, y, top) {
     for (const l of lines) { const px = x - l.x, pz = z - l.z, a = px * l.dx + pz * l.dz; if (px * px + pz * pz < 16) return false; if (a < 0 || a > l.open[2]) continue; const s = Math.abs(px * l.dz - pz * l.dx); if (s > l.open[0] + a * l.open[1]) continue; if (l.k === 'forest' || (l.k === 'vista' && a < 34 && top > 1.4)) return false;
       l.eye ??= heightAt(l.x, l.z) + l.h; l.pitch ??= (heightAt(l.look[0], l.look[2]) + l.look[1] - l.eye) / l.L; l.pitch = Math.max(l.pitch, l.k === 'crag' ? -.10 : -.02); if (y + top > l.eye + a * (l.pitch - (l.k === 'vista' ? .03 : .015)) - 1) return false; }
     return true;
   }
-  return { forest, moistAt, shadeAt, sight, open: openAt, treeline, heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt, noise, fbm };
+  return { forest, tallAt, moistAt, shadeAt, sight, open: openAt, treeline, heightAt, slopeAt, roadAt, waterAt, villageAt, wetAt, noise, fbm };
 }
 // Trees and rocks for the whole Reach, deterministic. Returns arrays of { t (type), x, y, z, s, a (yaw), tint, seed }.
 export function placeAll(ground, B) {
@@ -47,11 +49,14 @@ export function placeAll(ground, B) {
     if (near > .1) continue;
     const north = ss(120, -240, z), birchy = ss(.08, -.08, B.noise(x / 62 + 3, z / 62) + (north - .5) * .45 + (B.shadeAt(x, z) - .5) * .5 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
     let t = null, s = 1, top = 17;
-    const size = Math.min(1.6, Math.max(.5, (.46 + 1.2 * hash(i, j, 10) ** 1.7) * (.80 + .34 * f))); if (r < f * .80) {
+    // Edges break into groves with bays between them; the interior closes up. Heights drift from stand to stand, with the odd veteran above the rest.
+    const edge = 1 - ss(.40, .85, f), stand = 1 + edge * (1.35 * ss(-.28, .26, B.noise(x / 36 + 70, z / 36) * .66 + B.noise(x / 14, z / 14 + 5) * .44) - 1);
+    const size = Math.min(1.75, Math.max(.45, (.46 + 1.2 * hash(i, j, 10) ** 1.7) * (.80 + .34 * f)) * (1 + .30 * B.noise(x / 43 - 9, z / 43 + 14) + .14 * B.noise(x / 15 + 2, z / 15)) * (1 - .16 * edge) * (hash(i, j, 13) < .05 ? 1.28 : 1));
+    if (r < f * .80 * stand) {
       if (q < .06 + birchy * .74) { t = g < .28 ? 'birchA' : g < .52 ? 'birchB' : g < .74 ? 'birchC' : 'birchD'; s = size; top = 14; }
       else { t = g < .26 ? 'firA' : g < .50 ? 'firB' : g < .70 ? 'firC' : g < .84 ? 'firD' : g < .93 ? 'sapA' : 'sapB'; s = t[0] === 's' ? .7 + .8 * hash(i, j, 10) : size; top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
       if (hash(i, j, 11) < .045) { t = 'snag'; s = Math.min(s, 1.15); }
-    } else if (r < f * .80 + ss(.03, .4, f) * (1 - .55 * f) * .30) { // understorey and forest edge
+    } else if (r < f * .80 * stand + ss(.03, .4, f) * (1 - .55 * f) * .30) { // understorey and forest edge
       t = q < birchy * .75 ? (g < .5 ? 'birchS' : g < .78 ? 'sallowA' : 'sallowB') : g < .55 ? 'sapB' : 'sapA'; s = .4 + .7 * hash(i, j, 10); top = 5;
     } else if (h < 24 && v < .3 && r > .987 - .30 * wet * ss(.7, 1.3, h) * ss(-.12, .4, B.noise(x / 27 + 50, z / 27))) { t = g < .6 ? 'sallowA' : 'sallowB'; s = .8 + .55 * hash(i, j, 10); top = 2.8; }
     else if (h < 140 && v < .2 && r < .24 && r < .24 * ss(.08, .5, Math.max(B.forest(x + 8, z), B.forest(x - 8, z), B.forest(x, z + 8), B.forest(x, z - 8)))) { // scrub in front of the treeline
@@ -69,6 +74,13 @@ export function placeAll(ground, B) {
     if (sl > .75 && h > 40 && g < .34) { t = g < .17 ? 'faceA' : 'faceB'; s = 1.1 + 2.6 * m + hi * .9; } else if (g < .52) { t = 'stone' + Math.floor(hash(i, j, 26) * 6); s = .35 + 1.5 * m; } else if (g < .9) { t = 'slab' + Math.floor(hash(i, j, 26) * 7); s = .5 + 1.9 * m; } else { t = 'boulder'; s = .7 + 1.5 * m; }
     if (!B.sight(x, z, h, s * 1.2) || (B.open(x, z, 1) && s > .5)) continue; put(rocks, t, x, z, s, i, j, s * (.16 + sl * .35), sl > .5 ? .5 : .25);
     if (s > .9) for (let k = 0; k < 3; k++) { const a = hash(i, j, 30 + k) * 6.28, q = s * (1.1 + hash(i, j, 40 + k)); const X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (roadAt(X, Z) < .02) put(rocks, 'slab' + Math.floor(hash(i, j, 50 + k) * 7), X, Z, s * (.22 + .2 * hash(i, j, 60 + k)), i * 3 + k, j, s * .08, .4); }
+  }
+  // Field stones, a handful at a time, in open grass.
+  const MC = 10.5, mn = Math.floor(2 * H / MC);
+  for (let j = 0; j < mn; j++) for (let i = 0; i < mn; i++) {
+    const x = -H + (i + hash(i, j, 91)) * MC, z = -H + (j + hash(i, j, 92)) * MC, h = heightAt(x, z); if (hash(i, j, 93) > .05 + .26 * ss(-.05, .45, B.noise(x / 33 + 12, z / 33)) || h < .9 || h > 190 || roadAt(x, z) > .02 || waterAt(x, z) > .02 || villageAt(x, z) > .12 || slopeAt(x, z) > .6 || B.forest(x, z, h) > .75) continue;
+    const big = hash(i, j, 94), r = .7 + 1.9 * big * big;
+    const m = Math.floor(2 + 6 * hash(i, j, 98) * (.5 + big)); for (let k = 0; k < m; k++) { const a = hash(i * 31 + k, j, 99) * 6.283, q = r * Math.sqrt(hash(i * 31 + k, j, 100)) * 1.05, X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q, s = (k ? .10 + .20 * hash(i * 31 + k, j, 101) ** 2 : .16 + .42 * hash(i, j, 102) ** 2); if (roadAt(X, Z) > .02) continue; put(rocks, (hash(i * 31 + k, j, 103) < .6 ? 'stone' + Math.floor(hash(i * 31 + k, j, 104) * 6) : 'slab' + Math.floor(hash(i * 31 + k, j, 104) * 7)), X, Z, s, i * 31 + k, j, s * .22, .6); }
   }
   // Fallen timber and stumps under trees.
   const LC = 11, ln = Math.floor(2 * H / LC);
