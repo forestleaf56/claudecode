@@ -15,7 +15,7 @@
 //   weather ('clear' | 'overcast' | 'mist' | 'storm'; assign to change it, or setWeather(name, seconds)).
 // - ctx.events emits 'weather' { name } on a change and 'lightning' { delay } with the seconds until the thunder.
 import * as THREE from 'three';
-import { U, installShadows, installFarShadow, installEncode, createUniformBuffer, HORIZON } from '../render/chunks.js';
+import { U, installRich, installShadows, installFarShadow, installEncode, createUniformBuffer, HORIZON } from '../render/chunks.js';
 import { createSunLight, tagCaster } from '../render/csm.js';
 import { createClouds } from '../render/clouds.js';
 import { createRain } from '../render/rain.js';
@@ -39,12 +39,12 @@ function celestial(hour, decl, out) {
 }
 export async function createSky(ctx) {
   const { scene, renderer, camera } = ctx, tier = tierOf(ctx), hdr = hdrSupport(renderer), still = ctx.headless;
-  installShadows({ cascades: tier.shadow.splits.length, taps: tier.taps, wide: tier.wide, steady: !tier.taa }); if (!hdr) installEncode();
+  installShadows({ cascades: tier.shadow.splits.length, taps: tier.taps, wide: tier.wide, steady: !tier.taa }); if (!ctx.lite) installRich(tier.taa ? '1.0' : '0.5'); if (!hdr) installEncode();
   const ubo = createUniformBuffer(renderer);
   const clouds = await createClouds(ctx, { ...tier.clouds, hdr }); installFarShadow(clouds.farRT.texture);
   const sun = ctx.sun = createSunLight(camera, tier.shadow); sun.name = 'sun'; scene.add(sun, clouds.dome);
   scene.background = null; scene.fog = new THREE.FogExp2(0x9db7c9, .001);
-  const rain = createRain(tier.rain); scene.add(rain.mesh);
+  const rain = createRain(tier.rain, !ctx.lite, tier.taa); scene.add(rain.mesh);
   const pmrem = hdr ? new THREE.PMREMGenerator(renderer) : null, hemi = hdr ? null : new THREE.HemisphereLight(0xffffff, 0x444444, 1); if (hemi) scene.add(hemi);
   let envRT = null;
   const P = { ...PRESETS.clear }; let target = PRESETS.clear, rate = 1, name = 'clear';
@@ -107,7 +107,7 @@ export async function createSky(ctx) {
     D.uStars.value = smooth(-.05, -.2, sunDir.y) * (1 - P.over); D.uTime.value = t; D.uPixel.value = Math.tan(camera.fov * DEG / 2) * 2 / Math.min(1080, renderer.domElement.height || 720); const disc = SUN_E * 26; transmittance(0, sunDir.y, t3); D.uSunDisc.value.setRGB(t3[0] * disc + sunG.r * 3, t3[1] * disc + sunG.g * 2, t3[2] * disc + sunG.b * 2); D.uMoonLit.value.setRGB(.62, .60, .55).multiplyScalar(.35 + 1.2 * (1 - sky.night));
     const a = .19 * (1 - .35 * sky.wetness), gl = Math.max(0, dir.y) * .85 / Math.PI; D.uGround.value.setRGB((c.r * gl + sky.skyColor.r) * a * 1.05, (c.g * gl + sky.skyColor.g) * a, (c.b * gl + sky.skyColor.b) * a * .72);
     scene.environmentIntensity = .80 + .20 * P.over;
-    rain.mesh.visible = P.rain > .02; rain.u.uTime.value = t % 600; rain.u.uAmount.value = P.rain; rain.u.uWind.value.set(ctx.wind.dir.x, ctx.wind.dir.y).multiplyScalar(1.1 * P.wind); rain.u.uColor.value.copy(sky.skyColor).multiplyScalar(1.5);
+    rain.mesh.visible = P.rain > .02; rain.u.uTime.value = t % 600; rain.u.uAmount.value = P.rain; rain.u.uWind.value.set(ctx.wind.dir.x, ctx.wind.dir.y).multiplyScalar(1.1 * P.wind); rain.u.uColor.value.copy(sky.skyColor).multiplyScalar(ctx.lite ? 1.5 : 2.3); rain.u.uPx.value = D.uPixel.value / (ctx.post?.scale ?? 1); U.mist[3] = P.rain;
     if (hemi) { hemi.color.copy(sky.skyColor); hemi.groundColor.copy(D.uGround.value); hemi.intensity = Math.PI; }
   }
   const vd = new THREE.Vector3();

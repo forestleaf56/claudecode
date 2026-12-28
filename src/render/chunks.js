@@ -7,7 +7,7 @@ const FIELDS = [['sun', 1], ['sunCol', 1], ['amb', 1], ['beta', 1], ['height', 1
 export const U = {}; const data = new Float32Array(FIELDS.reduce((n, f) => n + f[1] * 4, 0));
 { let p = 0; for (const [k, n] of FIELDS) { U[k] = data.subarray(p, p + n * 4); p += n * 4; } }
 // sun: direction, shaft range | sunCol: irradiance rgb, mist phase gain | amb: fog ambient rgb, wetness | beta: aerial extinction rgb, scale height
-// height: density, base y, 1/height, unused | mist: density, base y, 1/height, unused | misc: far shadow on, half world size, horizon table axis x, z
+// height: density, base y, 1/height, unused | mist: density, base y, 1/height, falling rain | misc: far shadow on, half world size, horizon table axis x, z
 // frame: time, frame index, wind x, wind z | horiz: sky radiance just above the horizon, from towards the sun to away from it
 export const UBO = /* glsl */`
 #ifndef TW_UBO
@@ -96,6 +96,25 @@ C.opaque_fragment += /* glsl */`
 	{ const vec3 W = vec3( 0.2126, 0.7152, 0.0722 ); gl_FragColor.a = clamp( dot( reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular, W ) / ( dot( outgoingLight, W ) + 1e-5 ), 0.0, 1.0 ); }
 #endif
 `;
+// Extras the entry phones go without: rain rings and darker wet soil. Call before any material compiles.
+export function installRich(rings) {
+C.lights_pars_begin = C.lights_pars_begin.replace('uniform sampler2D twFarShadow;', () => `uniform sampler2D twFarShadow;
+	vec2 twRing( vec2 p, float t ) { vec2 c = floor( p ), h = fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); float a = fract( t + h.x + h.y * 3.7 ); vec2 q = p - c - 0.3 - 0.4 * h; float d = length( q ), w = d - a * 0.42; return q / max( d, 1e-3 ) * sin( w * 46.0 ) * exp( - w * w * 420.0 ) * ( 1.0 - a ); }
+`);
+// Rain rings on standing water: anything flat and mirror-smooth near the camera, while it is falling
+swap('lights_fragment_begin', 'vec3 geometryNormal = normal;', `vec3 geometryNormal = normal;
+#if defined( STANDARD ) && defined( TW_UBO )
+	if ( twMist.w > 0.05 && material.roughness < 0.24 && vViewPosition.z < 28.0 ) { vec3 up = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz; if ( dot( normal, up ) > 0.9 ) {
+		vec2 rp = ( cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz ).xz; vec2 rr = twRing( rp * 3.1, twFrame.x * 1.5 ) + twRing( rp * 4.7 + 9.3, twFrame.x * 1.9 );
+		geometryNormal = normalize( normal + ( viewMatrix * vec4( rr.x, 0.0, rr.y, 0.0 ) ).xyz * ${rings} * twMist.w * smoothstep( 28.0, 12.0, vViewPosition.z ) ); } }
+#endif`);
+// Rain-soaked soil, thatch and wood are dark, not mirrors: only what is truly smooth keeps the full reflection of a bright grey sky
+C.lights_fragment_maps += `
+#if defined( RE_IndirectSpecular ) && defined( STANDARD ) && defined( TW_UBO )
+	radiance *= 1.0 - 0.75 * twAmb.a * smoothstep( 0.14, 0.34, material.roughness );
+#endif
+`;
+}
 export function installShadows({ cascades, taps, wide, steady }) {
   swap('shadowmap_pars_fragment', '#define SUN_LIGHT_CASCADES 2', `#define SUN_LIGHT_CASCADES ${cascades}`);
   const s = C.shadowmap_pars_fragment, a = s.indexOf('float getSunShadow('), b = s.indexOf('#if NUM_POINT_LIGHT_SHADOWS > 0', a);
