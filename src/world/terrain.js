@@ -105,6 +105,11 @@ void terrainSurface() {
 	#endif
 	// Heaviest layers only, blended by scanned height so stones stand out of mud and grass creeps over gravel.
 	float lod = max( 0.0, log2( max( dist, 1.0 ) / 16.0 ) / 2.3219 ), top = 0.0, sum = 0.0;
+	#if TERRAIN_LAYERS > 1
+		vec2 bend = ( b.rb - 0.5 ) * 7.0; // tile rows wander by a tile or so, so none lines up with the next
+	#else
+		const vec2 bend = vec2( 0.0 );
+	#endif
 	vec4 C[ TERRAIN_LAYERS ]; vec3 D[ TERRAIN_LAYERS ]; float W[ TERRAIN_LAYERS ], R[ TERRAIN_LAYERS ]; int id[ TERRAIN_LAYERS ];
 	for ( int s = 0; s < TERRAIN_LAYERS; s ++ ) {
 		int m = 0; float best = -1.0; for ( int i = 0; i < 8; i ++ ) if ( w[ i ] > best ) { best = w[ i ]; m = i; } w[ m ] = -2.0; id[ s ] = m; W[ s ] = 0.0; C[ s ] = vec4( 0.0 ); D[ s ] = vec3( 0.0 ); R[ s ] = 1.0;
@@ -114,7 +119,7 @@ void terrainSurface() {
 			if ( t.x > 0.0 ) { planar( vec2( p.z, - p.y ), vec2( px.z, - px.y ), vec2( py.z, - py.y ), m, lod, cc, nn, rr ); C[ s ] += cc * t.x; D[ s ] += vec3( 0.0, - nn.y, nn.x ) * t.x; R[ s ] += rr * t.x; }
 			if ( t.z > 0.0 ) { planar( vec2( p.x, - p.y ), vec2( px.x, - px.y ), vec2( py.x, - py.y ), m, lod, cc, nn, rr ); C[ s ] += cc * t.z; D[ s ] += vec3( nn.x, - nn.y, 0.0 ) * t.z; R[ s ] += rr * t.z; }
 			if ( t.y > 0.0 ) { planar( p.xz, dx, dy, m, lod, cc, nn, rr ); C[ s ] += cc * t.y; D[ s ] += vec3( nn.x, 0.0, nn.y ) * t.y; R[ s ] += rr * t.y; }
-		} else { planar( p.xz, dx, dy, m, lod, cc, nn, rr ); C[ s ] = cc; D[ s ] = vec3( nn.x, 0.0, nn.y ); R[ s ] = rr; }
+		} else { planar( p.xz + bend, dx, dy, m, lod, cc, nn, rr ); C[ s ] = cc; D[ s ] = vec3( nn.x, 0.0, nn.y ); R[ s ] = rr; }
 		W[ s ] = best * exp2( C[ s ].a * 5.0 ); top = max( top, W[ s ] );
 	}
 	#if TERRAIN_LAYERS == 1
@@ -178,6 +183,16 @@ function noiseTexture(THREE) { // Tileable fractal noise, four independent chann
   const t = new THREE.DataTexture(out, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
+// A scan's height carries one broad hill per tile. Repeated, it draws rows across open ground, so everything wider than an eighth
+// of the tile is taken out and the fine relief that remains is brought back to the same strength.
+function level(h, S) {
+  const B = 8, q = S / B, m = new Float32Array(B * B), n = S * S; let mean = 0, v0 = 0, v1 = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) m[(y / q | 0) * B + (x / q | 0)] += h[(y * S + x) * 4]; for (let k = 0; k < B * B; k++) mean += (m[k] /= q * q) / (B * B);
+  const d = new Float32Array(n);
+  for (let y = 0; y < S; y++) { const fy = y / q - 0.5, j = Math.floor(fy), v = fy - j, r = ((j + B) % B) * B, t = ((j + 1) % B) * B; for (let x = 0; x < S; x++) { const fx = x / q - 0.5, i = Math.floor(fx), u = fx - i, a = (i + B) % B, b = (i + 1) % B, c = h[(y * S + x) * 4], e = c - ((m[r + a] * (1 - u) + m[r + b] * u) * (1 - v) + (m[t + a] * (1 - u) + m[t + b] * u) * v); d[y * S + x] = e; v0 += (c - mean) ** 2; v1 += e * e; } }
+  const gain = Math.min(1.7, Math.sqrt(v0 / Math.max(1, v1))); for (let k = 0; k < n; k++) h[k * 4] = Math.max(0, Math.min(255, mean + d[k] * gain));
+}
+
 // Loose stones on road shoulders and along waterlines, laid out by position and refilled as the camera moves between 12 m cells.
 function createStones(ctx, shared, low) {
   const { THREE, ground } = ctx, C = 12, R = low ? 2 : 4, PER = low ? 14 : 34, CAP = low ? 220 : 1500, g = new THREE.IcosahedronGeometry(1, low ? 1 : 2), P = g.attributes.position, rnd = (a, b, c) => { let q = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2246822519); q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
@@ -203,7 +218,7 @@ export async function createTerrain(ctx) {
   const { THREE, ground, renderer } = ctx, low = ctx.quality === 'low', tier = TIERS[ctx.tier ?? ctx.quality] ?? TIERS.high, sfx = low ? '-low' : '', S = tier.tex, L = LAYERS.length;
   const buf = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return r.arrayBuffer(); });
   const arrC = new Uint8Array(S * S * 4 * L), arrN = new Uint8Array(S * S * 4 * L);
-  const layer = async (name, l) => { const [c, n, h] = await Promise.all(['c', 'n', 'h'].map(k => pixels(`${name}_${k}${sfx}.webp`, S))), o = l * S * S * 4; for (let k = 0; k < S * S * 4; k += 4) c[k + 3] = h[k]; arrC.set(c, o); arrN.set(n, o); };
+  const layer = async (name, l) => { const [c, n, h] = await Promise.all(['c', 'n', 'h'].map(k => pixels(`${name}_${k}${sfx}.webp`, S))), o = l * S * S * 4; if (!ctx.lite && name !== 'cliff') level(h, S); for (let k = 0; k < S * S * 4; k += 4) c[k + 3] = h[k]; arrC.set(c, o); arrN.set(n, o); };
   const [aux, far16, surfB, farB] = await Promise.all([bitmap('aux.webp'), buf('far.u16'), bitmap(`surf${sfx}.webp`), bitmap('far.webp'), ...LAYERS.map(layer)]);
   const aniso = Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
   const array = (data, srgb) => { const t = new THREE.DataArrayTexture(data, S, S, L); t.format = THREE.RGBAFormat; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
