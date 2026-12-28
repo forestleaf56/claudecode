@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCharacter, createPet, randomLook, normalizeLook, HERO_LOOKS, LOOK_OPTIONS, EXPRESSIONS, ANIMS, PET_ANIMS, PET_OPTIONS } from './index.js';
+import { traits } from './face.js';
 import { rng } from '../core/rng.js';
 import { toon, shared } from '../render/toon.js';
 import { rbox, mesh, at } from '../core/kit.js';
@@ -32,7 +33,9 @@ export const views = {
     cam(engine, 0, +(params.cy || 0.75), 0, +(params.dist || 9), +(params.pitch ?? 0.12)); return { cs };
   },
   faces: async ({ engine, params }) => {
-    stage(engine); const cs = EXPRESSIONS.map((x, i) => { const c = createCharacter(look({ hero: String(i % 4), ...params }), { hd: true }); const col = i % 5, row = Math.floor(i / 5); c.root.position.set((col - 2) * 0.56, row ? 0 : 0.62, row * 0.0); c.root.rotation.y = +(params.rot ?? 0); c.root.position.y += 1.45 - c.height; c.setFace(x); engine.scene.add(c.root); return c; }); cam(engine, 0, 1.55, 0, +(params.dist || 3.4), 0.05); engine.camera.near = 0.5; engine.camera.updateProjectionMatrix(); cs.slice(0, 5).forEach((c) => (c.root.position.z = -0.4)); return { cs, update: (dt) => cs.forEach((c) => c.update(dt)) };
+    // jaws=1: every body and jaw family there is, in one look (for fitting beards)
+    const fam = []; if (params.jaws) for (const body of ['adult', 'stout', 'elder']) { const seen = new Set(); for (let s = 0; s < 80; s++) { const l = look({ ...params, body, build: String(s + 1) }), j = traits(l).jaw; if (!seen.has(j)) { seen.add(j); fam.push(l); } } }
+    stage(engine); const cs = EXPRESSIONS.map((x, i) => { const l = fam.length ? fam[(i + +(params.from || 0)) % fam.length] : look({ hero: String(i % 4), ...params }), c = createCharacter(l, { hd: true }); const col = i % 5, row = Math.floor(i / 5); c.root.position.set((col - 2) * 0.56, row ? 0 : 0.62, row * 0.0); c.root.rotation.y = +(params.rot ?? 0); c.root.position.y += 1.45 - c.height; c.setFace(fam.length ? 'neutral' : x); engine.scene.add(c.root); return c; }); cam(engine, 0, 1.55, 0, +(params.dist || 3.4), 0.05); engine.camera.near = 0.5; engine.camera.updateProjectionMatrix(); cs.slice(0, 5).forEach((c) => (c.root.position.z = -0.4)); return { cs, update: (dt) => cs.forEach((c) => c.update(dt)) };
   },
   pets: async ({ engine, params }) => {
     stage(engine); const kinds = params.kind ? [params.kind] : PET_OPTIONS.kind, cs = []; let i = 0; const items = params.kind ? (params.coats ? Object.values(PET_OPTIONS.coats[params.kind]).map((c) => [params.kind, c, params.anim || 'idle']) : PET_ANIMS.map((a) => [params.kind, Object.values(PET_OPTIONS.coats[params.kind])[+(params.coat || 0)], a])) : kinds.map((k) => [k, Object.values(PET_OPTIONS.coats[k])[0], params.anim || 'idle']);

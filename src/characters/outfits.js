@@ -15,8 +15,8 @@ const cuffLine = (g, W, H) => C.dash(g, [0, H - 0.028, W, H - 0.028], 0.0035, rg
 
 /** open-front jacket / cardigan / vest shell */
 function coat(k, { col, q = 0.026, y1, gap = 0.16, gapTop = 0.34, flare = 0.02, paint, trim, sway = 0.2, pleats = 0 }) {
-  const d = k.d, top = d.neckY - 0.012, ys = [top, d.shY + 0.012, d.shY - 0.03, ...k.trunk(0.02), d.hipsY - 0.01], n0 = ys.length; for (let y = d.hipY - 0.07; y > y1 + 0.05; y -= 0.1) ys.push(y); ys.push(y1 + 0.028, y1);
-  const rr = ys.map((y, i) => { const g = k.ring(Math.max(y, d.hipY - 0.05), q), t = Math.max(0, (d.hipsY - y) / (d.hipsY - y1 || 1)); if (i >= n0 || t > 0) { g.c[1] = y; g.u[0] += flare * t; g.v[2] += flare * t * 0.8; } return g; }); if (trim) { rr[rr.length - 2].col = trim; rr[rr.length - 1].col = trim; }
+  const d = k.d, top = d.neckY - 0.012, ys = [top, d.shY + 0.016, d.shY - 0.004, d.shY - 0.036, ...k.trunk(0.02), d.hipsY - 0.01], n0 = ys.length; for (let y = d.hipY - 0.07; y > y1 + 0.05; y -= 0.1) ys.push(y); ys.push(y1 + 0.028, y1);
+  const rr = ys.map((y, i) => { const g = k.hang(y, q), t = Math.max(0, (d.hipsY - y) / (d.hipsY - y1 || 1)); if (i >= n0 || t > 0) { g.c[1] = y; g.u[0] += flare * t; g.v[2] += flare * t * 0.8; } return g; }); if (trim) { rr[rr.length - 2].col = trim; rr[rr.length - 1].col = trim; }
   const e = (t) => { const y = top - t * (top - y1); return y > d.chestY ? lerp(gap, gapTop, smooth(d.chestY, top, y)) : gap + (1 - smooth(y1, d.spineY, y)) * 0.1; };
   k.b.shell(rr, { arc: [FRONT, FRONT + 2 * PI], edge0: e, edge1: (t) => -e(t), seg: k.b.detail ? 30 : 20, sub: 1, col, w: k.wGar(sway), sit: k.sitMap, rect: RECT.TOR, angUV: true, th: 0.014 });
   const W = k.circ(d.chestY, q), H = top - y1; k.cloth.on('TOR', W, H, (g, w, h, r) => { for (const m of [-0.5, 0.5]) { g.save(); g.translate(m * w, 0); fold0()(g, w, h * 0.6, r); paint?.(g, w, h, r, (y) => top - y); g.restore(); } }); return { W, H, top };
@@ -38,7 +38,7 @@ export const OUTFITS = {
     k.torso({ col: b, q: 0.012, y1: d.hipsY, rect: RECT.TOR, paint: (g, W, H, r) => { fold0()(g, W, H, r); C.line(g, [W / 2, H * 0.1, W / 2, H], 0.03, a); C.diamonds(g, 0.0001, 0, 0, 0, a); for (let i = 0; i < 5; i++) { const y = H * (0.2 + i * 0.18); g.fillStyle = b; g.beginPath(); g.moveTo(W / 2, y - 0.02); g.lineTo(W / 2 + 0.013, y); g.lineTo(W / 2, y + 0.02); g.lineTo(W / 2 - 0.013, y); g.fill(); } for (const m of [-1, 1]) C.line(g, [W / 2 + m * 0.017, H * 0.1, W / 2 + m * 0.017, H], 0.004, rgba(INK, 0.6)); } });
     k.skirt({ y0: d.spineY - 0.005, y1, flare: 0.075, q: 0.016, col: b, hemCol: a, hemH: 0.034, pleats: 6, depth: 0.007, paint: skirtPaint((g, W, H) => { C.diamonds(g, W, H * 0.68, 0.022, 14, a); }) }); k.band({ y: d.spineY - 0.004, h: 0.036, col: '#7a4a34', q: 0.026 }); k.buckle(d.spineY - 0.004, 0.028, c);
     // cap sleeves
-    for (let s = 0; s < 2; s++) k.b.loft([k.armRing(s, -0.06 * d.g, 0.056 * d.g, 0.056 * d.g, { off: -0.012 }), k.armRing(s, -0.022 * d.g, 0.068 * d.g, 0.069 * d.g, { off: -0.01 }), k.armRing(s, 0.012, 0.074 * d.g, 0.075 * d.g, { off: -0.004 }), k.armRing(s, 0.07 * k.k, 0.078 * d.g, 0.078 * d.g, { col: a, hard: 1 }), k.armRing(s, 0.092 * k.k, 0.08 * d.g, 0.08 * d.g, { col: a })], { seg: 10, sub: 1, col: b, w: k.wArm(s), lipB: 0.014 });
+    for (let s = 0; s < 2; s++) k.b.loft([k.armRing(s, -0.06 * d.g, 0.046 * d.g, 0.044 * d.g, { off: -0.014 }), k.armRing(s, -0.026 * d.g, 0.064 * d.g, 0.063 * d.g, { off: -0.012 }), k.armRing(s, 0.014, 0.073 * d.g, 0.0725 * d.g, { off: -0.006 }), k.armRing(s, 0.045 * k.k, 0.0755 * d.g, 0.0745 * d.g), k.armRing(s, 0.074 * k.k, 0.075 * d.g, 0.0745 * d.g, { col: a, hard: 1 }), k.armRing(s, 0.095 * k.k, 0.073 * d.g, 0.073 * d.g, { col: a })], { seg: 12, sub: 1, col: b, w: k.wArm(s), lipB: 0.014 });
     k.collar({ col: a, spread: 0.3 });
   },
   overalls(k, [a, b, c]) {
@@ -51,7 +51,7 @@ export const OUTFITS = {
   },
   dress(k, [a, b, c]) {
     const d = k.d; k.legs({ kind: 'tights', col: shade(b, -0.12), cover: d.kneeY - 0.02 }); k.feet({ kind: d.body === 'child' ? 'shoe' : 'boot', cuffCol: c, h: d.body === 'child' ? undefined : d.ank + 0.055 }); k.torso({ col: a, q: 0.006, y1: d.spineY, paint: (g, W, H, r) => { fold0(5)(g, W, H, r); placket(g, W, H, 0.2, 0.85, 3, b); } }); k.arms({ len: d.body === 'child' ? 0.36 : 0.6, col: a, cuff: b, puff: 0.026, loose: 1.05 });
-    k.skirt({ y0: d.spineY + 0.012, y1: d.kneeY - 0.02, flare: 0.17, q: 0.008, col: a, hemCol: b, hemH: 0.055, pleats: 9, depth: 0.011, paint: skirtPaint((g, W, H) => { const n = 13; for (let i = 0; i < n; i++) C.flower(g, (i + 0.5) / n * W, H * 0.6 + (i % 2) * 0.03, 0.02, b, c); }), sway: 0.35 });
+    k.skirt({ y0: d.spineY + 0.012, y1: d.kneeY - 0.02, flare: 0.17, q: 0.008, col: a, hemCol: b, hemH: 0.055 * Math.min(1, k.k * d.hipY / 0.75), pleats: 9, depth: 0.011, paint: skirtPaint((g, W, H) => { const n = 13; for (let i = 0; i < n; i++) C.flower(g, (i + 0.5) / n * W, H * 0.6 + (i % 2) * 0.03, 0.02, b, c); }), sway: 0.35 });
     k.band({ y: d.spineY + 0.006, h: 0.04, col: c, q: 0.014 }); k.bow([0, d.spineY + 0.004, k.ring(d.spineY, 0.016).c[2] - k.ring(d.spineY, 0.016).v[2] - 0.006], 0.085 * k.k, [0, 0, -1], c, k.wTor); k.collar({ col: b, spread: 0.24, h: 0.055, drop: 0.015 });
   },
   pinafore(k, [a, b, c]) {
