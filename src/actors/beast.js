@@ -38,7 +38,7 @@ export class BeastMotion {
     const fk = (n, par, x, y, z) => { q1.setFromEuler(e1.set(x * D, y * D, z * D, 'YXZ')); b[n].quaternion.copy(q1); W[n].multiplyQuaternions(W[par], q1); T[n].subVectors(R[n], R[par]).applyQuaternion(W[par]).add(T[par]); };
     fk('spine1', 'hips', bow * .9 + p.spine * .3 + br * .3, sway * .5 + p.twist * .3, 0); fk('spine2', 'spine1', bow + p.spine * .4 + br * .4, -sway * .3 + p.twist * .4, 0); fk('chest', 'spine2', -bow * 1.3 + p.spine * .3, -sway * .5 + p.twist * .3, 0);
     const ly = clamp(this.lookYaw, -70, 70), lp = clamp(this.lookPitch, -30, 35), lift = o.neck * (1 - .8 * run) + dead * 25; fk('neck1', 'chest', -lift * .5 + p.neckP * .5 + lp * .3 - bow * .4, ly * .35 + p.neckY * .5, 0); fk('neck2', 'neck1', -lift * .3 + p.neckP * .5 + lp * .3 + sin(t * .9) * 1.2, ly * .35 + p.neckY * .5, 0); fk('head', 'neck2', lift * .8 + p.headP + lp * .3 + bow * .3, ly * .3 + p.headY, p.headR + sin(t * .6) * 1.5); fk('jaw', 'head', p.jaw + br * .5 + 2 + run * 9 * (.6 + .4 * sin(ph * 2)), 0, 0);
-    for (let i = 0; i < 4; i++) fk('tail' + i, i ? 'tail' + (i - 1) : 'hips', (i ? 3 : 0) + p.tail * (i ? .35 : 1) - run * (i ? 5 : -22) * 1 + sin(t * 1.9 - i * .7) * 4, sin(t * 1.3 - i * .8) * (6 + 5 * moving), 0);
+    for (let i = 0; i < 4; i++) fk('tail' + i, i ? 'tail' + (i - 1) : 'hips', (i ? 3 : 0) + p.tail * (i ? .35 : 1) - run * (i ? 5 : -22) * 1 + sin(t * 1.9 - i * .7) * 4, sin(t * (o.wag ? 3.6 : 1.3) - i * .8) * (6 + 5 * moving) * (o.wag ?? 1), 0);
     for (const L of this.legs) this.leg(L, dead, cy, sy);
   }
   leg(L, dead, cy, sy) {
