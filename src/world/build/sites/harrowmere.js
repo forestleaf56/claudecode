@@ -1,10 +1,10 @@
 import { WATER_LEVEL } from '../../heightfield.js';
 import { mat, local } from '../place.js';
-// Where everything stands. yaw turns local +Z (the front) to (sin yaw, cos yaw). Heights always come from ctx.ground.
+// Where everything stands: kind, x, z, yaw, length along the ridge. yaw turns local +Z (the front) to (sin yaw, cos yaw). Heights always come from ctx.ground.
 const houses = [
-  ['hall', 102, 151, 0.94], ['long', 110.5, 225, 1.47], ['twin', 151, 228, -1.2], ['round', 107, 205, 1.62], ['smoke', 139.6, 210.6, -1.35], ['lean', 159.5, 189, -1.25], ['byre', 150, 150, -0.62],
-  ['smoke', 127.4, 143.5, -0.1], ['ell', 141, 129, 0.2], ['hut', 105.5, 183.5, 1.5], ['twin', 88, 170, 1.6], ['round', 171, 168, -1.5], ['hut', 104.5, 128, 1.3], ['long', 123.5, 108, -1.5], ['stilt', 166, 133, -0.7],
-  ['hut', 92, 197, 1.3], ['smoke', 96, 219, 1.7], ['round', 157, 110, -0.3], ['lean', 172, 224, -0.2], ['hut', 189, 206, -0.9], ['stilt', 88, 207, -1.5], ['stilt', 90, 256, -1.65], ['boat', 86, 223, 2.95], ['byre', 185, 150, -1.4], ['hut', 176, 192, -1.2],
+  ['hall', 102, 151, 0.94], ['long', 110.5, 225, 1.47], ['twin', 151, 228, -1.2], ['round', 107, 205, 1.62], ['smoke', 139.6, 210.6, -1.35], ['lean', 159.5, 189, -1.25], ['byre', 150, 150, -0.62, 1.12],
+  ['smoke', 127.4, 143.5, -0.1, 1.18], ['ell', 141, 129, 0.2], ['hut', 105.5, 183.5, 1.5, 1.15], ['hall_low', 88, 170, 1.6], ['round', 171, 168, -1.5], ['hut', 104.5, 128, 1.3, .92], ['hall_tall', 123.5, 108, -1.5], ['stilt', 166, 133, -0.7],
+  ['hut', 92, 197, 1.3], ['smoke', 96, 219, 1.7, 1.1], ['round', 157, 110, -0.3], ['lean', 172, 224, -0.2, 1.1], ['hut', 189, 206, -0.9], ['stilt', 88, 207, -1.5, 1.12], ['stilt', 90, 256, -1.65], ['boat', 86, 223, 2.95], ['byre', 185, 150, -1.4, .88], ['hut', 176, 192, -1.2, 1.1],
 ];
 const green = { x: 137.2, z: 181 };
 const gate = { x: 128.6, z: 243.5, yaw: 0.14 };
@@ -44,7 +44,7 @@ const npcSpots = [
 ];
 export default function (P) {
   const { Y, rnd, meta } = P; P.hub = green; P.moot = { ...green };
-  for (const [k, x, z, yaw] of houses) P.house(k, x, z, yaw);
+  for (const [k, x, z, yaw, len] of houses) P.house(k, x, z, yaw, { len });
   for (const [k, x, z, yaw] of yard) {
     const m = P.put(k, x, z, yaw); if (k === 'eelrack') P.add('eels', m); if (k === 'netframe') P.add('net', m); if (k === 'clothline') P.put('cloth', x, z, yaw, 1, 1.88);
     if (k === 'peat') P.collide({ x, z, r: 1.4 }); else if (k === 'floodpost') P.collide({ x, z, r: .4 }); else if (k !== 'winch' && k !== 'bench') P.collide({ x, z, hx: 2, hz: k === 'eelrack' ? .6 : .35, yaw }); if (k === 'peat' || k === 'eelrack') P.worn(x, z, 2.9, 2.4, yaw, .9); P.clear(x, z, k === 'peat' ? 1.7 : 1);

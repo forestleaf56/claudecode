@@ -42,12 +42,13 @@ export class Place {
     const { ground, hub } = this; let bx = hub?.x ?? x, bz = hub?.z ?? z, best = hub ? Math.hypot(bx - x, bz - z) - 4 : 41; for (let r = 3; r < Math.min(best, 34); r += 1.5) for (let a = 0; a < 6.28; a += .26) if (r < best && ground.roadAt(x + Math.cos(a) * r, z + Math.sin(a) * r) > .5) { best = r; bx = x + Math.cos(a) * r; bz = z + Math.sin(a) * r; }
     if (best > 40) return; const dx = bx - x, dz = bz - z, d = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz); for (let s = 1.5; s < d; s += 1.7) this.dirt.push({ x: x + dx / d * s + Math.sin(s * .7 + x) * .35, z: z + dz / d * s + Math.cos(s * .6 + z) * .35, rx: 1.15, rz: 2.3, yaw, k: .85 });
   }
-  // o: {y, bell, clutter, path, nettles, label, lamp, tilt}
+  // len stretches a house along its ridge, so that two of a kind never stand at one length.
+  // o: {len, y, bell, clutter, path, nettles, label, lamp, tilt}
   house(kind, x, z, yaw, o = {}) {
-    const { meta, Y, rnd, ground } = this, M = meta[kind], c = Math.cos(yaw), s = Math.sin(yaw), raised = RAISED.test(kind); let y = o.y;
-    if (y === undefined) { let sum = 0, lo = 1e9, n = 0; for (const [bx, bz, hx, hz] of M.box) for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) { const lx = bx + u * hx, lz = bz + v * hz, h = Y(x + lx * c + lz * s, z - lx * s + lz * c); sum += h; n++; lo = Math.min(lo, h); } y = raised ? Math.max(sum / n, WATER_LEVEL - .5) : Math.min(sum / n, lo + .42); }
-    const m = this.add(kind, mat(x, y, z, yaw, 1, o.tilt?.[0] ?? 0, o.tilt?.[1] ?? 0)); if (o.grass !== false) this.roofs.push({ kind, yaw, matrix: m, pos: new THREE.Vector3(x, y, z) });
-    for (const [bx, bz, hx, hz] of M.box) { this.collide({ x: x + bx * c + bz * s, z: z - bx * s + bz * c, hx, hz, yaw }); for (let u = -hx; u <= hx + .1; u += Math.max(.8, hz * .9)) this.clear(x + (bx + u) * c + bz * s, z - (bx + u) * s + bz * c, hz * 1.12 + .7); }
+    const { meta, Y, rnd, ground } = this, len = o.len ?? 1, M = meta[kind], box = M.box.map(([bx, bz, hx, hz]) => [bx * len, bz, hx * len, hz]), c = Math.cos(yaw), s = Math.sin(yaw), raised = RAISED.test(kind); let y = o.y;
+    if (y === undefined) { let sum = 0, lo = 1e9, n = 0; for (const [bx, bz, hx, hz] of box) for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) { const lx = bx + u * hx, lz = bz + v * hz, h = Y(x + lx * c + lz * s, z - lx * s + lz * c); sum += h; n++; lo = Math.min(lo, h); } y = raised ? Math.max(sum / n, WATER_LEVEL - .5) : Math.min(sum / n, lo + .42); }
+    const m = this.add(kind, mat(x, y, z, yaw, [len, 1, 1], o.tilt?.[0] ?? 0, o.tilt?.[1] ?? 0)); if (o.grass !== false) this.roofs.push({ kind, yaw, matrix: m, pos: new THREE.Vector3(x, y, z) });
+    for (const [bx, bz, hx, hz] of box) { this.collide({ x: x + bx * c + bz * s, z: z - bx * s + bz * c, hx, hz, yaw }); for (let u = -hx; u <= hx + .1; u += Math.max(.8, hz * .9)) this.clear(x + (bx + u) * c + bz * s, z - (bx + u) * s + bz * c, hz * 1.12 + .7); }
     if (o.dead) return m;
     for (const p of M.smoke ?? []) this.smoke.push(local(m, p).toArray());
     for (const p of M.wins ?? []) this.lamp(local(m, [p[0] + Math.sin(p[3]) * .35, p[1] + .35, p[2] + Math.cos(p[3]) * .35]), .75);

@@ -26,7 +26,7 @@ const MOSS = /* glsl */`
 `;
 // Each body edits bCol (linear albedo), bRough (multiplier) and bMetal.
 const BODY = {
-  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.05, .037, .026) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .5 + .5 * bN(vWP * .45) + .5 * bO; tarC *= .85 + .75 * bO2;
+  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.05, .037, .026) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .5 + .5 * bN(vWP * .45) + .5 * bO; tarC *= .85 + .75 * bO2; float coat = fract(bO * 41.7); if (coat < .3) tarC *= vec3(1.75, .98, .72); else if (coat > .72) wear = min(1., wear + .32); else if (coat > .5) tarC *= .6;   // each house has its own brew: red ochre, black, or worn to silver
     bCol = mix(tarC, grey, wear * .8); bRough = mix(.95, 1.2, wear); if (bR > .925) { bCol = bL * vec3(2.5, 1.85, 1.25) + .02; bRough = 1.05; }
     else if (bR > .85) { float c = bO; vec3 dye = c < .4 ? vec3(.125, .036, .022) : c < .72 ? vec3(.05, .078, .085) : vec3(.165, .092, .03); bCol = mix(dye * (.35 + bL * 5.5), grey, smoothstep(.4, .8, nn * .85 + bE * .6 + bD * .2)); }
     bCol *= mix(1., .62, bD);
@@ -42,7 +42,7 @@ const BODY = {
       bCol = mix(bCol, vec3(.06, .095, .022) * (.5 + bL * 6.), smoothstep(.5, .62, run + (n2 - .5) * .25 + .16 - max(0., tq - 4.) * .028) * step(3.6, tq) * .9); }
     bCol *= mix(1., .52, smoothstep(.55, .85, st) * smoothstep(1.2, 5., vWP.y - twO.y + 1.)); bCol = mix(bCol, vec3(.42, .41, .37), smoothstep(.72, .9, bN(vec3(vWP.x * 3.7, vWP.y * .3, vWP.z * 3.7) + 21.)) * .28);`,
   lichen: `bCol = bCol * vec3(1., .96, .92) * (.75 + .4 * n1); bCol = mix(bCol, bCol * 1.5, bE * .3); bCol *= mix(1., .6, bD * .7);`,
-  turf: `bCol = mix(vec3(bL), bCol, .7) * mix(vec3(1.0, 1.55, .98), vec3(1.4, 1.35, .95), bO) * (.55 + .8 * n1); float dry = bN(vWP * .8 + 3.) * .7 + bN(vWP * 3.1) * .3; bCol = mix(bCol, vec3(.13, .105, .055) * (.5 + bL * 5.), smoothstep(.62 - .3 * bO2, .8 - .2 * bO2, dry) * .7); bCol = mix(bCol, vec3(.05, .075, .02) * (.6 + bL * 6.), smoothstep(.6, .8, bN(vWP * 1.3 + 11.)) * .6); bRough = 1.2;`,
+  turf: `bCol = mix(vec3(bL), bCol, .7) * mix(vec3(1.0, 1.55, .98), vec3(1.4, 1.35, .95), bO) * (.55 + .8 * n1); float dry = bN(vWP * .8 + 3.) * .7 + bN(vWP * 3.1) * .3; bCol = mix(bCol, vec3(.13, .105, .055) * (.5 + bL * 5.), smoothstep(.62 - .3 * bO2, .8 - .2 * bO2, dry) * .7); bCol = mix(bCol, vec3(.05, .075, .02) * (.6 + bL * 6.), smoothstep(.6, .8, bN(vWP * 1.3 + 11.)) * .6); { float bare = clamp(1. - vData.g * 2., 0., 1.), lush = clamp(vData.g * 2. - 1., 0., 1.); bCol = mix(bCol, vec3(.095, .068, .04) * (.45 + bL * 4.), bare * (.7 + .3 * n1)); bCol = mix(bCol, bCol * vec3(.72, 1.12, .55) + vec3(.004, .012, .001), lush); } bRough = 1.2;`,
   soil: `bCol *= .8 + .4 * n1; bRough = 1.1;`,
   peat: `bCol = bCol * vec3(.62, .48, .38) * (.6 + .8 * bR) + bE * .02; bRough = 1.2;`,
   iron: `bCol = mix(bCol * .35, vec3(.09, .088, .085), .55 + .3 * n1); bCol = mix(bCol, vec3(.32), bE * .4); bMetal = .75; bRough = .8;`,
@@ -80,6 +80,8 @@ float tCarve(vec3 p, vec3 n) { if (n.z < .15) return 0.; vec2 q = p.xy - vec2(0.
   return smoothstep(.03, .011, d + (bN(p * 11.) - .5) * .018); }
 `;
 const TEX = { carved: 'lichen', tar: 'tar', wood: 'wood', pale: 'wood', stone: 'stone', lichen: 'lichen', turf: 'turf', soil: 'soil', peat: 'soil', iron: 'metal', bronze: 'metal', cloth: 'linen', salt: 'stone', brush: 'wood', sail: 'linen', obsid: 'stone', clay: 'soil', bone: 'stone', hay: 'hessian', rope: 'hessian', eel: 'metal' };
+// Cut sods seen from any distance: broken joints in courses, each piece with its own growth. Left out on the lightest tier.
+const SODS = /* glsl */`{ vec2 q = vMapUv * vec2(2. / .68, 2. / .46); q += (vec2(bN(vWP * 1.7), bN(vWP * 1.7 + 9.)) - .5) * .55; q.x += .5 * mod(floor(q.y), 2.); vec2 i = floor(q), f = abs(fract(q) - .5); float h = bH(vec3(i, 3.)), far = 1. / (1. + 9. * dot(fwidth(q), vec2(1.))); float j = max(smoothstep(.36, .5, f.x), smoothstep(.33, .5, f.y)) * (.35 + .65 * bN(vWP * 5.)) * far; bCol *= mix(1., mix(.62, 1.42, h), .35 + .65 * far); bCol = mix(bCol, bCol * vec3(1.25, .98, .7), step(.72, h) * .7); bCol = mix(bCol, vec3(.045, .036, .02), j * .72); }`;
 const NS = { salt: .9, brush: 1.2, sail: .8, obsid: .7, clay: 1.3, bone: .8, hay: 1., carved: 1.6, tar: 1.1, wood: 1.2, pale: 1.1, stone: 1.5, lichen: 1.6, turf: 1.4, soil: 1.5, iron: .5, bronze: .35, cloth: .8, rope: .6, eel: .3, peat: 1.6 };
 const MOSSK = { carved: .7, tar: .75, wood: .8, pale: .62, stone: .95, lichen: .8, turf: 0, bronze: .5, soil: .3, clay: .5, bone: .6, hay: .4 };
 export async function createMaterials(ctx) {
@@ -101,7 +103,7 @@ export async function createMaterials(ctx) {
         vData = aData; ${sway ? SWAY[sway] : ''} vWP = (twM * vec4(transformed, 1.)).xyz; vWN = mat3(twM) * normal; twO = twM[3].xyz; ${name === 'carved' ? 'vLP = position; vLN = normal;' : ''}`);
       if (name === 'carved') s.vertexShader = 'varying vec3 vLP; varying vec3 vLN;\n' + s.vertexShader;
       if (m.isMeshStandardMaterial) s.fragmentShader = HEAD_F + (name === 'carved' ? CARVE : '') + 'flat varying vec3 twO;\n' + s.fragmentShader
-        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + body.replaceAll('twOrig', 'twO') + (moss ? MOSS.replace('uMossK', moss.toFixed(2)) : '') + (/tar|wood|pale|stone|carved|obsid|clay/.test(name) ? FLOOD : '') + 'diffuseColor.rgb = bCol * mix(.8, 1., bAO);')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + body.replaceAll('twOrig', 'twO') + (name === 'turf' && !ctx.lite ? SODS : '') + (moss ? MOSS.replace('uMossK', moss.toFixed(2)) : '') + (/tar|wood|pale|stone|carved|obsid|clay/.test(name) ? FLOOD : '') + 'diffuseColor.rgb = bCol * mix(.8, 1., bAO);')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * bRough, .05, 1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
         .replace('#include <emissivemap_fragment>', name === 'glass' ? `{ vec2 g = vMapUv; float c = bH(floor(vWP * .7)); float pane = .55 + .45 * bN(vec3(g * 3., c * 9.)); float v = 1. - .55 * length((g - vec2(.5, .35)) * vec2(1.1, 1.)); float fl = .92 + .08 * sin(uTime * (5. + c * 3.) + c * 40.); totalEmissiveRadiance += vec3(1., .43, .12) * pane * v * fl * uGlow * 5.5 * step(.18, c); }` : '#include <emissivemap_fragment>')
@@ -109,6 +111,7 @@ export async function createMaterials(ctx) {
 reflectedLight.indirectDiffuse *= ${low ? '1.7 * mix(.3, 1., bAO)' : '1.18 * mix(.16, 1., bAO)'}; reflectedLight.indirectSpecular *= bAO * bAO * ${name === 'tar' ? '.3' : name === 'stone' || name === 'wood' ? '.6' : '1.'}; reflectedLight.directDiffuse *= mix(.65, 1., smoothstep(0., .45, bAO));${name === 'dark' ? ' reflectedLight.directDiffuse = reflectedLight.directSpecular = reflectedLight.indirectDiffuse = reflectedLight.indirectSpecular = vec3(0.);' : ''}`);
       if (name === 'carved') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float e = .008, c0 = tCarve(vLP, vLN); vec3 dx = vec3(e, 0., 0.), dy = vec3(0., e, 0.); vec2 g = vec2(tCarve(vLP + dx, vLN) - c0, tCarve(vLP + dy, vLN) - c0) * .9; vec3 px = normalize(dFdx(vLP) + 1e-6), wx = normalize(dFdx(-vViewPosition)), tx = normalize(cross(vec3(0., 1., 0.), normal) + 1e-5); normal = normalize(normal + (viewMatrix * vec4(0., 1., 0., 0.)).xyz * g.y + normalize(cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal)) * g.x); }`);
+      if (name === 'turf' && !ctx.lite) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));   // grass blades are lit the same from both sides
       if (name === 'net') s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '');
     };
     m.customProgramCacheKey = () => 'tw-build-' + key + (m.isMeshStandardMaterial ? '' : '-depth'); return m;
@@ -116,7 +119,7 @@ reflectedLight.indirectDiffuse *= ${low ? '1.7 * mix(.3, 1., bAO)' : '1.18 * mix
   function get(name, sway) {
     const key = name + '|' + (sway ?? ''); if (made.has(key)) return made.get(key);
     const t = cache[TEX[name]], m = new THREE.MeshStandardMaterial({ map: t?.c ?? cache.metal.c, normalMap: t?.n ?? null, roughnessMap: t?.r ?? null, roughness: t?.r ? 1 : .88, metalness: 1 });
-    if (t) m.normalScale.setScalar(NS[name] ?? 1); if (name === 'cloth' || name === 'net' || name === 'sail') m.side = THREE.DoubleSide; if (name === 'net') { m.transparent = true; m.depthWrite = false; m.alphaTest = .03; } if (name === 'rope' || name === 'eel') m.normalMap = null;
+    if (t) m.normalScale.setScalar(NS[name] ?? 1); if (name === 'cloth' || name === 'net' || name === 'sail') m.side = THREE.DoubleSide; if (name === 'turf' && !ctx.lite) { m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide; } if (name === 'net') { m.transparent = true; m.depthWrite = false; m.alphaTest = .03; } if (name === 'rope' || name === 'eel') m.normalMap = null;
     m.name = 'build-' + name; patch(m, name, sway); if (sway) { m.userData.depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }), 'dark', sway); m.userData.depth.name = name; }
     made.set(key, m); return m;
   }
