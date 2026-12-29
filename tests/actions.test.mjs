@@ -35,3 +35,8 @@ test('furniture set down around the hero never walls them in', () => {
   for (const [type, x, z] of [['plant_fern', 2.5, 8.5], ['plant_fern', 1.5, 7.5]]) { g.state.items.push({ uid: G.uid(), type, x, z, rot: 0, style: 'default' }); G.rebuild(); }
   assert.ok(G.flood[G.nav.cellAt(h.x, h.z)], `trapped at ${h.x},${h.z}`); assert.ok(g.act.moveTo(6, 4.5).ok);
 });
+test('people who stop on the same spot step apart, the hero is never pushed', () => {
+  const g = make(), G = g._G, a = G.agent({ kind: 'staff', x: 6, z: 4.4 }), b = G.agent({ kind: 'customer', x: 6, z: 4.4 }), h = { ...g.entities.hero, x: 6, z: 4.4, sit: null, slide: null, path: null };
+  for (let i = 0; i < 120; i++) G.separate([a, b, h], 0.05); const far = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+  assert.ok(far(a, b) > 0.35 && far(a, h) > 0.35 && far(b, h) > 0.35, [far(a, b), far(a, h), far(b, h)].join(' ')); assert.deepEqual([h.x, h.z], [6, 4.4]); for (const e of [a, b]) assert.ok(G.nav.walkable(e.x, e.z), 'still on open floor');
+});

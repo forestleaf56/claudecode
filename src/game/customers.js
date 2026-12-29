@@ -55,11 +55,11 @@ export function installCustomers(G) {
     e.stuck = Math.hypot(e.x - ox, e.z - oz) < step * 0.2 ? e.stuck + dt : 0;
   };
   const finish = (e) => { const cb = e.cb; e.path = null; e.goal = null; e.cb = null; e.moving = false; cb?.(); };
-  /** Soft separation: agents lean around each other but are never blocked, so nobody can jam a corridor. */
+  /** Soft separation: walkers lean around each other, people standing make a little room. Nobody is ever blocked, so nobody can jam a corridor. */
   G.separate = (list, dt) => {
-    const n = list.length; for (let i = 0; i < n; i++) { const a = list[i]; if (a.sit || a.slide || !a.path) continue; let px = 0, pz = 0;
-      for (let j = 0; j < n; j++) { const b = list[j]; if (i === j || b.sit || b.slide) continue; const dx = a.x - b.x, dz = a.z - b.z, d2 = dx * dx + dz * dz; if (d2 > 0.36) continue; const d = Math.sqrt(d2) || 0.01, w = (0.6 - d) / 0.6; const s = (dx * a.vz - dz * a.vx) >= 0 ? 1 : -1; px += (dx / d) * w * 0.5 + a.vz * s * w * 0.9; pz += (dz / d) * w * 0.5 - a.vx * s * w * 0.9; }
-      if (!px && !pz) continue; const l = Math.hypot(px, pz), m = Math.min(l, 1) * 1.1 * dt, nx = a.x + (px / l) * m, nz = a.z + (pz / l) * m, c0 = G.nav.cellAt(a.x, a.z), c1 = G.nav.cellAt(nx, nz);
+    const n = list.length; for (let i = 0; i < n; i++) { const a = list[i]; if (a.sit || a.slide) continue; let px = 0, pz = 0; const still = !a.path; if (still && a.kind === 'hero') continue; // the player stands where the player chose to
+      for (let j = 0; j < n; j++) { const b = list[j]; if (i === j || b.sit || b.slide) continue; const dx = a.x - b.x, dz = a.z - b.z, d2 = dx * dx + dz * dz; if (d2 > (still ? 0.25 : 0.49)) continue; const d = Math.sqrt(d2) || 0.01, w = still ? (0.5 - d) / 0.5 : (0.7 - d) / 0.7; if (still) { const k = d > 0.02 ? 1 / d : 0; px += (k ? dx * k : i < j ? 1 : -1) * w; pz += (k ? dz * k : 0.3) * w; continue; } const s = (dx * a.vz - dz * a.vx) >= 0 ? 1 : -1; px += (dx / d) * w * 0.5 + a.vz * s * w * 0.9; pz += (dz / d) * w * 0.5 - a.vx * s * w * 0.9; }
+      if (!px && !pz) continue; const l = Math.hypot(px, pz), m = Math.min(l, 1) * (still ? 0.9 : 1.4) * dt, nx = a.x + (px / l) * m, nz = a.z + (pz / l) * m, c0 = G.nav.cellAt(a.x, a.z), c1 = G.nav.cellAt(nx, nz);
       if (c0 === c1 || (c1 >= 0 && !G.nav.block[c1] && c0 >= 0 && ortho(c0, c1))) { a.x = nx; a.z = nz; }
     }
   };
