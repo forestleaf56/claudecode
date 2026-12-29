@@ -88,7 +88,15 @@ export async function createCreatures(ctx) {
   ctx.creatureKindsLate = Object.keys(KIND).filter(k => KIND[k].late);
   ctx.loadCreature = async k => { if (KIND[k]?.late && !src[k]) await late(k); };
   if (!ctx.lite && !ctx.view) setTimeout(async () => { for (const k of Object.keys(KIND)) if (KIND[k].late) await ctx.loadCreature(k).catch(e => console.warn('[creatures]', k, e)); }, 9000);
-  // Smooth never loads the rarer kinds: its look is settled, and the stand-ins named in the quests fight there.
+  // Smooth gets the light bosses of the story only: fetched on the way to the fight, offered while she is near it, and never put on the hunting board.
+  let look = 0; const offered = new Set();
+  function ahead(dt) {
+    if ((look -= dt) > 0) return; look = .7; const Q = ctx.quest, p = ctx.player?.position, want = new Set(); if (!Q?.g || !p) return;
+    for (const id in ctx.game?.data?.quests ?? {}) { const f = !Q.g.done(id) && Q.g.spec(id)?.foes; if (!f || !KIND[f.kind]?.late || f.kind === 'unrung' && f.n > 4) continue; /* six of them cost more than their stand-ins */ const o = Q.at(f.at, id); if (hypot(o.x - p.x, o.z - p.z) < 170) want.add(f.kind); }
+    for (const k of want) { if (!src[k]) { if (!asked.has(k)) { asked.add(k); late(k).then(() => { offered.add(k); }, e => { asked.delete(k); console.warn('[creatures]', k, e); }); } } else if (!ctx.creatureKinds.includes(k)) { ctx.creatureKinds.push(k); offered.add(k); } }
+    for (const k of offered) if (!want.has(k)) { offered.delete(k); ctx.creatureKinds.splice(ctx.creatureKinds.indexOf(k), 1); }
+  }
+  const asked = new Set();
   /** The close model of a rarer kind is fetched the first time one stands near. */
   async function nearer(c) { const B = c.B; B.asked = true; try { const L = B.rig.addLevel(await loadActor('beast_' + c.kind)); dressed(L, B.mat, B.sk); if (c.K.at) bound(L, c.K.at); B.M = L; c.lod = -2; } catch (e) { console.warn('[creatures] close model', e); } }
   /** opt: { yaw, passive } and the multipliers { scale, health, damage, speed }, plus tint (hex) laid over the whole hide. */
@@ -142,5 +150,5 @@ export async function createCreatures(ctx) {
   function detail(c) { const d = c.pin ? 0 : hypot(cam.x - c.position.x, cam.z - c.position.z), N = (c.K.big ? 26 : 12) * (low ? .5 : 1), l = d > (low ? 90 : 170) ? -1 : c.B.M && d < (c.lod === 1 ? N * 1.15 : N) ? 1 : 0; if (c.K.late && !low && !c.B.M && !c.B.asked && d < N * 1.6) nearer(c); if (l === c.lod) return; c.lod = l; c.group.visible = l >= 0; if (c.B.M) { for (const m of Object.values(c.B.M)) m.visible = l === 1; } for (const m of Object.values(c.B.F)) m.visible = l === 0; }
   // Still views show the fen inhabited, far enough off to read as shapes in the mist.
   if (ctx.view && !ctx.view.noCreatures && ctx.view.creatures) for (const [k, x, z, yaw] of ctx.view.creatures) ctx.spawnCreature(k, x, z, { yaw, passive: true });
-  return { update(dt) { ctx.camera.getWorldPosition(cam); attackers = 0; for (let i = list.length - 1; i >= 0; i--) { const c = list[i]; if (!c) continue; const h = min(dt * (c.slow ?? 1), .1); step(c, h); if (!c.freed) detail(c); } } };
+  return { update(dt) { if (ctx.lite && !ctx.view) ahead(dt); ctx.camera.getWorldPosition(cam); attackers = 0; for (let i = list.length - 1; i >= 0; i--) { const c = list[i]; if (!c) continue; const h = min(dt * (c.slow ?? 1), .1); step(c, h); if (!c.freed) detail(c); } } };
 }

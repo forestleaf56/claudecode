@@ -283,7 +283,7 @@ def ringer():
     h = grip(b); parts.append(mat(tube(np.array([h + V(0, 0, z) for z in np.linspace(-.40, .98, 14)]), .021, 10, up=(0, 1, 0)), 'iron', 0x4a463e, .9).rigid('hand.R', BONES)); bl = lathe([(0, .17), (.030, .155), (.055, .10), (.105, .02), (.118, -.05), (.095, -.12), (.045, -.16), (0, -.17)], 22); bl.p = bl.p[:, [0, 2, 1]] * V(1, 1, -1); bl.n = bl.n[:, [0, 2, 1]] * V(1, 1, -1); bl.p += h + V(0, 0, 1.08); parts.append(mat(bl, 'iron', 0x5a5346, .7).rigid('hand.R', BONES))
     hp_ = []
     for i in range(260): t = rng.uniform(gone[1] + .1, 2 * math.pi + gone[0] - .1) if i % 3 else None; o = at(t, RW + .02, rng.uniform(-.05, .05)) if i % 3 else V(rng.normal(0, .19), ny - .05 - rng.uniform(0, .10), J['neck'][2] + .20 * rng.choice([-1, 1])); l_ = rng.uniform(.10, .45); q = spline([o, o + V(0, -l_ * .5, 0) + rng.normal(0, .012, 3), o + V(0, -l_, 0) + rng.normal(0, .02, 3)], 5); cd = card(q, np.tile(V(rng.normal(), .2, rng.normal()), (5, 1)), .040, .016, int(rng.integers(0, 4))); cd.tint[:] = lin(0x2c351d if rng.random() < .6 else 0x17160f) * rng.uniform(.6, 1.5); hp_.append(cd.rigid('chest', BONES))
-    outfit = join(parts + [sk]); print('   raw', len(outfit.tri)); near = decimate(outfit, min(1, 44000 / len(outfit.tri)), True); far = decimate(outfit, 9000 / len(outfit.tri), True); human_out('ringer', b, near, far, join(hp_), decimate(join(hp_[::3]), .6), 2.04)
+    outfit = join(parts + [sk]); print('   raw', len(outfit.tri)); near = decimate(outfit, min(1, 44000 / len(outfit.tri)), True); far = decimate(outfit, 4600 / len(outfit.tri), True); human_out('ringer', b, near, far, join(hp_), decimate(join(hp_[::3]), .6), 2.04)
 
 # ---------- the rest on four legs ----------
 def slab(c, out, up, w, h, t, rng, tint, layer='wood', bev=.005):
