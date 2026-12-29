@@ -1,5 +1,5 @@
 // Packs .cache/kit/*.bin (from the Blender scripts) into meshopt GLBs, converts textures to webp, and trims the CC0 props.
-// Usage: node tools/build-pack.mjs [kit|tex|props ...]
+// Usage: node tools/build-pack.mjs [kit|tex|courses|props ...]
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 import { Document, NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt, weld, simplify, flatten, join, dedup, prune, simplifyPrimitive, reorder, clearNodeTransform, quantize, textureCompress } from '@gltf-transform/functions';
@@ -34,6 +34,14 @@ if (want('kit')) {
     await io.write(file, doc); console.log(man.name, part, all.map(m => m.listPrimitives().reduce((a, p) => a + p.getIndices().getCount() / 3, 0) | 0).join('/'), (fs.statSync(file).size / 1024 | 0) + 'K'); }
   }
   fs.writeFileSync(`${out}/kit.json`, JSON.stringify(metas));
+}
+if (want('tex') || what.includes('courses')) {   // Smooth tier: turf with its courses painted in, four courses by three sods to a repeat
+  const { data: d, info: { width: W, height: H } } = await sharp(`${out}/low/turf_c.webp`).removeAlpha().raw().toBuffer({ resolveWithObject: true }), hash = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); }, step = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const w = .05 * Math.sin(x / W * 6.283 * 5) + .03 * Math.sin(x / W * 6.283 * 11 + 2), v = ((1 - (y + .5) / H) * 4 + w + 4) % 4, c = Math.floor(v), f = v - c, u = ((x + .5) / W * 3 + .5 * (c % 2) + .04 * Math.sin(y / H * 6.283 * 9)) % 3, i = Math.floor(u + 3) % 3, g = Math.abs(u - Math.floor(u) - .5), h = hash(i + 1, c + 1);
+    const tone = (.62 + .8 * h) * (1 + .5 * step(.34, .05, f)), dark = Math.max(step(.42, .5, g) * .5, step(.5, .97, f) * .82), tint = h > .7 ? [1.2, .97, .7] : h < .22 ? [.66, 1.04, .55] : [1, 1, 1], k = (y * W + x) * 3; for (let n = 0; n < 3; n++) { const l = Math.pow(d[k + n] / 255, 2.2) * tone * tint[n]; d[k + n] = Math.round(255 * Math.pow(Math.min(1, l * (1 - dark) + [.012, .01, .006][n] * dark), 1 / 2.2)); }
+  }
+  await sharp(d, { raw: { width: W, height: H, channels: 3 } }).webp({ quality: 78 }).toFile(`${out}/low/turf_l.webp`);
 }
 if (want('tex')) {
   // name: [source, 2K-tier size, colour treatment]

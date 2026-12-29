@@ -86,13 +86,14 @@ float tCarve(vec3 p, vec3 n) { if (n.z < .15) return 0.; vec2 q = p.xy - vec2(0.
 `;
 const TEX = { carved: 'lichen', tar: 'tar', wood: 'wood', pale: 'wood', stone: 'stone', lichen: 'lichen', turf: 'turf', soil: 'soil', peat: 'soil', iron: 'metal', bronze: 'metal', cloth: 'linen', salt: 'stone', brush: 'wood', sail: 'linen', obsid: 'stone', clay: 'soil', bone: 'stone', hay: 'hessian', rope: 'hessian', eel: 'metal' };
 // Cut sods seen from any distance: broken joints in courses, each piece with its own growth. Left out on the lightest tier.
-const SODS = /* glsl */`{ vec2 q = vMapUv * vec2(2. / .68, 2. / .46); q += (vec2(bN(vWP * 1.7), bN(vWP * 1.7 + 9.)) - .5) * .55; q.x += .5 * mod(floor(q.y), 2.); vec2 i = floor(q), f = abs(fract(q) - .5); float h = bH(vec3(i, 3.)), far = 1. / (1. + 9. * dot(fwidth(q), vec2(1.))); float j = max(smoothstep(.36, .5, f.x), smoothstep(.33, .5, f.y)) * (.35 + .65 * bN(vWP * 5.)) * far; bCol *= mix(1., mix(.62, 1.42, h), .35 + .65 * far); bCol = mix(bCol, bCol * vec3(1.25, .98, .7), step(.72, h) * .7); bCol = mix(bCol, vec3(.045, .036, .02), j * .72); }`;
+const SODS = /* glsl */`{ vec2 q = vMapUv * vec2(3., 4.); q += (vec2(bN(vWP * 1.7), bN(vWP * 1.7 + 9.)) - .5) * vec2(.35, .14); q.x += .5 * mod(floor(q.y), 2.); vec2 i = floor(q), p = fract(q); float h = bH(vec3(i, 3.)), far = 1. / (1. + 3. * dot(fwidth(q), vec2(1.))), lap = smoothstep(.45, .98, p.y), lip = smoothstep(.3, .04, p.y); float j = smoothstep(.4, .5, abs(p.x - .5)) * (.35 + .65 * bN(vWP * 5.)) * far; bCol *= mix(1., mix(.62, 1.42, h), .35 + .65 * far) * (1. + .35 * lip * far); bCol = mix(bCol, bCol * vec3(1.25, .98, .7), step(.72, h) * .7); bCol = mix(bCol, bCol * vec3(.62, 1.05, .5), step(h, .2) * .7); bCol = mix(bCol, vec3(.03, .026, .015), max(j * .6, lap * mix(.5, .85, far))); }`;
 const NS = { salt: .9, brush: 1.2, sail: .8, obsid: .7, clay: 1.3, bone: .8, hay: 1., carved: 1.6, tar: 1.1, wood: 1.2, pale: 1.1, stone: 1.5, lichen: 1.6, turf: 1.4, soil: 1.5, iron: .5, bronze: .35, cloth: .8, rope: .6, eel: .3, peat: 1.6 };
 const MOSSK = { carved: .7, tar: .75, wood: .8, pale: .62, stone: .95, lichen: .8, turf: 0, bronze: .5, soil: .3, clay: .5, bone: .6, hay: .4 };
 export async function createMaterials(ctx) {
   const low = ctx.quality === 'low', dir = `./assets/build/${low ? 'low' : 'tex'}/`, loader = new THREE.TextureLoader(), cache = {};
   const load = async (n, srgb) => { const t = await loader.loadAsync(dir + n + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const names = [...new Set(Object.values(TEX)), 'ground']; await Promise.all(names.map(async n => { const [c, nm, r] = await Promise.all([load(n + '_c', true), load(n + '_n'), low ? null : load(n + '_r')]); cache[n] = { c, n: nm, r }; }));
+  if (ctx.lite) cache.turf.roof = await load('turf_l', true);   // the same turf with its courses painted in
   const made = new Map(), noise = ctx.lite ? noiseTexture() : null, head = ctx.lite ? HEAD_F.replace(/float bN\(vec3 p\)\{.*\n/, NOISE_LITE) : HEAD_F;
   function patch(m, name, sway) {
     const key = name + '|' + (sway ?? ''), body = BODY[name], moss = MOSSK[name];
@@ -123,10 +124,10 @@ reflectedLight.indirectDiffuse *= ${low ? '1.7 * mix(.3, 1., bAO)' : '1.18 * mix
   }
   function get(name, sway) {
     const key = name + '|' + (sway ?? ''); if (made.has(key)) return made.get(key);
-    const t = cache[TEX[name]], m = new THREE.MeshStandardMaterial({ map: t?.c ?? cache.metal.c, normalMap: t?.n ?? null, roughnessMap: t?.r ?? null, roughness: t?.r ? 1 : .88, metalness: 1 });
+    const t = cache[TEX[name]], m = new THREE.MeshStandardMaterial({ map: t?.roof ?? t?.c ?? cache.metal.c, normalMap: t?.n ?? null, roughnessMap: t?.r ?? null, roughness: t?.r ? 1 : .88, metalness: 1 });
     if (t) m.normalScale.setScalar(NS[name] ?? 1); if (name === 'cloth' || name === 'net' || name === 'sail') m.side = THREE.DoubleSide; if (name === 'turf' && !ctx.lite) { m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide; } if (name === 'net') { m.transparent = true; m.depthWrite = false; m.alphaTest = .03; } if (name === 'rope' || name === 'eel') m.normalMap = null;
     m.name = 'build-' + name; patch(m, name, sway); if (sway) { m.userData.depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }), 'dark', sway); m.userData.depth.name = name; }
     made.set(key, m); return m;
   }
-  return { get, cache, dispose() { for (const m of made.values()) { m.dispose(); m.userData.depth?.dispose(); } for (const t of Object.values(cache)) { t.c.dispose(); t.n.dispose(); t.r?.dispose(); } noise?.dispose(); } };
+  return { get, cache, dispose() { for (const m of made.values()) { m.dispose(); m.userData.depth?.dispose(); } for (const t of Object.values(cache)) { t.c.dispose(); t.roof?.dispose(); t.n.dispose(); t.r?.dispose(); } noise?.dispose(); } };
 }
