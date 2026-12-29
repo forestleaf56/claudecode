@@ -11,9 +11,9 @@ const COLS = ['sun', 'up', 'dn', 'room', 'bounce', 'fog', 'top', 'lift', 'gain']
 const K = (h, sun, up, dn, room, bounce, fog, top, lift, gain, lamp, exp, sat, con, shaft, bloom, vig, leak) => ({ h, sun, up, dn, room, bounce, fog, top, lift, gain, lamp, exp, sat, con, shaft, bloom, vig, leak });
 const KEYS = [ //       key light            sky fill             ground fill          hall fill            warm bounce          haze        zenith      shadow lift  highlights   lamp exp  sat  con shaft bloom vig  leak: key light that falls through the cut-away roof
   K(6, C('#ffc8a4', 0.88), C('#9a94d8', 0.62), C('#b98a8c', 0.46), C('#8f8cc8', 0.44), C('#e88f6a', 0.16), C('#f7cdb4'), C('#8fb0e0'), C('#3a2350'), C('#fff0e2'), 0.55, 1.18, 1.02, 0.1, 1.0, 0.6, 0.34, 0.3),
-  K(8, C('#fff0d6', 0.98), C('#97add9', 0.62), C('#c2a07e', 0.44), C('#a3b2dc', 0.62), C('#e8b07a', 0.1), C('#cfe0e4'), C('#74b0e6'), C('#2c2c58'), C('#f3f8ff'), 0.12, 1.26, 0.9, 0.11, 0.95, 0.58, 0.3, 0.52),
-  K(12.5, C('#fff2dc', 0.92), C('#9ab2dd', 0.6), C('#c0a888', 0.46), C('#c0bab8', 0.66), C('#e2bd90', 0.12), C('#aed8ec'), C('#5fa8ea'), C('#241f42'), C('#fffcf4'), 0, 1.26, 1.06, 0.17, 0.7, 0.48, 0.22, 0.95),
-  K(16, C('#ffe2b2', 0.98), C('#9ba6d6', 0.58), C('#c49a74', 0.46), C('#aca4c0', 0.5), C('#eaa76c', 0.15), C('#d4dcd6'), C('#6aa6e0'), C('#2c2046'), C('#fff6e6'), 0.1, 1.22, 1.06, 0.14, 1.05, 0.55, 0.28, 0.66),
+  K(8, C('#fff0d6', 0.98), C('#97add9', 0.62), C('#c2a07e', 0.44), C('#a3b2dc', 0.55), C('#e8b07a', 0.1), C('#cfe0e4'), C('#74b0e6'), C('#2c2c58'), C('#f3f8ff'), 0.12, 1.26, 0.9, 0.11, 0.95, 0.58, 0.3, 0.52),
+  K(12.5, C('#fff2dc', 0.92), C('#9ab2dd', 0.6), C('#c0a888', 0.46), C('#bcb2b8', 0.56), C('#e2bd90', 0.12), C('#aed8ec'), C('#5fa8ea'), C('#241f42'), C('#fffcf4'), 0, 1.26, 1.06, 0.17, 0.7, 0.48, 0.22, 0.95),
+  K(16, C('#ffe2b2', 0.98), C('#9ba6d6', 0.58), C('#c49a74', 0.46), C('#a89cc0', 0.44), C('#eaa76c', 0.15), C('#d4dcd6'), C('#6aa6e0'), C('#2c2046'), C('#fff6e6'), 0.1, 1.22, 1.06, 0.14, 1.05, 0.55, 0.28, 0.66),
   K(17.8, C('#ffc290', 1.1), C('#8a90d8', 0.6), C('#94808c', 0.44), C('#8064a8', 0.34), C('#e89070', 0.12), C('#f6c08e'), C('#8c9fd6'), C('#421c44'), C('#fff0e4'), 0.42, 1.18, 1.05, 0.15, 1.0, 0.72, 0.36, 0.36),
   K(19, C('#ffcfb8', 0.6), C('#7078d0', 0.56), C('#6c6a94', 0.42), C('#6258ae', 0.3), C('#c89a9c', 0.06), C('#c98aa6'), C('#5f63b4'), C('#38205c'), C('#fff6f2'), 0.85, 1.15, 1.0, 0.13, 0.6, 0.78, 0.4, 0.4),
   K(20, C('#8f7fd8', 0.26), C('#6870c8', 0.52), C('#5c4c86', 0.34), C('#4a54a8', 0.25), C('#7a64b4', 0.1), C('#5c5a98'), C('#363f8c'), C('#251d5c'), C('#f6ecff'), 1, 1.18, 1.03, 0.13, 0.3, 0.85, 0.44, 0.4),
@@ -39,7 +39,7 @@ const LAMP_WARM = C('#ffe9b0', 1.52), tmp = new THREE.Color(), tmp2 = new THREE.
 
 export class Lighting {
   constructor(scene) {
-    this.scene = scene; this.env = { hour: 10, weather: 'sunny', season: 'spring' }; this.lamp = 0; this.flash = 0; this.flashK = 0; this.onThunder = null; this.lightning = true;
+    this.scene = scene; this.env = { hour: 10, weather: 'sunny', season: 'spring' }; this.lamp = 0; this.flash = 0; this.flashK = 0; this.thick = 0; this.onThunder = null; this.lightning = true;
     this.now = {}; COLS.forEach((k) => { this.now[k] = new THREE.Color(); }); // current grade/light after blending, read by post
     this.wx = { ...WX.sunny, haze: WX.sunny.haze.clone() }; this.ss = { sun: C(0xffffff), fill: C(0xffffff), fa: C(0xffffff), fb: C(0xffffff), fk: 0, dap: 1, snow: 0 }; this.first = true;
     this.sky = { top: this.now.top, horizon: this.now.fog, sun: this.now.sun }; // for the environment's sky dome
@@ -75,7 +75,7 @@ export class Lighting {
     if (fl) { tmp.setRGB(1.5, 1.75, 2.35); now.sun.lerp(tmp, fl); now.leak = lerp(now.leak, 0.75, fl); } // the bolt is a key light with real shadows, not a lift
     now.bounce.multiplyScalar(0.4 + 0.6 * w.sun);
     // haze keeps the hour's hue but takes the weather's body
-    const thick = clamp((4 - w.near) / 9), dayL = lerp(1, lerp(0.16, 0.5, thick), night) * lerp(1, 0.75, smooth(17.5, 19, h) * (1 - night)); tmp.copy(w.haze).multiplyScalar(dayL).lerp(now.fog, 0.3 * (1 - thick)); now.fog.lerp(tmp, w.mix); now.top.lerp(tmp, w.mix * 0.8); if (fl) { tmp.setRGB(0.7, 0.75, 1); now.fog.lerp(tmp, fl * 0.6); now.top.lerp(tmp, fl * 0.35); }
+    const thick = (this.thick = clamp((4 - w.near) / 9)), dayL = lerp(1, lerp(0.16, 0.5, thick), night) * lerp(1, 0.75, smooth(17.5, 19, h) * (1 - night)); tmp.copy(w.haze).multiplyScalar(dayL).lerp(now.fog, 0.3 * (1 - thick)); now.fog.lerp(tmp, w.mix); now.top.lerp(tmp, w.mix * 0.8); if (fl) { tmp.setRGB(0.7, 0.75, 1); now.fog.lerp(tmp, fl * 0.6); now.top.lerp(tmp, fl * 0.35); }
     this.lamp = clamp(now.lamp + w.lamp * (1 - now.lamp * 0.5)); now.sat *= w.sat; now.shaft *= w.shaft;
 
     const fog = this.scene.fog, fd = engine?.rig?.focusDist ?? 21; fog.color.copy(now.fog); fog.near = fd + w.near; fog.far = fd + w.far; if (this.scene.background?.isColor) this.scene.background.copy(now.fog);
@@ -87,7 +87,7 @@ export class Lighting {
     // publish
     shared.uSun.value.copy(now.sun); shared.uFillUp.value.copy(now.up); shared.uFillDn.value.copy(now.dn); shared.uFillIn.value.copy(now.room); shared.uBounce.value.copy(now.bounce);
     shared.uRoof.value.y = now.leak; shared.uLift.value.copy(now.lift).multiplyScalar(0.55); shared.uRim.value.copy(now.sun).multiplyScalar(0.7).add(tmp.setRGB(0.12, 0.12, 0.16)); shared.uSkyCol.value.copy(now.fog).lerp(now.top, 0.35);
-    shared.uFxLight.value.copy(now.sun).multiplyScalar(0.6).add(now.up); shared.uDapple.value = clamp(w.dap * ss.dap * lerp(1, 0.6, night)); shared.uCloud.value = w.cloud; shared.uWet.value = w.wet; shared.uSnowfall.value = Math.max(ss.snow, env.weather === 'snow' ? 0.9 * (1 - Math.abs(w.fill - W.fill) * 2) : 0);
+    shared.uFxLight.value.copy(now.sun).multiplyScalar(0.6).add(now.up); shared.uMist.value = thick * lerp(0.42, 0.72, night); shared.uDapple.value = clamp(w.dap * ss.dap * lerp(1, 0.6, night)); shared.uCloud.value = w.cloud; shared.uWet.value = w.wet; shared.uSnowfall.value = Math.max(ss.snow, env.weather === 'snow' ? 0.9 * (1 - Math.abs(w.fill - W.fill) * 2) : 0);
     shared.uFolA.value.copy(ss.fa); shared.uFolB.value.copy(ss.fb); shared.uFolK.value = ss.fk; const wv = shared.uWind.value; wv.set(w.wind, 0, w.wind * 0.35);
     const m = (this.keyLevel = Math.max(now.sun.r, now.sun.g, now.sun.b, 1e-3)); this.sun.color.copy(now.sun).multiplyScalar(1 / m); this.sun.intensity = m * Math.PI; this.hemi.color.copy(now.up); this.hemi.groundColor.copy(now.dn); this.hemi.intensity = Math.PI;
     shared.uRoomLamp.value.copy(LAMP_WARM).multiplyScalar(this.lamp * 0.2); shared.uLampFar.value.copy(LAMP_WARM).multiplyScalar(this.lamp * 0.62); this.updateLamps(dt, center);
@@ -97,11 +97,11 @@ export class Lighting {
     const d2 = (p) => (p.x - center.x) ** 2 + (p.z - center.z) ** 2; o.sort((p, q) => d2(p) - d2(q)); if (o.length > n) o.length = n;
     for (let i = 0; i < n; i++) { // a slot fades out before it jumps to another lamp
       const s = this.slots[i], keep = s.p && o.includes(s.p); if (!keep && s.k < 0.02) { s.p = null; for (const p of o) if (!this.slots.some((q) => q.p === p)) { s.p = p; if (this.t < 0.1) s.k = 1; break; } }
-      s.k = damp(s.k, s.p && o.includes(s.p) ? 1 : 0, 5, dt); const p = s.p, flick = 1 + 0.035 * Math.sin(this.t * 7.3 + i * 2.1) * Math.sin(this.t * 3.1 + i);
+      s.k = damp(s.k, s.p && o.includes(s.p) ? 1 : 0, 5, dt); const p = s.p, flick = (1 - 0.6 * this.flashK) * (1 + 0.035 * Math.sin(this.t * 7.3 + i * 2.1) * Math.sin(this.t * 3.1 + i)); // the eye stops down for a bolt, so pools do not burn out
       if (p) shared.uLampP.value[i].set(p.x, p.y, p.z, p.radius || this.lampRadius);
       shared.uLampC.value[i].copy(LAMP_WARM).multiplyScalar(p ? s.k * this.lamp * flick * (p.power ?? 1) : 0);
     }
-    shared.uLampN.value = this.lamp > 0.01 ? n : 0; this.pools.update(this.lamps, this.slots, this.lamp, center, this.lampRadius);
+    shared.uLampN.value = this.lamp > 0.01 ? n : 0; this.pools.update(this.lamps, this.slots, this.lamp, center, this.lampRadius, this.thick, 1 - 0.9 * this.flashK);
   }
   placeShadow(center, dir, engine) {
     const s = this.sun.shadow, fd = engine?.rig?.focusDist ?? 21, asp = engine?.rig?.aspect ?? 1.6, ext = Math.min(24, Math.max(10, Math.ceil((fd * Math.max(0.62, 0.36 * asp)) / 2) * 2));

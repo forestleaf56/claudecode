@@ -7,6 +7,7 @@ import { outlineUniforms } from './outline.js';
 import { Post } from './post.js';
 import { Lighting } from './lighting.js';
 import { ContactShadows } from './contact.js';
+import { ShadowCache } from './shadows.js';
 
 export class Engine {
   constructor(canvas) {
@@ -16,7 +17,7 @@ export class Engine {
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x8fc4e8);
     this.camera = new THREE.PerspectiveCamera(26, 1, 2, 160);
     this.post = new Post(r); this.lighting = new Lighting(this.scene); this.post.shadow.light = this.lighting.sun; this.post.grade = this.lighting.now; this.time = 0;
-    this.contacts = new ContactShadows(this.scene); this.adapt = new AdaptiveScale(); this.rig = new CameraRig(this.camera); this.resize();
+    this.contacts = new ContactShadows(this.scene); this.shadows = new ShadowCache(r, this.lighting); this.adapt = new AdaptiveScale(); this.rig = new CameraRig(this.camera); this.resize();
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
   }
   /** Lowers the internal resolution when frames take > 22 ms and raises it again when there is headroom. */
@@ -41,14 +42,14 @@ export class Engine {
     };
     this.scene.updateMatrixWorld(); this.contacts.update(this.lighting.lamp);
     this.scene.traverseVisible((o) => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.layers.test(this.camera.layers)) return; all.push([o, o.layers.mask, o.frustumCulled]); const m = [].concat(o.material)[0], k = m.uuid + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(k)) seen.set(k, [o, m.name || o.name || o.parent?.name || m.type]); });
-    const total = seen.size + quads.length + 1; let n = 0; const small = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.shadows.on = false; const total = seen.size + quads.length + 1; let n = 0; const small = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, depthBuffer: false });
     try {
       for (const [o] of all) o.layers.mask = 0;
       for (const [o, name] of seen.values()) { // shadow and colour shader of one object
         await step(name, n++ / total); o.layers.mask = this.camera.layers.mask; o.frustumCulled = false;
         r.setRenderTarget(post.main); r.clear(); r.render(this.scene, this.camera); o.layers.mask = 0; await finish(name);
       }
-    } finally { for (const [o, mask, cull] of all) { o.layers.mask = mask; o.frustumCulled = cull; } }
+    } finally { for (const [o, mask, cull] of all) { o.layers.mask = mask; o.frustumCulled = cull; } this.shadows.reset(); this.shadows.on = true; } // most casters were hidden: nothing drawn here may be kept
     if (!quality.plain) for (const [name, q] of quads) { await step('screen ' + name, n++ / total); post.pass(q, small); await finish('screen ' + name); }
     small.dispose(); await step('whole picture', 1); this.render(); await finish('whole picture');
   }
@@ -67,12 +68,7 @@ export class Engine {
     const tall = clamp((1.2 - rig.aspect) / 0.35); if (tall > 0) { const half = (cam.fov * Math.PI) / 360, low = cam.position.y / Math.sin(Math.min(1.5, rig.pitch + half)) * Math.cos(half); f.near = Math.max(f.near, (d0 - low + 0.3) * tall); f.nearRamp *= 1 + tall; } // a tall phone sees its own feet: ground stays sharp down to the bottom edge
   }
   render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.scene.matrixWorldAutoUpdate = false; this.scene.updateMatrixWorld(); /* once, here, so blobs sit under this frame's pose */ this.contacts.update(this.lighting.lamp);
-    const sm = this.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = this.shadowDue(); this.post.render(this.scene, this.camera, this.time); sm.autoUpdate = true; }
-  /** The shadow map keeps its own matrix, so it may be a frame or two old. Medium and low redraw it every second frame, a sun or moon too weak to see every sixth; jumps of the view, lightning and a new map redraw at once. */
-  shadowDue() {
-    const L = this.lighting, t = L.sun.target.position, n = L.keyLevel < 0.075 ? 6 : quality.name === 'high' ? 1 : 2, ext = L.extent; this.sm ||= { at: t.clone(), ext: 0, n: 0 }; const S = this.sm;
-    if (++S.n < n && L.sun.shadow.map && S.ext === ext && L.flash <= 0 && S.at.distanceToSquared(t) < 0.5) return false; S.n = 0; S.ext = ext; S.at.copy(t); return true;
-  }
+    const sm = this.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = this.shadows.due(); this.post.render(this.scene, this.camera, this.time); sm.autoUpdate = true; }
 }
 
 /** Resolution controller. Steps down fast, climbs slowly, and remembers a step that failed so it cannot oscillate. */

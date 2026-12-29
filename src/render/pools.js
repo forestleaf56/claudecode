@@ -35,11 +35,11 @@ export class LampPools {
     this.map.needsUpdate = true;
   }
   /** lamps: every light position; slots: the ones lit for real; lamps that carry `power` are painted by their owner and are skipped. */
-  update(lamps, slots, lamp, center, radius) {
-    if (lamp > 0.01) this.plan(lamps, slots); let n = 0; const A = this.a.array, B = this.b.array, put = (x, y, z, s, k, m) => { const i = n++ * 4; A[i] = x; A[i + 1] = y; A[i + 2] = z; A[i + 3] = s; B[i] = k; B[i + 1] = m; };
+  update(lamps, slots, lamp, center, radius, mist = 0, dim = 1) {
+    if (lamp > 0.01) this.plan(lamps, slots); let n = 0; const r = shared.uRoom.value, roof = shared.uRoof.value.z > 0.5, A = this.a.array, B = this.b.array, put = (x, y, z, s, k, m) => { const i = n++ * 4; A[i] = x; A[i + 1] = y; A[i + 2] = z; A[i + 3] = s; B[i] = k; B[i + 1] = m; };
     if (lamp > 0.05) for (const p of lamps) {
-      if (n + 2 > MAX * 2) break; if (p.power !== undefined) continue; if (Math.abs(p.x - center.x) + Math.abs(p.z - center.z) > 26) continue;
-      let real = 0; for (const s of slots) if (s.p === p) real = s.k; const k = lamp * (1 - real); if (k < 0.02) continue;
+      if (n + 3 > MAX * 2) break; if (Math.abs(p.x - center.x) + Math.abs(p.z - center.z) > 26) continue; if (mist > 0.05 && p.y > 1 && !(roof && p.x > r.x - 0.3 && p.x < r.z + 0.3 && p.z > r.y - 0.3 && p.z < r.w + 4)) put(p.x, p.y, p.z, 2.6, lamp * mist * 1.3 * dim, 1); /* fog glows around street lamps; a disc on the terrace would hang over the lit boards behind it and burn them out */ if (p.power !== undefined) continue;
+      let real = 0; for (const s of slots) if (s.p === p) real = s.k; const k = lamp * (1 - real) * dim; if (k < 0.02) continue;
       put(p.x, 0.035, p.z, p.radius || radius * 0.8, k, 0); put(p.x, p.y, p.z, 0.8, k, 1);
     }
     this.geo.instanceCount = n; if (n) for (const a of [this.a, this.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }

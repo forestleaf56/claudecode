@@ -69,9 +69,10 @@ export class Post {
         vec4 c = texture2D(tMap, vUv); float i0 = inv(vUv), d = 1. / i0; vec2 o = uPx * uLine;
         float l = inv(vUv - vec2(o.x, 0.)), r = inv(vUv + vec2(o.x, 0.)), t = inv(vUv + vec2(0., o.y)), b = inv(vUv - vec2(0., o.y));
         float cx = (2. * i0 - l - r) * d * d, cy = (2. * i0 - t - b) * d * d;  // metres; >0 this pixel sits in front of its neighbours, <0 in a crease
+        float q1 = (2. * i0 - inv(vUv + o) - inv(vUv - o)) * d * d, q2 = (2. * i0 - inv(vUv + vec2(o.x, -o.y)) - inv(vUv + vec2(-o.x, o.y))) * d * d;
         float m = max(cx, cy), px = uPixel * d;                                  // px = size of one pixel in metres here
-        float front = smoothstep(.05 + px * 1.5, .16 + px * 3., m), n = min(cx, cy);
-        float crease = smoothstep(px * 1.3, px * 2.6, -n) * (1. - smoothstep(px * 5. + .03, px * 8. + .1, -n)) * .55;
+        float front = smoothstep(.05 + px * 1.5, .16 + px * 3., m), n = .5 * min(cx, cy) + .3 * min(q1, q2); // both rings, or a fold blinks at every stair step of a slanted edge
+        float crease = smoothstep(px * .8, px * 3., -n) * (1. - smoothstep(px * 5. + .03, px * 8. + .1, -n)) * .55;
         float edge = max(front, crease) * c.a * (1. - smoothstep(uFar, uFar * 1.7, d));
         if (crease > .02 && edge > .02) { // a hollow beside leaves, grass or drifts (low ink mask) is no contour
           vec4 k = vec4(texture2D(tMap, vUv - vec2(o.x, 0.)).a, texture2D(tMap, vUv + vec2(o.x, 0.)).a, texture2D(tMap, vUv + vec2(0., o.y)).a, texture2D(tMap, vUv - vec2(0., o.y)).a);

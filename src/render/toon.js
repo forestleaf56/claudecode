@@ -15,7 +15,7 @@ export const shared = {
   tLamps: F(null), uLampMap: { value: new THREE.Vector4(-10, -4, 1 / 36, 1 / 24) }, uLampFar: C(0, 0, 0), // plan of the lamps that have no real light slot (see pools.js): origin xz, 1 / size
   uRoom: { value: new THREE.Vector4(0, 0, 12, 9) }, // hall x0,z0,x1,z1: inside it the sun is filtered by a virtual roof
   uRoof: { value: new THREE.Vector3(3.4, 0.95, 1) }, // roof height, how much key still falls through it, enabled
-  uDapple: F(0.6), uCloud: F(0.3), uWet: F(0), uSnowfall: F(0), uFolA: C(1, 1, 1), uFolB: C(1, 1, 1), uFolK: F(0),
+  uMist: F(0), uDapple: F(0.6), uCloud: F(0.3), uWet: F(0), uSnowfall: F(0), uFolA: C(1, 1, 1), uFolB: C(1, 1, 1), uFolK: F(0),
   uLampP: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4(0, -50, 0, 1)) }, uLampC: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Color(0, 0, 0)) }, uLampN: F(0),
   uSunMat: { value: new THREE.Matrix4() }, uShadowNB: F(0.02), tPaint: F(null),
 };
@@ -51,7 +51,11 @@ const cache = new Map();
 const keyOf = (o) => Object.keys(o).sort().map((k) => { const v = o[k]; return `${k}:${v?.isTexture ? v.uuid : v?.isColor ? v.getHexString() : v?.isVector2 ? `${v.x},${v.y}` : v}`; }).join('|');
 /** Tier-dependent shader features; call after a quality change. */
 export function refreshToon() { cache.forEach((m) => { setTierDefines(m); m.needsUpdate = true; m.userData.depth && (m.userData.depth.needsUpdate = true); }); }
-function setTierDefines(m) { if (quality.name === 'low') delete m.defines.FINE; else m.defines.FINE = 1; if (quality.name === 'high') m.defines.HQ = 1; else delete m.defines.HQ; }
+function setTierDefines(m) { if (quality.name === 'low') delete m.defines.FINE; else m.defines.FINE = 1; if (quality.name === 'high') m.defines.HQ = 1; else delete m.defines.HQ;
+  if (m.alphaTest > 0 && !m.transparent && m.userData.cut) { // leaves: a hard cut-out gets nothing from multisampling and breaks into loose pixels, so alpha becomes sample coverage. The alpha channel holds the ink mask, hence the blend that stores 0 there
+    const on = quality.msaa > 0; m.alphaToCoverage = on; m.blending = on ? THREE.CustomBlending : THREE.NormalBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = m.blendDstAlpha = THREE.ZeroFactor;
+  }
+}
 
 /**
  * toon(opts) -> cached material. opts:
@@ -75,7 +79,7 @@ export function toon(opts = {}) {
   m.userData.uniforms = u;
   m.defines = { ...(m.defines || {}), [mode === 'cel' ? 'CEL' : 'PAINT']: 1 };
   if (wind) m.defines.WIND = 1; if (windAttr) m.defines.WIND_ATTR = 1; if (foliage) m.defines.FOLIAGE = 1; if (snow && mode !== 'cel') m.defines.SNOW = 1; if (spec > 0) m.defines.SPEC = 1;
-  setTierDefines(m);
+  m.userData.cut = foliage > 0 && ink === 0; setTierDefines(m);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${WIND_PARS}`)
@@ -142,11 +146,13 @@ const WORLD_POS = /* glsl */`
 const PARS = /* glsl */`
 varying vec3 vWPos; uniform mat4 uSunMat; uniform float uShadowNB;
 uniform vec3 uSun, uFillUp, uFillDn, uFillIn, uBounce, uLift, uRim, uShade, uSkyCol, uRoomLamp, uLampFar, uFolA, uFolB; uniform sampler2D tLamps; uniform vec4 uLampMap;
+uniform float uMist;
 uniform float uRimK, uSpec, uGloss, uWet, uSnowfall, uFolK, uFol, uInkMask;
 uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec3 uLampC[${MAX_LAMPS}]; uniform int uLampN; float inkK;
 ${LIGHT_GLSL}`;
 const FOG = /* glsl */`
 #ifdef USE_FOG
+  if (uMist > .01) { float mn = texture2D(tPaint, wP.xz * .045 + vec2(uTime * .006, uTime * .002)).g; float ms = smoothstep(1.7, .0, wP.y + (mn - .5) * 1.8) * (.35 + .9 * smoothstep(.3, .7, mn)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * 1.12, min(ms * uMist, .8) * hazeAt(wP)); } // drifting ground mist, near the camera too
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * hazeAt(wP)); // the haze thins out over the last steps to the house
 #endif`;
 const SUN_SHADOW = /* glsl */`
@@ -184,7 +190,8 @@ float frost = 0.; inkK = 1.;
 #endif
 #if defined(SNOW) && !defined(SNOWK) // SNOWK: the material brings its own snow and puddles (world kit)
   #ifdef FOLIAGE
-    float upS = mix(wN.y, .56, .7); // a frosted bush is one soft mass, not a speckle of white and dark leaves
+    float upS = mix(wN.y, .6, .8); // a frosted bush is one soft mass, not a speckle of white and dark leaves
+    alb = mix(alb, vec3(.6, .68, .84), .5 * uSnowfall * outdoor);
   #else
     float upS = wN.y + .7 * (1. - smoothstep(.05, .17, wP.y)); // drifts bury the sides of slabs and kerbs
   #endif
