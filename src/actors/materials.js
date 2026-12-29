@@ -46,12 +46,14 @@ function patch(m, assets, uniforms, fn, key) {
 const swap = (s, chunk, code) => { s.fragmentShader = s.fragmentShader.replace(`#include <${chunk}>`, code); };
 
 /** Cloth, leather, metal, wood. glow drives emissive parts (lantern core). */
-export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow = 0xff9a3c, power = 3.2, slick = 0, mark = [0, 0] } = {}) {
-  const u = { uMud: { value: mud }, uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: power }, uSlick: { value: slick }, uWet: { value: -10 }, uFlash: { value: 0 }, uMark: { value: new THREE.Vector3(0, ...mark) } }, m = new THREE.MeshStandardMaterial({ side, metalness: 0, roughness: 1 });
+export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow = 0xff9a3c, power = 3.2, slick = 0, dye = null, mark = [0, 0] } = {}) {
+  const u = { uMud: { value: mud }, uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: power }, uDye: { value: new THREE.Vector4(...(dye ?? [1, 1, 1]), dye ? .82 : 0) }, uSlick: { value: slick }, uWet: { value: -10 }, uFlash: { value: 0 }, uMark: { value: new THREE.Vector3(0, ...mark) } }, m = new THREE.MeshStandardMaterial({ side, metalness: 0, roughness: 1 });
   m.userData.u = u;
   return patch(m, assets, u, s => {
     // Trousers under a coat (extra = 0.5) are drawn a hand's width further back, so a raised knee never cuts through the skirt.
-    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n { float under = _mat.x > 11.5 ? 0.0 : clamp(1.0 - abs(_mat.w / 255.0 * 2.0 - 1.0), 0.0, 1.0); if (under > 0.0) { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + 0.18 * under / max(0.3, -mvPosition.z)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; } }`);
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n { float under = _mat.x > 11.5 && _mat.x < 14.5 ? 0.0 : clamp(1.0 - abs(_mat.w / 255.0 * 2.0 - 1.0), 0.0, 1.0); if (under > 0.0) { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + 0.18 * under / max(0.3, -mvPosition.z)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; } }`);
+    // Dyed wool: the cloth keeps its own light and dark and takes the dye's hue; linen takes a little, leather, wood and metal none.
+    s.vertexShader = 'uniform vec4 uDye;\n' + s.vertexShader.replace('vRest = position;', 'vRest = position; { float l = _mat.x, k = uDye.w * (l < 0.5 ? 0.35 : (l < 2.5 || (l > 4.5 && l < 5.5) || (l > 10.5 && l < 12.5) || (l > 14.5 && l < 15.5)) ? 1.0 : 0.0); vTint = mix(vTint, uDye.rgb * (dot(vTint, vec3(0.3, 0.59, 0.11)) + 0.012), k); }');
     if (!assets.lite) s.vertexShader = 'varying vec3 vRestN;\n' + s.vertexShader.replace('vRest = position;', 'vRest = position; vRestN = normal;');
     s.fragmentShader = `${assets.lite ? '' : 'varying vec3 vRestN; '}uniform float uMud, uGlowPower, uWet, uFlash, uSlick; uniform vec3 uMark; uniform vec3 uGlow;\n` + s.fragmentShader;
     swap(s, 'map_fragment', /* glsl */`
@@ -72,8 +74,8 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
       float metalMask = isMetal * sTex.b; float rusty = isMetal * step(layer, 6.5) * (1.0 - sTex.b) * vMat.z * 1.4; rusty = saturate(rusty);
       base = mix(base, rust, rusty); metalMask = isMetal * (1.0 - rusty);
       // Old mud climbs from the hem and gathers in the weave.
-      float mudLine = smoothstep(0.78, 0.06, vRest.y + (grime - 1.0) * 0.38) * uMud; mudLine = saturate(mudLine * (0.55 + 0.9 * (1.0 - sTex.g)) + vMat.z * (1.0 - isMetal) * 0.45 * smoothstep(0.7, 1.4, grime));
-      base = mix(base, vec3(0.088, 0.066, 0.045) * mix(0.7, 1.2, sTex.g), mudLine * 0.8);
+      float mudLine = smoothstep(0.78, 0.06, vRest.y + (grime - 1.0) * ${assets.lite ? '0.38' : '1.05'}) * uMud; mudLine = saturate(mudLine * (0.55 + 0.9 * (1.0 - sTex.g)) + vMat.z * (1.0 - isMetal) * 0.45 * smoothstep(0.7, 1.4, grime));
+      base = mix(base, vec3(0.088, 0.066, 0.045) * mix(0.7, 1.2, sTex.g)${assets.lite ? '' : ' * mix(0.42, 1.0, smoothstep(0.02, 0.42, vRest.y + (texture(uSrf, vec3(vU * 0.6 + 0.4, 12.0)).g - 0.73) * 2.2))'}, mudLine * ${assets.lite ? '0.8' : '0.9'});
       float wet = smoothstep(0.10, -0.03, vRest.y - uWet - (grime - 1.0) * 0.1); base *= mix(1.0, 0.45, wet * (1.0 - isMetal));
       float isWax = step(11.5, layer) * step(layer, 12.5); vec3 worn = texture(uSrf, vec3(vU * 0.41 + 0.13, 12.0)).xyz; float crease = smoothstep(0.55, 0.85, worn.g) * isWax, stain = smoothstep(0.52, 0.25, big.g) * isWax;
       base = mix(base, base * 1.3 + vec3(0.008, 0.007, 0.005), crease * 0.25); base *= 1.0 - stain * 0.28;

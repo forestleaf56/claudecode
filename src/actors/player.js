@@ -11,12 +11,12 @@ const { sin, cos, exp, hypot, max, min, abs, atan2, PI } = Math, WALK = 1.65, RU
 // How far she is carried by each clip and when: [metres, start, end].
 const LUNGE = { light1: [.75, .16, .46], light2: [.70, .16, .46], light3: [.95, .22, .52], heavy: [1.35, .30, .60], parry: [.18, 0, .3], hurt: [-.35, 0, .4], cast: [.10, .2, .5] };
 // Standing easy: weight on the left leg, right knee loose, shoulders dropped, axe hanging by her side.
-const EASE = [['px', .074], ['py', -.020], ['pz', .010], ['prol', -8], ['srol', 12], ['hrol', -6], ['pyaw', -13], ['syaw', 10], ['hyaw', 9], ['spit', 2], ['hpit', 2], ['rclav', -6], ['lclav', -2], ['rx', -.05], ['ry', .03], ['rz', .02], ['rsx', -.04], ['rsy', -.05], ['lx', .02], ['ly', -.06], ['lz', -.08]].map(([k, x]) => [P[k], x]);
+const EASE = [['px', .086], ['py', -.052], ['pz', -.006], ['prol', -10], ['srol', 14], ['hrol', -7], ['pyaw', -13], ['syaw', 10], ['hyaw', 9], ['spit', 6], ['hpit', 3], ['rclav', -8], ['lclav', -2], ['rx', -.05], ['ry', .03], ['rz', .02], ['rsx', -.04], ['rsy', -.05], ['lx', .02], ['ly', -.06], ['lz', -.08]].map(([k, x]) => [P[k], x]);
 export async function createPlayer(ctx) {
   const low = ctx.quality === 'low', A = await actorAssets(ctx), scene = await loadActor(ctx.lite ? 'isaura_lite' : low ? 'isaura_low' : 'isaura'), rig = new Rig(scene, { share: false }), M = rig.meshes, phys = makePhysics(ctx);
   const [skin, skinN, eye] = await Promise.all([A.tex('skin_isaura', true), A.tex('skinn_isaura', false), A.tex('eye_brownlight', true)]);
   M.skin.material = skinMaterial(A, skin, skinN, ctx.lite ? { tint: 0x8c8b84, scatter: .10, oil: .7 } : { tint: 0x918f88, scatter: .42, oil: .28, level: rig.meta.eye }); M.eyes.material = eyeMaterial(A, eye, { level: rig.meta.eye, iris: 0x43291a }); M.hair.material = hairMaterial(A, { tint: 0xc8ccd0, gloss: .6, blend: low && !ctx.lite }); M.hair.customDepthMaterial = hairDepth(A);
-  M.outfit.material = outfitMaterial(A, { side: THREE.DoubleSide, ...(!M.cloak && { mark: [.90, .20] }) }); if (M.gear) M.gear.material = outfitMaterial(A, { mud: 0 }); if (M.cloak) M.cloak.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.15, mark: [.90, .20] }); M.eyes.castShadow = false;
+  M.outfit.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.15, ...(!M.cloak && { mark: [.90, .20] }) }); if (M.gear) M.gear.material = outfitMaterial(A, { mud: 0 }); if (M.cloak) M.cloak.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.5, mark: [.90, .20] }); M.eyes.castShadow = false;
   const mats = [M.skin, M.hair, M.outfit, M.gear, M.cloak].filter(Boolean).map(m => m.material.userData.u);
   const group = new THREE.Group(); group.name = 'isaura'; group.add(rig.root); ctx.scene.add(group);
   // The rune-lantern: a small warm pool that breathes, and a steady hue once the sun is low.

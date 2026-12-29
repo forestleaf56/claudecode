@@ -8,7 +8,9 @@ export class Dangles {
     this.n = NV * NU; this.p = new Float32Array(this.n * 3); this.o = new Float32Array(this.n * 3); this.rest = new Float32Array(this.n * 3); this.bones = []; this.restQ = [];
     for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) { const n = `cloak${i}_${j}`; this.bones.push(rig.bones[n]); R[n].toArray(this.rest, (i * NU + j) * 3); }
     this.links = []; const link = (x, y, k) => { a.fromArray(this.rest, x * 3); b.fromArray(this.rest, y * 3); this.links.push([x, y, a.distanceTo(b), k]); };
-    for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) { const k = i * NU + j; if (i + 1 < NV) link(k, k + NU, 1); if (j + 1 < NU) link(k, k + 1, .85); if (i + 1 < NV && j + 1 < NU) { link(k, k + NU + 1, .3); link(k + 1, k + NU, .3); } if (i + 2 < NV) link(k, k + 2 * NU, .18); if (j + 2 < NU) link(k, k + 2, .22); }
+    for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) { const k = i * NU + j, soft = !lite && i > 1; if (i + 1 < NV) link(k, k + NU, 1); if (j + 1 < NU) link(k, k + 1, .85); if (i + 1 < NV && j + 1 < NU) { link(k, k + NU + 1, soft ? .08 : .3); link(k + 1, k + NU, soft ? .08 : .3); } if (i + 2 < NV) link(k, k + 2 * NU, soft ? .04 : .18); if (j + 2 < NU) link(k, k + 2, soft ? .03 : .22); }
+    // More cloth than she is wide: towards the hem the weave is a fifth longer than its outline, so it has to fall in folds.
+    if (!lite) for (const l of this.links) if (l[1] === l[0] + 1) l[2] *= 1 + .24 * Math.min(1, Math.max(0, Math.floor(l[0] / NU) - 1) / (NV - 3));
     for (let i = 0; i < this.n; i++) this.restQ.push(this.frame(this.rest, i, new THREE.Quaternion()).invert());
     this.nb = rig.meta.braid ?? 0; this.bp = []; for (let i = 0; i < this.nb; i++) this.bp.push({ bone: rig.bones['braid' + i], rest: R['braid' + i].clone(), p: new THREE.Vector3(), o: new THREE.Vector3() }); for (let i = 1; i < this.nb; i++) this.bp[i].len = this.bp[i].rest.distanceTo(this.bp[i - 1].rest);
     this.bell = rig.bones.bell && !lite ? { bone: rig.bones.bell, rest: R.bell, p: new THREE.Vector3(), o: new THREE.Vector3(), q: new THREE.Quaternion() } : null;
@@ -31,7 +33,7 @@ export class Dangles {
     this.acc = Math.min(this.acc + dt, .05); const tick = this.lite ? 1 / 45 : 1 / 72; while (this.acc >= tick) { this.step(tick, 1); this.acc -= tick; } this.write();
   }
   reset() {
-    for (let i = 0; i < this.n; i++) { this.toWorld(v, a.fromArray(this.rest, i * 3), 'chest'); v.toArray(this.p, i * 3); v.toArray(this.o, i * 3); }
+    for (let i = 0; i < this.n; i++) { this.toWorld(v, a.fromArray(this.rest, i * 3), 'chest'); if (!this.lite) { const r = Math.floor(i / this.NU) / this.NV, f = .035 * r * Math.sin(i % this.NU * 2.4 + r * 1.3); v.x += Math.sin(this.motion.yaw) * f; v.z += Math.cos(this.motion.yaw) * f; } v.toArray(this.p, i * 3); v.toArray(this.o, i * 3); }
     for (const k of this.bp) { this.toWorld(k.p, k.rest, 'chest'); k.o.copy(k.p); } this.toWorld(this.lan.p, v.copy(this.lan.rest).setY(this.lan.rest.y - .12), 'hips'); this.lan.o.copy(this.lan.p); if (this.bell) { this.toWorld(this.bell.p, v.copy(this.bell.rest).setY(this.bell.rest.y - .22), 'chest'); this.bell.o.copy(this.bell.p); }
   }
   /** Shield face for this frame: cloth stays on the arm side of the boards. */
