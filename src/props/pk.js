@@ -169,11 +169,24 @@ export const flicker = (g, h, amp, ph = rnd(0, TAU)) => { const p = g.attributes
 export const embers = (n, rx, rz, rise, r = 0.012, o = {}) => join0(Array.from({ length: n }, (_, i) => { const x = rnd(-rx, rx), z = rnd(-rz, rz), ph = i / n + rnd(0, 0.5 / n), g = plain(o.round ? new THREE.IcosahedronGeometry(r * rnd(0.7, 1.3), 1) : new THREE.OctahedronGeometry(r * rnd(0.7, 1.3), 0), o.cols ? o.cols[i % o.cols.length] : i % 3 ? '#ffb347' : '#ffe08a'), p = g.attributes.position, own = p.array.slice(); g.translate(x, 0, z); return tag(g, () => [0, ph, o.drift ?? 0.05, rise * rnd(0.98, 1.02)], (j) => [own[j * 3], own[j * 3 + 1], own[j * 3 + 2]]); }));
 const join0 = (l) => mergeGeometries(l), plain = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, k = col(c), C = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(C, i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g; };
 /** Soft pool of light: a fan (or part ring when r0 > 0) in the xy plane whose colour fades to nothing at the rim. For the additive 'warm' material. */
+/** soft vapour: a strip that always faces the camera, curls, widens and thins out as it rises */
+export function mist(h, w, o = {}) {
+  const n = 7, ph = o.ph ?? rnd(0, TAU), pos = [], cc = [], fl = [], off = [], k = col(o.c || '#fffaf2'); for (let i = 0; i < n; i++) for (const [j, s] of [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]]) { const t = (i + j) / n; pos.push(0, t * h, 0); cc.push(k.r, k.g, k.b); fl.push([t, ph, s, 2]); off.push([s * w * 0.5, 0, 0]); }
+  return tag(geo(pos, pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), new Array(pos.length / 3 * 2).fill(0), cc), (i) => fl[i], (i) => off[i]);
+}
+/** falling water on a path (top to bottom): see-through, thinning, with breaks that run down it */
+export const jet = (pts, r0, r1, c, o = {}) => { const g = plain(tube(pts, (t) => r0 + (r1 - r0) * t, { rad: o.rad ?? 5, seg: o.seg ?? 8, open: true }), c), p = g.attributes.position, a = pts[0][1], b = pts[pts.length - 1][1], ph = rnd(0, TAU); g.deleteAttribute('aSmooth'); return tag(g, (i) => [Math.min(1, Math.max(0, (a - p.getY(i)) / (a - b))), ph, 0, 3], () => [0, 0, 0]); };
+/** a ring that opens on the water where a jet lands (flat, facing up) */
+export function ripple(r, c, o = {}) {
+  const n = o.seg ?? 12, ph = o.ph ?? rnd(0, 1), pos = [], cc = [], fl = [], k = col(c); for (let i = 0; i < n; i++) { const P = (q, f) => [Math.sin(q / n * TAU) * r * f, 0, Math.cos(q / n * TAU) * r * f, (f - 0.55) / 0.45]; for (const v of [P(i, 0.55), P(i, 1), P(i + 1, 1), P(i, 0.55), P(i + 1, 1), P(i + 1, 0.55)]) { pos.push(v[0], v[1], v[2]); cc.push(k.r, k.g, k.b); fl.push([v[3], ph, 0, 4]); } }
+  return tag(geo(pos, pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), new Array(pos.length / 3 * 2).fill(0), cc), (i) => fl[i], (i) => [pos[i * 3], 0, pos[i * 3 + 2]]);
+}
+/** soft elliptical light. r0 inner radius, a0..a1 arc, feather = radians over which the arc's ends fade to nothing */
 export function pool(rx, ry, c, o = {}) {
-  const n = o.seg ?? 20, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, r0 = o.r0 ?? 0, k = col(c), pos = [], uv = [], cc = [], F = o.r0 ? [[0, 0.9], [0.3, 1], [0.65, 0.4], [1, 0]] : [[0, 1], [0.25, 0.86], [0.5, 0.5], [0.75, 0.17], [1, 0]];
-  const P = (a, f) => { const q = r0 + (1 - r0) * f[0]; return [Math.cos(a) * rx * q, Math.sin(a) * ry * q, f[1]]; };
+  const n = o.seg ?? 20, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, r0 = o.r0 ?? 0, k = col(c), pos = [], uv = [], cc = [], ends = (a) => (o.feather ? Math.min(1, Math.max(0, Math.min(a - a0, a1 - a) / o.feather)) ** 1.5 : 1), F = o.r0 ? [[0, 0], [0.16, 0.85], [0.35, 0.78], [0.65, 0.27], [1, 0]] : [[0, 1], [0.25, 0.86], [0.5, 0.5], [0.75, 0.17], [1, 0]];
+  const P = (a, f) => { const q = r0 + (1 - r0) * f[0]; return [Math.cos(a) * rx * q, Math.sin(a) * ry * q, f[1] * ends(a)]; };
   for (let i = 0; i < n; i++) for (let j = 0; j < F.length - 1; j++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, p = P(a, F[j]), q = P(a, F[j + 1]), r = P(b, F[j + 1]), s = P(b, F[j]); for (const v of [p, q, r, p, r, s]) { pos.push(v[0], v[1], 0); uv.push(0, 0); cc.push(k.r * v[2], k.g * v[2], k.b * v[2]); } }
-  return geo(pos, pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), uv, cc);
+  return tag(geo(pos, pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), uv, cc), () => [0, 0, 0, 0], () => [0, 0, 0]);
 }
 /** Reflection streak along a polyline, w wide in x, fading out at both ends and leaning by `slant`. For the additive 'sheen' material. */
 export function streak(pts, w, c, slant = 0) { const n = pts.length - 1, k = col(c), pos = [], uv = [], cc = [], f = (i) => Math.sin(PI * (0.04 + 0.92 * i / n)) ** 0.7, R = (i) => { const q = w * (0.35 + 0.65 * f(i)) / 2, p = pts[i], x = p[0] + slant * i / n; return [[x - q, p[1], p[2], f(i)], [x + q, p[1], p[2], f(i)]]; };
@@ -206,7 +219,7 @@ export function material(name) {
   else if (kind === 'glass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, rim: 1, spec: 1, gloss: 60 });
   else if (kind === 'tintglass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.72, depthWrite: true, rim: 0.8, spec: 1, gloss: 50 });
   else if (kind === 'glow') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.userData.lamp = true; } else if (kind === 'fire') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.color.setScalar(1.55); }
-  else if (kind === 'flame') { m = living(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'flame'); m.color.setScalar(1.05); } else if (kind === 'warm') m = living(over({ blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), 'warm');
+  else if (kind === 'flame') { m = living(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'flame'); m.color.setScalar(1.05); } else if (kind === 'warm') m = living(over({ blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), 'warm'); // premultiplied: light has alpha 0, vapour and water cover
   else if (kind === 'sheen') m = over({ blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
   else if (kind === 'art') m = toon({ mode: 'cel', map: map(arg), vertexColors: true, rim: 0.05 }); else if (kind === 'rug') m = P({ map: map(arg), rim: 0.02 }); else if (kind === 'cut') m = P({ map: map(arg), alphaTest: 0.5, side: 2 });
   else if (kind === 'spr') { const [n, q] = arg.split('|'); m = P({ map: sprite(n, q ? JSON.parse(q) : {}), alphaTest: 0.4, rim: 0.02 }); } else if (kind === 'tex') { const [n, v] = arg.split('|'); m = P({ map: tex(n, v ? { variant: v } : {}), rim: 0.1 }); }
@@ -218,9 +231,10 @@ function surface(g, kind) {
   const n = g.attributes.position.count, k = SURF[kind].map((v) => Math.round(v * 255)), a = new Uint8Array(n * 4), w = new Float32Array(n); for (let i = 0; i < n; i++) { a.set(k, i * 4); if (kind === 'leaf') w[i] = Math.max(0, g.attributes.position.getY(i)); }
   g.setAttribute('aK', new THREE.BufferAttribute(a, 4, true)); g.setAttribute('aWind', new THREE.BufferAttribute(w, 1)); return g;
 }
+/** Highlights widen and calm down when the surface turns by more than a few degrees per pixel (FW), so chamfers and rails stay whole lines at play distance. */
 function perVertex(m) {
   const base = m.onBeforeCompile; m.customProgramCacheKey = () => 'prop-cel';
-  m.onBeforeCompile = (s, r) => { base(s, r); const f = s.fragmentShader.replace('uniform float uRimK, uSpec, uGloss,', 'varying vec4 vK;\n#define uRimK vK.x\n#define uSpec vK.y\n#define uGloss (vK.z * 128.)\n#define uInkMask step(.5, vK.w)\nuniform float').replace(/,\s*uInkMask;/, ';');
+  m.onBeforeCompile = (s, r) => { base(s, r); const f = s.fragmentShader.replace('uniform float uRimK, uSpec, uGloss,', 'varying vec4 vK;\n#define FW length(fwidth(wN))\n#define uRimK (vK.x * (1. - smoothstep(.5, 1.1, FW)))\n#define uSpec (vK.y * (1. - smoothstep(.2, .7, FW)))\n#define uGloss min(vK.z * 128., 1.3 / max(FW * FW, 1e-4))\n#define uInkMask step(.5, vK.w)\nuniform float').replace(/,\s*uInkMask;/, ';');
     if (f.includes('varying vec4 vK;') && !/uniform[^;]*uInkMask/.test(f)) { s.fragmentShader = f; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aK; varying vec4 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vK = aK;'); } else console.warn('[props] toon surface uniforms moved: per-vertex gloss is off'); };
   return m;
 }
@@ -234,7 +248,16 @@ function living(m, kind) {
       else if (aFl.w < 0.) { float k = fract(fT * 1.5 + fP); transformed -= aOff * smoothstep(.8, 1., k); transformed += vec3(sin(fP * 40.) * aFl.z * k, -aFl.w * 4. * k * (1. - k), cos(fP * 40.) * aFl.z * k); }
       else { float t = aFl.x, q = t * sqrt(t), s1 = sin(fT * 5.2 + fP - t * 3.4), s2 = sin(fT * 11.7 + fP * 1.7 - t * 5.6), s3 = sin(fT * 6.6 + fP * 2.3) * .6 + sin(fT * 13.1 + fP * 3.1) * .4;
         transformed.x += aFl.z * q * (s1 * .75 + s2 * .35); transformed.z += aFl.z * q * .4 * cos(fT * 6.1 + fP * 1.3 - t * 3.); transformed.y += aFl.z * t * (.9 * s3); }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLine;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = vLine;'); // sparks and steam stay free of ink
-    } else s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= .88 + .1 * sin(uTime * 7.3) + .07 * sin(uTime * 12.7 + 1.) + .05 * sin(uTime * 3.1);'); };
+    } else { s.uniforms.uFxLight = shared.uFxLight; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFl; attribute vec3 aOff; uniform float uTime; varying vec4 vM;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vM = aFl; if (aFl.w > 3.5) transformed += aOff * (fract(uTime * .8 + aFl.y) - 1.);`).replace('#include <project_vertex>', `#include <project_vertex>
+      if (aFl.w > 1.5 && aFl.w < 2.5) { mvPosition.x += aOff.x; gl_Position = projectionMatrix * mvPosition; }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uFxLight; varying vec4 vM;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= .88 + .1 * sin(uTime * 7.3) + .07 * sin(uTime * 12.7 + 1.) + .05 * sin(uTime * 3.1);').replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      gl_FragColor.a = 0.; if (vM.w > 1.5) { float v = vM.x, u = vM.z, ph = vM.y, a = 0.;
+        if (vM.w < 2.5) { for (int i = 0; i < 2; i++) { float k = float(i), sw = v * (4.6 + k) - uTime * (1.5 + k * .4) + ph + k * 2.1, x = mix(.05, .42, v) * sin(sw) + .1 * v * sin(sw * 2.1 + 1.), w = mix(.13, .36, v), d = (u - x) / w; a += exp(-d * d * (d * cos(sw) > 0. ? 2.2 : .9)) * (.6 - .16 * k); }
+          a *= smoothstep(0., .12, v) * pow(1. - v, 1.25) * smoothstep(1., .65, abs(u)) * (.82 + .18 * sin(uTime * 2.1 + ph * 3. - v * 5.)); a = min(a * .95, .5); }
+        else if (vM.w < 3.5) { float n = sin(v * 19. - uTime * 11. + ph) * .55 + sin(v * 33. - uTime * 17. + ph * 2.3) * .45; a = mix(.62, .4, v) * smoothstep(-.95, .15, n + .9 * (1. - v)) * smoothstep(0., .06, v); }
+        else { float k = fract(uTime * .8 + ph); a = .6 * (1. - k) * smoothstep(0., .12, k) * smoothstep(0., .4, v) * smoothstep(1., .6, v); }
+        gl_FragColor = vec4(vColor.rgb /* vec4 in three, always; .rgb also holds for a vec3 */ * min(uFxLight * .85 + .12, vec3(1.04)) * a, a); }`); } };
   return m;
 }
 export const cloneLight = (m) => { const c = m.clone(); return m.userData.living ? living(c, m.userData.living) : c; };
@@ -259,6 +282,8 @@ export class Builder {
   l(g, c, ...a) { return this.add('leaf', g, c, ...a); } s(g, c, ...a) { return this.add('stone', g, c, ...a); }
   /** detail without ink line */
   d(g, c, x, y, z, rx, ry, rz, s) { return this.add('cel', g, c, x, y, z, rx, ry, rz, s, { ink: false }); }
+  /** ink and shadow only: one hull around parts that were added with ink: false */
+  hull(g, x = 0, y = 0, z = 0) { at(g, x, y, z); if (this.X) { g.applyMatrix4(this.X); if (this.X.determinant() < 0) flip(g); xs(g, this.X); } this.ink.push(g); }
   node(name, x = 0, y = 0, z = 0) { return new Builder(name, this, [x, y, z]); }
   anchor(k, x, y, z, rot) { const A = this.root.anchors; if (k === 'seat' || k === 'surface') (A[k] ||= []).push(k === 'seat' ? { pos: V(x, y, z), rotY: rot || 0 } : V(x, y, z)); else A[k] = k === 'work' || k === 'queue' ? { pos: V(x, y, z), rotY: rot || 0 } : V(x, y, z); return this; }
   /** fn(nodes, group) -> update(dt, t, env); runs once per instance */

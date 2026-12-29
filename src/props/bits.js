@@ -21,7 +21,14 @@ export const T = (b, x, y, z, fn, ry = 0, s = 1, rx = 0, rz = 0) => b.group([x, 
 // ---------- crockery ----------
 export function plate(b, x, y, z, r, c = CREAM, rim = '#3f9a92', o = {}) { b.m(lathe([[0, 0, c], [r * 0.55, 0], [r * 0.62, 0.012], [r, 0.035, rim], [r * 0.985, 0.047, rim], [r * 0.84, 0.032, c], [r * 0.8, 0.029, o.ring || c], [r * 0.72, 0.025, c], [r * 0.55, 0.014], [0, 0.014]], o.seg ?? 16), '#fff', x, y, z, o.rx || 0, o.ry || 0, o.rz || 0); }
 /** plate standing up on a shelf, painted face toward +z */
-export function plateUp(b, x, y, z, r, c, rim, lean = -0.2) { b.m(lathe([[0, 0, dark(c, 0.15)], [r * 0.6, 0], [r, 0.03, rim], [r * 0.98, 0.045, rim], [r * 0.8, 0.03, c], [r * 0.5, 0.022, rim], [r * 0.42, 0.02, c], [r * 0.16, 0.02, rim], [0, 0.02]], 12), '#fff', x, y + r, z, PI / 2 + lean, 0, 0); }
+/** plate standing on a shelf. pat: 0 rings, 1 dotted rim, 2 painted flower, 3 glazed with a pale star */
+export function plateUp(b, x, y, z, r, c, rim, lean = -0.2, pat = 0) {
+  const back = [[0, 0, dark(c, 0.15)], [r * 0.6, 0], [r, 0.03, rim], [r * 0.98, 0.045, rim]], P = [[...back, [r * 0.8, 0.03, c], [r * 0.5, 0.022, rim], [r * 0.42, 0.02, c], [r * 0.16, 0.02, rim], [0, 0.02]], [...back, [r * 0.93, 0.042, c], [r * 0.6, 0.02, c], [0, 0.02]], [...back, [r * 0.84, 0.033, c], [r * 0.6, 0.02, c], [0, 0.02]], [[0, 0, dark(c, 0.15)], [r * 0.6, 0], [r, 0.03, c], [r * 0.98, 0.045, c], [r * 0.9, 0.038, rim], [r * 0.6, 0.02, light(rim, 0.15)], [0, 0.02]]][pat];
+  b.group([x, y + r, z, PI / 2 + lean, 0, 0], () => { b.m(lathe(P, 12), '#fff'); const dab = (X, Z, h, s, sz, a, k) => b.d(slab(circleShape(s, 7), 0.004, { b: 0 }), k, X, h, Z, -PI / 2, 0, a, [1, sz, 1]);
+    if (pat === 1) for (let i = 0; i < 9; i++) { const a = i * TAU / 9; dab(Math.sin(a) * r * 0.76, Math.cos(a) * r * 0.76, 0.036, r * 0.095, 1, 0, rim); } if (pat === 1) dab(0, 0, 0.024, r * 0.22, 1, 0, rim);
+    if (pat === 2) { for (let i = 0; i < 5; i++) { const a = i * TAU / 5; dab(Math.sin(a) * r * 0.3, Math.cos(a) * r * 0.3, 0.024, r * 0.2, 1, 0, rim); } dab(0, 0, 0.028, r * 0.14, 1, 0, '#f0b83c'); }
+    if (pat === 3) b.d(slab(Array.from({ length: 10 }, (_, i) => { const q = i * PI / 5, k = r * (i % 2 ? 0.22 : 0.48); return [Math.sin(q) * k, Math.cos(q) * k]; }), 0.004, { b: 0 }), c, 0, 0.024, 0, -PI / 2, 0, 0); });
+}
 export function bowl(b, x, y, z, r, c, rim = CREAM, inside = CREAM, h = r * 0.62) { b.m(lathe([[0, 0, c], [r * 0.42, 0], [r * 0.45, h * 0.12], [r * 0.82, h * 0.5], [r, h, rim], [r * 0.93, h * 1.02, inside], [r * 0.72, h * 0.5], [0, h * 0.2]], 14), '#fff', x, y, z); }
 export function mug(b, x, y, z, s = 1, c = '#3f9a92', o = {}) { b.group([x, y, z, o.rx || 0, o.ry || 0, 0, s], () => { b.m(lathe([[0, 0, c], [0.045, 0], [0.052, 0.012], [0.05, 0.05, o.band || c], [0.052, 0.075, c], [0.056, 0.105, CREAM], [0.048, 0.105, '#6b3b2a'], [0.044, 0.088], [0, 0.088]], 10), '#fff'); b.m(tube([[0.048, 0.088, 0], [0.085, 0.08, 0], [0.082, 0.04, 0], [0.046, 0.03, 0]], 0.011, { rad: 5, seg: 6, open: true }), c); }); }
 export function cupStack(b, x, y, z, n, c, s = 1) { for (let i = 0; i < n; i++) b.m(lathe([[0, 0, c], [0.028, 0], [0.05, 0.03], [0.055, 0.055, CREAM], [0.047, 0.055, dark(c, 0.2)], [0, 0.02]], 9), '#fff', x + rnd(-0.004, 0.004), y + i * 0.032 * s, z, 0, 0, 0, s); }
@@ -53,7 +60,7 @@ export function basket(b, x, y, z, r, h, c = '#cd9a55', o = {}) { const rt = r *
   if (o.handle) b.w(tube(Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * PI; return [Math.cos(a) * rt, h + Math.sin(a) * h * o.handle, 0]; }), 0.018, { rad: 6, seg: 12 }), c, x, y, z); }
 // ---------- food decor ----------
 export function loaf(b, x, y, z, s = 1, ry = 0, c = '#d08a42') { b.group([x, y, z, 0, ry, 0, s], () => { b.c(pillow(0.26, 0.13, 0.15, { e: 0.8, ev: 0.75, fn: (p) => { p.x *= 1 - Math.abs(p.z) * 0.5; } }), c); for (let i = -1; i <= 1; i++) b.d(pillow(0.03, 0.02, 0.11, { nu: 6, nv: 3 }), '#f8dca0', i * 0.065, 0.115, 0, 0, 0.45, 0); }); }
-export function baguette(b, x, y, z, L = 0.5, rx = 0, rz = 0, c = '#d89a4c') { b.group([x, y, z, rx, 0, rz], () => { b.c(tube([[0, 0, 0], [0.008, L * 0.5, 0], [0, L, 0]], (t) => 0.034 * (0.55 + 0.45 * Math.sin(PI * Math.min(1, 0.12 + t * 0.8))), { seg: 6, rad: 7, cap: 1.2 }), c); for (let i = 1; i < 5; i++) b.d(pillow(0.05, 0.022, 0.014, { nu: 6, nv: 3, center: true }), '#fae0a6', 0, L * i / 5, 0.031, 0, 0, 0.7); }); }
+export function baguette(b, x, y, z, L = 0.5, rx = 0, rz = 0, c = '#d89a4c', R = 0.034) { b.group([x, y, z, rx, 0, rz], () => { b.c(tube([[0, 0, 0], [0.008, L * 0.5, 0], [0, L, 0]], (t) => R * (0.55 + 0.45 * Math.sin(PI * Math.min(1, 0.12 + t * 0.8))), { seg: 6, rad: 7, cap: 1.2 }), c); for (let i = 1; i < 5; i++) b.d(pillow(R * 1.47, R * 0.65, 0.014, { nu: 6, nv: 3, center: true }), '#fae0a6', 0, L * i / 5, R * 0.91, 0, 0, 0.7); }); }
 export function apple(b, x, y, z, r = 0.05, c = '#d4412f') { b.m(ball(r, { sy: 0.9, nu: 9, nv: 6, fn: (p) => { const d = Math.hypot(p.x, p.z) / r; if (d < 0.5 && p.y > 0) p.y -= r * 0.25 * (1 - d * 2); } }), c, x, y + r * 0.9, z); b.d(tube([[0, 0, 0], [0.008, r * 0.6, 0]], 0.007, { rad: 4, seg: 1 }), '#5a3a28', x, y + r * 1.5, z); }
 export function mushroom(b, x, y, z, s = 1, c = '#c9503f') { b.c(lathe([[0, 0, CREAM], [0.03, 0], [0.024, 0.06, '#efdcb8'], [0.06, 0.06, c], [0.066, 0.075], [0.045, 0.11], [0, 0.125]], 9), '#fff', x, y, z, 0, 0, 0, s); }
 // ---------- plants ----------
@@ -73,7 +80,11 @@ export function vine(b, pts, n, L = 0.09, cols = LEAF, stem = '#5f7f3f') { const
 export const legProfile = (h, r, k = 0) => [[[0, 0], [r * 0.6, 0], [r * 0.75, h * 0.03], [r * 0.6, h * 0.08], [r * 0.95, h * 0.3], [r * 1.05, h * 0.5], [r * 0.7, h * 0.66], [r * 1.0, h * 0.7], [r * 0.7, h * 0.745], [r * 0.95, h * 0.78], [r * 1.05, h], [0, h]], [[0, 0], [r * 0.9, 0], [r, h * 0.05], [r * 0.6, h * 0.14], [r * 0.9, h * 0.22], [r * 0.62, h * 0.3], [r * 1.1, h * 0.55], [r * 0.7, h * 0.8], [r, h * 0.88], [r, h], [0, h]]][k];
 export const leg = (h, r = 0.035, k = 0, seg = 8) => lathe(legProfile(h, r, k), seg, { uvrot: true });
 /** board top from planks running along x */
-export function planks(b, w, h, d, c, y, n = 3, o = {}) { const g = d / n; for (let i = 0; i < n; i++) b.w(box(w + rnd(-0.012, 0.006) * (o.even ? 0 : 1), h, g - 0.004, { b: o.b ?? 0.014, wonk: 0.003 }), mixc(c, i % 2 ? '#6b3a2e' : '#fff0c8', rnd(0.0, 0.14)), o.x || 0, y, (o.z || 0) + (i - (n - 1) / 2) * g); }
+export function planks(b, w, h, d, c, y, n = 3, o = {}) {
+  const g = d / n, B = o.b ?? 0.014; for (let i = 0; i < n; i++) { const q = box(w + rnd(-0.012, 0.006) * (o.even ? 0 : 1), h, g + 0.002, { b: B, wonk: 0.001 }), P = q.attributes.position, C = q.attributes.color; // boards touch: the seam is a shaded groove about 3 cm wide, not a slit thinner than a pixel
+    for (let j = 0; j < P.count; j++) { const z = P.getZ(j); if (C.getX(j) > 1.1 && ((z > 0 && i < n - 1) || (z < 0 && i > 0)) && Math.abs(P.getX(j)) < w / 2 - B * 0.5) C.setXYZ(j, 0.6, 0.55, 0.58); } b.w(q, mixc(c, i % 2 ? '#6b3a2e' : '#fff0c8', rnd(0.0, 0.14)), o.x || 0, y, (o.z || 0) + (i - (n - 1) / 2) * g, 0, 0, 0, 1, { ink: false }); }
+  b.hull(box(w, h, d, { b: B, wonk: 0.002 }), o.x || 0, y, o.z || 0);
+}
 export function knob(b, x, y, z, r = 0.02, c = BRASS) { b.m(lathe([[0, 0], [r * 0.5, 0], [r * 0.45, r * 0.5], [r, r * 0.9], [r * 0.8, r * 1.7], [0, r * 1.9]], 8), c, x, y, z, PI / 2, 0, 0); }
 export function pull(b, x, y, z, w = 0.12, c = BRASS) { b.m(tube([[-w / 2, 0, 0], [-w * 0.42, -0.012, 0.03], [w * 0.42, -0.012, 0.03], [w / 2, 0, 0]], 0.0115, { rad: 5, seg: 8 }), c, x, y, z); }
 /** raised-panel door/drawer front facing +z, base at y */
@@ -95,7 +106,7 @@ export function cabinet(b, W, colors, o = {}) {
 }
 export function topSlab(b, W, D, H, th, kind, c2, o = {}) {
   const TD = Math.min(0.94, D + 0.12), y = H - th;
-  if (kind === 'marble') { b.s(box(W - 0.005, th, TD, { b: 0.022, edge: 1.12 }), '#fbeee4', 0, y, 0); for (let i = 0; i < 3 * W; i++) b.d(tube([[0, 0, 0], [0.08, 0, 0.09], [0.11, 0, 0.19], [0.21, 0, 0.27]], 0.0045, { rad: 3, seg: 5 }), '#cdb0b4', rnd(-W / 2 + 0.04, W / 2 - 0.26), H + 0.0005, rnd(-0.36, 0.05)); }
+  if (kind === 'marble') { b.s(box(W - 0.005, th, TD, { b: 0.022, edge: 1.12 }), '#fbeee4', 0, y, 0); for (let i = 0; i < 3 * W; i++) b.d(tube([[0, 0, 0], [0.08, 0, 0.09], [0.11, 0, 0.19], [0.21, 0, 0.27]], 0.008, { rad: 3, seg: 5 }), '#d8c0c0', rnd(-W / 2 + 0.04, W / 2 - 0.26), H + 0.0005, rnd(-0.36, 0.05)); }
   else if (kind === 'tile') { b.w(box(W - 0.005, th, TD, { b: 0.016 }), c2, 0, y, 0); const n = Math.round(W / 0.16), m = 5, gx = (W - 0.08) / n, gz = (TD - 0.08) / m; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b.m(box(gx - 0.012, 0.014, gz - 0.012, { b: 0.005, wonk: 0.002 }), (i + j) % 2 ? mixc('#fbf0d8', '#d8c8a8', rnd(0, 0.5)) : mixc(o.tile || '#3f9a92', '#ffffff', rnd(0, 0.25)), -W / 2 + 0.04 + gx * (i + 0.5), H - 0.006, -TD / 2 + 0.04 + gz * (j + 0.5)); }
   else if (kind !== 'none') { planks(b, W - 0.004, th, TD, c2, y, 3, { even: true, b: 0.018 }); }
 }
