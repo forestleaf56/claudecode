@@ -1,4 +1,4 @@
-// Smooth: is a boss's light model fetched near her fight, used in it, and left alone elsewhere?  Usage: node tools/actor-near.mjs <distDir> [quality]
+// Which rarer kinds are fetched, offered and fought near each boss fight. On Smooth there must be none: the stand-ins fight there.  Usage: node tools/actor-near.mjs <distDir> [quality]
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process';
 import { renderSlot } from './slot.mjs';
 const dist = path.resolve(process.argv[2]), q = process.argv[3] ?? 'smooth', { chromium } = createRequire(execSync('npm root -g').toString().trim() + '/x.js')('playwright'), T = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm' };
