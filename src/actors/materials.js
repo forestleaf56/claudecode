@@ -52,9 +52,18 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
   return patch(m, assets, u, s => {
     // Trousers under a coat (extra = 0.5) are drawn a hand's width further back, so a raised knee never cuts through the skirt.
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n { float under = _mat.x > 11.5 ? 0.0 : clamp(1.0 - abs(_mat.w / 255.0 * 2.0 - 1.0), 0.0, 1.0); if (under > 0.0) { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + 0.18 * under / max(0.3, -mvPosition.z)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; } }`);
-    s.fragmentShader = `uniform float uMud, uGlowPower, uWet, uFlash, uSlick; uniform vec3 uMark; uniform vec3 uGlow;\n` + s.fragmentShader;
+    if (!assets.lite) s.vertexShader = 'varying vec3 vRestN;\n' + s.vertexShader.replace('vRest = position;', 'vRest = position; vRestN = normal;');
+    s.fragmentShader = `${assets.lite ? '' : 'varying vec3 vRestN; '}uniform float uMud, uGlowPower, uWet, uFlash, uSlick; uniform vec3 uMark; uniform vec3 uGlow;\n` + s.fragmentShader;
     swap(s, 'map_fragment', /* glsl */`
       float layer = floor(vMat.x + 0.5); vec3 nTex = texture(uNor, vec3(vU, layer)).xyz, sTex = texture(uSrf, vec3(vU, layer)).xyz, big = texture(uSrf, vec3(vU * 0.13 + 0.37, 12.0)).xyz;
+      ${assets.lite ? '' : `// Slick hide is laid on by place in the body, not by the seamed unwrap: no patches, no streaks.
+      float slimy = uSlick * step(2.5, layer) * step(layer, 4.5); vec3 slimeD = vec3(0.0), slime = vec3(0.73);
+      if (slimy > 0.0) { vec3 k = pow(abs(normalize(vRestN)), vec3(3.0)); k /= k.x + k.y + k.z; vec3 q = vRest * 1.5, r = vRest * 0.55 + 0.21;
+        sTex = texture(uSrf, vec3(q.zy, 3.0)).xyz * k.x + texture(uSrf, vec3(q.xz, 3.0)).xyz * k.y + texture(uSrf, vec3(q.xy, 3.0)).xyz * k.z;
+        slime = texture(uSrf, vec3(r.zy, 12.0)).xyz * k.x + texture(uSrf, vec3(r.xz, 12.0)).xyz * k.y + texture(uSrf, vec3(r.xy, 12.0)).xyz * k.z; 
+        #define SLIME_N(u, a) { vec2 X = texture(uNor, vec3((u).zy, 3.0)).xy * 2.0 - 1.0, Y = texture(uNor, vec3((u).xz, 3.0)).xy * 2.0 - 1.0, Z = texture(uNor, vec3((u).xy, 3.0)).xy * 2.0 - 1.0; slimeD += a * (vec3(0.0, X.y, X.x) * k.x + vec3(Y.x, 0.0, Y.y) * k.y + vec3(Z.xy, 0.0) * k.z); }
+        SLIME_N(r, 1.15) ${assets.low ? '' : 'SLIME_N(q, 0.32)'} slimeD /= 1.0 + 90.0 * length(fwidth(vRest));
+        nTex = vec3(0.5, 0.5, smoothstep(0.62, 0.72, sTex.g) * 0.5 + 0.5); }`.replace(/\/\/.*\n/, '\n')}
       float glowPart = step(12.5, layer) * step(layer, 13.5) * step(0.9, vMat.w);
       float isMetal = step(5.5, layer) * step(layer, 7.5), isSoft = 1.0 - step(2.5, layer) * step(layer, 4.5) - step(5.5, layer) * step(layer, 9.5)${assets.lite ? '' : ' - step(16.5, layer)'};
       float lum = pow(sTex.g, 2.2) * 2.0, grime = pow(big.g, 2.2) * 2.0;
@@ -71,11 +80,12 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
       if (layer > 15.5${assets.lite ? '' : ' && layer < 16.5'}) { base = pow(sTex, vec3(2.2)); metalMask = 0.9 * (1.0 - smoothstep(-0.03, 0.02, base.g - base.r)); base *= 1.0 + 0.7 * metalMask; mudLine = 0.0; }
       // The wardens' mark, three cast rings, printed in lime on the back of the cloak and mostly worn away.
       if (uMark.z > 0.0 && isWax > 0.5 && vRest.z < -0.05) { float md = length(vec2(vRest.x, vRest.y - uMark.y)) / uMark.z, bandM = 0.0; for (int i = 0; i < 3; i++) bandM = max(bandM, 1.0 - smoothstep(0.050, 0.062, abs(md - 0.30 - 0.32 * float(i)))); bandM *= step(0.10, abs(vRest.x / uMark.z) + step(vRest.y, uMark.y)); base = mix(base, vec3(0.42, 0.38, 0.30) * mix(0.7, 1.15, sTex.g), bandM * mix(1.0, 0.35, crease) * mix(0.55, 1.0, smoothstep(0.75, 0.35, big.g)) * 0.75 * (1.0 - mudLine)); }
-      ${assets.lite ? '' : 'float slimy = uSlick * step(2.5, layer) * step(layer, 4.5); vec3 slime = slimy > 0.0 ? texture(uSrf, vec3(vU * 0.77 + 0.21, 9.0)).xyz : vec3(0.5); base *= mix(1.0, 0.62 + 0.75 * smoothstep(0.25, 0.75, slime.g), slimy);'}
+      ${assets.lite ? '' : 'base *= mix(1.0, 0.55 + 0.65 * smoothstep(0.67, 0.79, slime.g), slimy);'}
       diffuseColor.rgb = base; float actorAO = vMat.y * mix(1.0, nTex.b, 0.9);`);
-    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5${assets.lite ? '' : ' && layer < 16.5'} ? mix(0.80, ${assets.lite ? '0.33' : 'mix(0.44, 0.19, smoothstep(0.06, 0.34, base.r))'}, metalMask) + (nTex.b < 0.6 ? 0.1 : 0.0) : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);${assets.lite ? '' : ' if (uSlick > 0.0) roughnessFactor = mix(roughnessFactor, mix(0.20, 0.92, smoothstep(0.30, 0.62, 0.55 * slime.g + 0.45 * worn.g)), slimy * (1.0 - 0.6 * mudLine));'}`);
+    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5${assets.lite ? '' : ' && layer < 16.5'} ? mix(0.80, ${assets.lite ? '0.33' : 'mix(0.44, 0.19, smoothstep(0.06, 0.34, base.r))'}, metalMask) + (nTex.b < 0.6 ? 0.1 : 0.0) : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);${assets.lite ? '' : ' if (uSlick > 0.0) roughnessFactor = mix(roughnessFactor, mix(0.27, 0.66, smoothstep(0.69, 0.79, 0.82 * slime.g + 0.18 * sTex.g)), slimy * (1.0 - 0.6 * mudLine));'}`);
     swap(s, 'metalnessmap_fragment', 'float metalnessFactor = metalMask;');
-    swap(s, 'normal_fragment_maps', /* glsl */`{ vec2 xy = nTex.xy * 2.0 - 1.0; ${assets.lite ? '' : 'if (slimy > 0.0) xy = clamp(xy * (1.0 + slimy) + slimy * ((texture(uNor, vec3(vU * 0.31, 9.0)).xy * 2.0 - 1.0) * 0.9 + (texture(uNor, vec3(vU * 0.77 + 0.21, 9.0)).xy * 2.0 - 1.0) * 0.6), -0.85, 0.85);'} float z = sqrt(max(0.0, 1.0 - dot(xy, xy))); normal = normalize(actorFrame(-vViewPosition, normal, vU) * vec3(xy, z)); }
+    swap(s, 'normal_fragment_maps', /* glsl */`{ vec2 xy = nTex.xy * 2.0 - 1.0;  float z = sqrt(max(0.0, 1.0 - dot(xy, xy))); normal = normalize(actorFrame(-vViewPosition, normal, vU) * vec3(xy, z)); }
+      ${assets.lite ? '' : 'if (slimy > 0.0) { vec3 a = dFdx(vRest), b = dFdy(vRest); float aa = dot(a, a), bb = dot(b, b), ab = dot(a, b), da = dot(slimeD, a), db = dot(slimeD, b), dt = max(aa * bb - ab * ab, 1e-18); vec3 v = (dFdx(-vViewPosition) * (da * bb - db * ab) + dFdy(-vViewPosition) * (db * aa - da * ab)) / dt; normal = normalize(normal + v * min(1.0, 0.9 / max(length(v), 1e-4))); }'}
       { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0); diffuseColor.rgb *= 1.0 + rim * 1.1 * isSoft * (1.0 - wet); }`);
     swap(s, 'emissivemap_fragment', `totalEmissiveRadiance += uGlow * uGlowPower * glowPart * (0.75 + 0.5 * sTex.g) + vec3(1.0, 0.55, 0.3) * uFlash * 0.35; diffuseColor.rgb *= 1.0 - glowPart * 0.8;`);
     swap(s, 'aomap_fragment', AO);
