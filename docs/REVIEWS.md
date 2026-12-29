@@ -39,3 +39,12 @@ Baseline, `tools/cost-test.mjs` smooth at 1115 x 515, processor time per frame: 
 
 The player said Smooth can be made better as long as it does not get slower. This replaces "Smooth is settled" above.
 A change to Smooth needs medians of three alternating old and new runs of `tools/cost-test.mjs` that show no slowdown, in the village, the meadow and wherever the change is in view.
+
+## Round 4 (fresh critic, build 1f84b53; four pairs against the round 3 reference crops, then eight open frames)
+- Pairs: 1 won (forest, slightly), 3 lost (vista, village, belfry, all "clearly"). First win. Not truly blind: the critic says it recognised every pair.
+- Overall 6.3 desktop (6.3 last round), 5.3 phone (5.5). Village 6.5, square 6.5, forest 6.5, hero 5.5; phone Low start 5, fight 6; Smooth start 4.5, fight 5.5.
+- Originality: no blocker.
+- Worst defects, in order: settlements too sparse, houses alone on lawn; smooth thin roofs and black gables; low, blotchy mountains with little depth;
+  blob tree crowns; separate grass tufts on bare soil; hero's stiff stance and board-like scarf; upright villagers; dim phone start with quest text over the hero.
+- The keyboard prompts in the phone fight frames come from the test script pressing keys, not from what a phone player sees.
+- The desktop score did not move in this round. The first three defects decided the lost pairs, so they come first.
