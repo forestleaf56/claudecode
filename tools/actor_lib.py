@@ -1,6 +1,6 @@
 """Shared body, rig and garment tools for the Thornwake characters.
 Human anatomy starts from the MakeHuman hm08 base mesh, targets and weights (CC0). Units: metres, Y up, facing +Z."""
-import bpy, bmesh, json, os, struct, math, numpy as np
+import bpy, bmesh, json, os, struct, subprocess, math, numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -303,4 +303,5 @@ def write_glb(path, joints, parents, meshes, bones=BONES, extras=None):
     assert len(bones) >= 4, 'glTF needs four weights a vertex: give the rig four joints'
     with open(path + '.part', 'wb') as f: f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(buf)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + bytes(buf))
     os.replace(path + '.part', path)  # nobody ever loads half a file
+    if os.path.basename(path).startswith('beast_'): subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'actor-pack.mjs'), path], check=True)
     print(path, os.path.getsize(path) // 1024, 'KB')

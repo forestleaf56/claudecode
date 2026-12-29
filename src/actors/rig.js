@@ -1,8 +1,9 @@
 // Skeleton access for characters whose joints rest unrotated: every pose is a plain rotation about the model axes.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-const cache = new Map(), loader = new GLTFLoader();
+const cache = new Map(), loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export function loadActor(name) {
   if (!cache.has(name)) cache.set(name, loader.loadAsync(`./assets/actors/${name}.glb`).then(g => { g.scene.userData.meta = { ...g.scene.userData, ...g.parser.json.scenes[0].extras }; return g.scene; }));
   return cache.get(name);

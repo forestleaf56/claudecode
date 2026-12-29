@@ -1,0 +1,29 @@
+// Packs actor models: the same vertices, bones and attribute types, stored with EXT_meshopt_compression. Positions keep 16 bits a axis (well under a tenth of a millimetre).
+// Usage: node tools/actor-pack.mjs file.glb...   (written in place; a packed file is left alone)
+import fs from 'node:fs'; import { MeshoptEncoder as E, MeshoptDecoder as D } from 'meshoptimizer';
+await E.ready; await D.ready; const T = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+for (const file of process.argv.slice(2)) {
+  const b = fs.readFileSync(file), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), base = 28 + n; if (j.extensionsUsed?.includes('EXT_meshopt_compression')) { console.log('packed already', file); continue; }
+  const views = [], out = [], acc = []; let at = 0, plain = 0, worst = 0;
+  const raw = a => { const A = j.accessors[a], v = j.bufferViews[A.bufferView], c = N[A.type], C = T[A.componentType], z = C.BYTES_PER_ELEMENT, s = v.byteStride ?? z * c, o = base + (v.byteOffset ?? 0) + (A.byteOffset ?? 0), r = new C(A.count * c); for (let i = 0; i < A.count; i++) for (let k = 0; k < c; k++) r[i * c + k] = C === Float32Array ? b.readFloatLE(o + i * s + k * z) : C === Uint32Array ? b.readUInt32LE(o + i * s + k * z) : C === Uint16Array ? b.readUInt16LE(o + i * s + k * z) : C === Int8Array ? b.readInt8(o + i * s + k * z) : b[o + i * s + k * z]; return r; };
+  const push = (u, view) => { while (at % 4) { out.push(Buffer.alloc(1)); at++; } const o = at; out.push(Buffer.from(u.buffer, u.byteOffset, u.byteLength)); at += u.byteLength; return o; };
+  const packed = (src, count, stride, mode, filter, target) => { const e = E.encodeGltfBuffer(src, count, stride, mode, mode === 'ATTRIBUTES' ? 1 : 0), o = push(e); while (plain % 4) plain++; views.push({ buffer: 1, byteOffset: plain, byteLength: count * stride, ...(mode === 'ATTRIBUTES' ? { byteStride: stride } : {}), ...(target ? { target } : {}), extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: o, byteLength: e.byteLength, byteStride: stride, count, mode, ...(filter ? { filter } : {}) } } }); plain += count * stride; return views.length - 1; };
+  const done = new Map();
+  for (const m of j.meshes) for (const p of m.primitives) {
+    const V = j.accessors[p.attributes.POSITION].count, A = Object.entries(p.attributes).map(([k, a]) => [k, a, raw(a)]), key = new Map(), to = new Uint32Array(V); let u = 0; const keep = [];
+    for (let i = 0; i < V; i++) { let s = ''; for (const [, a, r] of A) { const c = N[j.accessors[a].type]; for (let k = 0; k < c; k++) s += r[i * c + k] + ','; } let q = key.get(s); if (q === undefined) { q = u++; key.set(s, q); keep.push(i); } to[i] = q; }
+    const ix = Uint32Array.from(raw(p.indices), i => to[i]), [re, cnt] = E.reorderMesh(ix, true, true), order = new Uint32Array(cnt); for (let q = 0; q < u; q++) if (re[q] !== 0xffffffff) order[re[q]] = keep[q];
+    for (const [k, a, r] of A) {
+      const O = j.accessors[a], c = N[O.type], C = T[O.componentType], s = new C(cnt * c); for (let i = 0; i < cnt; i++) for (let d = 0; d < c; d++) s[i * c + d] = r[order[i] * c + d]; let view, over = {};
+      if (C === Float32Array) { const bits = k === 'POSITION' ? 16 : 14, e = E.encodeFilterExp(s, cnt, 4 * c, bits, 'SharedComponent'), chk = new Uint8Array(cnt * 4 * c); D.decodeGltfBuffer(chk, cnt, 4 * c, E.encodeGltfBuffer(e, cnt, 4 * c, 'ATTRIBUTES', 1), 'ATTRIBUTES', 'EXPONENTIAL'); const g = new Float32Array(chk.buffer); if (k === 'POSITION') { const lo = [9, 9, 9], hi = [-9, -9, -9]; g.forEach((v, i) => { worst = Math.max(worst, Math.abs(v - s[i])); lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); }); over = { min: lo, max: hi }; } view = packed(e, cnt, 4 * c, 'ATTRIBUTES', 'EXPONENTIAL', 34962); }
+      else if (k === 'NORMAL') { const f = new Float32Array(cnt * 4); for (let i = 0; i < cnt; i++) for (let d = 0; d < 3; d++) f[i * 4 + d] = s[i * 3 + d] / 127; view = packed(E.encodeFilterOct(f, cnt, 4, 8), cnt, 4, 'ATTRIBUTES', 'OCTAHEDRAL', 34962); }
+      else view = packed(new Uint8Array(s.buffer), cnt, c * C.BYTES_PER_ELEMENT, 'ATTRIBUTES', null, 34962);
+      acc[a] = { ...O, ...over, bufferView: view, byteOffset: 0, count: cnt };
+    }
+    const wide = cnt > 65535, src = wide ? ix : Uint16Array.from(ix); acc[p.indices] = { ...j.accessors[p.indices], bufferView: packed(new Uint8Array(src.buffer), ix.length, wide ? 4 : 2, 'TRIANGLES', null, 34963), byteOffset: 0, componentType: wide ? 5125 : 5123 }; delete acc[p.indices].min; delete acc[p.indices].max;
+  }
+  j.accessors.forEach((O, a) => { if (acc[a]) return; const r = raw(a), o = push(r); views.push({ buffer: 0, byteOffset: o, byteLength: r.byteLength }); acc[a] = { ...O, bufferView: views.length - 1, byteOffset: 0 }; });
+  while (at % 4) { out.push(Buffer.alloc(1)); at++; } Object.assign(j, { accessors: acc, bufferViews: views, buffers: [{ byteLength: at }, { byteLength: plain, extensions: { EXT_meshopt_compression: { fallback: true } } }], extensionsUsed: [...(j.extensionsUsed ?? []), 'EXT_meshopt_compression'], extensionsRequired: [...(j.extensionsRequired ?? []), 'EXT_meshopt_compression'] });
+  let J = Buffer.from(JSON.stringify(j)); if (J.length % 4) J = Buffer.concat([J, Buffer.alloc(4 - J.length % 4, 32)]); const B = Buffer.concat(out), h = Buffer.alloc(20), g = Buffer.alloc(8); h.write('glTF', 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + J.length + B.length, 8); h.writeUInt32LE(J.length, 12); h.write('JSON', 16); g.writeUInt32LE(B.length, 0); g.write('BIN\0', 4);
+  const all = Buffer.concat([h, J, g, B]); fs.writeFileSync(file, all); console.log(file.split('/').pop().padEnd(24), String(b.length >> 10).padStart(5), '->', String(all.length >> 10).padStart(5), 'KB  off by', (worst * 1000).toFixed(3), 'mm');
+}
