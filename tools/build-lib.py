@@ -27,6 +27,15 @@ def fbm(p, o=4):
     for k in range(o): s = s + a * noise(np.asarray(p) * 2 ** k + k * 17.3); a *= .5
     return s
 TILE = dict(tar=1.5, wood=1.15, pale=1.15, stone=2.2, lichen=2.6, carved=2.6, turf=2.0, soil=1.3, iron=1.6, bronze=1.6, linen=.8, cloth=.8, rope=.25, glass=1, dark=2, net=1, eel=.5, peat=1.0, ground=2.2, salt=1.9, brush=1.1, sail=.9, obsid=1.6, clay=1.4, bone=1.6, hay=.35)
+def spare(P, tol=.03):
+    """Indices of the points a path needs to stay within tol of its shape (far models only)."""
+    keep = {0, len(P) - 1}; todo = [(0, len(P) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2: continue
+        d = P[b] - P[a]; q = P[a + 1:b] - P[a]; t = np.clip(q @ d / max(d @ d, 1e-9), 0, 1); e = np.linalg.norm(q - t[:, None] * d, axis=1); i = int(e.argmax())
+        if e[i] > tol: keep.add(a + 1 + i); todo += [(a, a + 1 + i), (a + 1 + i, b)]
+    return sorted(keep)
 class Kit:
     def __init__(s, detail=0): s.d = detail; s.m = {}; s.T = [np.eye(4)]; s.meta = {}
     def push(s, M): s.T.append(s.T[-1] @ M)
@@ -39,8 +48,12 @@ class Kit:
         M = s.T[-1]; P = P @ M[:3, :3].T + M[:3, 3]; Q = Q @ M[:3, :3].T + M[:3, 3]; N = nrm(N @ np.linalg.inv(M[:3, :3]))
         s.m.setdefault(mat, []).append((P, N, np.asarray(UV, float).reshape(-1, 2), np.asarray(D, float).reshape(-1, 4), I, Q))
     # Chamfered rectangular section swept along a path. w is across (side), h is along `up`.
-    def beam(s, pts, up, w, h, mat='wood', c=.012, damp=0, plank=False, twist=0, rnd=None, caps=True, jag=0):
-        P = np.asarray(pts, float); n = len(P); w = np.broadcast_to(w, n) / 2.; h = np.broadcast_to(h, n) / 2.
+    def beam(s, pts, up, w, h, mat='wood', c=.012, damp=0, plank=False, twist=0, rnd=None, caps=True, jag=0, back=True):
+        P = np.asarray(pts, float); n = len(P)
+        if s.d == 2:
+            i = spare(P); up = np.broadcast_to(np.asarray(up, float), (n, 3))[i]; w, h = np.broadcast_to(w, n)[i], np.broadcast_to(h, n)[i]; P = P[i]; n = len(P); caps = caps and max(w.max(), h.max()) > .24
+            if (P @ s.T[-1][:3, :3].T + s.T[-1][:3, 3])[:, 1].max() < 1.: d = nrm(P[-1] - P[0]); back = back and nrm(np.cross(np.cross(d, up[0]), d))[1] < .8   # nobody sees the underside of a low plank
+        w = np.broadcast_to(w, n) / 2.; h = np.broadcast_to(h, n) / 2.
         T = nrm(np.gradient(P, axis=0)); up = np.broadcast_to(np.asarray(up, float), (n, 3))
         S = nrm(np.cross(T, up)); U = np.cross(S, T)
         if twist: a = np.linspace(-twist, twist, n)[:, None]; S, U = S * np.cos(a) + U * np.sin(a), U * np.cos(a) - S * np.sin(a)
@@ -66,7 +79,7 @@ class Kit:
         F = []
         for i in range(n - 1):
             for k in range(8):
-                if lo and k % 2: continue
+                if lo and (k % 2 or k == 4 and not back): continue
                 q = (k + 1) % 8; a, b, e, f = i * 8 + k, i * 8 + q, i * 8 + 8 + k, i * 8 + 8 + q; F += [(a, b, f), (a, f, e)]
         if caps:
             for i, sg in ((0, -1), (n - 1, 1)):
@@ -89,8 +102,9 @@ class Kit:
         W = Q * half; q = W / dim.mean() * fr * 2 + off
         W = W * (1 + rough * 2 * fbm(q, oct)[..., None]) + rough * .5 * dim.min() * np.stack([fbm(q + 31, oct), fbm(q + 57, oct), fbm(q + 83, oct)], -1)
         if fn: W = fn(W)
+        # far models: a stone near the ground has no underside
         G = np.arange((n + 1) ** 2).reshape(n + 1, n + 1); a, b, c, d = G[:-1, :-1].ravel(), G[1:, :-1].ravel(), G[:-1, 1:].ravel(), G[1:, 1:].ravel()
-        F = np.concatenate([np.stack([a, b, d], 1), np.stack([a, d, c], 1)]); m = (n + 1) ** 2; I = np.concatenate([F + i * m for i in range(6)]); P = W.reshape(-1, 3)
+        F = np.concatenate([np.stack([a, b, d], 1), np.stack([a, d, c], 1)]); m = (n + 1) ** 2; I = np.concatenate([F + i * m for i in range(6) if s.d < 2 or i != 3 or (s.T[-1] @ np.r_[np.asarray(ctr, float), 1])[1] > 1.]); P = W.reshape(-1, 3)
         fnv = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); fnv[np.einsum('ij,ij->i', fnv, P[I].mean(1) - P.mean(0)) < 0] *= -1
         key = np.unique(np.round(C.reshape(-1, 3) * 512).astype(int), axis=0, return_inverse=True)[1].ravel(); acc = np.zeros((key.max() + 1, 3))
         for j in range(3): np.add.at(acc, key[I[:, j]], fnv)
@@ -112,10 +126,12 @@ class Kit:
         D = np.stack([np.ones((a, b)), g, np.clip(dm, 0, 1), np.full((a, b), R() if rnd is None else rnd)], -1); G = np.arange(a * b).reshape(a, b); p, q, t, w = G[:-1, :-1].ravel(), G[1:, :-1].ravel(), G[:-1, 1:].ravel(), G[1:, 1:].ravel()
         s.add(mat, P, N, uv, D, np.concatenate([np.stack([p, q, w], 1), np.stack([p, w, t], 1)]))
     def tube(s, pts, r, mat='rope', sides=8, edge=None, damp=0, rnd=None):
-        P = np.asarray(pts, float); n = len(P); r = np.broadcast_to(r, n); T = nrm(np.gradient(P, axis=0)); ref = V(0, 1, 0) if abs(T[0][1]) < .9 else V(1, 0, 0)
+        P = np.asarray(pts, float); n = len(P); r = np.broadcast_to(r, n)
+        if s.d == 2: i = spare(P); P, r = P[i], r[i]; n = len(P)
+        T = nrm(np.gradient(P, axis=0)); ref = V(0, 1, 0) if abs(T[0][1]) < .9 else V(1, 0, 0)
         U = nrm(ref - T[0] * (T[0] @ ref)); fr = []
         for i in range(n): U = nrm(U - T[i] * (T[i] @ U)); fr.append(U)
-        U = np.array(fr); S = np.cross(T, U); sides = max(4, (min(sides, 5) if r.max() < .03 else sides) if s.d == 0 else sides // 2); a = np.linspace(0, 2 * np.pi, sides + 1)
+        U = np.array(fr); S = np.cross(T, U); sides = max(4, (min(sides, 5) if r.max() < .03 else sides) if s.d == 0 else sides // 2); sides = 3 if s.d == 2 and r.max() < .1 else sides; a = np.linspace(0, 2 * np.pi, sides + 1)
         N = np.cos(a)[None, :, None] * U[:, None] + np.sin(a)[None, :, None] * S[:, None]; Q = P[:, None] + N * r[:, None, None]
         L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; uv = np.stack([np.repeat((a / (2 * np.pi))[None] * max(.05, float(np.max(r))) * 6.3, n, 0), np.repeat(L[:, None], sides + 1, 1)], -1) / TILE[mat] + R(0, 1, 2)
         G = np.arange(n * (sides + 1)).reshape(n, sides + 1); p, q, t, w = G[:-1, :-1].ravel(), G[1:, :-1].ravel(), G[:-1, 1:].ravel(), G[1:, 1:].ravel(); g = np.full((n, sides + 1), .5) if edge is None else np.repeat(np.broadcast_to(edge, n)[:, None], sides + 1, 1)
@@ -143,7 +159,7 @@ def tr(x=0, y=0, z=0, yaw=0, s=1, tilt=0, tiltz=0):
     c, n = np.cos(yaw), np.sin(yaw); M = np.eye(4); M[:3, :3] = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]]) * s
     cx, sx = np.cos(tilt), np.sin(tilt); cz, sz = np.cos(tiltz), np.sin(tiltz)
     M[:3, :3] = M[:3, :3] @ np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]]) @ np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]); M[:3, 3] = (x, y, z); return M
-def bake_ao(o, rays=20, dist=1.6, ground=0., skip=('net', 'cloth', 'sail')):
+def bake_ao(o, rays=20, dist=1.6, ground=0., cull=False, skip=('net', 'cloth', 'sail')):
     P, I, b = [], [], 0
     for m, q in o.items():
         if m in skip: continue
@@ -162,13 +178,25 @@ def bake_ao(o, rays=20, dist=1.6, ground=0., skip=('net', 'cloth', 'sail')):
                 s += 1. if h is None else h / dist * .85
             a[i] = s / rays
         q[3][:, 0] = np.clip(a, .04, 1) ** 1.1
-def dump(name, lods, outdir, meta=None, ao=True, rays=(20, 14, 10), dist=1.6, ground=0.):
+        if cull and m not in ('dark', 'glass', 'rope', 'turf', 'net', 'sail', 'cloth'):   # leave out triangles buried in walls or between stones
+            I, P = q[4], q[0]; low = np.flatnonzero(a[I].max(1) < .075); T_ = P[I[low]]; ctr = T_.mean(1); hid = np.ones(len(low), bool)
+            for w_ in ((1, 1, 1), (2, 2, .3), (.3, 2, 2), (2, .3, 2), (3, .5, .5), (.5, 3, .5), (.5, .5, 3)):
+                w = np.array(w_) / sum(w_); S = np.einsum('tkj,k->tj', T_, w); Nt = nrm(q[1][I[low]].mean(1)); S = S + Nt * .012
+                for i in np.flatnonzero(hid):
+                    n = Nt[i]; x = nrm(np.cross(V(0, 0, 1) if abs(n[2]) < .8 else V(1, 0, 0), n)); y = np.cross(n, x); o_ = Vector(S[i])
+                    for h_ in H:
+                        h = cast(o_, Vector(h_[0] * x + h_[1] * y + h_[2] * n), dist)[3]
+                        if h is None or h > .55: hid[i] = False; break
+            q[4] = np.delete(I, low[hid], 0)
+def dump(name, lods, outdir, meta=None, ao=True, rays=(20, 14, 10), dist=1.6, ground=0., cull=True):
     os.makedirs(outdir, exist_ok=True); man = dict(name=name, meta=meta or {}, lods=[]); f = open(f'{outdir}/{name}.bin', 'wb'); pos = 0
     for li, k in enumerate(lods):
         o = k.merged()
-        if ao: bake_ao(o, rays[li], dist, ground)
+        if ao: bake_ao(o, rays[li], dist, ground, cull)
         L = {}
         for m, q in o.items():
+            use, inv = np.unique(q[4], return_inverse=True); q = [x[use] for x in q[:4]] + [inv.reshape(-1, 3)]
+            if not len(use): continue
             L[m] = dict(nv=len(q[0]), ni=int(q[4].size), off=pos)
             for arr in q[:3]: b = np.ascontiguousarray(arr.astype('f4')).tobytes(); f.write(b); pos += len(b)
             b = (np.clip(q[3], 0, 1) * 255 + .5).astype('u1').tobytes(); f.write(b); pos += len(b); b = q[4].astype('u4').tobytes(); f.write(b); pos += len(b)

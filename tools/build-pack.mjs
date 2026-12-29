@@ -2,7 +2,7 @@
 // Usage: node tools/build-pack.mjs [kit|tex|props ...]
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 import { Document, NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { meshopt, weld, simplify, flatten, join, dedup, prune, reorder, clearNodeTransform, quantize, textureCompress } from '@gltf-transform/functions';
+import { meshopt, weld, simplify, flatten, join, dedup, prune, simplifyPrimitive, reorder, clearNodeTransform, quantize, textureCompress } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 const root = path.resolve(import.meta.dirname, '..'), out = `${root}/public/assets/build`, C = `${root}/.cache`, what = process.argv.slice(2), want = k => !what.length || what.includes(k);
 await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
@@ -27,8 +27,11 @@ if (want('kit')) {
       }
       scene.addChild(doc.createNode(`${man.name}_${i}`).setMesh(mesh));
     });
-    await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 11, quantizeGeneric: 8, quantizeColor: 8 }));
-    await io.write(file, doc); console.log(man.name, part, (fs.statSync(file).size / 1024 | 0) + 'K'); }
+    await doc.transform(weld()); const all = [...doc.getRoot().listMeshes()];
+    // Drops points that lie on a flat face: within 7 mm on the near model, within 2.5 cm on the far one, which is never seen from closer than about 15 m.
+    for (const me of all) { const far = me.getName().endsWith('_2'); if (part === 'lo' && !far) continue; for (const p of me.listPrimitives()) { const a = p.getAttribute('POSITION'), lo = a.getMin([]), hi = a.getMax([]), size = Math.max(...hi.map((v, i) => v - lo[i])); if (/glass|net|cloth|eel|dark|rope/.test(p.getMaterial().getName())) continue; simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: far ? .1 : .25, error: far ? Math.min(.01, .025 / size) : Math.min(.0008, .007 / size), lockBorder: false }); } }
+    await doc.transform(prune({ keepAttributes: true, keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 11, quantizeGeneric: 8, quantizeColor: 8 }));
+    await io.write(file, doc); console.log(man.name, part, all.map(m => m.listPrimitives().reduce((a, p) => a + p.getIndices().getCount() / 3, 0) | 0).join('/'), (fs.statSync(file).size / 1024 | 0) + 'K'); }
   }
   fs.writeFileSync(`${out}/kit.json`, JSON.stringify(metas));
 }
