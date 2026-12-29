@@ -12,6 +12,7 @@ const KIND = {
   stag: { big: 1, hp: 520, walk: 1.5, speed: 6.6, dmg: 26, reach: 4.0, wind: 1.0, rest: 1.5, r: 1.35, see: 34, stun: .4, turn: 2.0, accel: 5, fade: 40, beast: { scale: 1, walk: 1.9, trot: 4.2, run: 6.4, stride: [1.7, .32], bow: 6, neck: 8, fall: .62, side: 1 } },
   // The rarer ones load after the game has started; until then their hunts use the stand-ins that the quests name.
   wight: { man: 1, late: 1, hp: 72, walk: .9, speed: 2.9, dmg: 18, reach: 2.0, wind: .80, rest: 1.3, r: .5, see: 20, stun: .7, turn: 3.6, accel: 6, fade: 16, look: { mud: 0, glow: 0xff4208, power: 2.6 } },
+  unrung: { man: 1, armed: 1, late: 1, hp: 78, walk: 1.15, speed: 3.2, dmg: 18, reach: 2.45, wind: .76, rest: 1.05, r: .48, see: 22, stun: .8, turn: 4, accel: 8, fade: 16, look: { mud: .45, glow: 0x9fd0cc, power: 1.1 } },
   tarn: { big: 1, late: 1, hp: 150, walk: 1.0, speed: 4.3, dmg: 28, reach: 4.3, wind: 1.05, rest: 1.7, r: 1.55, see: 36, stun: .5, turn: 1.5, accel: 4, fade: 40, deep: 1.3, push: 4.2, at: [0, 1.4, -.5, 5.2], look: { mud: .25, slick: 1, glow: 0xb9e08c, power: .9 }, beast: { scale: 1, walk: 1.5, trot: 3.2, run: 5.6, stride: [1.35, .30], bow: 3, neck: 0, fall: 1.02, roll: .10, side: 1 } },
 };
 // ---------- husk poses: a body that remembers walking only roughly ----------
