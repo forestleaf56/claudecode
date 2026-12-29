@@ -40,3 +40,10 @@ test('people who stop on the same spot step apart, the hero is never pushed', ()
   for (let i = 0; i < 120; i++) G.separate([a, b, h], 0.05); const far = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
   assert.ok(far(a, b) > 0.35 && far(a, h) > 0.35 && far(b, h) > 0.35, [far(a, b), far(a, h), far(b, h)].join(' ')); assert.deepEqual([h.x, h.z], [6, 4.4]); for (const e of [a, b]) assert.ok(G.nav.walkable(e.x, e.z), 'still on open floor');
 });
+test('pictures and shelves keep the windows clear, garlands may hang above them', async () => {
+  const G = make()._G, { WINDOWS } = await import('../src/core/layout.js'), hall = (await import('node:fs')).readFileSync(new URL('../src/world/hall.js', import.meta.url), 'utf8'); G.s.items = [];
+  for (const [side, key] of [['north', 'NW'], ['west', 'WW']]) assert.deepEqual([...hall.match(new RegExp(`\\b${key} = \\[(.*?)\\]`))[1].matchAll(/u: ([\d.]+), w: ([\d.]+)/g)].map((m) => [+m[1], +m[2]]), WINDOWS[side], 'the rules know where the hall has its windows');
+  assert.equal(G.canPlace('painting_hills', 4.5, 0, 0).reason, 'That would cover the window'); assert.equal(G.canPlace('shelf_jars', 0, 7.5, 1).ok, false);
+  assert.ok(G.canPlace('painting_hills', 7.5, 0, 0).ok); assert.ok(G.canPlace('painting_hills', 0, 4.5, 1).ok); assert.ok(G.canPlace('bunting', 9, 0, 0).ok);
+  const free = (type) => { const w = 1; let n = 0; for (let x = w / 2; x <= 12 - w / 2; x++) n += G.canPlace(type, x, 0, 0).ok; for (let z = w / 2; z <= 9 - w / 2; z++) n += G.canPlace(type, 0, z, 1).ok; return n; }; assert.ok(free('painting_hills') >= 9, 'plenty of wall left: ' + free('painting_hills'));
+});

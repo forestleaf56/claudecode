@@ -90,9 +90,9 @@ export const T = (n, fallback = 'plaster') => tex(has(n) || fallback);
 
 /* ---------- material registry ---------- */
 export const MATS = {};
-export function defMat(name, opts, { cast = true, receive = true, wind = false, order = 0, noFlip = false, frag, swaps, uniforms, id } = {}) {
+export function defMat(name, opts, { cast = true, receive = true, wind = false, order = 0, noFlip = false, frag, swaps, uniforms, pars, id } = {}) {
   let m = opts.isMaterial ? opts : toon({ mode: 'paint', vertexColors: true, key: `w:${name}`, ...opts, ...(wind ? { windAttr: true, wind: 1 } : {}) });
-  if (!opts.isMaterial) m = patch(m, id || (noFlip ? 'nf' : 'std'), { noFlip, frag, swaps, uniforms });
+  if (!opts.isMaterial) m = patch(m, id || (noFlip ? 'nf' : 'std'), { noFlip, frag, swaps, uniforms, pars });
   MATS[name] = { mat: m, cast, receive, wind, order, cull: m.side === THREE.FrontSide, solid: cast && !wind && !order && name !== 'shade' }; // solid: casts through the merged 'shade' mesh
   if (cast) m.shadowSide = THREE.DoubleSide; return m;
 }

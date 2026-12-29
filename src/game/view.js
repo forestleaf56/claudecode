@@ -1,7 +1,7 @@
 // Mirrors the headless sim into the 3D scene: characters, furniture, food, effects, camera. Reads game state, never writes it.
 import * as THREE from 'three';
 import { createCharacter, createPet, randomLook, normalizeLook } from '../characters/index.js';
-import { createItem, createFood, ghostify, bakeItems } from '../props/models.js';
+import { createItem, createFood, ghostify, unghost, bakeItems } from '../props/models.js';
 import { ITEMS, footprint } from '../props/catalog.js';
 import { RECIPES } from '../data/recipes.js';
 import { REGULARS } from '../data/regulars.js';
@@ -136,7 +136,7 @@ export function createView({ game, engine, env, fx, bus }) {
   let ghost = null;
   function setBuildGhost(o) {
     const key = o ? o.type + (o.style || '') : ''; if (ghost && ghost.key !== key) { ghost.root.removeFromParent(); ghost = null; } if (!o) { pad.visible = false; return; }
-    if (!ghost) { ghost = { key, root: build(o.type, o.style), ok: null, x: o.x, z: o.z, r: o.rot * QT }; root.add(ghost.root); } if (ghost.ok !== o.ok) { ghost.ok = o.ok; if (!ghost.root.userData.plain) ghostify(ghost.root, o.ok); } Object.assign(ghost, { tx: o.x, tz: o.z, tr: (o.rot || 0) * QT, wall: !!ITEMS[o.type].wall }); const [w, d] = footprint(o.type, o.rot || 0); pad.scale.set(w, 1, d); pad.material.uniforms.uS.value.set(w, d); pad.material.uniforms.uCol.value.set(o.ok ? 0x9fe08a : 0xf0705c); pad.material.uniforms.uA.value = 1; grid.material.uniforms.uC.value.set(o.x, o.z);
+    if (!ghost) { ghost = { key, root: build(o.type, o.style), ok: null, x: o.x, z: o.z, r: o.rot * QT }; root.add(ghost.root); } if (ghost.ok !== o.ok) { ghost.ok = o.ok; if (!ghost.root.userData.plain) { if (o.ok) unghost(ghost.root); else ghostify(ghost.root, false); } } /* a piece that fits shows its own colours, so styles can be compared before buying; the pad says yes */ Object.assign(ghost, { tx: o.x, tz: o.z, tr: (o.rot || 0) * QT, wall: !!ITEMS[o.type].wall }); const [w, d] = footprint(o.type, o.rot || 0); pad.scale.set(w, 1, d); pad.material.uniforms.uS.value.set(w, d); pad.material.uniforms.uCol.value.set(o.ok ? 0x9fe08a : 0xf0705c); pad.material.uniforms.uA.value = 1; grid.material.uniforms.uC.value.set(o.x, o.z);
   }
   function updateMarks(dt) {
     const n = game.nearest, U = ring.material.uniforms, build = open.has('build'), on = !!n && live && !game.scene && !game.minigame && !build; U.uT.value = t; U.uA.value = damp(U.uA.value, on ? 1 : 0, 12, dt); ring.visible = U.uA.value > 0.02;
@@ -157,7 +157,7 @@ export function createView({ game, engine, env, fx, bus }) {
   }
   const behind = (c) => { const e = engine.camera.position, k = (ARCH.plane - c.z) / (e.z - c.z); if (!(k > 0 && k < 1)) return false; const x = c.x + (e.x - c.x) * k, y = 1 + (e.y - 1) * k; return x > ARCH.x0 && x < ARCH.x1 && y < ARCH.top; };
   function updateArch(dt) {
-    splitArch(); let hide = false; if (/follow|dialogue|station/.test(cam.mode) && !open.has('title')) for (const c of chars.values()) if (c.kind !== 'passer' && c.kind !== 'pet' && behind(c)) { hide = true; break; } archHold = hide ? 0.9 : archHold - dt;
+    splitArch(); let hide = open.has('build'); /* decorating: the floor by the door must be in sight */ if (!hide && /follow|dialogue|station/.test(cam.mode) && !open.has('title')) for (const c of chars.values()) if (c.kind !== 'passer' && c.kind !== 'pet' && behind(c)) { hide = true; break; } archHold = hide ? 0.9 : archHold - dt;
     arch.position.y = damp(arch.position.y, archHold > 0 ? -3.3 : 0, archHold > 0 ? 7 : 4, dt); arch.visible = arch.position.y > -3.15;
   }
   const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uA: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform float uA; void main(){ gl_FragColor = vec4(.022, .01, .035, uA); }' })); curtain.frustumCulled = false; curtain.renderOrder = 1e4; curtain.visible = false; curtain.raycast = () => {}; root.add(curtain); let dark = 0, wake = 0;

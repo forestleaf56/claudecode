@@ -1,6 +1,6 @@
 // Furniture: derived world cache (stations, seats, queue line), placement rules, cosiness, starter layout.
 import { ITEMS, footprint } from '../props/catalog.js';
-import { ZONES, DOOR } from '../core/layout.js';
+import { ZONES, DOOR, WINDOWS } from '../core/layout.js';
 import { ZONE_UNLOCKS } from '../data/economy.js';
 import { Nav, CELL } from './nav.js';
 import { clamp } from '../core/rng.js';
@@ -113,6 +113,7 @@ export function installWorld(G) {
       const w = Math.round(d.size[0]), along = rot === 0 ? x : z, max = rot === 0 ? 12 : 9; if (rot > 1) return no('Hangs on the north or west wall');
       if (Math.abs(rot === 0 ? z : x) > 0.01) return no('Needs a wall'); if (along - w / 2 < -0.01 || along + w / 2 > max + 0.01) return no('Off the end of the wall');
       for (const o of others) { const q = ITEMS[o.type]; if (!q.wall || o.rot !== rot || band(q) !== band(d)) continue; const a2 = rot === 0 ? o.x : o.z; if (Math.abs(a2 - along) < (w + Math.round(q.size[0])) / 2 - 0.01) return no(`${q.name} already hangs here`); }
+      if (!band(d) && WINDOWS[rot === 0 ? 'north' : 'west'].some(([u, l]) => Math.abs(u - along) < (w + l) / 2 - 0.01)) return no('That would cover the window'); // garlands hang above the curtains
       return { ok: true };
     }
     const b = boxOf(type, x, z, rot); if (Math.abs(b.x0 - Math.round(b.x0)) > 0.01 || Math.abs(b.z0 - Math.round(b.z0)) > 0.01) return no('Line it up with the grid');
