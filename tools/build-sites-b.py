@@ -412,6 +412,36 @@ def windgate(k, m):
 def stairs(k, m):   # 3 m wide flight, 4 m long along +Z falling 1.6 m
     for i in range(9): k.beam([(-1.5 + R(-.1, .1), -i * .18 - .1, -2 + i * .46), (0, -i * .18 - .1 + R(-.02, .02), -2 + i * .46), (1.5 + R(-.1, .1), -i * .18 - .1, -2 + i * .46)], UP, .56, .3, 'stone', c=.05, damp=.6, rnd=R())
 
+# ------------------------------------------------------------------ What fills the gaps between Harrowmere's houses
+def turfsheet(k, P, th=.2, damp=.6):
+    """A thick sheet of sods over planks. P[i, j] is the upper face; j runs from the low eave up."""
+    P = np.asarray(P, float); W = P + UP * (.07 * fbm(P * V(1.1, 1.1, 1.1) + 3., 3))[..., None]; lo = W - UP * th; k.grid(W, 'turf', damp=damp, flip=UP); k.grid(lo, 'tar', flip=-UP)
+    for a, b in ((W[:, 0], lo[:, 0]), (W[0], lo[0]), (W[-1], lo[-1])): c = a.mean(0) - W.reshape(-1, 3).mean(0); drop = UP * (R(.02, .12, len(a))[:, None] if k.d == 0 else .06); k.grid(np.stack([a, (a + b) / 2 + nrm(c * V(1, 0, 1)) * .04, b - drop], 1), 'soil', flip=c * V(1, 0, 1), damp=.4)
+@piece()
+def annex(k, m):
+    """Lean-to for a gable end: back at -Z against the house, sods on poles, one boarded side, winter wood inside."""
+    n = {0: (15, 9), 1: (7, 4), 2: (3, 2)}[k.d]; X, T = np.meshgrid(np.linspace(-2.45, 2.45, n[0]), np.linspace(0, 1, n[1]), indexing='ij'); turfsheet(k, np.stack([X, 1.95 + T * 1. - .1 * np.cos(X * 1.2) * (1 - T), 1.6 - T * 3.], -1))
+    for x in (-2.1, 0, 2.1): pole(k, [(x, -.4, 1.25), (x + R(-.07, .07), .9, 1.27), (x, 1.78, 1.25)], .17, damp=dampy(.6, .4)); k.beam([(x, 1.68, 1.5), (x, 2.62, -1.35)], UP, .11, .12, 'wood', c=.015)
+    k.beam([(-2.55, 1.78, 1.27), (0, 1.7, 1.27), (2.55, 1.8, 1.27)], UP, .15, .15, 'pale', c=.02)
+    for x in (-2.1, 2.1): pole(k, [(x, -.4, -1.25), (x, 2.55, -1.25)], .16, damp=dampy(.6, .3))
+    for i in range(10 if k.d < 2 else 1): z = -1.25 + (i + .5) * (.25 if k.d < 2 else 2.5); k.board((-2.16, -.1, z if k.d < 2 else 0), (-2.16, 1.72 + (1.25 - (z if k.d < 2 else 0)) * .33 - R(0, .12), z if k.d < 2 else 0), V(-1, 0, 0), .24 if k.d < 2 else 2.5, .035, 'tar', seg=1, damp=lambda P: .7 - P[:, 1] * .4, rnd=R(0, 1))
+    if k.d == 2: k.beam([(-1.9, .55, -.75), (.9, .55, -.75)], UP, .8, 1.15, 'wood')
+    else:
+        for r in range(6):
+            for j in range(14 - r % 2): k.tube([(-1.85 + j * .2 + r % 2 * .1, .1 + r * .185, -1.1), (-1.85 + j * .2 + r % 2 * .1, .1 + r * .185, -.35 + R(-.08, .08))], R(.08, .105), 'wood', 7 if k.d == 0 else 5, rnd=R())
+        k.stone((1.5, .42, -.6), (.7, .85, .7), 'wood', n=5, k=3.5, damp=.4); k.beam([(1.05, 1.35, -1.15), (2.05, 1.35, -1.15)], UP, .3, .04, 'pale')
+    m['box'] = [[0, -.35, 2.3, .95], [2.1, 1.2, .15, .15], [0, 1.25, .12, .12], [-2.1, 1.2, .15, .15]]
+@piece()
+def passage(k, m):
+    """Covered way between two houses: three bent ribs under a bowed turf roof, open at both ends. People walk along Z."""
+    for z in (-1.9, 0, 1.9): k.beam(smooth([(-1.65, -.4, z), (-1.75, 1.1, z), (-1.45, 2.3, z), (-.75, 2.95, z), (0, 3.12, z), (.75, 2.95, z), (1.45, 2.3, z), (1.75, 1.1, z), (1.65, -.4, z)], {0: 24, 1: 13, 2: 7}[k.d]), V(0, 0, 1), .17, .17, 'pale', c=.03, damp=dampy(.6, .35))
+    n = {0: (11, 21), 1: (5, 11), 2: (2, 6)}[k.d]; Z, A = np.meshgrid(np.linspace(-2.4, 2.4, n[0]), np.linspace(-1, 1, n[1]), indexing='ij'); X = 2.15 * np.sin(A * 1.35) / np.sin(1.35); Y = 2.2 + 1.2 * (np.cos(A * 1.35) - np.cos(1.35)) / (1 - np.cos(1.35)) - .1 * np.cos(Z * .7) * (1 - abs(A)); W = np.stack([X, Y + .05 * fbm(np.stack([X, Y, Z], -1) * 1.6, 3), Z], -1); lo = W * V(.94, 1, 1) - UP * .22; k.grid(W, 'turf', damp=.6, flip=UP); k.grid(lo, 'tar', flip=-UP)
+    for e, o in ((np.stack([W[0], lo[0]], 1), V(0, 0, -1)), (np.stack([W[-1], lo[-1]], 1), V(0, 0, 1)), (np.stack([W[:, 0], lo[:, 0] - UP * .06], 1), V(-1, 0, 0)), (np.stack([W[:, -1], lo[:, -1] - UP * .06], 1), V(1, 0, 0))): k.grid(e, 'soil', flip=o, damp=.4)
+    for sg in (-1, 1):
+        for i in range(6 if k.d < 2 else 1): k.board((sg * 1.74, .25 + i * .21 if k.d < 2 else .75, -1.95), (sg * 1.74, .25 + i * .21 if k.d < 2 else .75, 1.95), V(sg, 0, 0), .2 if k.d < 2 else 1.25, .035, 'tar', seg=1, damp=.45, rnd=R(0, 1))
+    H.bellframe(k, 0, 3.2, 2.1, .55) if k.d < 2 else None; k.rope((-1.4, 2.35, 1.9), (1.4, 2.35, 1.9), .35, .012, 7) if k.d == 0 else None
+    m['box'] = [[-1.72, 0, .14, 2.05], [1.72, 0, .14, 2.05]]
+
 # ------------------------------------------------------------------ Oxbow, Eelweirs, Blackmere, Kilns
 @piece()
 def haymow(k, m):

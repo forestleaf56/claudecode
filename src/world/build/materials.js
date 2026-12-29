@@ -16,6 +16,11 @@ varying vec4 vData; varying vec3 vWP; varying vec3 vWN; uniform sampler2D uMoss;
 float bH(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float bN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(bH(i), bH(i + vec3(1,0,0)), f.x), mix(bH(i + vec3(0,1,0)), bH(i + vec3(1,1,0)), f.x), f.y), mix(mix(bH(i + vec3(0,0,1)), bH(i + vec3(1,0,1)), f.x), mix(bH(i + vec3(0,1,1)), bH(i + vec3(1,1,1)), f.x), f.y), f.z); }
 `;
+// The lightest tier reads the same smooth noise from a small texture: two layers of it sit in one texel, so one fetch does the work of eight hashes.
+const NOISE_LITE = /* glsl */`uniform sampler2D uNoise;
+float bN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 rg = texture2D(uNoise, (i.xy + vec2(37., 17.) * i.z + f.xy + .5) / 64.).rg; return mix(rg.x, rg.y, f.z); }
+`;
+const noiseTexture = () => { const n = 64, v = new Uint8Array(n * n), d = new Uint8Array(n * n * 4); let s = 9; for (let i = 0; i < v.length; i++) v[i] = (s = s * 16807 % 2147483647) >> 9 & 255; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; d[i] = v[y * n + x]; d[i + 1] = v[(y + 17) % n * n + (x + 37) % n]; d[i + 3] = 255; } const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 const COMMON = /* glsl */`
 vec3 bCol = diffuseColor.rgb; float bL = dot(bCol, vec3(.3, .55, .15)), bE = pow(abs(vData.g * 2. - 1.), 7.), bR = vData.a, bD = vData.b, bRough = 1., bMetal = 0., bAO = vData.r;
 float bO = bH(floor(twO * .5 + .5)), bO2 = fract(bO * 17.3); float n1 = bN(vWP * 1.7), n2 = bN(vWP * 6.3), nn = n1 * .65 + n2 * .35;
@@ -66,7 +71,7 @@ const BODY = {
   clay: `bCol = bL * vec3(2.5, 1.75, 1.2) * (.6 + .5 * n1) + vec3(.02, .013, .008); bCol = mix(bCol, vec3(.02, .017, .015), smoothstep(.45, .85, nn * .8 + bD * .7) * .9); bRough = 1.1;`,
 };
 const FLOOD = /* glsl */`
-{ float fy = vWP.y - .4 + (bN(vWP * vec3(.7, 0., .7)) - .5) * .35 + (n2 - .5) * .14; if (fy < 3.2) { float wet = 1. - smoothstep(.25, .75, fy), alg = (1. - smoothstep(.1, 1.15, fy)) * (.45 + .55 * n1), silt = smoothstep(.85, 1.05, fy) * (1. - smoothstep(1.12, 1.3, fy)) + .6 * smoothstep(1.9, 2., fy) * (1. - smoothstep(2.04, 2.12, fy));
+if (vWP.y < 3.9) { float fy = vWP.y - .4 + (bN(vWP * vec3(.7, 0., .7)) - .5) * .35 + (n2 - .5) * .14; if (fy < 3.2) { float wet = 1. - smoothstep(.25, .75, fy), alg = (1. - smoothstep(.1, 1.15, fy)) * (.45 + .55 * n1), silt = smoothstep(.85, 1.05, fy) * (1. - smoothstep(1.12, 1.3, fy)) + .6 * smoothstep(1.9, 2., fy) * (1. - smoothstep(2.04, 2.12, fy));
   bCol = mix(bCol, vec3(.035, .045, .016) * (.5 + bL * 5.), alg * .85); bCol = mix(bCol, vec3(.4, .37, .3) * (.4 + bL * 2.), silt * .5 * smoothstep(.25, .6, n1)); bCol *= mix(1., .55, wet); bRough *= mix(1., .45, wet); } }
 `;
 const CARVE = /* glsl */`varying vec3 vLP; varying vec3 vLN;
@@ -88,11 +93,11 @@ export async function createMaterials(ctx) {
   const low = ctx.quality === 'low', dir = `./assets/build/${low ? 'low' : 'tex'}/`, loader = new THREE.TextureLoader(), cache = {};
   const load = async (n, srgb) => { const t = await loader.loadAsync(dir + n + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const names = [...new Set(Object.values(TEX)), 'ground']; await Promise.all(names.map(async n => { const [c, nm, r] = await Promise.all([load(n + '_c', true), load(n + '_n'), low ? null : load(n + '_r')]); cache[n] = { c, n: nm, r }; }));
-  const made = new Map();
+  const made = new Map(), noise = ctx.lite ? noiseTexture() : null, head = ctx.lite ? HEAD_F.replace(/float bN\(vec3 p\)\{.*\n/, NOISE_LITE) : HEAD_F;
   function patch(m, name, sway) {
     const key = name + '|' + (sway ?? ''), body = BODY[name], moss = MOSSK[name];
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, uniforms, { uMoss: { value: cache.turf.c } });
+      Object.assign(s.uniforms, uniforms, { uMoss: { value: cache.turf.c } }, noise && { uNoise: { value: noise } });
       s.vertexShader = HEAD_V + 'flat varying vec3 twO;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         mat4 twM = modelMatrix;
         #ifdef USE_BATCHING
@@ -102,8 +107,8 @@ export async function createMaterials(ctx) {
         #endif
         vData = aData; ${sway ? SWAY[sway] : ''} vWP = (twM * vec4(transformed, 1.)).xyz; vWN = mat3(twM) * normal; twO = twM[3].xyz; ${name === 'carved' ? 'vLP = position; vLN = normal;' : ''}`);
       if (name === 'carved') s.vertexShader = 'varying vec3 vLP; varying vec3 vLN;\n' + s.vertexShader;
-      if (m.isMeshStandardMaterial) s.fragmentShader = HEAD_F + (name === 'carved' ? CARVE : '') + 'flat varying vec3 twO;\n' + s.fragmentShader
-        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + body.replaceAll('twOrig', 'twO') + (name === 'turf' && !ctx.lite ? SODS : '') + (moss ? MOSS.replace('uMossK', moss.toFixed(2)) : '') + (/tar|wood|pale|stone|carved|obsid|clay/.test(name) ? FLOOD : '') + 'diffuseColor.rgb = bCol * mix(.8, 1., bAO);')
+      if (m.isMeshStandardMaterial) s.fragmentShader = head + (name === 'carved' ? CARVE : '') + 'flat varying vec3 twO;\n' + s.fragmentShader
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + (ctx.lite ? body.replace(/rs = bN\(.*?\) \+ 2\.\)/, 'rs = n1') : body) + (name === 'turf' && !ctx.lite ? SODS : '') + (moss ? MOSS.replace('uMossK', moss.toFixed(2)) : '') + (/tar|wood|pale|stone|carved|obsid|clay/.test(name) ? FLOOD : '') + 'diffuseColor.rgb = bCol * mix(.8, 1., bAO);')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * bRough, .05, 1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
         .replace('#include <emissivemap_fragment>', name === 'glass' ? `{ vec2 g = vMapUv; float c = bH(floor(vWP * .7)); float pane = .55 + .45 * bN(vec3(g * 3., c * 9.)); float v = 1. - .55 * length((g - vec2(.5, .35)) * vec2(1.1, 1.)); float fl = .92 + .08 * sin(uTime * (5. + c * 3.) + c * 40.); totalEmissiveRadiance += vec3(1., .43, .12) * pane * v * fl * uGlow * 5.5 * step(.18, c); }` : '#include <emissivemap_fragment>')
@@ -123,5 +128,5 @@ reflectedLight.indirectDiffuse *= ${low ? '1.7 * mix(.3, 1., bAO)' : '1.18 * mix
     m.name = 'build-' + name; patch(m, name, sway); if (sway) { m.userData.depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }), 'dark', sway); m.userData.depth.name = name; }
     made.set(key, m); return m;
   }
-  return { get, cache, dispose() { for (const m of made.values()) { m.dispose(); m.userData.depth?.dispose(); } for (const t of Object.values(cache)) { t.c.dispose(); t.n.dispose(); t.r?.dispose(); } } };
+  return { get, cache, dispose() { for (const m of made.values()) { m.dispose(); m.userData.depth?.dispose(); } for (const t of Object.values(cache)) { t.c.dispose(); t.n.dispose(); t.r?.dispose(); } noise?.dispose(); } };
 }

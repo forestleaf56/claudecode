@@ -34,13 +34,18 @@ export class Place {
   prop(name, x, z, yaw = 0, s = 1, lift = 0, part, big) { this.props.push({ name, part, big, matrix: mat(x, this.Y(x, z) + lift, z, yaw, s) }); }
   lamp(v, size = 1.1) { this.lamps.push({ x: v.x, y: v.y, z: v.z, size }); }
   lantern(v, yaw = 0, s = 1.05) { this.props.push({ name: 'wooden_lantern_01', matrix: mat(v.x, v.y, v.z, yaw, s) }); this.lamp({ x: v.x, y: v.y + .16, z: v.z }); }
-  worn(x, z, rx, rz = rx, yaw = 0, k = 1) { this.dirt.push({ x, z, rx, rz, yaw, k }); }
+  worn(x, z, rx, rz = rx, yaw = 0, k = 1) { if (rx * rz < 15 && this.yard(x, z, .5)) return this.clear(x, z, Math.min(rx, rz) * .62); this.dirt.push({ x, z, rx, rz, yaw, k }); }
+  // Damp, shaded ground round the foot of a building.
+  foot(x, z, hx, hz, yaw) { this.dirt.push({ x, z, rx: hx * 1.22 + 1.1, rz: hz * 1.22 + 1.1, yaw, k: 1.72, foot: true }); }
   bellpost(x, z, yaw) { const m = this.put('bellpost', x, z, yaw), h = local(m, this.meta.bellpost.hook); this.add('bell_s', mat(h.x, h.y, h.z, yaw)); this.collide({ x, z, r: .28 }); }
   trodden(x, z, bx, bz, w = 1.5) { const dx = bx - x, dz = bz - z, d = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz); for (let s = 0; s < d; s += w) this.dirt.push({ x: x + dx / d * s + Math.sin(s * .5 + x) * .4, z: z + dz / d * s + Math.cos(s * .6) * .4, rx: w, rz: w * 1.6, yaw, k: .95 }); }
+  // Inside a large trodden patch already.
+  yard(px, pz, in_ = .6) { return this.dirt.some(q => { if (q.foot || q.rx * q.rz < 15) return false; const c = Math.cos(q.yaw), s = Math.sin(q.yaw), u = px - q.x, v = pz - q.z; return Math.hypot((u * c - v * s) / q.rx, (u * s + v * c) / q.rz) < in_; }); }
   // Trodden line from a door to the nearest road, or to the hub when that is closer.
   footpath(x, z) {
     const { ground, hub } = this; let bx = hub?.x ?? x, bz = hub?.z ?? z, best = hub ? Math.hypot(bx - x, bz - z) - 4 : 41; for (let r = 3; r < Math.min(best, 34); r += 1.5) for (let a = 0; a < 6.28; a += .26) if (r < best && ground.roadAt(x + Math.cos(a) * r, z + Math.sin(a) * r) > .5) { best = r; bx = x + Math.cos(a) * r; bz = z + Math.sin(a) * r; }
-    if (best > 40) return; const dx = bx - x, dz = bz - z, d = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz); for (let s = 1.5; s < d; s += 1.7) this.dirt.push({ x: x + dx / d * s + Math.sin(s * .7 + x) * .35, z: z + dz / d * s + Math.cos(s * .6 + z) * .35, rx: 1.15, rz: 2.3, yaw, k: .85 });
+    if (best > 40) return; const dx = bx - x, dz = bz - z, d = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
+    for (let s = 1.5; s < d; s += 1.7) if (!this.yard(x + dx / d * s, z + dz / d * s)) this.dirt.push({ x: x + dx / d * s + Math.sin(s * .7 + x) * .35, z: z + dz / d * s + Math.cos(s * .6 + z) * .35, rx: 1.15, rz: 2.3, yaw, k: .85 });
   }
   // len stretches a house along its ridge, so that two of a kind never stand at one length.
   // o: {len, y, bell, clutter, path, nettles, label, lamp, tilt}
@@ -49,6 +54,7 @@ export class Place {
     if (y === undefined) { let sum = 0, lo = 1e9, n = 0; for (const [bx, bz, hx, hz] of box) for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) { const lx = bx + u * hx, lz = bz + v * hz, h = Y(x + lx * c + lz * s, z - lx * s + lz * c); sum += h; n++; lo = Math.min(lo, h); } y = raised ? Math.max(sum / n, WATER_LEVEL - .5) : Math.min(sum / n, lo + .42); }
     const m = this.add(kind, mat(x, y, z, yaw, [len, 1, 1], o.tilt?.[0] ?? 0, o.tilt?.[1] ?? 0)); if (o.grass !== false) this.roofs.push({ kind, yaw, matrix: m, pos: new THREE.Vector3(x, y, z) });
     for (const [bx, bz, hx, hz] of box) { this.collide({ x: x + bx * c + bz * s, z: z - bx * s + bz * c, hx, hz, yaw }); for (let u = -hx; u <= hx + .1; u += Math.max(.8, hz * .9)) this.clear(x + (bx + u) * c + bz * s, z - (bx + u) * s + bz * c, hz * 1.12 + .7); }
+    if (!raised) for (const [bx, bz, hx, hz] of box) this.foot(x + bx * c + bz * s, z - bx * s + bz * c, hx, hz, yaw);
     if (o.dead) return m;
     for (const p of M.smoke ?? []) this.smoke.push(local(m, p).toArray());
     for (const p of M.wins ?? []) this.lamp(local(m, [p[0] + Math.sin(p[3]) * .35, p[1] + .35, p[2] + Math.cos(p[3]) * .35]), .75);
@@ -83,7 +89,7 @@ export class Place {
   boulders(list, n = 4) { const { rnd } = this; for (const [x, z, s] of list) for (let i = 0; i < n; i++) this.prop(i % 2 ? 'rock_moss_set_01' : 'rock_moss_set_02', x + rnd(-1.3, 1.3), z + rnd(-1.3, 1.3), rnd(0, 6), s * rnd(.35, .8), -.12, Math.floor(rnd(0, 7)), 2); }
   litter(list) { for (const [n, x, z, yaw = 0, s = 1.1, lift = 0] of list) { this.prop(n, x, z, yaw, s, lift); if (/barrel|crate|table|stump|pit/.test(n) && !lift) this.collide({ x, z, r: .45 * s }); if (!/nettle|rock/.test(n)) this.clear(x, z, .55); } }
   people(list) { for (const [x, z, yaw, activity, id] of list) this.spots.push({ x, z, yaw, activity, site: this.id, ...(id && { id }) }); }
-  register() { const { ctx } = this; for (const l of this.lamps) l.fire = this.props.some(q => q.name === 'stone_fire_pit' && Math.hypot(q.matrix.elements[12] - l.x, q.matrix.elements[14] - l.z) < 1.5); this.solid(); (ctx.decks ??= []).push(...this.decks); for (const d of this.dirt) this.clear(d.x, d.z, Math.min(d.rx, d.rz) * .62); const c = ctx.vegetation?.clear; if (c) for (const q of this.clears) c(...q); }
+  register() { const { ctx } = this; for (const l of this.lamps) l.fire = this.props.some(q => q.name === 'stone_fire_pit' && Math.hypot(q.matrix.elements[12] - l.x, q.matrix.elements[14] - l.z) < 1.5); this.solid(); (ctx.decks ??= []).push(...this.decks); for (const d of this.dirt) if (!d.foot) this.clear(d.x, d.z, Math.min(d.rx, d.rz) * .62); const c = ctx.vegetation?.clear; if (c) for (const q of this.clears) c(...q); }
   // Swaps this place's colliders for the ones that match its rooms. Physics notices by length, so an even swap adds one far away.
   solid() { const all = this.ctx.colliders ??= [], n = all.length; if (this.live) { const old = new Set(this.live); let j = 0; for (const c of all) if (!old.has(c)) all[j++] = c; all.length = j; } this.live = this.colliders.filter(c => this.shown(c)); if (this.pad) this.live.push(this.pad); all.push(...this.live); if (all.length === n) { this.pad = this.pad ? null : { x: 9e4, z: 9e4, r: .1 }; if (this.pad) { this.live.push(this.pad); all.push(this.pad); } else { all.splice(all.indexOf(this.live.pop()), 1); } } for (const e of [...this.lamps, ...this.doors]) e.off = !this.shown(e); }
   // Raises a room, or with on = false returns it to its ruin. Safe to repeat, and to call again before an earlier change has finished.
