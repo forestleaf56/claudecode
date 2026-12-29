@@ -111,7 +111,7 @@ export const CLIPS = {
     const st = Math.max(0, d.stoop); K.hand(1, 0.1 - 0.06 * e, d.chestY + (0.04 - st * 0.12) * h, (0.29 + st * 0.3) * h + d.belly * 0.7 + 0.02 * e, 0.85).pole(1, 1, -0.3, -0.25).frame(1, 1, -0.6, 0.1, 0.7, -0.5, -0.6, -0.5).grip(1, 0.88, 0.8);
     K.hand(0, 0.17 * h + 0.11 * e * h, d.hipsY - (0.04 + st * 0.14) * h + 0.03 * lift, (0.31 + st * 0.42) * h + d.belly * 0.8 + 0.03 * e, 0.85).pole(0, 1, -0.5, -0.35).frame(0, 1, -0.7, -0.2, 0.65, -0.5, 0.55, -0.55).grip(0, 0.88, 0.8); K.lift = lift; },
   water(K, t) { K.rest(t); const u = (t % 3.4) / 3.4, x = sin(u * TAU), tip = 0.75 + 0.25 * sin(u * TAU * 2), d = K.d; K.add(P.hipP, 0.01 * x, -0.02, 0.01).add(P.hipR, 0.08, 0.1 * x, 0).add(P.spine, 0.12, 0.04 * x, 0.02).add(P.chest, 0.08, 0.1 * x, 0).add(P.head, 0.18, 0.08 * x, 0.03); K.foot(0, 0.03, 0, 0.09, 0, 0.2, 0, 0.2); K.foot(1, 0.03, 0, -0.06, 0.05, 0.4, 0, 0.2); K.hand(1, 0.09 - 0.05 * x, d.chestY - 0.04, 0.34, 0.6).pole(1, 1, -0.7, -0.3).frame(1, 1, -0.2, 0, 1, -1, -0.1, 0).grip(1, 0.88, 0.7); K.hand(0, 0.04 + 0.05 * x, d.chestY - 0.13, 0.33, 0.6).pole(0, 1, -0.8, -0.3).frame(0, 1, -0.75, 0, 0.7, -0.3, 0.9, 0).grip(0, 0.35, 0.3); K.tip = tip; },
-  pickup(K, t) { K.rest(t); const u = clamp(t / 0.95), dn = ease(clamp(u / 0.4)) * (1 - ease(clamp((u - 0.52) / 0.42))), d = K.d, leg = d.hipY - d.ank; K.add(P.hipP, 0, -leg * 0.46 * dn, -0.1 * dn).add(P.hipR, 0.4 * dn).add(P.spine, 0.28 * dn).add(P.chest, 0.18 * dn - 0.05 * bump(0.55, 1, u)).add(P.head, -0.25 * dn); K.foot(0, 0.02, 0, 0.07 * dn, 0, 0.25, 0, 0.35); K.foot(1, 0.02, d.foot * 0.2 * dn, -0.09 * dn, 0.5 * dn, 0.25, -0.5 * dn, 0.35); for (let s = 0; s < 2; s++) blendHand(K, s, Math.max(dn, ease(clamp((u - 0.4) / 0.2)) * (1 - ease(clamp((u - 0.85) / 0.15)))), () => K.hand(s, 0.13, lerp(d.chestY - 0.08, 0.14, dn), 0.3, 1).pole(s, 0.8, -0.2, -0.8).frame(s, 1, -0.3, lerp(0, -0.7, dn), 0.8, -0.9, 0.2, 0).grip(s, 0.35, 0.3)); },
+  pickup(K, t) { K.rest(t); const u = clamp(t / 0.95), dn = ease(clamp(u / 0.4)) * (1 - ease(clamp((u - 0.52) / 0.42))), d = K.d, leg = d.hipY - d.ank; K.add(P.hipP, 0, -leg * 0.46 * dn, -0.1 * dn).add(P.hipR, 0.4 * dn).add(P.spine, 0.28 * dn).add(P.chest, 0.18 * dn - 0.05 * bump(0.55, 1, u)).add(P.head, -0.25 * dn); K.foot(0, 0.02, 0, 0.07 * dn, 0, 0.25, 0, 0.35); K.foot(1, 0.02, d.foot * 0.2 * dn, -0.09 * dn, 0.5 * dn, 0.25, -0.5 * dn, 0.35); for (let s = 0; s < 2; s++) blendHand(K, s, Math.max(dn, ease(clamp((u - 0.4) / 0.2)) * (1 - ease(clamp((u - 0.85) / 0.15)))), () => K.hand(s, 0.13, lerp(d.chestY - 0.08, 0.14, dn), 0.3 + d.belly * 0.9, 1).pole(s, 0.8, -0.2, -0.8).frame(s, 1, -0.3, lerp(0, -0.7, dn), 0.8, -0.9, 0.2, 0).grip(s, 0.35, 0.3)); },
 };
 /** asymmetrical standing attitudes: contrapposto on one leg plus a hand gesture; changes every few seconds */
 function stance(K, t) {
@@ -120,9 +120,12 @@ function stance(K, t) {
   K.foot(a, -0.012 * h, 0, -0.01, 0, 0.16, 0, 0.1); K.foot(b, 0.055 * h, 0.012 * h, 0.075 * h, 0.13, 0.62, -0.12, 0.45);
   K.rel(a, Math.max(0.17, d.side + 0.07), -0.93, 0.02).rel(b, Math.max(0.09, d.side), -0.95, 0.14);
   const hip = (s) => K.hand(s, d.hw + 0.05 + d.belly * 0.4, d.hipsY + 0.045 + br, 0.035, 0).pole(s, 1, 0.05, -0.6).frame(s, 0.9, -0.75, -0.3, 0.7, -0.8, 0, -0.6).grip(s, 0.55, 0.4);
-  switch (K.iv >> 1) {
+  switch (K.wrap && K.iv > 3 ? 0 : K.iv >> 1) { // under a poncho the hands stay down
     case 1: hip(a); break;
-    case 2: K.hand(0, -0.02, d.hipsY + 0.05 + br, z + 0.075, 0).pole(0, 0.9, -0.2, -0.6).frame(0, 1, -0.95, -0.25, 0.2, 0, 0, -1).grip(0, 0.4, 0.2).hand(1, 0.035, d.hipsY + 0.035 + br, z + 0.1, 0).pole(1, 0.9, -0.2, -0.6).frame(1, 1, -0.95, -0.25, 0.2, 0, 0, -1).grip(1, 0.45, 0.2); break; // hands clasped
+    case 2: { // hands clasped: low in front, or resting on top of a big belly with the elbows out
+      const q = smooth(0.04, 0.1, d.belly), y = lerp(d.hipsY + 0.04, lerp(d.spineY, d.chestY, 0.6), q) + br, e = lerp(0.9, 1.1, q), dn = lerp(-0.2, -0.45, q), tl = lerp(-0.25, 0.05, q);
+      K.hand(0, lerp(-0.02, 0.012, q), y + 0.012, z + 0.075, 0).pole(0, e, dn, -0.6).frame(0, 1, -0.95, tl, 0.2, 0, 0, -1).grip(0, 0.4, 0.2).hand(1, lerp(0.035, 0.05, q), y - 0.012, z + 0.1, 0).pole(1, e, dn, -0.6).frame(1, 1, -0.95, tl, 0.2, 0, 0, -1).grip(1, 0.45, 0.2); break;
+    }
     case 3: K.hand(b, 0.055, d.chestY + 0.05 + br, z + 0.095, 0).pole(b, 0.7, -1, -0.3).frame(b, 1, -0.8, 0.5, 0.05, 0, 0, -1).grip(b, 0.5, 0.3); hip(a); break; // hand on the heart / strap
     default:
   }

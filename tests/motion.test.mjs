@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : /^create.*Gradient$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * (w || 1) * (h || 1)), width: w, height: h }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 1, height: 1, getContext: () => ctx, style: {} }), createElementNS: () => ({ style: {} }) };
-const { createCharacter } = await import('../src/characters/character.js'), { B } = await import('../src/characters/rig.js'), { CLIPS } = await import('../src/characters/anims.js');
+const { createCharacter } = await import('../src/characters/character.js'), { B } = await import('../src/characters/rig.js'), { CLIPS } = await import('../src/characters/anims.js'), { buildIndex } = await import('../src/characters/looks.js');
 const DT = 1 / 60, look = (body, seed = 4) => ({ body, seed, outfit: { style: 'hoodie' }, accessories: [] }), run = (c, n, fn) => { for (let i = 0; i < n; i++) { c.update(DT); fn?.(i); } };
 const meter = (c, bones) => { let prev = null; return () => { const now = bones.map((b) => c.rig.pos[b].clone()), d = prev ? Math.max(...now.map((p, i) => p.distanceTo(prev[i]))) : 0; prev = now; return d; }; };
 const peak = (c, n, m) => { let p = 0; run(c, n, () => (p = Math.max(p, m()))); return p; }, TOES = [B.toeL, B.toeR], HANDS = [B.handL, B.handR, B.head, B.hips];
@@ -98,4 +98,26 @@ test('the lighter figures keep every belt, apron, pocket, trim, glasses and stra
     for (const [k, v] of was) if (v > 0.002 && Math.abs((is.get(k) || 0) / v - 1) > 0.12) bad.push(`${name} ${acc} on low: colour ${k} keeps ${(((is.get(k) || 0) / v) * 100).toFixed(0)}% of its area`); if (h > 0.03) bad.push(`${name} ${acc} on low: ${(h * 100).toFixed(1)}% of the thin layers disappears`);
   }
   assert.deepEqual(bad, []); assert.ok(light < full * 0.97); assert.ok(lows === 34 && low / lows < 9000, `${Math.round(low / lows)} triangles on low`);
+});
+/** how deep (m) hands and forearms lie under the clothes of the trunk, measured on the drawn, posed mesh: a point counts when cloth covers it outwards, forwards, sideways and upwards */
+function buried(c, limit) {
+  const g = c.root.children.find((o) => o.isSkinnedMesh && o.name === 'character-mesh').geometry, A = g.attributes, { rig } = c, X = rig.pos, si = A.skinIndex.array, sw = A.skinWeight.array, src = A.position.array, u = (trunk.get(A.skinIndex) || trunk.set(A.skinIndex, only(g)).get(A.skinIndex)), V = new Float32Array(src.length);
+  const M = rig.bones.map((b, i) => { const { x, y, z, w } = rig.q[i]; return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]; });
+  for (const v of u.verts) for (let k = 0; k < 4; k++) { const w = sw[v * 4 + k]; if (!w) continue; const b = si[v * 4 + k], m = M[b], q = rig.bind[b], o = X[b], x = src[v * 3] - q.x, y = src[v * 3 + 1] - q.y, z = src[v * 3 + 2] - q.z; V[v * 3] += w * (m[0] * x + m[1] * y + m[2] * z + o.x); V[v * 3 + 1] += w * (m[3] * x + m[4] * y + m[5] * z + o.y); V[v * 3 + 2] += w * (m[6] * x + m[7] * y + m[8] * z + o.z); }
+  const cover = (p, d) => { let far = 0; for (let i = 0; i < u.tris.length; i += 3) { const a = u.tris[i], b = u.tris[i + 1], e = u.tris[i + 2], ax = V[b] - V[a], ay = V[b + 1] - V[a + 1], az = V[b + 2] - V[a + 2], bx = V[e] - V[a], by = V[e + 1] - V[a + 1], bz = V[e + 2] - V[a + 2], hx = d[1] * bz - d[2] * by, hy = d[2] * bx - d[0] * bz, hz = d[0] * by - d[1] * bx, D = ax * hx + ay * hy + az * hz; if (Math.abs(D) < 1e-12) continue; const tx = p[0] - V[a], ty = p[1] - V[a + 1], tz = p[2] - V[a + 2], s = (tx * hx + ty * hy + tz * hz) / D; if (s < 0 || s > 1) continue; const qx = ty * az - tz * ay, qy = tz * ax - tx * az, qz = tx * ay - ty * ax, r = (d[0] * qx + d[1] * qy + d[2] * qz) / D; if (r < 0 || r + s > 1) continue; const t = (bx * qx + by * qy + bz * qz) / D; if (t > far) far = t; } return far; };
+  const bad = []; for (const k of [0, 7]) for (const [part, a, b, f] of [['forearm', 7, 8, 0.35], ['forearm', 7, 8, 0.6], ['forearm', 7, 8, 0.85], ['hand', 8, 9, 0.5], ['fingers', 9, 10, 0.5]]) {
+    const P = X[a + k], Q = X[b + k], p = [P.x + (Q.x - P.x) * f, P.y + (Q.y - P.y) * f, P.z + (Q.z - P.z) * f], t = Math.max(0, Math.min(1, (p[1] - X[0].y) / (X[3].y - X[0].y))), x = p[0] - X[0].x - (X[3].x - X[0].x) * t, z = p[2] - X[0].z - (X[3].z - X[0].z) * t, l = Math.hypot(x, z) || 1;
+    let m = Infinity; for (const d of [[0, 0, 1], [k ? -1 : 1, 0, 0], [0, 1, 0], [x / l, 0, z / l]]) if ((m = Math.min(m, cover(p, d))) <= limit) break; if (m > limit) bad.push(`${part} ${k ? 'right' : 'left'} ${m.toFixed(3)}`);
+  } return bad;
+}
+const trunk = new Map(), only = (g) => { // the clothes of the trunk without sleeves, hair and hats
+  const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = si.length / 4, ok = new Uint8Array(n), ix = g.index.array, all = g.userData.lod?.all ?? ix.length, tris = []; for (let v = 0; v < n; v++) { let a = 0, h = 0; for (let k = 0; k < 4; k++) { const b = si[v * 4 + k], w = sw[v * 4 + k]; if ((b > 4 && b < 19) || b > 38) a += w; else if (b === 4 || b > 27) h += w; } ok[v] = a < 0.3 && h < 0.3 ? 1 : 0; }
+  for (let i = 0; i < all; i += 3) if (ok[ix[i]] && ok[ix[i + 1]] && ok[ix[i + 2]]) tris.push(ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3); return { tris, verts: [...new Set(tris)].map((v) => v / 3) };
+};
+test('hands and forearms stay outside the clothes in every pose, on every build, in the bulkiest outfits', () => {
+  const W = ['dress', 'pinafore', 'cardigan', 'longcoat', 'tunic', 'robe'], bad = [], poses = [...[0, 1, 2, 3, 4, 5, 6, 7].map((v) => ['idle', v]), ...Object.keys(CLIPS).filter((n) => n !== 'idle').map((n) => [n])]; let i = 0;
+  for (const [body, n, per] of [['stout', 5, 3], ['adult', 6, 1], ['elder', 5, 1], ['teen', 1, 2], ['child', 1, 2]]) for (let b = 0; b < n; b++) { let seed = 1; while (n > 1 && buildIndex(seed, n) !== b) seed++;
+    for (let o = 0; o < per; o++) { const style = W[(i++ * 5 + o) % 6], c = createCharacter({ body, seed, outfit: { style }, accessories: [] });
+      for (const [name, variant] of poses) { c.setAnim(name, { loop: true, variant }); for (let k = 0; k < 24; k++) { c.update(1 / 30); if (k === 14 || k === 23) for (const x of buried(c, name === 'pickup' ? 0.06 : 0.03)) bad.push(`${body} ${seed} ${style} ${name}${variant ?? ''}: ${x}`); } } c.dispose(); trunk.clear(); } } // picking something up squats deep for a moment, there a little more is allowed
+  assert.deepEqual([...new Set(bad)], []);
 });
