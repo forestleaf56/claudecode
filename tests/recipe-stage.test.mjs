@@ -13,3 +13,6 @@ test('mixing, steeping, pouring and steaming use the recipe\'s own ingredients',
   for (const r of by('pour')) { const e = R.pourExtras(r); for (const k of [e.rim, e.sprig]) if (k) own(r, k); if (e.ice) own(r, 'ice'); }
   for (const r of by('steam')) own(r, R.steamMilk(r));
 });
+test('the knife only ever meets food', async () => {
+  const { cutMarks, piecesOf } = await import('../src/ui/recipe-stage.js'); for (const s of ['loaf', 'onion', 'potato', 'tomato', 'fig', 'fish', 'apple']) for (const r of [0, 0.5, 1]) { const p = piecesOf(s), c = cutMarks(s, () => r); assert.equal(c.length, 5); for (const x of c) assert.ok(p.at.some((a) => Math.abs(x - a) <= p.half), `${s} at ${x}`); for (let i = 1; i < 5; i++) assert.ok(c[i] - c[i - 1] >= 34); }
+});

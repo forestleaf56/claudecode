@@ -1,4 +1,5 @@
 // All content tables in one place, looked up lazily so the UI tolerates tables that are still empty.
+import { nameDish } from './icons.js';
 import * as eco from '../data/economy.js';
 import { RECIPES, RECIPE_ORDER, TAGS } from '../data/recipes.js';
 import { INGREDIENTS } from '../data/ingredients.js';
@@ -16,6 +17,7 @@ import { PETS } from '../data/pets.js';
 import { ITEMS } from '../props/catalog.js';
 import { LOOK_OPTIONS, HERO_LOOKS, PET_OPTIONS, normalizeLook, randomLook } from '../characters/looks.js';
 export const db = { eco, RECIPES, RECIPE_ORDER, TAGS, INGREDIENTS, REGULARS, STAFF, CROPS, PROJECTS, QUESTS, MAIN_QUESTS, ACHIEVEMENTS, STATS, UPGRADES, LEVELS, FESTIVALS, TIPS, CREDITS, PETS, ITEMS, LOOK_OPTIONS, HERO_LOOKS, PET_OPTIONS, normalizeLook, randomLook };
+for (const r of Object.values(RECIPES)) if (r.serve) nameDish(r.serve, r.id);
 export const SEASONS = [{ id: 'spring', name: 'Spring' }, { id: 'summer', name: 'Summer' }, { id: 'autumn', name: 'Autumn' }, { id: 'winter', name: 'Winter' }];
 export const CATS = { coffee: ['Coffee', 'bean'], tea: ['Tea', 'teacup'], cold: ['Cold', 'coldbar'], bakery: ['Bakery', 'croissant'], savory: ['Savoury', 'stove'], dessert: ['Dessert', 'cupcake'], special: ['Special', 'sparkle'] };
 export const STATIONS = { espresso: 'Espresso bar', kettle: 'Kettle', coldbar: 'Cold bar', oven: 'Oven', stove: 'Stove', prep: 'Prep board', mixer: 'Mixer', icecream: 'Ice cream' };

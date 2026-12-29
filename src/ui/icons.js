@@ -211,6 +211,7 @@ export const ingFamily = (id, hint = '') => { hint = SHAPES[hint] || hint; if (I
 const D = (c, i, d) => (c && c[i] !== undefined ? c[i] : d);
 const bowl = (c, top) => cel('M4 23h40c0 13-7 20-20 20S4 36 4 23z', c) + cel(circ(24, 23, 20, 6), light(c, 0.5), { o: [0, 0] }) + top;
 const FOOD = {
+  fish: (c) => cel(circ(24, 33, 22, 9), '#fff6df', { o: [-1, -2] }) + flat(circ(24, 32.5, 16.5, 5.5), '#e3d2b4') + petals(9, 34, 4, 3, 2, D(c, 2, '#6f8f6b'), 1.2) + cel('M4 27C10 15 27 14 35 24L45 16C42 23 42 29 45 36L35 30C27 39 10 38 4 27z', D(c, 0, '#c98a62'), { o: [-2, -4] }) + ln('M15 20c3 4 3 9 0 13M21 22c2 3 2 6 0 9M27 23c2 2 2 5 0 7', 1.9, shade(D(c, 0, '#c98a62'), 0.4)) + cel(circ(10, 25, 2.2), '#fffaf0', { w: 1.6 }) + cel(circ(33, 38, 5, 3.4), '#f2cf3a', { w: 1.9 }) + ln('M30 38h6M33 36v4', 1.1, '#fff6df'),
   cup: (c) => cup(D(c, 1, '#fff6df'), D(c, 0, '#6b3d22')) + steam(19, 10, 2), latte: (c) => cup(D(c, 1, '#5da39a'), D(c, 0, '#d9a56a')) + flat('M22.5 20.5c-6-2-5-4-2.5-4c1.5 0 2.5 1 2.5 1s1-1 2.5-1c2.5 0 3.5 2-2.5 4z', '#fff6df') + steam(19, 10, 2),
   glass: (c) => cel('M11 10h26l-4 34H15z', '#e4f3f1', { o: [-2, 0] }) + flat('M12.8 17h22.4l-3 25.5H15.8z', D(c, 0, '#e58a5a')) + flat('M12.8 17h22.4l-.9 8H13.7z', D(c, 1, light(D(c, 0, '#e58a5a'), 0.4))) + cel('M16 20l7-2l2 7l-7 2z', '#f2fbfb', { w: 1.7 }) + cel('M26 25l6-1l-1 6l-6 1z', '#f2fbfb', { w: 1.7 }) + wire('M27 30L34 4h7', 2, '#d2523f') + ln('M11 10h26l-4 34H15z'),
   teapot: (c) => wire('M12 21C1 18 2 35 12 35', 2.4, D(c, 0, '#d98b82')) + cel('M36 28l9-11l-3 16l-8 6z', D(c, 0, '#d98b82')) + cel('M10 40c-5-13 2-24 14-24s19 11 14 24q-14 5-28 0z', D(c, 0, '#d98b82')) + cel('M15 18c2-7 16-7 18 0z', D(c, 1, '#fff6df')) + cel(circ(24, 11, 3), D(c, 1, '#eeb63f'), { w: 2 }) + petals(24, 30, 5, 4, 2.8, '#fff6df', 1.4),
@@ -250,5 +251,7 @@ const use = (key, cls) => `<svg class="ic ${cls}" viewBox="0 0 48 48" aria-hidde
 export const hasIcon = (n) => !!I[n];
 export const ICONS = Object.keys(I), ING_ICONS = Object.keys(ING), FOOD_ICONS = Object.keys(FOOD);
 export function icon(name, cls = '') { if (!I[name]) name = 'sparkle'; register(name, I[name]()); return use(name, cls); }
-export function foodIcon(serve = {}, cls = '') { const k = FOOD[serve.kind] ? serve.kind : 'bun', c = (serve.colors || []).map((x) => (typeof x === 'number' ? '#' + x.toString(16).padStart(6, '0') : x)), key = 'f-' + k + c.join('').replace(/[^\w]/g, ''); register(key, FOOD[k](c)); return use(key, cls); }
+/** dishes whose bowl or plate says too little are drawn as what they are */
+const PLATED = { stuffedTrout: 'fish' }, own = new Map(); export const nameDish = (serve, id) => { if (PLATED[id]) own.set(serve, PLATED[id]); };
+export function foodIcon(serve = {}, cls = '') { const k = own.get(serve) || PLATED[serve.recipe] || (FOOD[serve.kind] ? serve.kind : 'bun'), c = (serve.colors || []).map((x) => (typeof x === 'number' ? '#' + x.toString(16).padStart(6, '0') : x)), key = 'f-' + k + c.join('').replace(/[^\w]/g, ''); register(key, FOOD[k](c)); return use(key, cls); }
 export function ingIcon(ing = {}, cls = '') { const f = ingFamily(ing.id || '', ing.icon || ''), c = typeof ing.color === 'number' ? '#' + ing.color.toString(16).padStart(6, '0') : ing.color, key = 'g-' + f + String(c || '').replace(/[^\w]/g, ''); register(key, ING[f](c || undefined)); return use(key, cls); }

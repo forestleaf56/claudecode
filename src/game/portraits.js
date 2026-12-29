@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createCharacter, normalizeLook } from '../characters/index.js';
 import { shared } from '../render/toon.js';
 
-const W = 184, H = 200, PW = 300, PH = 400, KEEP = 160;
+const W = 184, WIDE = 290, H = 200, PW = 300, PH = 400, KEEP = 160;
 const F = THREE.DataUtils.fromHalfFloat, enc = (c) => { c = (c * 1.5) / (1 + c * 0.34); return 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.min(1, c) ** (1 / 2.4) - 0.055); };
 const HALF = new Float32Array(65536), LUT = new Uint8ClampedArray(4097); for (let i = 0; i < 0x7c00; i++) HALF[i] = F(i); for (let i = 0; i <= 4096; i++) LUT[i] = enc(i / 2048); const tone = (c) => LUT[Math.min(4096, (c * 2048) | 0)];
 // a soft morning studio, whatever the hour is in the café
@@ -28,8 +28,8 @@ export function createPortraits({ engine, take, give }) {
   }
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   /** -> a fresh canvas for this look and expression. It fills in within a few frames the first time, at once after that. */
-  function portrait(look, face = 'neutral') {
-    const L = normalizeLook(look || {}), key = JSON.stringify(L) + face, c = canvas(W, H); let e = cache.get(key); if (e) { cache.delete(key); cache.set(key, e); } else { e = { L, face, img: null, to: [] }; cache.set(key, e); queue.push(key); for (const [k, v] of cache) { if (cache.size <= KEEP) break; if (v.img) cache.delete(k); } }
+  function portrait(look, face = 'neutral', wide = false) { // wide keeps both shoulders whole, for busts that stand free
+    const L = normalizeLook(look || {}), w = wide ? WIDE : W, key = JSON.stringify(L) + face + w, c = canvas(w, H); let e = cache.get(key); if (e) { cache.delete(key); cache.set(key, e); } else { e = { L, w, face, img: null, to: [] }; cache.set(key, e); queue.push(key); for (const [k, v] of cache) { if (cache.size <= KEEP) break; if (v.img) cache.delete(k); } }
     if (e.img) c.getContext('2d').drawImage(e.img, 0, 0); else e.to.push(c); return c;
   }
   /** live full-length model of the creator's look; null ends it */
@@ -39,7 +39,7 @@ export function createPortraits({ engine, take, give }) {
   function draw(dt) { live.t += dt; live.char.update(dt); live.el.getContext('2d').putImageData(shoot(live.char, PW, PH, { y: live.char.height * 0.53, span: live.char.height * 1.24, yaw: Math.sin(live.t * 0.7) * 0.45 }), 0, 0); }
   function update(dt) {
     if (live && (wait += dt) > 1 / 25) { draw(wait); wait = 0; } if (!queue.length) return; const k = queue.shift(), e = cache.get(k); if (!e) return;
-    try { const a = take(e.L), pose = POSE[e.face] || POSE.neutral; a.lookAt(null); a.setHeld(null); a.setAnim('idle'); a.setFace(e.face); for (let i = 0; i < 12; i++) a.update(0.05); e.img = canvas(W, H); e.img.getContext('2d').putImageData(shoot(a, W, H, { y: a.height * 0.835, span: a.height * 0.47 * pose[2], yaw: pose[0], roll: pose[1] }), 0, 0); give(e.L, a); } catch (err) { console.warn('[view] portrait', err); e.img = canvas(W, H); }
+    try { const a = take(e.L), pose = POSE[e.face] || POSE.neutral; a.lookAt(null); a.setHeld(null); a.setAnim('idle'); a.setFace(e.face); for (let i = 0; i < 12; i++) a.update(0.05); e.img = canvas(e.w, H); e.img.getContext('2d').putImageData(shoot(a, e.w, H, { y: a.height * 0.835, span: a.height * 0.47 * pose[2], yaw: pose[0], roll: pose[1] }), 0, 0); give(e.L, a); } catch (err) { console.warn('[view] portrait', err); e.img = canvas(e.w, H); }
     for (const c of e.to) c.getContext('2d').drawImage(e.img, 0, 0); e.to.length = 0;
   }
   return { portrait, preview, update };

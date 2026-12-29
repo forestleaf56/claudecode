@@ -12,6 +12,11 @@ export function chopSubject(r) {
   return { shape: CUTS[most] || 'loaf', id: most || ids(r)[0] };
 }
 
+/** where the pieces lie on the board and where the knife may meet them: every mark crosses food, never the gap between two pieces */
+export const PIECES = { row: { at: [102, 184, 266], half: 36, cuts: [86, 124, 184, 246, 284], jitter: 4 }, onion: { at: [112, 246], half: 46, cuts: [90, 132, 206, 246, 286], jitter: 6 }, whole: { at: [184], half: 118, cuts: [92, 136, 180, 224, 268], jitter: 12 } };
+export const piecesOf = (shape) => (shape === 'onion' ? PIECES.onion : ['loaf', 'wrap', 'leek', 'carrot', 'pumpkin', 'fish'].includes(shape) ? PIECES.whole : PIECES.row);
+export const cutMarks = (shape, rnd) => { const p = piecesOf(shape); return p.cuts.map((x) => x + (rnd() - 0.5) * p.jitter); };
+
 // how an ingredient looks while it is being stirred: [shape, melts away]
 const CHUNK = { flour: ['powder', 1], sugar: ['powder', 1], thistleSugar: ['powder', 1], cocoa: ['powder', 1], cinnamon: ['powder', 1], butter: ['cube', 1], egg: ['yolk', 1], oats: ['grain'], rice: ['grain'], chickpea: ['pea'], strawberry: ['berry'], blueberry: ['berry'], snowberry: ['berry'], hazelnut: ['nut'], pistachio: ['nut'], elderflower: ['petal'], fig: ['berry'], chili: ['ring'], tomato: ['cube'], cheese: ['cube', 1], onion: ['ring'], coconut: ['petal'], wildMushroom: ['slice'], ice: ['cube', 1], lemon: ['ring'] };
 /** -> [{ id, shape, melts }]: what floats in the bowl. Liquids are the mixture itself. */
