@@ -56,7 +56,7 @@ export class Engine {
   setQuality(name) { setTier(name); this.adapt.reset(); this.lighting.applyQuality(); refreshToon(); this.resize(); this.onQuality?.(quality); return quality; }
   update(dt) {
     this.time += dt; shared.uTime.value = this.time; this.rig.update(dt); this.lighting.update(dt, this.rig.pos, this);
-    this.post.focus.dist = this.rig.focusDist; this.focus(); outlineUniforms.uScale.value = 1 / Math.sqrt(this.rig.fit);
+    this.post.focus.dist = this.rig.focusDist; this.focus(); outlineUniforms.uScale.value = (quality.msaa ? 1 : 1.25) / Math.sqrt(this.rig.fit); // without multisampling a line thinner than a pixel breaks into dashes
   }
   /** Depth of field: at play distance the whole hall stays sharp and only the town behind and the near foreground melt; close-ups isolate the subject. */
   focus() {
@@ -66,7 +66,13 @@ export class Engine {
     f.far = Math.max(base, base + (Math.max(base, depth(r.x, 0, r.y) - d0 + 0.6) - base) * k); f.near = Math.max(base, base + (Math.max(base, d0 - depth(r.z, 0.5, r.w) + 0.2) - base) * k); f.farRamp = base * 2.2; f.nearRamp = base * 1.1;
     const tall = clamp((1.2 - rig.aspect) / 0.35); if (tall > 0) { const half = (cam.fov * Math.PI) / 360, low = cam.position.y / Math.sin(Math.min(1.5, rig.pitch + half)) * Math.cos(half); f.near = Math.max(f.near, (d0 - low + 0.3) * tall); f.nearRamp *= 1 + tall; } // a tall phone sees its own feet: ground stays sharp down to the bottom edge
   }
-  render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.scene.matrixWorldAutoUpdate = false; this.scene.updateMatrixWorld(); /* once, here, so blobs sit under this frame's pose */ this.contacts.update(this.lighting.lamp); this.post.render(this.scene, this.camera, this.time); }
+  render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.scene.matrixWorldAutoUpdate = false; this.scene.updateMatrixWorld(); /* once, here, so blobs sit under this frame's pose */ this.contacts.update(this.lighting.lamp);
+    const sm = this.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = this.shadowDue(); this.post.render(this.scene, this.camera, this.time); sm.autoUpdate = true; }
+  /** The shadow map keeps its own matrix, so it may be a frame or two old. Medium and low redraw it every second frame, a sun or moon too weak to see every sixth; jumps of the view, lightning and a new map redraw at once. */
+  shadowDue() {
+    const L = this.lighting, t = L.sun.target.position, n = L.keyLevel < 0.075 ? 6 : quality.name === 'high' ? 1 : 2, ext = L.extent; this.sm ||= { at: t.clone(), ext: 0, n: 0 }; const S = this.sm;
+    if (++S.n < n && L.sun.shadow.map && S.ext === ext && L.flash <= 0 && S.at.distanceToSquared(t) < 0.5) return false; S.n = 0; S.ext = ext; S.at.copy(t); return true;
+  }
 }
 
 /** Resolution controller. Steps down fast, climbs slowly, and remembers a step that failed so it cannot oscillate. */

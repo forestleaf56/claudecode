@@ -43,6 +43,7 @@ float canopy(vec3 p) {
   float leaf = smoothstep(.3, .62, texture2D(tPaint, q * .125 + sway).r);
   return 1. - uDapple * mask * (1. - leaf);
 }
+float hazeAt(vec3 p) { vec2 q = max(max(uRoom.xy - vec2(.3, .9) - p.xz, p.xz - uRoom.zw - .35), 0.); return 1. - .84 * uRoof.z * (1. - smoothstep(0., 2.2, length(q))); }
 float cloudShade(vec3 p) { return 1. - uCloud * smoothstep(.48, .68, texture2D(tPaint, p.xz * .013 + uTime * vec2(.0035, .0012)).g); }
 `;
 
@@ -146,7 +147,7 @@ uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec3 uLampC[${MAX_LAMPS}]; uniform in
 ${LIGHT_GLSL}`;
 const FOG = /* glsl */`
 #ifdef USE_FOG
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * (1. - .92 * inHall)); // the haze stays outside
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * hazeAt(wP)); // the haze thins out over the last steps to the house
 #endif`;
 const SUN_SHADOW = /* glsl */`
 float sunShadow(vec2 warp, vec3 wn) { // offset along the lit-facing normal here, not per vertex: two-sided lathes may carry inverted normals
@@ -179,10 +180,15 @@ float inHall = insideHall(wP - wN * .02), outdoor = 1. - inHall;
 float frost = 0.; inkK = 1.;
 #ifdef PAINT
   alb *= 1. + br.b * .1; // broad brushed value drift keeps big planes alive
-  { float up = smoothstep(.45, .9, wN.y) * outdoor; inkK = 1. - up * max(.25, .92 * uSnowfall); } // level ground and drifts carry paint, not line
+  { float up = smoothstep(.45, .9, wN.y) * outdoor; inkK = (1. - up * max(.25, .92 * uSnowfall)) * (1. - uSnowfall * outdoor * (1. - smoothstep(.12, .3, wP.y))); } // level ground and drifts carry paint, not line
 #endif
 #if defined(SNOW) && !defined(SNOWK) // SNOWK: the material brings its own snow and puddles (world kit)
-  { float sn = uSnowfall * outdoor * smoothstep(.38, .62, wN.y + br.b * .5);
+  #ifdef FOLIAGE
+    float upS = mix(wN.y, .56, .7); // a frosted bush is one soft mass, not a speckle of white and dark leaves
+  #else
+    float upS = wN.y + .7 * (1. - smoothstep(.05, .17, wP.y)); // drifts bury the sides of slabs and kerbs
+  #endif
+  { float sn = uSnowfall * outdoor * smoothstep(.38, .62, upS + br.b * .5);
     if (sn > .01) { // drifts: a cheap slope from the cloud noise gives blue hollows and warm crests, plus frost glints
       vec2 q = wP.xz * .085; float h0 = texture2D(tPaint, q).g, sl = clamp((h0 - texture2D(tPaint, q + uSunDir.xz * .02).g) * 7. + br.b * .35, -1., 1.);
       vec3 sc = mix(vec3(.62, .73, .95), vec3(.97, .96, .95), smoothstep(-.55, .35, sl)); alb = mix(alb, sc, sn * .95);
@@ -249,7 +255,8 @@ for (int i = 0; i < ${MAX_LAMPS}; i++) {
   glint += pow(saturate(dot(wN, normalize(d + (vec4(vDir, 0.) * viewMatrix).xyz))), 60.) * a;
 }
 vec3 albS = mix(alb, vec3(dot(alb, vec3(.35, .45, .2))), .1); // scattered light lifts and slightly greys very saturated paint, so deep reds stay red
-vec3 col = alb * uSun * key + albS * fill * (1. - .12 * lit) + alb * lampL;
+vec3 lampC = alb * lampL; { float m = max(lampC.r, max(lampC.g, lampC.b)); if (m > .34) lampC *= (.34 + .3 * (1. - exp(-(m - .34) / .3))) / m; } // cream and icing keep their colour right under a lamp
+vec3 col = alb * uSun * key + albS * fill * (1. - .12 * lit) + lampC;
 col += alb * uSun * vec3(.2, .05, -.01) * edge * gobo;                 // warm bleed where light turns into shade
 col += uSun * veil * lit * .4; // window light bleaches whatever it lands on
 col += uLift * (1. - .5 * inHall) * (1. - .8 * saturate(key)) * (.35 + dot(albS, vec3(.6)));
@@ -275,6 +282,9 @@ if (wetUp > .01) { // damp sheen everywhere, shallow puddles that mirror a brush
 }
 #endif
 { float fres = 1. - saturate(dot(normal, vDir)); col += uRim * uRimK * smoothstep(.6, .72, fres) * (.12 + .88 * saturate(key)) * (.2 + .8 * alb); }
+#ifdef CEL
+  { float dk = 1. - smoothstep(.04, .2, dot(alb, vec3(.3, .55, .15))); col += vec3(.2, .15, .17) * uLampFar.r * dk * smoothstep(.58, .82, 1. - saturate(dot(normal, vDir))) * (.55 + .45 * wN.y); } // after dark a thin lamplit edge lifts black hair and navy cloth off the boards
+#endif
 col += (uSun * key + uFillUp) * frost * 1.2;
 reflectedLight.directDiffuse = max(col, 0.);
 `;

@@ -10,7 +10,7 @@ function material(width, ink, flags) {
   if (mats.has(k)) return mats.get(k);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, vertexColors: !!flags.color, fog: true,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uWidth: { value: width }, uColor: { value: ink }, uScale: outlineUniforms.uScale, uSunDir: shared.uSunDir, uFxLight: shared.uFxLight, uRoom: shared.uRoom, uRoof: shared.uRoof },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uWidth: { value: width }, uColor: { value: ink }, uScale: outlineUniforms.uScale, uSunDir: shared.uSunDir, uFxLight: shared.uFxLight, uLampFar: shared.uLampFar, uRoom: shared.uRoom, uRoof: shared.uRoof },
     vertexShader: /* glsl */`
       #include <common>
       #include <fog_pars_vertex>
@@ -43,14 +43,17 @@ function material(width, ink, flags) {
           vSurf = vec3(0.);
         #endif
         #include <fog_vertex>
-        vec2 wq = (modelMatrix * p).xz; vHaze = all(greaterThan(wq, uRoom.xy - .2)) && all(lessThan(wq, uRoom.zw + .1)) && uRoof.z > .5 ? .08 : 1.;
+        vec2 wq = (modelMatrix * p).xz; vec2 qh = max(max(uRoom.xy - vec2(.3, .9) - wq, wq - uRoom.zw - .35), 0.); vHaze = 1. - .84 * uRoof.z * (1. - smoothstep(0., 2.2, length(qh)));
       }`,
     fragmentShader: /* glsl */`
       #include <common>
       #include <fog_pars_fragment>
-      uniform vec3 uColor, uFxLight; varying float vHaze; varying float vLit; varying vec3 vSurf;
+      uniform vec3 uColor, uFxLight, uLampFar; varying float vHaze; varying float vLit; varying vec3 vSurf;
       void main(){
         vec3 c = uColor + vSurf * .11; c *= mix(.8, 1.5, vLit) * (.35 + .65 * min(uFxLight, vec3(1.)));
+        #ifdef USE_COLOR
+          c += vec3(.036, .022, .026) * uLampFar.r * (1. - smoothstep(.03, .16, dot(vSurf, vec3(.3, .55, .15)))); // dark cloth and hair on a dark floor: the line turns lighter than both
+        #endif
         gl_FragColor = vec4(c, 0.); // alpha 0: the depth-ink pass must not draw a second line here
         #ifdef USE_FOG
           gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * vHaze);

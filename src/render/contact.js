@@ -20,8 +20,8 @@ export class ContactShadows {
         void main(){ vec2 r = iB.xy; float R = max(r.x, r.y) * 1.5, L = floor(iB.w) * .01; float an = fract(iB.w) * 6.28319; vD = vec2(cos(an), sin(an)); vec2 q = position.xy * (R + L); vP = q; vS = vec4(r, iB.z, L); 
           gl_Position = projectionMatrix * viewMatrix * vec4(iA.x + q.x, iA.y + .014, iA.z + q.y, 1.);}`,
       fragmentShader: /* glsl */`varying vec2 vP; varying vec4 vS; varying vec2 vD; 
-        void main(){ vec2 r = max(vS.xy, vec2(.02)); float d = length(vP / r); float a = min(exp(-d * d * 1.25) * vS.z * 1.45, .86) * (1. - smoothstep(1.2, 1.5, d));
-          if (vS.w > .03) { float t = dot(vP, vD), u = abs(dot(vP, vec2(-vD.y, vD.x))); float k = clamp(t / vS.w, 0., 1.), w = r.x * (.85 + .5 * k); float b = (1. - smoothstep(w * (.55 - .3 * k), w, u)) * smoothstep(-.12, .1, t) * (1. - smoothstep(.35, 1., k)) * .95; a = 1. - (1. - a) * (1. - b * vS.z); }
+        void main(){ vec2 r = max(vS.xy, vec2(.02)); float d = length(vP / r); float a = min(exp(-d * d * 1.25) * vS.z * 1.45, .93) * (1. - smoothstep(1.2, 1.5, d));
+          if (vS.w > .03) { float t = dot(vP, vD), u = abs(dot(vP, vec2(-vD.y, vD.x))); float k = clamp(t / vS.w, 0., 1.), w = r.x * (.85 + .5 * k); float b = (1. - smoothstep(w * (.55 - .3 * k), w, u)) * smoothstep(-.12, .1, t) * (1. - smoothstep(.35, 1., k)) * .95; a = 1. - (1. - a) * (1. - b * min(vS.z, .95)); }
           if (a < .01) discard; gl_FragColor = vec4(vec3(.055, .03, .075) * .35 * a, a); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.name = 'contacts'; this.mesh.raycast = () => {}; scene.add(this.mesh); this.scene = scene;
   }
@@ -29,9 +29,9 @@ export class ContactShadows {
     let n = 0; const A = this.a.array, B = this.b.array, LP = shared.uLampP.value, LN = shared.uLampN.value, night = Math.min(1, Math.max(0, (lamp - 0.35) / 0.5));
     for (const h of list) {
       if (n >= MAX) break; let o = h.object, root = null; while (o) { if (!o.visible) break; root = o; o = o.parent; } if (o || root !== this.scene) continue;
-      p.setFromMatrixPosition(h.object.matrixWorld); const m = h.object.matrixWorld.elements, i = n * 4, sc = Math.hypot(m[0], m[1], m[2]); let best = 9, L = 0, an = 0;
+      p.setFromMatrixPosition(h.object.matrixWorld); const m = h.object.matrixWorld.elements, i = n * 4, sc = Math.hypot(m[0], m[1], m[2]); let best = 9, L = 0, an = 0, st = h.strength * (1 + 0.55 * night), wd = 1 + 0.14 * night;
       if (night > 0) for (let k = 0; k < LN; k++) { const dx = p.x - LP[k].x, dz = p.z - LP[k].z, d = Math.hypot(dx, dz); if (d < best && d < 4.2) { best = d; an = Math.atan2(dz, dx); L = Math.min(1.15, 0.12 + d * 0.42) * night * Math.min(1, h.radius / 0.22) * (1 - Math.max(0, d - 3) / 1.2); } }
-      A[i] = p.x; A[i + 1] = p.y + h.y; A[i + 2] = p.z; A[i + 3] = 0; B[i] = h.radius * sc; B[i + 1] = h.depth * sc; B[i + 2] = h.strength; B[i + 3] = Math.floor(Math.max(0, L) * 100) + Math.min(0.999, (an / 6.28319 + 1) % 1); n++;
+      A[i] = p.x; A[i + 1] = p.y + h.y; A[i + 2] = p.z; A[i + 3] = 0; B[i] = h.radius * sc * wd; B[i + 1] = h.depth * sc * wd; B[i + 2] = st; B[i + 3] = Math.floor(Math.max(0, L) * 100) + Math.min(0.999, (an / 6.28319 + 1) % 1); n++;
     }
     this.geo.instanceCount = n; if (n) for (const a of [this.a, this.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
   }

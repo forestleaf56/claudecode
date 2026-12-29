@@ -9,7 +9,7 @@ import { shared, LIGHT_GLSL } from './toon.js';
 export const KINDS = ['steam', 'sparkle', 'hearts', 'coins', 'crumbs', 'dust', 'splash', 'confetti', 'smoke', 'petals', 'leaves', 'snow', 'rain', 'fireflies', 'notes', 'zzz', 'poof', 'dustMotes'];
 
 // ---------------------------------------------------------------- sprite atlas (8 x 4 cells), painted on canvas
-const CELLS = ['glow', 'star', 'heart', 'coin', 'coinEdge', 'crumb', 'drop', 'ring', 'puff', 'puff2', 'puff3', 'ribbon', 'square', 'dotp', 'petal', 'petal2', 'leaf', 'leaf2', 'flake', 'flakeS', 'streak', 'note', 'note2', 'zed', 'crown', 'spark', 'cookie', 'mote', 'clover', 'tri', 'ray', 'blank'];
+const CELLS = ['glow', 'star', 'heart', 'coin', 'coinEdge', 'crumb', 'drop', 'ring', 'puff', 'puff2', 'puff3', 'ribbon', 'square', 'dotp', 'petal', 'petal2', 'leaf', 'leaf2', 'flake', 'flakeS', 'streak', 'note', 'note2', 'zed', 'crown', 'spark', 'cookie', 'mote', 'fluff', 'tri', 'fluff2', 'blank'];
 const CELL = Object.fromEntries(CELLS.map((n, i) => [n, i])), INK = '#3a2230', SZ = 128;
 let atlasTex = null;
 function atlas() {
@@ -32,7 +32,7 @@ function atlas() {
   at('cookie', () => { cel(() => { g.moveTo(-40, 10); g.quadraticCurveTo(-36, -34, 6, -38); g.lineTo(14, -18); g.lineTo(30, -12); g.quadraticCurveTo(30, 28, -6, 32); g.closePath(); }, { line: 6 }); g.fillStyle = '#6b4038'; [[-16, -8], [4, 10], [-4, -24]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }); });
   at('drop', () => cel(() => { g.moveTo(0, -48); g.bezierCurveTo(8, -20, 32, -2, 30, 18); g.bezierCurveTo(28, 48, -28, 48, -30, 18); g.bezierCurveTo(-32, -2, -8, -20, 0, -48); }, { line: 4, shade: '#a9b9dc', hi: () => { g.beginPath(); g.ellipse(-12, 14, 5, 10, 0.4, 0, 7); g.fill(); } }));
   at('ring', () => { g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.ellipse(0, 0, 50, 50, 0, 0.3, 5.2); g.stroke(); g.lineWidth = 4; g.globalAlpha = 0.6; g.beginPath(); g.ellipse(0, 0, 30, 30, 0, 1.6, 6.8); g.stroke(); });
-  at('crown', () => { g.fillStyle = '#fff'; [-40, -18, 6, 30, 46].forEach((x, i) => { const h = [30, 52, 62, 46, 24][i]; g.beginPath(); g.moveTo(x * 0.6 - 7, 40); g.quadraticCurveTo(x * 0.8, 10, x, 40 - h); g.quadraticCurveTo(x * 0.9 + 6, 12, x * 0.6 + 7, 40); g.fill(); g.beginPath(); g.arc(x * 1.15, 30 - h, 4.5, 0, 7); g.fill(); }); });
+  at('crown', () => { g.fillStyle = '#fff'; [[-0.95, 24, 3], [-0.6, 40, 4], [-0.22, 30, 3], [0.12, 47, 4], [0.5, 26, 3], [0.86, 36, 3.5]].forEach(([a, l, w], i) => { const sx = Math.sin(a), cy = Math.cos(a); g.globalAlpha = 0.55 + 0.1 * (i % 3); g.beginPath(); g.moveTo(sx * 9 - w, 40); g.quadraticCurveTo(sx * l * 0.5, 40 - cy * l * 0.7, sx * l, 40 - cy * l); g.quadraticCurveTo(sx * l * 0.5 + w, 40 - cy * l * 0.5, sx * 9 + w, 40); g.fill(); }); g.globalAlpha = 0.7; [[-34, 4, 2.6], [22, -20, 2.2], [40, 12, 3]].forEach(([x, y, q]) => { g.beginPath(); g.ellipse(x, y, q * 0.8, q * 1.3, x * 0.01, 0, 7); g.fill(); }); }); // a brushed flick of water
   const r = rng('puffs'); ['puff', 'puff2', 'puff3'].forEach((n) => at(n, () => { // storybook cloud: scalloped edge, soft inner modelling, no hard ink
     const lobes = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 6.283 + r() * 0.5, q = r.range(20, 30); return [Math.cos(a) * q, Math.sin(a) * q * 0.9, r.range(17, 26)]; }); const f = () => { lobes.forEach(([x, y, s]) => { g.moveTo(x + s, y); g.arc(x, y, s, 0, 7); }); g.moveTo(26, 0); g.arc(0, 0, 28, 0, 7); };
     g.filter = 'blur(1.6px)'; path(f, '#fff', 0); g.save(); g.beginPath(); f(); g.clip(); g.filter = 'blur(5px)'; g.fillStyle = '#b3a6c8'; g.fillRect(-64, -64, 128, 128); g.translate(-8, -13); lobes.forEach(([x, y, s]) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, s * 0.94, 0, 7); g.fill(); }); g.beginPath(); g.arc(-2, -2, 26, 0, 7); g.fill(); g.restore(); g.filter = 'none'; }));
@@ -40,11 +40,13 @@ function atlas() {
   const petal = (w) => () => { g.moveTo(0, 48); g.bezierCurveTo(-w, 22, -w * 0.9, -34, -10, -44); g.quadraticCurveTo(-2, -36, 2, -34); g.quadraticCurveTo(6, -40, 14, -44); g.bezierCurveTo(w, -26, w * 0.8, 24, 0, 48); }; at('petal', () => cel(petal(44), { line: 3, shade: '#e3a9c4', sx: 12, sy: 4 })); at('petal2', () => cel(petal(26), { line: 3, shade: '#e3a9c4', sx: 8, sy: 2 }));
   at('leaf', () => { cel(() => { g.moveTo(0, 52); g.bezierCurveTo(-40, 30, -40, -20, 0, -54); g.bezierCurveTo(40, -20, 40, 30, 0, 52); }, { line: 5, shade: '#b59a92', sx: 14, sy: 2 }); g.strokeStyle = '#8d6d62'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 50); g.lineTo(0, -36); [-16, 4, 24].forEach((y) => { g.moveTo(0, y); g.lineTo(-17, y - 13); g.moveTo(0, y); g.lineTo(17, y - 13); }); g.stroke(); });
   at('leaf2', () => { cel(() => { [[0, 54], [-6, 26], [-40, 34], [-30, 10], [-52, -8], [-24, -12], [-26, -38], [-8, -26], [0, -56], [10, -26], [28, -38], [24, -10], [52, -8], [30, 10], [40, 34], [6, 26]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.closePath(); }, { line: 5, shade: '#b59a92', sx: 8, sy: 6 }); g.strokeStyle = '#8d6d62'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 50); g.lineTo(0, -30); g.moveTo(0, 18); g.lineTo(-26, 0); g.moveTo(0, 18); g.lineTo(26, 0); g.stroke(); });
-  at('flake', () => { for (const [w, c] of [[17, '#8b92dc'], [7, '#fff']]) for (let i = 0; i < 6; i++) { g.strokeStyle = c; g.lineWidth = w; g.save(); g.rotate((i * Math.PI) / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -46); g.moveTo(0, -30); g.lineTo(-12, -42); g.moveTo(0, -30); g.lineTo(12, -42); g.stroke(); g.restore(); } }); at('flakeS', () => { const q = g.createRadialGradient(-5, -6, 0, 0, 0, 46); q.addColorStop(0, '#fff'); q.addColorStop(0.36, '#fff'); q.addColorStop(0.56, '#a3a8ea'); q.addColorStop(0.74, 'rgba(126,132,214,.85)'); q.addColorStop(1, 'rgba(120,124,210,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 48, 0, 7); g.fill(); }); // a violet rim keeps a flake readable on white drifts and on dark wood
+  at('flake', () => { for (const [w, c] of [[13, '#a4aae0'], [7, '#fff']]) for (let i = 0; i < 6; i++) { g.strokeStyle = c; g.lineWidth = w; g.save(); g.rotate((i * Math.PI) / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -46); g.moveTo(0, -30); g.lineTo(-12, -42); g.moveTo(0, -30); g.lineTo(12, -42); g.stroke(); g.restore(); } }); at('flakeS', () => { g.filter = 'blur(5px)'; g.fillStyle = '#aebae4'; g.beginPath(); g.ellipse(2, 4, 28, 25, 0.4, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-2, -3, 21, 18, 0.4, 0, 7); g.fill(); g.filter = 'none'; }); // the violet shade keeps a flake readable on white drifts and on dark wood
   at('streak', () => { const q = g.createLinearGradient(0, -60, 0, 60); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.75, 'rgba(255,255,255,.75)'); q.addColorStop(1, 'rgba(255,255,255,.95)'); g.fillStyle = q; g.beginPath(); g.moveTo(-1, -60); g.lineTo(1, -60); g.lineTo(7, 48); g.arc(0, 50, 7, 0, Math.PI); g.closePath(); g.fill(); });
   const note = (two) => () => { const head = (x, y) => { g.save(); g.translate(x, y); g.rotate(-0.4); g.beginPath(); g.ellipse(0, 0, 17, 12, 0, 0, 7); g.restore(); }; for (const [w, col] of [[12, INK], [0, '#fff']]) { g.strokeStyle = g.fillStyle = col; const lw = 7 + w; g.lineWidth = lw; if (two) { g.beginPath(); g.moveTo(-18, 30); g.lineTo(-18, -30); g.lineTo(34, -40); g.lineTo(34, 20); g.stroke(); g.lineWidth = 12 + w; g.beginPath(); g.moveTo(-18, -28); g.lineTo(34, -38); g.stroke(); [[-32, 32], [20, 22]].forEach((p) => { head(...p); g.lineWidth = Math.max(w, 0.1); g.stroke(); g.fill(); }); } else { g.beginPath(); g.moveTo(8, 28); g.lineTo(8, -44); g.quadraticCurveTo(12, -22, 32, -14); g.quadraticCurveTo(34, 2, 26, 8); g.stroke(); head(-8, 30); g.lineWidth = Math.max(w, 0.1); g.stroke(); g.fill(); } } };
   at('note', note(false)); at('note2', note(true)); at('zed', () => { for (const [w, col] of [[30, INK], [16, '#fff']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(-26, -30); g.lineTo(26, -32); g.lineTo(-26, 30); g.lineTo(28, 28); g.stroke(); } });
-  at('clover', () => { cel(() => [[-15, -14], [15, -14], [0, 12]].forEach(([x, y]) => { g.moveTo(x + 19, y); g.arc(x, y, 19, 0, 7); }), { line: 5 }); }); at('ray', () => { const q = g.createLinearGradient(-60, 0, 60, 0); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.ellipse(0, 0, 60, 5, 0, 0, 7); g.fill(); });
+  // snow comes as clumps: uneven lobes, soft rim, a little violet on the shaded side
+  const fluff = (n, lobes, blur) => at(n, () => { const f = (dx, dy, k) => lobes.forEach(([x, y, q]) => { g.beginPath(); g.ellipse(x + dx, y + dy, q * k, q * k * 0.86, x * 0.03, 0, 7); g.fill(); }); g.filter = `blur(${blur}px)`; g.fillStyle = '#aebae4'; f(2, 4, 1.04); g.fillStyle = '#fff'; f(-1, -3, 0.84); g.filter = 'none'; });
+  fluff('fluff', [[-12, -6, 17], [11, -11, 14], [6, 12, 18], [-15, 14, 10]], 3); fluff('fluff2', [[-8, 2, 22], [15, -4, 13], [8, 17, 9]], 5);
   // premultiply by hand so mip levels do not bleed black fringes
   const d = g.getImageData(0, 0, c.width, c.height), o = new Uint8Array(d.data.length); for (let i = 0; i < o.length; i += 4) { const a = d.data[i + 3] / 255; o[i] = d.data[i] * a; o[i + 1] = d.data[i + 1] * a; o[i + 2] = d.data[i + 2] * a; o[i + 3] = d.data[i + 3]; }
   const t = new THREE.DataTexture(o, c.width, c.height, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return (atlasTex = t);
@@ -111,7 +113,7 @@ const DEF = {
   confetti: { n: 46, rate: 14, cells: ['square', 'ribbon', 'dotp', 'square', 'tri'], mode: MODE.FLUTTER, life: [2.4, 3.8], size: [0.085, 0.15], grow: 1, vel: [2.1, 2.8, 5.4], spread: 0.12, g: 4.4, drag: 2.1, bounce: 0.05, spin: 8, turb: 1.5, color: PARTY, alpha: 1, fade: [0.01, 0.86] },
   petals: { n: 12, rate: 3, cells: ['petal', 'petal2'], mode: MODE.FLUTTER, life: [2.6, 4.2], size: [0.09, 0.15], grow: 1, vel: [0.9, 0.7, 1.7], spread: 0.3, g: 0.95, drag: 1.7, bounce: 0, spin: 2.6, turb: 1.3, color: PETAL, alpha: 1, fade: [0.05, 0.85] },
   leaves: { n: 9, rate: 2.4, cells: ['leaf', 'leaf2'], mode: MODE.FLUTTER, life: [2.8, 4.4], size: [0.15, 0.24], grow: 1, vel: [0.9, 0.7, 1.7], spread: 0.3, g: 1.2, drag: 1.6, bounce: 0, spin: 2.4, turb: 1.5, color: LEAF, alpha: 1, fade: [0.05, 0.85] },
-  snow: { n: 14, rate: 7, cells: ['flakeS', 'flake', 'flakeS'], life: [2.2, 3.4], size: [0.05, 0.11], grow: 1, vel: [0.5, 0.3, 1], spread: 0.35, g: 0.6, drag: 1.4, spin: 1, turb: 0.8, color: list('#ffffff', '#eef6ff'), alpha: 0.95, fade: [0.08, 0.75] },
+  snow: { n: 14, rate: 7, cells: ['flakeS', 'fluff', 'fluff2', 'flake'], life: [2.2, 3.4], size: [0.05, 0.11], grow: 1, vel: [0.5, 0.3, 1], spread: 0.35, g: 0.6, drag: 1.4, spin: 1, turb: 0.8, color: list('#ffffff', '#eef6ff'), alpha: 0.95, fade: [0.08, 0.75] },
   rain: { n: 12, rate: 16, cells: ['streak'], mode: MODE.STRETCH, life: [0.5, 0.7], size: [0.12, 0.2], grow: 1, vel: [0.1, -5, -4], spread: 0.4, g: 9, drag: 0, color: list('#bfe2f5'), alpha: 0.75, fade: [0.05, 0.9], floorKill: 1, lift: 1.6, flip: 1 },
   fireflies: { n: 6, rate: 1.4, cells: ['glow'], life: [3, 5], size: [0.16, 0.26], grow: 1, vel: [0.25, 0.05, 0.3], spread: 0.45, g: 0, drag: 0.5, glow: 1, turb: 0.7, color: list('#f4ff8a', '#ffe97a', '#d8ff7a'), alpha: 1, fade: [0.2, 0.7], twinkle: 2.4 },
   notes: { n: 3, rate: 1.3, cells: ['note', 'note2'], life: [1.6, 2.4], size: [0.2, 0.28], grow: 1.1, pop: 1, vel: [0.3, 0.5, 0.75], spread: 0.12, g: -0.05, drag: 0.7, sway: 1.7, tilt: 0.35, color: list('#ffd667', '#8fdccb', '#ffa6b8', '#b8b4f5'), alpha: 1, fade: [0.02, 0.7] },
@@ -163,13 +165,7 @@ const WVERT = /* glsl */`
 ${LIGHT_GLSL}
 attribute vec4 iSeed; attribute vec2 iKind; // random4, layer id + rank 0..1
 uniform float uLevel[9]; uniform vec3 uCenter; uniform sampler2DShadow tSun; uniform mat4 uSunMat;
-varying vec2 vUv; varying vec4 vCol; varying vec2 vMisc;
-// 1 where the eye ray through p looks into the roofless rooms: weather there would read as falling indoors
-float overRoom(vec3 p) {
-  if (uRoof.z < .5) return 0.; vec3 d = p - cameraPosition; float dy = min(d.y, -.05); vec2 lo = uRoom.xy - .3, hi = vec2(18.3, uRoom.w + .15); float o = 0.;
-  for (int i = 0; i < 4; i++) { vec2 g = cameraPosition.xz + d.xz * ((uRoof.x * float(i) / 3. - cameraPosition.y) / dy); vec2 e = smoothstep(vec2(0.), vec2(.35), g - lo) * smoothstep(vec2(0.), vec2(.35), hi - g); o = max(o, e.x * e.y); }
-  return o;
-}
+varying vec2 vUv; varying vec4 vCol, vWp; varying vec2 vMisc;
 vec3 pal(float s, vec3 a, vec3 b, vec3 c) { return s < .4 ? a : (s < .75 ? b : c); }
 void main() {
   vUv = uv; int k = int(iKind.x + .5); float lvl = 0.; for (int i = 0; i < 9; i++) if (i == k) lvl = uLevel[i];
@@ -179,16 +175,16 @@ void main() {
     float r = fract(s.w * 7.31 + s.x * 3.7); bool near = r > .965; float w = near ? 1. : r * r, sp = 11. + 5. * w; vec3 dir = vec3(uWind.x * .9 + .5, -sp, .4); p = vec3(s.x * box.x, 0., s.z * box.z); float f = fract(s.y + t * sp / 10.); p.y = 9.5 - f * 10.; p.xz += dir.xz / sp * f * 10.;
     p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz; vec3 dv = normalize(mat3(viewMatrix) * dir); vec2 d = normalize(dv.xy); mv = viewMatrix * vec4(p, 1.);
     if (near) { free = true; float z = 5. + 5. * s.z, ph = fract(s.y + t * (1.5 + s.w * .6)), id = floor(s.y + t * (1.5 + s.w * .6)); mv.z = -z; mv.xy = z / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * vec2(fract(s.x + id * .618) * 2.2 - 1.1, 0.) + d * (ph - .5) * z / projectionMatrix[1][1] * 3.2; } // a few drops right in front of the lens
-    float wd = -mv.z * (near ? .009 : mix(.0052, .0085, w)); size = near ? 1.1 + .7 * s.w : mix(.42, .95, w); mv.xy += vec2(d.y, -d.x) * q.x * wd - d * q.y * size; cell = 20.; a = (near ? .3 : mix(.3, .72, w)) * mix(.95, 1.3, smoothstep(1.6, 2.6, uWind.x)); tint = mix(vec3(.62, .76, .92), vec3(.86, .95, 1.), w);
+    float wd = -mv.z * (near ? .009 : mix(.0052, .0085, w)); size = near ? 1.1 + .7 * s.w : mix(.42, .95, w); mv.xy += vec2(d.y, -d.x) * q.x * wd - d * q.y * size; cell = 20.; a = (near ? .3 : mix(.4, .8, w)) * mix(.95, 1.3, smoothstep(1.6, 2.6, uWind.x)); tint = mix(vec3(.62, .76, .92), vec3(.86, .95, 1.), w);
   } else if (k == 1 || k == 2) { // ground impacts
     float per = k == 1 ? .85 : .32, c = t / per + s.w * 7., id = floor(c), f = fract(c); vec2 h = fract(vec2(s.x, s.z) + id * vec2(.754877, .569840)); p = vec3(h.x * box.x, .03, h.y * box.z); p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
     if (k == 1) { size = .08 + .46 * sqrt(f) * (.6 + .6 * s.w); mv = viewMatrix * vec4(p + vec3(q.x, .02, -q.y) * size, 1.); cell = 7.; a = (1. - f) * .8; tint = vec3(.86, .95, 1.); }
-    else { size = .19 + .13 * s.w; mv = viewMatrix * vec4(p + vec3(0., size * .4, 0.), 1.); mv.xy += q * vec2(.8 + f * .5, 1. - f * .55) * size; cell = 24.; a = (1. - f) * .85; tint = vec3(.88, .95, 1.); }
+    else { size = .1 + .15 * s.w * s.w; vUv.x = s.x > .5 ? 1. - uv.x : uv.x; mv = viewMatrix * vec4(p + vec3(0., size * .4, 0.), 1.); mv.xy += q * vec2(.8 + f * .5, 1. - f * .55) * size; cell = 24.; a = (1. - f) * (.4 + .35 * s.w); tint = vec3(.88, .95, 1.); }
   } else if (k == 3) { // snow
-    float r0 = fract(s.w * 5.17 + s.z * 2.3); bool near = r0 > .95; float w = r0 * r0 * r0, sp = .55 + .75 * w; float f = fract(s.y + t * sp / 8.); veto = .6; p = vec3(s.x * box.x, 8. - f * 8.2, s.z * box.z); p.x += uWind.x * f * 5. + sin(t * .9 + s.w * 20.) * .3; p.z += cos(t * .7 + s.x * 30.) * .28; p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
-    size = mix(.07, .21, w); float r = t * (s.x - .5) * 2.; mv = viewMatrix * vec4(p, 1.); a = smoothstep(0., .08, f) * smoothstep(1., .97, f) * .95;
-    if (near) { free = true; float z = 6. + 5. * s.z, ph = fract(s.y + t * (.11 + .06 * s.w)), id = floor(s.y + t * (.11 + .06 * s.w)); mv.z = -z; mv.xy = z / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * vec2(fract(s.x + id * .618) * 2.3 - 1.15 + .3 * uWind.x * ph + .05 * sin(t * .8 + s.w * 20.), 1.15 - 2.3 * ph); size = .07 + .08 * s.w; a = .7; }
-    mv.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * q * size; cell = w > .5 && !near ? 18. : 19.; tint = vec3(.98, 1., 1.06);
+    float r0 = fract(s.w * 5.17 + s.z * 2.3); bool near = r0 > .95; float w = r0 * r0 * r0, sp = .55 + .75 * w; float f = fract(s.y + t * sp / 8.); veto = .97; p = vec3(s.x * box.x, 8. - f * 8.2, s.z * box.z); p.x += uWind.x * f * 5. + sin(t * .9 + s.w * 20.) * .3; p.z += cos(t * .7 + s.x * 30.) * .28; p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
+    size = mix(.11, .3, w); float r = t * (s.x - .5) * 2.; mv = viewMatrix * vec4(p, 1.); a = smoothstep(0., .08, f) * smoothstep(1., .97, f) * .95;
+    if (near) { free = true; float z = 6. + 5. * s.z, ph = fract(s.y + t * (.11 + .06 * s.w)), id = floor(s.y + t * (.11 + .06 * s.w)); mv.z = -z; mv.xy = z / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * vec2(fract(s.x + id * .618) * 2.3 - 1.15 + .3 * uWind.x * ph + .05 * sin(t * .8 + s.w * 20.), 1.15 - 2.3 * ph); size = .06 + .2 * s.w * s.w; }
+    mv.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * q * size; float sh = fract(s.y * 9.7 + s.z * 4.1); cell = near ? 30. : w < .12 ? 19. : sh < .16 ? 18. : sh < .6 ? 28. : 30.; a = near ? .34 + .24 * sh : a * mix(.75, 1., sh); /* far: soft specks; mid: clumps and a few stars; lens: large and out of focus */ tint = vec3(.98, 1., 1.06);
   } else if (k == 4 || k == 5) { // blossom petals, autumn leaves riding the wind
     float sp = k == 4 ? .5 + .3 * s.w : .7 + .5 * s.w, f = fract(s.y + t * sp / 9.); p = vec3(s.x * box.x, 6.5 - f * 6.7, s.z * box.z); p.x += uWind.x * f * 7. + sin(f * 14. + s.w * 9.) * .5; p.z += cos(f * 11. + s.x * 9.) * .5; p.xz = mod(p.xz - uCenter.xz + box.xz * .5, box.xz) - box.xz * .5 + uCenter.xz;
     float r = t * (1.6 + s.w) + s.x * 40.; vec3 ax = normalize(vec3(cos(r), sin(r * .7) * .8, sin(r))), ay = normalize(cross(ax, vec3(sin(r * .53), .6, cos(r * .31)))); size = k == 4 ? .1 + .05 * s.w : .15 + .09 * s.w; mv = viewMatrix * vec4(p + (ax * q.x + ay * q.y) * size, 1.);
@@ -202,10 +198,17 @@ void main() {
     if (hall) lit = max(.05, roofFilter(p).y * texture(tSun, c)); else lit = .35 * canopy(p); size = .02 + .035 * s.w; mv = viewMatrix * vec4(p, 1.); mv.xy += q * size * 1.6; cell = 27.; glow = 1.; a = lit * (.7 + .5 * sin(t * (.8 + s.w) + s.x * 50.)); tint = hall ? vec3(1., .85, .56) : vec3(1., .96, .72);
   }
   if (outside && !free && p.x > uRoom.x - .1 && p.z > uRoom.y - .1 && p.x < 18.2 && p.z < uRoom.w + .1 && uRoof.z > .5) on = 0.; // never indoors
-  if (k == 0) veto = .6; if (outside && !free) a *= 1. - veto * overRoom(k == 0 ? p + vec3(0., size * .5, 0.) : p); // drops that fall before the cut-away front may cross the picture of the hall
+  vWp = vec4(cameraPosition + transpose(mat3(viewMatrix)) * mv.xyz, outside ? veto : 0.); // the room mask is cut per pixel: a long streak may start and end outside and still cross the open rooms
   vCol = vec4(tint, clamp(a, 0., 2.) * on); vMisc = vec2(cell, glow); gl_Position = on * a <= .003 ? vec4(2., 2., 2., 1.) : projectionMatrix * mv;
 }`;
-const WFRAG = /* glsl */`varying vec2 vUv; varying vec4 vCol; varying vec2 vMisc; ${SPRITE} void main() { vec4 c = sprite(vUv, vMisc.x, vCol.rgb, vCol.a, vMisc.y); if (c.a + c.r + c.g + c.b < .004) discard; gl_FragColor = c; }`;
+const WFRAG = /* glsl */`varying vec2 vUv; varying vec4 vCol, vWp; varying vec2 vMisc; uniform vec4 uRoom; uniform vec3 uRoof; ${SPRITE}
+// 1 where the eye ray through p looks into the roofless rooms: weather there would read as falling indoors
+float overRoom(vec3 p) {
+  if (uRoof.z < .5) return 0.; vec3 d = p - cameraPosition; float dy = min(d.y, -.05); vec2 lo = uRoom.xy - .3, hi = vec2(18.3, uRoom.w + .15); float o = 0.;
+  for (int i = 0; i < 4; i++) { vec2 g = cameraPosition.xz + d.xz * ((uRoof.x * float(i) / 3. - cameraPosition.y) / dy); vec2 e = smoothstep(vec2(0.), vec2(.35), g - lo) * smoothstep(vec2(0.), vec2(.35), hi - g); o = max(o, e.x * e.y); }
+  return o;
+}
+void main() { vec4 c = sprite(vUv, vMisc.x, vCol.rgb, vCol.a, vMisc.y); if (vWp.w > 0.) c *= 1. - overRoom(vWp.xyz) * vWp.w; if (c.a + c.r + c.g + c.b < .004) discard; gl_FragColor = c; }`;
 
 const v3 = new THREE.Vector3(), dirV = new THREE.Vector3();
 export function createFx(scene) {
@@ -241,7 +244,7 @@ export function createFx(scene) {
     /** env = { hour, weather, season }; layers cross-fade */
     setWeather(e) {
       env = e; const w = e.weather, h = e.hour, calm = w === 'sunny' || w === 'cloudy', day = h > 6 && h < 19, dusk = h > 18.6; want.fill(0);
-      if (w === 'rain') { want[0] = 0.5; want[1] = 0.7; want[2] = 0.65; } if (w === 'storm') { want[0] = want[1] = want[2] = 1; } if (w === 'snow') want[3] = 1;
+      if (w === 'rain') { want[0] = 0.85; want[1] = 0.7; want[2] = 0.65; } if (w === 'storm') { want[0] = want[1] = want[2] = 1; } if (w === 'snow') want[3] = 1;
       if (calm && e.season === 'spring') want[4] = w === 'sunny' ? 0.75 : 0.45; if (e.season === 'autumn' && w !== 'rain' && w !== 'snow') want[5] = w === 'storm' ? 1 : 0.6; if (dusk && calm && (e.season === 'summer' || e.season === 'spring')) want[6] = e.season === 'summer' ? 1 : 0.5; if (day && w === 'sunny') { want[7] = 1; want[8] = e.season === 'winter' ? 0 : 0.8; }
     },
     get count() { return pool.n; }, kinds: KINDS,
