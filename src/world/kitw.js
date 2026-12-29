@@ -9,7 +9,7 @@ export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const R0 = rng('world-kit');
 
 /* ---------- uniforms shared by every world material ---------- */
-export const MAX_GLOW = 20;
+export const MAX_GLOW = 30;
 export const U = { uGlowK: { value: 0 }, uGlow: { value: Array.from({ length: MAX_GLOW }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowN: { value: 0 }, uFire: { value: new THREE.Vector4(1.5, 0.5, 0.42, 0) }, uGlowC: { value: new THREE.Color(1.0, 0.56, 0.22) }, uGreen: { value: 0 } };
 export const NOISE = /* glsl */`
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
