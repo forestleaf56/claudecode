@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { tierOf } from '../render/tiers.js';
 import { U as veg } from '../world/veg/shader.js'; // shares its frame counter, so hair and leaves dither in step
-const LAYERS = ['linen', 'wool', 'boucle', 'leather', 'hide', 'quilt', 'iron', 'brass', 'wood', 'bark', 'moss', 'fleece', 'waxed', 'bone', 'pores', 'twill', 'shield'];
+const BASE = ['linen', 'wool', 'boucle', 'leather', 'hide', 'quilt', 'iron', 'brass', 'wood', 'bark', 'moss', 'fleece', 'waxed', 'bone', 'pores', 'twill', 'shield'], STONE = 'slate'; // slate is layer 17: only the slate-ram wears it, and she is never met on Smooth
 const DIR = './assets/actors/tex/';
 let shared = null;
 async function bitmap(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
 async function layerArray(prefix, size, lite) {
+  const LAYERS = lite ? BASE : [...BASE, STONE];
   const data = new Uint8Array(size * size * 4 * LAYERS.length), cv = document.createElement('canvas'); cv.width = cv.height = size;
   const g = cv.getContext('2d', { willReadFrequently: true });
   for (const [i, n] of LAYERS.entries()) { const b = await bitmap(`${DIR}${prefix}_${n}${lite && prefix === 's' && n === 'shield' ? '_lite' : ''}.webp`); g.drawImage(b, 0, 0, size, size); b.close(); data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); }
@@ -15,7 +16,7 @@ async function layerArray(prefix, size, lite) {
 }
 export async function actorAssets(ctx) {
   return shared ??= (async () => {
-    const low = ctx.quality === 'low', size = low ? 512 : 1024, [nor, srf] = await Promise.all([layerArray('n', size), layerArray('s', size, ctx.lite)]);
+    const low = ctx.quality === 'low', size = low ? 512 : 1024, [nor, srf] = await Promise.all([layerArray('n', size, ctx.lite), layerArray('s', size, ctx.lite)]);
     nor.anisotropy = srf.anisotropy = low ? 2 : 8;
     const cache = new Map(), limit = low ? 1024 : 2048;
     const tex = (name, srgb, opt = {}) => {
@@ -55,7 +56,7 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
     swap(s, 'map_fragment', /* glsl */`
       float layer = floor(vMat.x + 0.5); vec3 nTex = texture(uNor, vec3(vU, layer)).xyz, sTex = texture(uSrf, vec3(vU, layer)).xyz, big = texture(uSrf, vec3(vU * 0.13 + 0.37, 12.0)).xyz;
       float glowPart = step(12.5, layer) * step(layer, 13.5) * step(0.9, vMat.w);
-      float isMetal = step(5.5, layer) * step(layer, 7.5), isSoft = 1.0 - step(2.5, layer) * step(layer, 4.5) - step(5.5, layer) * step(layer, 9.5);
+      float isMetal = step(5.5, layer) * step(layer, 7.5), isSoft = 1.0 - step(2.5, layer) * step(layer, 4.5) - step(5.5, layer) * step(layer, 9.5)${assets.lite ? '' : ' - step(16.5, layer)'};
       float lum = pow(sTex.g, 2.2) * 2.0, grime = pow(big.g, 2.2) * 2.0;
       vec3 rust = vec3(0.17, 0.066, 0.028) * lum;
       vec3 base = vTint * mix(diffuseColor.rgb, vec3(1.0), isMetal) * mix(1.0, lum, 0.85) * mix(1.0, grime, 0.22 * (1.0 - isMetal));
@@ -67,12 +68,12 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
       float wet = smoothstep(0.10, -0.03, vRest.y - uWet - (grime - 1.0) * 0.1); base *= mix(1.0, 0.45, wet * (1.0 - isMetal));
       float isWax = step(11.5, layer) * step(layer, 12.5); vec3 worn = texture(uSrf, vec3(vU * 0.41 + 0.13, 12.0)).xyz; float crease = smoothstep(0.55, 0.85, worn.g) * isWax, stain = smoothstep(0.52, 0.25, big.g) * isWax;
       base = mix(base, base * 1.3 + vec3(0.008, 0.007, 0.005), crease * 0.25); base *= 1.0 - stain * 0.28;
-      if (layer > 15.5) { base = pow(sTex, vec3(2.2)); metalMask = 0.9 * (1.0 - smoothstep(-0.03, 0.02, base.g - base.r)); base *= 1.0 + 0.7 * metalMask; mudLine = 0.0; }
+      if (layer > 15.5${assets.lite ? '' : ' && layer < 16.5'}) { base = pow(sTex, vec3(2.2)); metalMask = 0.9 * (1.0 - smoothstep(-0.03, 0.02, base.g - base.r)); base *= 1.0 + 0.7 * metalMask; mudLine = 0.0; }
       // The wardens' mark, three cast rings, printed in lime on the back of the cloak and mostly worn away.
       if (uMark.z > 0.0 && isWax > 0.5 && vRest.z < -0.05) { float md = length(vec2(vRest.x, vRest.y - uMark.y)) / uMark.z, bandM = 0.0; for (int i = 0; i < 3; i++) bandM = max(bandM, 1.0 - smoothstep(0.050, 0.062, abs(md - 0.30 - 0.32 * float(i)))); bandM *= step(0.10, abs(vRest.x / uMark.z) + step(vRest.y, uMark.y)); base = mix(base, vec3(0.42, 0.38, 0.30) * mix(0.7, 1.15, sTex.g), bandM * mix(1.0, 0.35, crease) * mix(0.55, 1.0, smoothstep(0.75, 0.35, big.g)) * 0.75 * (1.0 - mudLine)); }
       ${assets.lite ? '' : 'float slimy = uSlick * step(2.5, layer) * step(layer, 4.5); vec3 slime = slimy > 0.0 ? texture(uSrf, vec3(vU * 0.77 + 0.21, 9.0)).xyz : vec3(0.5); base *= mix(1.0, 0.62 + 0.75 * smoothstep(0.25, 0.75, slime.g), slimy);'}
       diffuseColor.rgb = base; float actorAO = vMat.y * mix(1.0, nTex.b, 0.9);`);
-    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5 ? mix(0.80, ${assets.lite ? '0.33' : 'mix(0.44, 0.19, smoothstep(0.06, 0.34, base.r))'}, metalMask) + (nTex.b < 0.6 ? 0.1 : 0.0) : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);${assets.lite ? '' : ' if (uSlick > 0.0) roughnessFactor = mix(roughnessFactor, mix(0.20, 0.92, smoothstep(0.30, 0.62, 0.55 * slime.g + 0.45 * worn.g)), slimy * (1.0 - 0.6 * mudLine));'}`);
+    swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5${assets.lite ? '' : ' && layer < 16.5'} ? mix(0.80, ${assets.lite ? '0.33' : 'mix(0.44, 0.19, smoothstep(0.06, 0.34, base.r))'}, metalMask) + (nTex.b < 0.6 ? 0.1 : 0.0) : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);${assets.lite ? '' : ' if (uSlick > 0.0) roughnessFactor = mix(roughnessFactor, mix(0.20, 0.92, smoothstep(0.30, 0.62, 0.55 * slime.g + 0.45 * worn.g)), slimy * (1.0 - 0.6 * mudLine));'}`);
     swap(s, 'metalnessmap_fragment', 'float metalnessFactor = metalMask;');
     swap(s, 'normal_fragment_maps', /* glsl */`{ vec2 xy = nTex.xy * 2.0 - 1.0; ${assets.lite ? '' : 'if (slimy > 0.0) xy = clamp(xy * (1.0 + slimy) + slimy * ((texture(uNor, vec3(vU * 0.31, 9.0)).xy * 2.0 - 1.0) * 0.9 + (texture(uNor, vec3(vU * 0.77 + 0.21, 9.0)).xy * 2.0 - 1.0) * 0.6), -0.85, 0.85);'} float z = sqrt(max(0.0, 1.0 - dot(xy, xy))); normal = normalize(actorFrame(-vViewPosition, normal, vU) * vec3(xy, z)); }
       { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0); diffuseColor.rgb *= 1.0 + rim * 1.1 * isSoft * (1.0 - wet); }`);

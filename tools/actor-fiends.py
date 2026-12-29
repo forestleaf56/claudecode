@@ -286,9 +286,21 @@ def ringer():
     outfit = join(parts + [sk]); print('   raw', len(outfit.tri)); near = decimate(outfit, min(1, 44000 / len(outfit.tri)), True); far = decimate(outfit, 4600 / len(outfit.tri), True); human_out('ringer', b, near, far, join(hp_), decimate(join(hp_[::3]), .6), 2.04)
 
 # ---------- the rest on four legs ----------
-def slab(c, out, up, w, h, t, rng, tint, layer='wood', bev=.005):
-    """One broken slate: a box with its corners knocked about."""
-    m = box(w, h, t, bev); k = noise(m.p * 1., 30, int(rng.integers(999))); m.p[:, 0] *= 1 - .30 * np.clip(m.p[:, 1] / h + .1, 0, 1) * rng.uniform(.2, 1.4); m.p[:, 1] += .16 * h * np.sin(m.p[:, 0] / w * rng.uniform(2, 6) + rng.uniform(0, 6)) * (m.p[:, 1] < 0); m.p = m.p + m.n * (k * t * .10)[:, None]; m = place(m, c, out, up); mat(m, layer, tint, .2); m.tint *= rng.uniform(.7, 1.25); return m
+def slab(c, out, up, w, h, t, rng, tint, layer='slate', sheets=2, back=True):
+    """One split slate, facing out: sheets stacked with ragged, knapped outlines of their own, so the edge steps back where flakes have come away. back=False leaves out the side that lies on the hide."""
+    n = 13 if max(w, h) > .10 else 10; a = np.sort(np.linspace(0, 2 * np.pi, n, endpoint=False) + rng.uniform(-.17, .17, n)); C, S = np.cos(a), np.sin(a); r = 1 / np.maximum(np.maximum(np.abs(C), np.abs(S)), .74); r *= rng.uniform(.84, 1.06, n); r[rng.integers(n)] *= rng.uniform(.62, .80) # squarish, uneven, one good bite out
+    skew = rng.uniform(-.25, .25); X, Y = C * r * w / 2 * (1 - .22 * S * r * rng.uniform(-.3, 1)) + skew * S * r * h * .25, S * r * h / 2; Y = np.where(S < -.3, Y - h * rng.uniform(-.05, .12, n), Y)
+    v, f, uv = [], [], []; ou, ov, sc = rng.uniform(0, 1), .375 + rng.uniform(-1, 1) * max(0, .33 - h * 1.25), max(.42, h * 1.7); per = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; z = -t / 2; cu = np.array([X.mean(), Y.mean()]); tw = rng.uniform(-.10, .10, 2)
+    for q in range(sheets):
+        k = 1 - q * rng.uniform(.10, .20, n) * (rng.random(n) < .75) - q * .03; x, y = cu[0] + (X - cu[0]) * k, cu[1] + (Y - cu[1]) * k; z1 = z + t * (.62 if q == 0 else .38) if sheets > 1 else t / 2; top = z1 + (x * tw[0] + y * tw[1]) + rng.normal(0, t * .06, n); out_ = 1 + rng.uniform(-.02, .05, n) * (q == 0); o = len(v)
+        v += [(cu[0] + (x[i] - cu[0]) * out_[i], cu[1] + (y[i] - cu[1]) * out_[i], z) for i in range(n)] + [(x[i], y[i], top[i]) for i in range(n)] + [(cu[0] + rng.normal(0, w * .08), cu[1] + rng.normal(0, h * .08), z1 + rng.normal(0, t * .08))]
+        P2 = lambda i: (ou + v[i][0] / sc, ov + v[i][1] / sc); e0, e1 = .77 + rng.uniform(0, .05), .77 + .21 * min(1, t / .035)
+        for i in range(n): m_ = (i + 1) % n; u0, u1 = per[i] / .35 + ou, (per[i] + math.hypot(X[m_] - X[i], Y[m_] - Y[i])) / .35 + ou; f += [[o + i, o + m_, o + n + m_, o + n + i], [o + n + i, o + n + m_, o + 2 * n]]; uv += [np.array([[u0, e1], [u1, e1], [u1, e0], [u0, e0]]), np.array([P2(o + n + i), P2(o + n + m_), P2(o + 2 * n)])]
+        z = z1 - t * .04
+    if back: f.append(list(range(n))[::-1]); uv.append(np.array([P2(i) for i in range(n)][::-1])); uv[-1] = np.clip(uv[-1], [-9, .01], [9, .74])
+    uv = [np.c_[x[:, 0], np.clip(x[:, 1], .01, .74)] if len(x) == 3 else x for x in uv]
+    m = solid(v, f, uv, angle=.55); fresh = (m.uv[:, 1] > .755)[:, None]; m = place(m, c, out, up); mat(m, layer, tint, .1); m.tint = np.clip(m.tint * rng.uniform(.7, 1.3) * np.where(fresh, 1.25, 1.), 0, 1); return m
+
 def ram():
     """A crag beast the hill has begun to shingle over: wool below, lapped slate above, and two ploughshares of stacked stone where horns should be."""
     clear(); rng = np.random.default_rng(17)
@@ -301,27 +313,38 @@ def ram():
         d = smin(d, E((.27, 1.18, .58), (.15, .34, .24), -.25), .08); d = smin(d, C((.31, 1.02, .66), (.33, .78, .46), .155, .105), .08); d = smin(d, C((.33, .78, .46), (.32, .48, .49), .098, .056), .05); d = smin(d, C((.32, .48, .49), (.32, .14, .52), .050, .050), .04)
         d = smin(d, E((.25, 1.04, -.80), (.17, .36, .28), .3), .1); d = smin(d, C((.26, 1.12, -.84), (.33, .82, -.62), .19, .120), .08); d = smin(d, C((.33, .82, -.62), (.31, .50, -1.03), .112, .056), .05); d = smin(d, C((.31, .50, -1.03), (.31, .13, -.94), .050, .046), .04); d = smin(d, C((0, 1.22, -1.16), (0, 1.02, -1.34), .075, .04), .06)
         for z in (.53, -.93): d = smin(d, E((.32, .135, z), (.066, .050, .070)), .03) # pastern; the hooves are parts
+        y, z = q[:, 1], q[:, 2]; fz = np.clip((z - 1.40) / .15, 0, 1)
+        d = smin(d, C((.060, 1.455, 1.50), (.150, 1.395, 1.53), .034, .030), .03); d = smin(d, C((.150, 1.300, 1.52), (.105, 1.215, 1.66), .034, .022), .03); d = smin(d, C((0, 1.36, 1.56), (0, 1.215, 1.80), .050, .036), .035) # brow, cheekbone, bridge
+        d = -smin(-d, E((.165, 1.345, 1.575), (.036, .030, .040)), .014); d = -smin(-d, E((.062, 1.150, 1.925), (.020, .015, .026)), .010); d = -smin(-d, E((.135, 1.235, 1.70), (.030, .055, .075)), .03) # eye, nostril, hollow cheek
+        fold = np.sin((y * 1.0 + z * .75) * 150 + 2.5 * noise(p, 16, 21)) * np.exp(-(((z - 1.80) / .07) ** 2 + ((y - 1.18) / .07) ** 2)) + np.sin((y - z * .4) * 170 + 2 * noise(p, 18, 22)) * np.exp(-(((z - 1.50) / .06) ** 2 + ((y - 1.27) / .06) ** 2))
+        d = d - .0085 * fold * fz - fz * (.012 * noise(p, 34, 31) + .007 * np.clip(noise(p, 70, 32), -.2, 1))
         return d - .010 * noise(p, 14, 4) - .020 * noise(p, 6, 1) * np.clip((p[:, 1] - .7) / .4, 0, 1)
-    P, F = nets(f, (-.62, -.02, -1.50), (.62, 1.92, 2.05), .019)
+    P, F = nets(f, (-.62, -.02, -1.50), (.62, 1.92, 2.05), .0165)
     segs = [('hips', J['hips'], J['spine1'], .30), ('spine1', J['spine1'], J['spine2'], .32), ('spine2', J['spine2'], J['chest'], .34), ('chest', J['chest'], J['neck1'], .36), ('neck1', J['neck1'], J['neck2'], .25), ('neck2', J['neck2'], J['head'], .18), ('head', J['head'], (0, 1.14, 1.85), .13), ('jaw', (0, 1.13, 1.56), (0, 1.035, 1.76), .055), ('tail0', J['tail0'], J['tail1'], .07)] + mirror([('scap.L', (.25, 1.42, .46), J['arm.L'], .18), ('arm.L', J['arm.L'], J['fore.L'], .14), ('fore.L', J['fore.L'], J['paw.L'], .09), ('paw.L', J['paw.L'], (.31, .03, .64), .07), ('thigh.L', J['thigh.L'], J['shin.L'], .18), ('shin.L', J['shin.L'], J['hock.L'], .10), ('hock.L', J['hock.L'], J['pad.L'], .07), ('pad.L', J['pad.L'], (.31, .03, -.80), .07)])
     bones = list(J); W = skinned(P, bones, PAR, segs, F=F); y_ = 1.075 - (P[:, 2] - 1.80) * .48; up = (P[:, 1] > y_) & (P[:, 2] > 1.62); jw, hd = bones.index('jaw'), bones.index('head'); W[up, hd] += W[up, jw]; W[up, jw] = 0; lo = ~up & (P[:, 2] > 1.64); W[lo] = 0; W[lo, jw] = 1
     hide, dk, pale = lin(0x3b332b), lin(0x171412), lin(0x6c655c)
-    def tint(p, n): l_ = np.clip((.75 - p[:, 1]) / .4, 0, 1)[:, None]; fc = np.clip((p[:, 2] - 1.45) / .2, 0, 1)[:, None]; c = hide * (1 - l_ * .8) + dk * l_ * .8; c = c * (1 - .6 * fc) + pale * .6 * fc; hf = (p[:, 1] < .10)[:, None]; return np.where(hf, dk * .7, c) * (1 + .25 * noise(p, 14, 8))[:, None]
-    body = body_mesh(P, F, W, 'hide', tint); bt = tree([body]); parts = []; SL = [0x565d66, 0x454b53, 0x666a6c, 0x4c4a4d, 0x3a4048]
-    def lichen(m): g = np.clip(noise(m.p, 11, 5) * 2.2 + m.n[:, 1] * .7 - .75, 0, 1)[:, None]; m.tint = m.tint * (1 - g) + lin(0x8d8c4a) * .75 * g; g2 = np.clip(noise(m.p, 17, 15) * 2.4 - .8, 0, 1)[:, None]; m.tint = m.tint * (1 - g2) + lin(0xa9a79a) * .8 * g2; return m
+    def tint(p, n): l_ = np.clip((.75 - p[:, 1]) / .4, 0, 1)[:, None]; fc = np.clip((p[:, 2] - 1.45) / .2, 0, 1)[:, None]; c = hide * (1 - l_ * .8) + dk * l_ * .8; blot = np.clip(.5 + .9 * noise(p, 13, 41) + .5 * noise(p, 40, 42), 0, 1)[:, None]; c = c * (1 - .6 * fc) + (pale * blot + hide * .55 * (1 - blot)) * .6 * fc; nose = np.clip((p[:, 2] - 1.83) / .05, 0, 1)[:, None]; c = c * (1 - .75 * nose) + dk * 1.3 * .75 * nose; hf = (p[:, 1] < .10)[:, None]; return np.where(hf, dk * .7, c) * (1 + .25 * noise(p, 14, 8))[:, None]
+    body = body_mesh(P, F, W, 'hide', tint); bt = tree([body]); face = body.p[:, 2] > 1.40; body.uv *= 1.7; cen = body.p[body.tri].mean(1); fl = (cen[:, 1] > .80) & (cen[:, 2] < 1.36); coat = part(body, fl); coat.mat[:, 0] = L['fleece']; coat.uv *= .55; coat.tint[:] = lin(0x2c251d) * (.8 + .5 * np.clip(noise(coat.p, 9, 51), -1, 1))[:, None]; bare = part(body, ~fl); parts = []; SL = [0x4b5056, 0x3d4247, 0x565a5b, 0x464649, 0x34393e, 0x494d4a]
+    def lichen(m): g = np.clip(noise(m.p, 11, 5) * 2.0 + m.n[:, 1] * .6 - .95, 0, 1)[:, None]; m.tint = m.tint * (1 - g) + lin(0x74754c) * .7 * g; g2 = np.clip(noise(m.p, 17, 15) * 2.4 - .8, 0, 1)[:, None]; m.tint = m.tint * (1 - g2) + lin(0xa9a79a) * .8 * g2; return m
+    for z in np.linspace(-1.10, 1.20, 21): # rubble close to the hide, so no gap between the big ones is bare
+        cy = np.interp(z, [-1.2, -.8, .4, 1.2], [1.0, 1.05, 1.1, 1.22]); span = np.interp(z, [-1.12, -.7, .5, .9, 1.18], [50, 78, 84, 68, 50]); n = int(np.interp(z, [-1.12, 0, 1.2], [5, 10, 7]))
+        for k in range(n):
+            a = math.radians(-span + 2 * span * (k + rng.random()) / n); d = V(math.sin(a), math.cos(a), 0); h = bt.ray_cast(Vector(V(0, cy, z + rng.uniform(-.04, .04)) + d * 1.4), Vector(-d), 1.4)
+            if h[0] is not None: nn = np.array(h[1]); parts.append(one(lichen(slab(np.array(h[0]) + nn * .010, nn + rng.normal(0, .16, 3), V(d[0] * .1 + rng.normal(0, .5), .05, 1), rng.uniform(.08, .15), rng.uniform(.09, .16), rng.uniform(.014, .024), rng, SL[rng.integers(6)], sheets=1, back=False)), body, np.array(h[0])))
     for row, z in enumerate(np.linspace(-1.12, 1.18, 17)): # shingles, tail to neck, each lapping the one behind
         cy = np.interp(z, [-1.2, -.8, .4, 1.2], [1.0, 1.05, 1.1, 1.22]); span = np.interp(z, [-1.12, -.7, .5, .9, 1.18], [55, 82, 88, 70, 48]); n = int(np.interp(z, [-1.12, 0, 1.18], [6, 11, 7]))
         for k in range(n):
             a = math.radians(-span + 2 * span * (k + .5 + .5 * (row % 2) * (k < n - 1)) / n) + rng.normal(0, .03); d = V(math.sin(a), math.cos(a), 0); h = bt.ray_cast(Vector(V(0, cy, z) + d * 1.4), Vector(-d), 1.4)
-            if h[0] is None or rng.random() < .05: continue
-            nn = np.array(h[1]); o = np.array(h[0]) + nn * (.020 + rng.uniform(0, .020)); w = rng.uniform(.14, .23) * (1.15 if abs(a) < .5 else 1); m = slab(o, nn + V(0, 0, -.32 - rng.uniform(0, .15)), V(d[0] * .1, .05, 1), w, rng.uniform(.19, .30), rng.uniform(.022, .042), rng, SL[rng.integers(5)]); parts.append(one(lichen(m), body, np.array(h[0])))
+            if h[0] is None: continue
+            nn = np.array(h[1]); o = np.array(h[0]) + nn * (.020 + rng.uniform(0, .020)); w = rng.uniform(.15, .25) * (1.15 if abs(a) < .5 else 1); m = slab(o, nn + V(0, 0, -.32 - rng.uniform(0, .15)), V(d[0] * .1, .05, 1), w, rng.uniform(.19, .32), rng.uniform(.024, .046), rng, SL[rng.integers(6)]); parts.append(one(lichen(m), body, np.array(h[0])))
     for i in range(9): z = np.linspace(-.75, .95, 9)[i]; h = bt.ray_cast(Vector((0, 3, z)), Vector((0, -1, 0)), 3); o = np.array(h[0]); hh = [.12, .16, .20, .24, .30, .36, .34, .26, .16][i]; parts.append(one(lichen(slab(o + V(rng.normal(0, .02), hh * .38, -.05), V(1, .1, rng.normal(0, .15)), V(0, 1, -.45), .15, hh, .050, rng, SL[i % 5])), body, o)) # a ridge of upended slates
     horn_o = V(.105, 1.45, 1.36)
     for s in (1, -1):
         X = lambda x, y, z: V(s * x, y, z); c = spline([X(.09, 1.44, 1.38), X(.24, 1.56, 1.30), X(.42, 1.50, 1.20), X(.52, 1.28, 1.20), X(.51, 1.05, 1.36), X(.43, .94, 1.60), X(.35, .97, 1.82)], 40); T = np.gradient(c, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); sz = np.interp(np.arange(40), [0, 8, 26, 36, 39], [.125, .135, .105, .055, .020]) * (1 if s > 0 else .95)
-        m = tube(c, sz * .78, 9, squash=.8); mat(m, 'bark', 0x33353a, .2); parts.append(m.rigid('head', bones))
-        for i in range(0, 39): side = V(s, .0, .15); m = slab(c[i] + rng.normal(0, .005, 3), T[i] + rng.normal(0, .06, 3), side, sz[i] * 2.0 * rng.uniform(.88, 1.12), sz[i] * 1.75 * rng.uniform(.88, 1.12), .026, rng, SL[rng.integers(5)], bev=.004); parts.append(lichen(m).rigid('head', bones))
-    for i in range(16): a = rng.uniform(-1, 1); o = V(a * .125, 1.47 - abs(a) * .05 + rng.uniform(-.02, .03), 1.50 + rng.uniform(-.07, .05)); parts.append(lichen(slab(o, V(a * .7, .55, 1.), V(0, 1, -.4), rng.uniform(.07, .12), rng.uniform(.08, .15), .026, rng, SL[rng.integers(5)], bev=.004)).rigid('head', bones)) # the boss of the brow
+        m = tube(c, sz * .74, 9, squash=.8); mat(m, 'slate', 0x2a2d31, .2); m.uv = m.uv * [1.6, .7]; m.uv[:, 1] = .02 + .7 * np.abs((m.uv[:, 1] % 2) - 1); parts.append(m.rigid('head', bones))
+        gap = np.linalg.norm(np.diff(c, axis=0), axis=1)
+        for i in range(39): side = V(s, .0, .15); m = slab((c[i] + c[i + 1]) / 2 + rng.normal(0, .003, 3), T[i] + rng.normal(0, .035, 3), side, sz[i] * 1.95 * rng.uniform(.93, 1.10), sz[i] * 1.68 * rng.uniform(.93, 1.10), gap[i] * rng.uniform(1.05, 1.35), rng, SL[rng.integers(6)], sheets=1 + (i % 3 == 0), back=False); parts.append(lichen(m).rigid('head', bones)) # bedded one on the next, no daylight between
+    for i in range(16): a = rng.uniform(-1, 1); o = V(a * .125, 1.47 - abs(a) * .05 + rng.uniform(-.02, .03), 1.50 + rng.uniform(-.07, .05)); parts.append(lichen(slab(o, V(a * .7, .55, 1.), V(0, 1, -.4), rng.uniform(.07, .12), rng.uniform(.08, .15), .026, rng, SL[rng.integers(6)])).rigid('head', bones)) # the boss of the brow
     for s in (1, -1): # cloven hooves of layered horn, each toe splayed a little, two dew claws behind
         for z, bn in ((.555, 'paw'), (-.905, 'pad')):
             for t in (-1, 1):
@@ -331,10 +354,15 @@ def ram():
                 fc = [[i * 14 + k, (i + 1) * 14 + k, (i + 1) * 14 + (k + 1) % 14, i * 14 + (k + 1) % 14] for i in range(3) for k in range(14)] + [list(range(14))[::-1], list(range(42, 56))]; fc = [q[::-1] for q in fc]
                 uv = [np.array([[v[k][0] * 2 + v[k][2], v[k][1] * 3] for k in q]) for q in fc]; m = solid(np.array(v) + V(s * .32, 0, z), fc, uv, angle=.9); mat(m, 'bark', 0x2b2621, .25); m.tint = np.clip(m.tint * (1 + .35 * np.sin(m.p[:, 1] * 190))[:, None] * np.where(m.p[:, 1] < .02, 1.6, 1.)[:, None], 0, 1); parts.append(m.rigid(f"{bn}.{'L' if s > 0 else 'R'}", bones))
                 d_ = lathe([(0, .018), (.013, .006), (.010, -.030), (0, -.040)], 7); d_.p = d_.p + V(s * .32 + t * .034, .190, z - .075); parts.append(mat(d_, 'bark', 0x211d19, .2).rigid(f"{bn}.{'L' if s > 0 else 'R'}", bones))
-    ey = eyeballs([(.128, 1.345, 1.565), (-.128, 1.345, 1.565)], .030, J); ey.mat[:, 0] = L['bone']; ey.tint[:] = lin(0x8a5a1c); pu = np.abs(ey.p[:, 0]) > .146; ey.tint[pu] = lin(0x0c0a08)
+    for s in (1, -1): # a shelf of slate over each eye
+        for k, (y, z) in enumerate(((1.402, 1.500), (1.408, 1.545), (1.396, 1.590))): parts.append(lichen(slab(V(s * (.112 - .008 * abs(k - 1)), y, z), V(s * .35, 1., .1 * (k - 1)), V(s * -.7, .2, .4 * (k - 1)), .055, .050, .017, rng, SL[k + 1], sheets=1)).rigid('head', bones))
+    for i in range(34):
+        t = rng.random(); x = np.clip(rng.normal(0, .040) * (1.3 - t), -.062, .062); q = Vector((x, 1.8, 1.55 + t * .22)); h = bt.ray_cast(q, Vector((0, -1, 0)), 1.)
+        if h[0] is not None and h[0][1] > 1.15: nn = np.array(h[1]); parts.append(lichen(slab(np.array(h[0]) + nn * .003, nn + V(0, .25, 0), V(0, .5, -1), rng.uniform(.030, .055) * (1.2 - .5 * t), rng.uniform(.035, .065) * (1.2 - .5 * t), .011, rng, SL[rng.integers(6)], sheets=1, back=False)).rigid('head', bones))
+    ey = eyeballs([(.126, 1.342, 1.566), (-.126, 1.342, 1.566)], .028, J); ey.mat[:, 0] = L['bone']; ey.tint[:] = lin(0x4a2f10); pu = np.abs(ey.p[:, 0]) > .1455; ey.tint[pu] = lin(0x0c0a08)
     wool = lambda p: lin([0x5b5142, 0x74695a, 0x3e362c][rng.integers(3)]) * 1.05; down = lambda p, n: V(n[0] * .5, -1., -.30); Lw = lambda p: .13 + .16 * np.clip((1.15 - p[1]) / .3, 0, 1) + .12 * (p[2] > .7) * (p[1] < 1.2)
-    kp = lambda c, n: (c[:, 1] > .66) * (c[:, 2] < 1.32) * (.5 + 1.2 * (c[:, 1] < 1.25) + .8 * (c[:, 2] > .75)); hair = fur(None, body, 4600, kp, down, Lw, lambda p: .036 + .012 * (p[1] < .95), wool, rng, 3, .02, .22, (0, 4), .35)
-    outfit = join([body] + parts); print('   raw', len(outfit.tri)); near = dict(outfit=join([decimate(body, 14000 / len(body.tri), True), decimate(join(parts), min(1, 26000 / sum(len(m.tri) for m in parts)), True), ey]), hair=hair); hard = join(parts); far = dict(outfit=join([decimate(body, 2600 / len(body.tri), True), decimate(hard, 5200 / len(hard.tri), True), ey]), hair=fur(None, body, 380, kp, down, lambda p: Lw(p) * 1.25, lambda p: .13, wool, rng, 2, .02, .28, (0, 4), .35)); finish('ram', J, PAR, near, far, dict(kind='ram', height=1.75, jaw=[0, 1.08, 1.75]))
+    kp = lambda c, n: (c[:, 1] > .66) * (c[:, 2] < 1.32) * (.45 + .55 * (c[:, 1] < 1.32) + 1.5 * (np.abs(c[:, 1] - 1.12) < .12)) * (.5 + 1.2 * (c[:, 1] < 1.25) + .8 * (c[:, 2] > .75)); hair = fur(None, body, 4600, kp, down, Lw, lambda p: .036 + .012 * (p[1] < .95), wool, rng, 3, .02, .22, (0, 4), .35); stub = fur(None, body, 1900, lambda c, n: (c[:, 2] > 1.36) * (c[:, 2] < 1.86) * (c[:, 1] < 1.50) * (.6 + (c[:, 1] < 1.22) * 1.2), lambda p, n: V(n[0] * .5, -.55, .35 if p[1] > 1.2 else -.25), lambda p: .026 + .080 * (p[1] < 1.12) * (p[2] < 1.76), lambda p: .014, lambda p: wool(p) * rng.uniform(.25, .8), rng, 2, .003, .22, (0, 4), .15); hair = join([hair, stub])
+    outfit = join([bare, coat] + parts); print('   raw', len(outfit.tri)); near = dict(outfit=join([decimate(bare, 11000 / len(bare.tri)), decimate(coat, 4200 / len(coat.tri)), join(parts), ey]), hair=hair); hard = join(parts); far = dict(outfit=join([decimate(bare, 1700 / len(bare.tri)), decimate(coat, 900 / len(coat.tri)), decimate(hard, 6500 / len(hard.tri), True), ey]), hair=fur(None, body, 380, kp, down, lambda p: Lw(p) * 1.25, lambda p: .13, wool, rng, 2, .02, .28, (0, 4), .35)); finish('ram', J, PAR, near, far, dict(kind='ram', height=1.75, jaw=[0, 1.08, 1.75]))
 
 def eel():
     """An eel gone long in the dark of the weirs. The lamp on its brow is the colour of a ferryman's window; behind it is mostly throat."""

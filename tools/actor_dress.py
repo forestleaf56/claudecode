@@ -1,9 +1,9 @@
 """Garments, hair and gear built on a Body. Layers follow actor-textures.py."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from actor_lib import *
-L = {n: i for i, n in enumerate(['linen', 'wool', 'boucle', 'leather', 'hide', 'quilt', 'iron', 'brass', 'wood', 'bark', 'moss', 'fleece', 'waxed', 'bone', 'pores', 'twill', 'shield'])}
+L = {n: i for i, n in enumerate(['linen', 'wool', 'boucle', 'leather', 'hide', 'quilt', 'iron', 'brass', 'wood', 'bark', 'moss', 'fleece', 'waxed', 'bone', 'pores', 'twill', 'shield', 'slate'])}
 # Repeats per metre for each layer.
-REP = dict(linen=5, wool=4, boucle=5, leather=3, hide=4, quilt=4.2, iron=3, brass=6, wood=2.6, bark=1.6, moss=2.5, fleece=4, waxed=2.4, bone=4, pores=40, twill=7, shield=1)
+REP = dict(linen=5, wool=4, boucle=5, leather=3, hide=4, quilt=4.2, iron=3, brass=6, wood=2.6, bark=1.6, moss=2.5, fleece=4, waxed=2.4, bone=4, pores=40, twill=7, shield=1, slate=1)
 def mat(m, layer, tint, wear=0.0, extra=0.0): return dress(m, L[layer], tint, wear, extra, REP[layer])
 def B(*n): return [BONES.index(x) for x in n]
 def edges_of(f): e = np.array([(q[i], q[(i + 1) % len(q)]) for q in f for i in range(len(q))]); return np.unique(np.sort(e, 1), axis=0)
