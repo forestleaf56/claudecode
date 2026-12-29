@@ -51,3 +51,23 @@ test('cloth settles into its seated shape without a jump', () => {
 test('the same calls give the same pose', () => {
   const pose = () => { const c = createCharacter(look('adult')); c.setAnim('walk', { speed: 1 }); run(c, 77); const p = c.rig.pos[B.toeL].toArray(); c.dispose(); return p; }; assert.deepEqual(pose(), pose());
 });
+test('straps and headbands lie on the clothes and the hair: every top and every hairstyle on every build', async () => {
+  const { sculpt } = await import('../src/characters/character.js'), { Cloth } = await import('../src/characters/cloth.js'), { normalizeLook, LOOK_OPTIONS: O } = await import('../src/characters/looks.js');
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], D = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], bad = []; let bands = 0;
+  // a band has five points per row, the middle one on top. From points on its face, look outwards: cloth above within 6 cm means that the band is sunk
+  const sunk = (geo, b) => {
+    const V = (i) => geo.pos.slice(i * 3, i * 3 + 3), q = (r, k) => V(b.from + r * 5 + k), R = (b.to - b.from) / 5, T = b.S.map(([a, c, d]) => [V(a), sub(V(c), V(a)), sub(V(d), V(a))]), N = []; let sg = 0, deep = 0, n = 0, under = 0;
+    for (let i = 1; i < R - 2; i++) { const f = X(sub(q(i, 2), q(i, 1)), sub(q(i + 1, 1), q(i, 1))), l = Math.hypot(...f); N[i] = f.map((v) => v / l); sg += D(N[i], sub(q(i, 2), q(i, 0))); }
+    for (let i = 1; i < R - 2; i++) for (const j of [1, 2]) {
+      const P = [q(i, j), q(i, j + 1), q(i + 1, j), q(i + 1, j + 1)].reduce((s, p) => s.map((v, k) => v + p[k] / 4), [0, 0, 0]), dir = N[i].map((v) => v * Math.sign(sg)); let up = 0;
+      for (const [o, u, v] of T) { const h = X(dir, v), det = D(u, h); if (Math.abs(det) < 1e-12) continue; const s = sub(P, o), x = D(s, h) / det; if (x < 0 || x > 1) continue; const k = X(s, u), y = D(dir, k) / det, t = D(v, k) / det; if (y >= 0 && x + y <= 1 && t > 0 && t < 0.06 && D(X(u, v), dir) > 0) up = Math.max(up, t); }
+      n++; if (up > 0.001) under++; deep = Math.max(deep, up);
+    }
+    return [under / n, deep];
+  };
+  for (const body of ['adult', 'teen', 'stout', 'elder', 'child']) for (let i = 0; i < Math.max(O.outfit.style.length, O.hair.style.length); i++) {
+    const at = (l) => l[i % l.length], l = normalizeLook({ body, seed: 1 + (i % 4), outfit: { style: at(O.outfit.style) }, hair: { style: at(O.hair.style) }, accessories: [] }), { b } = sculpt({ ...l, accessories: ['backpack', 'satchel', 'headband'] }, false, new Cloth(8, 1));
+    for (const s of b.bands) { bands++; const [share, deep] = sunk(b, s); if (share > 0.05 || deep > 0.012) bad.push(`${body} ${l.seed} ${l.outfit.style} ${l.hair.style} ${s.kind}: ${(share * 100).toFixed(0)}% under, ${(deep * 1000).toFixed(0)} mm`); }
+  }
+  assert.ok(bands > 300, `${bands} bands`); assert.deepEqual(bad, []);
+});

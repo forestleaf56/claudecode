@@ -30,7 +30,7 @@ export function refine(rings, sub = 2) {
 function lerpW(a, b, t) { const m = {}; for (let i = 0; i < a.length; i += 2) m[a[i]] = (m[a[i]] || 0) + a[i + 1] * (1 - t); for (let i = 0; i < b.length; i += 2) m[b[i]] = (m[b[i]] || 0) + b[i + 1] * t; return Object.entries(m).flatMap(([k, v]) => [+k, v]); }
 
 export class SkinBuilder {
-  constructor() { this.pos = []; this.nor = []; this.smo = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.tier = 0; this.tiers = [[], [], []]; this.n = 0; this.detail = 1; this.sit = new Map(); }
+  constructor() { this.pos = []; this.nor = []; this.smo = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.tier = 0; this.tiers = [[], [], []]; this.n = 0; this.detail = 1; this.sit = new Map(); this.bands = []; }
   /** 0 = casts shadow + ink + colour, 1 = ink + colour, 2 = colour only */
   at(tier, fn) { const t = this.tier; this.tier = Math.max(t, tier); fn(); this.tier = t; return this; }
 
@@ -53,9 +53,9 @@ export class SkinBuilder {
     let vote = 0; for (let i = 0; i < R; i++) { const c = [0, 0, 0]; rows[i].forEach((p) => { c[0] += p[0] / C; c[1] += p[1] / C; c[2] += p[2] / C; }); rows[i].forEach((p, j) => { const n = N[i][j]; vote += n[0] * (p[0] - c[0]) + n[1] * (p[1] - c[1]) + n[2] * (p[2] - c[2]); }); }
     const sg = (vote < 0 ? -1 : 1) * (o.flip ? -1 : 1);
     const W = typeof o.w === 'function' ? o.w : null, cc = wrap ? C + 1 : C;
-    let prevCol = null, base = 0; const idx = this.tiers[this.tier];
+    let prevCol = null, base = 0; this.rowAt = []; const idx = this.tiers[this.tier];
     const emitRow = (i, color) => {
-      _c.set(color); const cr = _c.r, cg = _c.g, cb = _c.b, start = this.n;
+      _c.set(color); const cr = _c.r, cg = _c.g, cb = _c.b, start = this.n; this.rowAt.push({ i, start, C: cc });
       for (let j = 0; j < cc; j++) {
         const p = rows[i][j % C], n = N[i][j % C], l = (Math.hypot(...n) || 1) * sg; let q = [n[0] / l, n[1] / l, n[2] / l];
         const t = i / (R - 1), wt = W ? W(p, t, j) : o.w || [0, 1]; { let z = o.sit ? o.sit(p, t) : p; if (this.sitAll) { let a = 0, b = 0; for (let k = 0; k < wt.length; k += 2) { b += wt[k + 1]; if (wt[k] < 3 || wt[k] === 35 || wt[k] === 36) a += wt[k + 1]; } z = this.sitAll(z, a / (b || 1)); } if (z !== p) this.sit.set(this.n, z); } this.pos.push(...p); this.smo.push(...q); if (o.normal) q = o.normal(p, q); this.nor.push(...q);
@@ -103,7 +103,7 @@ export class SkinBuilder {
     const lip = (i, s, amt) => { const d = along(i, s, -amt); return angs.map((a, j) => { const p = pt(rr[i], a, (1 - amt * 1.1 / size(rr[i]))); return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; }); };
     if (o.capA !== null && !o.lipA) { const [c, m] = cap(0, 1, o.capA); push(c, col0); push(m, col0); } else if (o.lipA) push(lip(0, 1, o.lipA), col0);
     rr.forEach((r, i) => { const t = i / L; push(angs.map((a, j) => pt(r, a, o.mod ? o.mod(a, t, r) : 1)), i === L ? (rr[L - 1].col ?? r.col ?? o.col) : r.col ?? o.col); });
-    if (o.capB !== null && !o.lipB) { const [c, m] = cap(L, -1, o.capB); push(m, rowCol.at(-1)); push(c, rowCol.at(-1)); } else if (o.lipB) push(lip(L, -1, o.lipB), rowCol.at(-1));
+    if (o.capB !== null && !o.lipB) { const [c, m] = cap(L, -1, o.capB); push(m, rowCol.at(-1)); push(c, rowCol.at(-1)); } else if (o.lipB) { const q = lip(L, -1, o.lipB); if (o.lipCol) rowCol[rowCol.length - 1] = o.lipCol; push(q, rowCol.at(-1)); }
     const g = { ...o, rowCol }; if (o.rect) g.uv = rectUV(o.rect); return this.grid(rows, g);
   }
   /** Open cloth panel wrapped on rings between angles arc=[a0,a1]; edges and hems are turned in so ink lines close. */
@@ -120,6 +120,33 @@ export class SkinBuilder {
     if (o.rect && o.angUV) { const u = rectUV(o.rect); g.uv = (i, j, t) => { const A0 = o.edge0 ? o.edge0(t) : 0, A1 = a1 - a0 + (o.edge1 ? o.edge1(t) : 0); return u(i, j, t, lerp(A0, A1, clamp((j - 1) / n)) / (a1 - a0)); }; }
     // orientation: compare to ring centre, not to the panel centre
     return this.grid(rows, { ...g, flip: fl });
+  }
+  /** The surface built so far between two vertex numbers, for laying things on top. skip(weights of a vertex) leaves triangles out. */
+  surface(from = 0, to = this.n, skip) {
+    const out = [], { pos } = this, no = skip ? (v) => skip(this.si.slice(v * 4, v * 4 + 4), this.sw.slice(v * 4, v * 4 + 4), v) : () => false; for (const t of this.tiers) for (let i = 0; i < t.length; i += 3) { const a = t[i], b = t[i + 1], c = t[i + 2]; if (a < from || b < from || c < from || a >= to || b >= to || c >= to || (skip && (no(a) || no(b) || no(c)))) continue; out.push([a, b, c, pos[a * 3], pos[a * 3 + 1], pos[a * 3 + 2], pos[b * 3] - pos[a * 3], pos[b * 3 + 1] - pos[a * 3 + 1], pos[b * 3 + 2] - pos[a * 3 + 2], pos[c * 3] - pos[a * 3], pos[c * 3 + 1] - pos[a * 3 + 1], pos[c * 3 + 2] - pos[a * 3 + 2]]); } return out;
+  }
+  /** farthest crossing of the ray o + d*t (0 < t < max) with a surface: { t, w: skin weights there } or null */
+  hit(S, o, d, max = 1) {
+    let bt = -1, bk = null, bu = 0, bv = 0; for (const k of S) {
+      const px = d[1] * k[11] - d[2] * k[10], py = d[2] * k[9] - d[0] * k[11], pz = d[0] * k[10] - d[1] * k[9], det = k[6] * px + k[7] * py + k[8] * pz; if (Math.abs(det) < 1e-12) continue; const x = o[0] - k[3], y = o[1] - k[4], z = o[2] - k[5], u = (x * px + y * py + z * pz) / det; if (u < -1e-4 || u > 1.0001) continue;
+      const qx = y * k[8] - z * k[7], qy = z * k[6] - x * k[8], qz = x * k[7] - y * k[6], v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < -1e-4 || u + v > 1.0001) continue; const t = (k[9] * qx + k[10] * qy + k[11] * qz) / det; if (t > bt && t > 0 && t < max) { bt = t; bk = k; bu = u; bv = v; }
+    }
+    if (!bk) return null; const m = {}; [[bk[0], 1 - bu - bv], [bk[1], bu], [bk[2], bv]].forEach(([v, q]) => { for (let i = 0; i < 4; i++) { const w = this.sw[v * 4 + i] * q; if (w > 0.002) m[this.si[v * 4 + i]] = (m[this.si[v * 4 + i]] || 0) + w; } }); return { t: bt, w: Object.entries(m).flatMap(([b, w]) => [+b, w]) };
+  }
+  /**
+   * A flat band laid over whatever is already there. pts: rough path [{ p, n }] (n = outward), W half width, T thickness; o.S = surface, o.reach = how far it may be lifted.
+   * Every edge point finds the surface below it, the band is then pulled taut and takes over the skin weights of the cloth it lies on.
+   */
+  drape(pts, W, T, o) {
+    const n = pts.length, R = [], back = o.back ?? 0.14, reach = o.reach ?? 0.1, tan = (i) => { const a = pts[Math.max(0, i - 1)].p, b = pts[Math.min(n - 1, i + 1)].p; return norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); };
+    for (let i = 0; i < n; i++) { const { p, n: q } = pts[i], t = tan(i), k = dot(q, t), nn = norm([q[0] - t[0] * k, q[1] - t[1] * k, q[2] - t[2] * k]), s = cross(t, nn), at = (x) => { const c = [p[0] + s[0] * x, p[1] + s[1] * x, p[2] + s[2] * x], h = this.hit(o.S, [c[0] - nn[0] * back, c[1] - nn[1] * back, c[2] - nn[2] * back], nn, back + reach); return { h: h ? h.t - back : -Infinity, w: h?.w }; }; const L = at(-W), M = at(0), Z = at(W); R.push({ p, nn, s, h: [L.h, M.h, Z.h], w: M.w || L.w || Z.w, free: pts[i].free, tuck: pts[i].tuck }); }
+    for (const r of R) { const m = Math.max(...r.h); r.h = r.h.map((v) => (r.tuck ? 0 : r.free ? Math.max(0, v) : m === -Infinity ? 0 : Math.max(v, m - 0.012))); } // the band stiffens across: no edge folds down into a crease
+    for (let k = 0; k < 6; k++) for (let i = 1; i < n - 1; i++) { const A = R[i - 1], r = R[i], C = R[i + 1]; for (let j = 0; j < 3; j++) { const f = (q, x) => q.p[x] + q.nn[x] * q.h[j], mid = [0, 1, 2].map((x) => (f(A, x) + f(C, x)) / 2 - r.p[x]), v = dot(mid, r.nn) - 0.0015; if (v > r.h[j]) r.h[j] = v; } }
+    const P3 = (r, j, h = r.h[j]) => [0, 1, 2].map((x) => r.p[x] + r.s[x] * (j - 1) * W + r.nn[x] * h);
+    for (let k = 0; k < 4; k++) for (let i = 0; i < n - 1; i++) for (const f of [0.2, 0.5, 0.8]) for (let j = 0; j < 3; j++) { // cloth that bulges between two rows lifts them both
+      const A = R[i], C = R[i + 1], a = P3(A, j), c = P3(C, j), m = [0, 1, 2].map((x) => lerp(a[x], c[x], f)), nn = norm([0, 1, 2].map((x) => lerp(A.nn[x], C.nn[x], f))), h = this.hit(o.S, [m[0] - nn[0] * 0.02, m[1] - nn[1] * 0.02, m[2] - nn[2] * 0.02], nn, 0.02 + reach); if (h && h.t > 0.02) { const u = (h.t - 0.02) * 1.02; if (!A.free) A.h[j] += u * (C.free ? 1.4 : f < 0.5 ? 1 : 0.55); if (!C.free) C.h[j] += u * (A.free ? 1.4 : f > 0.5 ? 1 : 0.55); } }
+    const rows = [], ws = [], off = o.off ?? 0.002; R.forEach((r) => { const P = (x, h) => [0, 1, 2].map((j) => r.p[j] + r.s[j] * x + r.nn[j] * h); rows.push([P(-W, r.h[0] - 0.012), P(-W, r.h[0] + off + T * 0.75), P(0, r.h[1] + off + T), P(W, r.h[2] + off + T * 0.75), P(W, r.h[2] - 0.012)]); ws.push(r.w || o.w0 || [2, 1]); });
+    const at = this.n; this.grid(rows, { col: o.col, wrap: false, w: (p, t) => ws[Math.round(t * (n - 1))], uv: o.uv }); this.bands.push({ kind: o.kind, from: at, to: this.n, S: o.S }); return this;
   }
   /** Tapered sculpted lock / ribbon along points. out(p)->outward dir. W,T half sizes, prof(t) taper. */
   lock(points, W, T, o = {}) {

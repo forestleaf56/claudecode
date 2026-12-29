@@ -15,10 +15,11 @@ import { Poser, CLIPS, ONESHOT, trayArms } from './anims.js';
 import { Tools, TOOL } from './tools.js';
 import { bags } from './bags.js';
 import { normalizeLook } from './looks.js';
+import { addLevels, small } from './lod.js';
 
 /** Cel material with a painted decal layer: uv.x < 2 -> cloth atlas, uv.x > 2 -> face. */
 export function decalMaterial(cloth, face, key = 'character', { skin, ...opts } = {}) {
-  const base = toon({ mode: 'cel', vertexColors: true, key, rim: 0.22, ...opts }), m = base.clone(); m.defines = { ...base.defines }; const u = { uCloth: { value: cloth }, uFaceMap: { value: face }, uFaceLight: shared.uFxLight, uSkinLift: { value: 0 }, uSkin: { value: new THREE.Color(skin || '#000') } }; m.userData = { ...base.userData, decal: u };
+  const base = toon({ mode: 'cel', vertexColors: true, key, rim: 0.22, ...opts }), ud = base.userData; base.userData = {}; /* clone() would turn every texture in there into a data url */ const m = base.clone(); base.userData = ud; m.defines = { ...base.defines }; const u = { uCloth: { value: cloth }, uFaceMap: { value: face }, uFaceLight: shared.uFxLight, uSkinLift: { value: 0 }, uSkin: { value: new THREE.Color(skin || '#000') } }; m.userData = { ...base.userData, decal: u };
   m.onBeforeCompile = (s, r) => {
     base.onBeforeCompile(s, r); Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDec;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDec = uv;')
@@ -31,25 +32,32 @@ export function decalMaterial(cloth, face, key = 'character', { skin, ...opts } 
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>').replace('#include <color_fragment>', `#include <color_fragment>
       { bool loose = vDec.x > 1. && vDec.x < 2.; vec4 dc = texture2D(uCloth, loose ? vDec - vec2(1., 0.) : vDec), df = texture2D(uFaceMap, vDec - vec2(4., 0.), -.8); vec4 dd = vDec.x > 2. ? df : dc; if (dd.a > .004) diffuseColor.rgb = mix(diffuseColor.rgb, pow(min(dd.rgb / dd.a, vec3(1.)), vec3(2.2)), dd.a); }`)
       // faces stay readable: never darker than a soft portrait light, whatever the head or hat does
-      .replace('#include <opaque_fragment>', 'if (vDec.x > 2.) outgoingLight = max(outgoingLight, diffuseColor.rgb * clamp(uFaceLight * 1.1 + .12, .26, .95) * (1. + uSkinLift * vec3(.3, .2, .14)));\n{ vec3 ds = abs(vColor.rgb - uSkin); if (vDec.x > 2. || max(ds.r, max(ds.g, ds.b)) < .012) { float mx = dot(outgoingLight, vec3(.2126, .7152, .0722)); if (mx > .36) { outgoingLight *= (.36 + .2 * (1. - exp(-(mx - .36) / .2))) / mx; float l2 = dot(outgoingLight, vec3(.2126, .7152, .0722)); outgoingLight = max(mix(vec3(l2), outgoingLight, 1. + .3 * smoothstep(.36, .8, mx)), 0.); } float sl = dot(uSkin, vec3(.2126, .7152, .0722)); vec3 hue = uSkin / max(sl, .001); hue = mix(vec3(1.), hue, 1.35); outgoingLight = mix(outgoingLight, max(hue, .1) * dot(outgoingLight, vec3(.2126, .7152, .0722)), .85 * smoothstep(.35, .7, sl) * (vDec.x > 2. ? smoothstep(.5, .9, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / max(sl, .001)) * .75 : 1.)); } } /* shoulder for face, neck, ears and hands: pale skin gets warmer as it gets brighter instead of clipping to white */\n#include <opaque_fragment>').replace('uInkMask * inkK', 'uInkMask * inkK * (vDec.x > 1. && vDec.x < 2. ? .12 : vDec.x < -8. ? .5 : vDec.x < -5. ? .1 : 1.)');
+      .replace('#include <opaque_fragment>', 'if (vDec.x > 2.) outgoingLight = max(outgoingLight, diffuseColor.rgb * clamp(uFaceLight * 1.1 + .12, .26, .95) * (1. + uSkinLift * vec3(.3, .2, .14)));\n{ vec3 ds = abs(vColor.rgb - uSkin); if (vDec.x > 2. || max(ds.r, max(ds.g, ds.b)) < .012) { float mx = dot(outgoingLight, vec3(.2126, .7152, .0722)); if (mx > .36) { outgoingLight *= (.36 + .2 * (1. - exp(-(mx - .36) / .2))) / mx; float l2 = dot(outgoingLight, vec3(.2126, .7152, .0722)); outgoingLight = max(mix(vec3(l2), outgoingLight, 1. + .3 * smoothstep(.36, .8, mx)), 0.); } float sl = dot(uSkin, vec3(.2126, .7152, .0722)); vec3 hue = uSkin / max(sl, .001); hue = mix(vec3(1.), hue, 1.35); outgoingLight = mix(outgoingLight, max(hue, .1) * dot(outgoingLight, vec3(.2126, .7152, .0722)), .85 * smoothstep(.35, .7, sl) * (vDec.x > 2. ? smoothstep(.5, .9, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / max(sl, .001)) * .75 : 1.)); } } /* shoulder for face, neck, ears and hands: pale skin gets warmer as it gets brighter instead of clipping to white */\n#include <opaque_fragment>').replace('uInkMask * inkK', 'uInkMask * inkK * (vDec.x > 1. && vDec.x < 2. ? .12 : vDec.x < -8. ? .5 : vDec.x < -5. ? 0. : 1.)');
   };
-  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal17`; return m;
+  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal18`; return m;
 }
 /** triangles are sorted by importance: the shadow map and the ink shell only draw the part of the index they need */
-export function limitDraws(m) { m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(0, g.userData.shadowCount); m.onAfterShadow = (r, ob, c, sc, g) => g.setDrawRange(0, Infinity); }
-export function limitInk(o) { o.onBeforeRender = (r, s, c, g) => g.setDrawRange(0, g.userData.inkCount); o.onAfterRender = (r, s, c, g) => g.setDrawRange(0, Infinity); }
+const all = (r, s, c, g) => g.setDrawRange(0, g.userData.lod?.all ?? Infinity);
+export function limitDraws(m) {
+  m.onBeforeShadow = (r, ob, c, sc, g) => { const L = g.userData.lod; L && small(m, c) ? g.setDrawRange(L.farAt, L.far) : g.setDrawRange(0, g.userData.shadowCount); }; m.onAfterShadow = (r, ob, c, sc, g) => all(r, ob, c, g);
+  m.onBeforeRender = (r, s, c, g) => { const L = g.userData.lod; if (L && small(m, c)) g.setDrawRange(L.midAt, L.mid); }; m.onAfterRender = all;
+}
+export function limitInk(o, m = o) { o.onBeforeRender = (r, s, c, g) => { const L = g.userData.lod; L && small(m, c) ? g.setDrawRange(L.midAt, L.midInk) : g.setDrawRange(0, g.userData.inkCount); }; o.onAfterRender = all; }
 const cache = new Map(), LIMIT = 36;
 /** colours as drawn: keeps silhouettes and faces legible for every combination */
 const legible = (l) => { const skin = skinTone(l.skin); return { ...l, skin, hair: { ...l.hair, color: apart(l.hair.color, skin, isDark(skin) ? -0.5 : -0.24) }, outfit: { ...l.outfit, colors: l.outfit.colors.map((c) => apart(c, skin)) } }; };
+/** the bare shape of a look: every part in one builder, nothing painted into textures yet */
+export function sculpt(look, hd, cloth) {
+  const d = dims(look.body, look.seed), b = new SkinBuilder(), kit = new BodyKit(b, d, look, cloth), head = new HeadKit(b, d, look, kit), em = eyeMetrics(d.body, traits(look)); head.eyeX = em.x; head.eyeY = em.y; b.detail = hd ? 1 : 0;
+  d.wide = look.hair.style === 'pigtails' ? 1 : 0; const parts = {}; let n0 = 0; const mark = (k) => { parts[k] = b.count - n0; n0 = b.count; };
+  kit.neck(); OUTFITS[look.outfit.style](kit, look.outfit.colors); mark('outfit'); bags(kit, look); mark('bags'); head.head(); mark('head'); head.prepareHat(); head.hair(); mark('hair'); head.beard(); head.glasses(); head.hats(); mark('extras');
+  if (look.accessories.includes('scarf')) kit.scarf(look.outfit.colors[2], look.outfit.colors[1]); kit.dyn[B.sway] = { at: [0, d.hipY + 0.02, 0], tail: [0, -0.32, 0], k: 34, drag: 5, max: 0.45 }; return { d, b, kit, parts };
+}
 function buildModel(look0, hd) {
   const look = legible(look0), key = (hd ? 'hd' : '') + JSON.stringify(look); let e = cache.get(key); if (e) { cache.delete(key); cache.set(key, e); e.refs++; return e; }
-  const d = dims(look.body, look.seed), b = new SkinBuilder(), size = hd ? 1024 : quality.texSize >= 1024 ? 512 : 256, cloth = new Cloth(size, look.seed), kit = new BodyKit(b, d, look, cloth), head = new HeadKit(b, d, look, kit), em = eyeMetrics(d.body, traits(look)); head.eyeX = em.x; head.eyeY = em.y; b.detail = hd ? 1 : 0;
-  const parts = {}; let n0 = 0; const mark = (k) => { parts[k] = b.count - n0; n0 = b.count; };
-  kit.neck(); OUTFITS[look.outfit.style](kit, look.outfit.colors); mark('outfit'); head.head(); mark('head'); head.prepareHat(); head.hair(); mark('hair'); head.beard(); head.glasses(); head.hats(); mark('extras');
-  if (look.accessories.includes('scarf')) kit.scarf(look.outfit.colors[2], look.outfit.colors[1]); bags(kit, look); mark('bags');
-  kit.dyn[B.sway] = { at: [0, d.hipY + 0.02, 0], tail: [0, -0.32, 0], k: 34, drag: 5, max: 0.45 };
-  const geo = b.build(); geo.userData.shared = true; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.H * 0.5, 0), d.H * 0.95); const tex = cloth.texture();
-  e = { key, geo, tex, d, dyn: kit.dyn, refs: 1, tris: b.count, parts: { ...parts, shadow: b.tiers[0].length / 3, ink: geo.userData.inkCount / 3 } }; cache.set(key, e);
+  const size = hd ? 1024 : quality.texSize >= 1024 ? 512 : 256, cloth = new Cloth(size, look.seed), { d, b, kit, parts } = sculpt(look, hd, cloth);
+  const geo = b.build(); geo.userData.bands = b.bands.map((q) => ({ kind: q.kind, from: q.from, to: q.to, on: q.S.map((k) => [k[0], k[1], k[2]]) })); if (!hd) addLevels(geo); geo.userData.shared = true; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.H * 0.5, 0), d.H * 0.95); if (geo.userData.sit) geo.userData.sit.boundingSphere = geo.boundingSphere; const tex = cloth.texture();
+  e = { key, geo, tex, d, dyn: kit.dyn, refs: 1, tris: b.count, parts: { ...parts, bands: b.bands.length, shadow: b.tiers[0].length / 3, ink: geo.userData.inkCount / 3, ...(geo.userData.lod ? { midMain: geo.userData.lod.mid / 3, midInk: geo.userData.lod.midInk / 3, midShadow: geo.userData.lod.far / 3 } : {}) } }; cache.set(key, e);
   for (const [k, v] of cache) { if (cache.size <= LIMIT) break; if (v.refs <= 0) { v.geo.userData.sit?.dispose(); v.geo.dispose(); v.tex.dispose(); cache.delete(k); } } return e;
 }
 const MOVES = { walk: 1, run: 1.875, carryWalk: 1 }; // clips that share one stride
@@ -64,7 +72,7 @@ export function createCharacter(lookIn, { hd = false } = {}) {
   function build(l) {
     look = normalizeLook(l); const old = model; model = buildModel(look, hd); if (mesh) { freeMix(); mesh.removeFromParent(); mat.dispose(); face.dispose(); old.refs--; rig.skeleton.dispose(); }
     rig = new Rig(model.d, model.dyn); K = new Poser(model.d); face = new Face(legible(look), look.body, hd ? 512 : quality.texSize >= 1024 ? 256 : 192); mat = decalMaterial(model.tex, face.tex, 'character', isDark(look.skin) ? { rim: 0.5, skin: skinTone(look.skin) } : { skin: skinTone(look.skin) }); mat.userData.decal.uSkinLift.value = isDark(look.skin) ? 1 : 0;
-    mesh = new THREE.SkinnedMesh(model.geo, mat); mesh.add(rig.bones[0]); mesh.updateMatrixWorld(true); mesh.bind(rig.skeleton, new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = model.geo.boundingSphere.clone(); mesh.name = 'character-mesh'; limitDraws(mesh); const o = ink = addOutline(mesh, { width: 0.95, color: 0x2b1822 }); if (o) { o.boundingSphere = mesh.boundingSphere; limitInk(o); } root.add(mesh); root.userData.height = model.d.H; root.userData.tris = model.tris; root.userData.parts = model.parts; first = true;
+    mesh = new THREE.SkinnedMesh(model.geo, mat); mesh.add(rig.bones[0]); mesh.updateMatrixWorld(true); mesh.bind(rig.skeleton, new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = model.geo.boundingSphere.clone(); mesh.name = 'character-mesh'; limitDraws(mesh); const o = ink = addOutline(mesh, { width: 0.95, color: 0x2b1822 }); if (o) { o.boundingSphere = mesh.boundingSphere; limitInk(o, mesh); } root.add(mesh); root.userData.height = model.d.H; root.userData.tris = model.tris; root.userData.parts = model.parts; first = true;
   }
   /** steps match the ground really covered when the owner moves the root; on the spot (menus, tests) the requested speed counts */
   function stride(dt, k) {
@@ -76,7 +84,7 @@ export function createCharacter(lookIn, { hd = false } = {}) {
   function drape(dt) {
     const A = model.geo, Z = A.userData.sit, want = Z && /^sit|^sleep/.test(S.anim) ? 1 : 0; S.dr = first ? want : want ? Math.min(1, S.dr + dt / 0.4) : Math.max(0, S.dr - dt / 0.4);
     let g = S.dr >= 1 ? Z : A; if (Z && S.dr > 0 && S.dr < 1) {
-      if (!mix) { mix = new THREE.BufferGeometry(); for (const k in A.attributes) mix.setAttribute(k, k === 'position' ? new THREE.BufferAttribute(new Float32Array(A.attributes.position.array.length), 3).setUsage(THREE.DynamicDrawUsage) : A.attributes[k]); mix.setIndex(A.index); mix.userData = { shadowCount: A.userData.shadowCount, inkCount: A.userData.inkCount }; mix.boundingSphere = A.boundingSphere; }
+      if (!mix) { mix = new THREE.BufferGeometry(); for (const k in A.attributes) mix.setAttribute(k, k === 'position' ? new THREE.BufferAttribute(new Float32Array(A.attributes.position.array.length), 3).setUsage(THREE.DynamicDrawUsage) : A.attributes[k]); mix.setIndex(A.index); mix.userData = { shadowCount: A.userData.shadowCount, inkCount: A.userData.inkCount, lod: A.userData.lod }; mix.setDrawRange(0, A.drawRange.count); mix.boundingSphere = A.boundingSphere; }
       const k = S.dr * S.dr * (3 - 2 * S.dr), a = A.attributes.position.array, b = Z.attributes.position.array, o = mix.attributes.position; for (let i = 0; i < a.length; i++) o.array[i] = a[i] + (b[i] - a[i]) * k; o.needsUpdate = true; g = mix;
     }
     if (mesh.geometry !== g) { mesh.geometry = g; if (ink) ink.geometry = g; }
