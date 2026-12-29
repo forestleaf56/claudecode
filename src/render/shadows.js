@@ -17,7 +17,7 @@ export class ShadowCache {
   }
   reset() { for (const m of [this.front, this.back]) if (m) { m.depthTexture.dispose(); m.dispose(); } this.front = this.back = this.building = null; this.set.clear(); }
   /** Light too weak to see its shadows: the live map is only touched now and then. */
-  due() { const L = this.L; return ++this.n >= (L.keyLevel < 0.075 && L.flash <= 0 ? 6 : 1) || !L.sun.shadow.map ? ((this.n = 0), true) : false; }
+  due(scene) { const L = this.L; this.list = this.collect(scene); return ++this.n >= (L.keyLevel < 0.075 && L.flash <= 0 ? 6 : 1) || !L.sun.shadow.map ? ((this.n = 0), true) : false; }
   collect(scene) {
     const still = [], loose = [], low = quality.name === 'low'; this.frame++;
     scene.traverseVisible((o) => {
@@ -39,14 +39,15 @@ export class ShadowCache {
   }
   stand(p) { const sun = this.L.sun; sun.position.copy(p.pos); sun.target.position.copy(p.at); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); }
   draw(lights, scene, cam) {
-    const L = this.L, sun = L.sun, s = sun.shadow, { still, loose } = this.collect(scene), all = still.concat(loose), now = { ...pose() }; now.pos.copy(sun.position); now.at.copy(sun.target.position); now.dir.subVectors(now.pos, now.at).normalize(); cam.matrixWorld.decompose(now.eye, now.q, tmp); now.ext = L.extent; now.size = s.mapSize.x;
+    const L = this.L, sun = L.sun, s = sun.shadow, { still, loose } = this.list || this.collect(scene), all = still.concat(loose), now = { ...pose() }; now.pos.copy(sun.position); now.at.copy(sun.target.position); now.dir.subVectors(now.pos, now.at).normalize(); cam.matrixWorld.decompose(now.eye, now.q, tmp); now.ext = L.extent; now.size = s.mapSize.x;
     const lost = () => this.front && !this.r.properties.get(this.front).__webglFramebuffer; if (!s.map || lost()) { this.reset(); if (!s.map) { this.pass(lights, scene, cam, null, all, all); } }
     if (this.front && (this.front.width !== s.map.width || s.map.width !== s.mapSize.x)) { this.reset(); if (s.map.width !== s.mapSize.x) this.pass(lights, scene, cam, s.map, all, all); }
     // a wider eye than the camera's: the scenery culls casters by what the picture can show, and this map has to last while the view drifts
     const eye = this.eye; eye.copy(cam, false); eye.fov = cam.fov * 1.12; eye.updateProjectionMatrix(); eye.matrixWorld.copy(cam.matrixWorld); eye.matrixWorldInverse.copy(cam.matrixWorldInverse); eye.layers.mask = cam.layers.mask;
     const f = this.pose, gone = (a, b) => a.ext !== b.ext || a.size !== b.size || a.at.distanceTo(b.at) > LEAP || a.eye.distanceTo(b.eye) > LEAP * 2 || Math.abs(a.q.dot(b.q)) < 0.9994 || a.dir.dot(b.dir) < 0.9995;
     const stale = () => { if (f.at.distanceTo(now.at) > DRIFT || f.eye.distanceTo(now.eye) > DRIFT * 2 || Math.abs(f.q.dot(now.q)) < 0.99997 || f.dir.dot(now.dir) < TURN) return true; if (still.length !== this.set.size) return true; for (const o of still) if (!this.set.has(o)) return true; return false; };
-    const jump = !this.front || gone(f, now); if (jump) { // all at once
+    this.list = null; const here = new Set(still), left = (set) => { for (const o of set) if (!here.has(o)) return true; return false; }; if (this.building && left(this.building.set)) this.building = null;
+    const jump = !this.front || gone(f, now) || left(this.set); if (jump) { // all at once, also when a piece was moved or put away: its old shadow must not linger
       this.building = null; this.front ||= this.target(s.map); this.pass(lights, scene, eye, this.front, still, all); this.set = new Set(still); Object.assign(this.pose, now); this.stats.full++;
     } else if (this.building || stale()) { // or in three shares, so no single frame pays for it
       if (quality.name === 'high') { this.pass(lights, scene, eye, this.front, still, all); this.set = new Set(still); Object.assign(this.pose, now); this.stats.full++; } else {

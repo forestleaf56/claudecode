@@ -88,7 +88,7 @@ export class Post {
         col *= mix(vec3(1.), uAoTint, a);
         col = mix(col, col * vec3(.20, .13, .17) + vec3(.004, .002, .004), edge * uInk);
         #ifdef SHAFTS
-          float s = texture2D(tShaft, vUv).r; s = smoothstep(.02, .7, s); col = col * (1. + s * uShaftCol * 2.8) + uShaftCol * s * .25; // lights the air and what lies behind it, so grain stays readable through the beam
+          float s = texture2D(tShaft, vUv).r; s = smoothstep(.02, .7, s); float pale = smoothstep(.07, .3, lum); col = col * (1. + s * uShaftCol * 2.8 * (1. - .93 * pale)) + uShaftCol * s * .25 * (1. - .86 * pale); // lights the air and what lies behind it, so grain stays readable through the beam
         #endif
         gl_FragColor = vec4(min(col, vec3(24.)), 1.);
       }`, { tMap: U(), tDepth: depth, tAO: U(), tShaft: U(), uCam: cam, uPx: px, uAoPx: V2(), uInk: U(0.8), uAO: U(1), uLine: U(1), uFar: U(30), uPixel: U(0.0004), uShaftCol: U(new THREE.Color()), uAoTint: U(new THREE.Color(0.34, 0.26, 0.42)) });
@@ -170,14 +170,15 @@ export class Post {
     this.cam.value.set(camera.near, camera.far); r.setClearAlpha(1);
     r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); this.depthU.value = this.main.depthTexture; if (quality.plain) return this.finish(this.main.texture, null, false, camera, time);
     u = this.ao.u; u.uTan.value = tan; u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.ao, this.aoT); if (this.aoB) { this.blur.u.tMap.value = this.aoT.texture; this.blur.u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.blur, this.aoB); }
-    const sun = this.shadow.light?.shadow, shafts = this.useShafts && sun?.map && G.shaft * L.shafts > 0.02;
+    const sy = shared.uSunDir.value.y, slant = 1 - Math.min(1, Math.max(0, (sy - 0.665) / 0.095)), beam = G.shaft * L.shafts * slant * slant * (3 - 2 * slant); // a low sun throws a beam across the room; a high one only a short stub under the sill, which reads as smoke, so it goes and the light on the boards stays
+    const sun = this.shadow.light?.shadow, shafts = this.useShafts && sun?.map && beam > 0.02;
     if (shafts) {
       u = this.shafts.u; u.tSun.value = sun.map.depthTexture; u.uSunMat.value = sun.matrix; u.uCamW.value = camera.matrixWorld; u.uTanXY.value.set(tan * camera.aspect, tan); u.uK.value = 1; this.pass(this.shafts, this.sh[0]);
       this.blur.u.tMap.value = this.sh[0].texture; this.blur.u.uPx.value.set(1 / this.sh[0].width, 1 / this.sh[0].height); this.pass(this.blur, this.sh[1]);
       this.blur.u.tMap.value = this.sh[1].texture; this.blur.u.uPx.value.multiplyScalar(1.6); this.pass(this.blur, this.sh[0]); // second, wider pass irons out the march pattern
     }
     u = this.ink.u; u.tMap.value = this.main.texture; u.tAO.value = (this.aoB || this.aoT).texture; u.uAoPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); u.uInk.value = L.ink; u.uAO.value = L.ao; u.uLine.value = Math.max(1, H / 1000); u.uPixel.value = (2 * tan / H) * Math.max(1, H / 1000); u.uFar.value = this.focus.dist * 1.5;
-    u.tShaft.value = shafts ? this.sh[0].texture : null; u.uShaftCol.value.copy(shared.uSun.value).multiply(SHAFT_WARM).multiplyScalar(shafts ? 0.92 * G.shaft * L.shafts : 0); this.pass(this.ink, this.a);
+    u.tShaft.value = shafts ? this.sh[0].texture : null; u.uShaftCol.value.copy(shared.uSun.value).multiply(SHAFT_WARM).multiplyScalar(shafts ? 0.92 * beam : 0); this.pass(this.ink, this.a);
 
     const src = this.a.texture, dof = this.useDof && L.dof > 0; let half = this.half;
     this.focusU.value.set(this.focus.dist, this.focus.far, this.focus.farRamp, this.focus.nearRamp); this.nearU.value = this.focus.near;

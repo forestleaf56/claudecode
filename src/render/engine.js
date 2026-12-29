@@ -68,7 +68,7 @@ export class Engine {
     const tall = clamp((1.2 - rig.aspect) / 0.35); if (tall > 0) { const half = (cam.fov * Math.PI) / 360, low = cam.position.y / Math.sin(Math.min(1.5, rig.pitch + half)) * Math.cos(half); f.near = Math.max(f.near, (d0 - low + 0.3) * tall); f.nearRamp *= 1 + tall; } // a tall phone sees its own feet: ground stays sharp down to the bottom edge
   }
   render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.scene.matrixWorldAutoUpdate = false; this.scene.updateMatrixWorld(); /* once, here, so blobs sit under this frame's pose */ this.contacts.update(this.lighting.lamp);
-    const sm = this.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = this.shadows.due(); this.post.render(this.scene, this.camera, this.time); sm.autoUpdate = true; }
+    const sm = this.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = this.shadows.due(this.scene); this.post.render(this.scene, this.camera, this.time); sm.autoUpdate = true; }
 }
 
 /** Resolution controller. Steps down fast, climbs slowly, and remembers a step that failed so it cannot oscillate. */

@@ -52,8 +52,9 @@ const keyOf = (o) => Object.keys(o).sort().map((k) => { const v = o[k]; return `
 /** Tier-dependent shader features; call after a quality change. */
 export function refreshToon() { cache.forEach((m) => { setTierDefines(m); m.needsUpdate = true; m.userData.depth && (m.userData.depth.needsUpdate = true); }); }
 function setTierDefines(m) { if (quality.name === 'low') delete m.defines.FINE; else m.defines.FINE = 1; if (quality.name === 'high') m.defines.HQ = 1; else delete m.defines.HQ;
-  if (m.alphaTest > 0 && !m.transparent && m.userData.cut) { // leaves: a hard cut-out gets nothing from multisampling and breaks into loose pixels, so alpha becomes sample coverage. The alpha channel holds the ink mask, hence the blend that stores 0 there
-    const on = quality.msaa > 0; m.alphaToCoverage = on; m.blending = on ? THREE.CustomBlending : THREE.NormalBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = m.blendDstAlpha = THREE.ZeroFactor;
+  if (m.userData.cut) { // leaves: a hard cut-out gets nothing from multisampling and breaks into loose pixels, so alpha becomes sample coverage. The alpha channel holds the ink mask, hence the blend that stores 0 there
+    const on = quality.msaa > 0; m.alphaToCoverage = on; m.blending = THREE.CustomBlending; m.blendSrc = on ? THREE.OneFactor : THREE.SrcAlphaFactor; m.blendDst = on ? THREE.ZeroFactor : THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = on ? THREE.ZeroFactor : THREE.OneMinusSrcAlphaFactor;
+    m.transparent = !on; m.alphaTest = on ? m.userData.cut : m.userData.cut * 0.55; if (on) delete m.defines.SOFTCUT; else m.defines.SOFTCUT = (m.userData.cut * 1.45).toFixed(3); // without multisampling leaves come after everything solid and their edge pixels are blended
   }
 }
 
@@ -78,8 +79,8 @@ export function toon(opts = {}) {
   const u = { ...shared, uRimK: F(rim), uSpec: F(spec), uGloss: F(gloss), uSway: F(wind), uFol: F(foliage), uInkMask: F(ink), uShade: sh ? F(sh) : shared.uShadeTint };
   m.userData.uniforms = u;
   m.defines = { ...(m.defines || {}), [mode === 'cel' ? 'CEL' : 'PAINT']: 1 };
-  if (wind) m.defines.WIND = 1; if (windAttr) m.defines.WIND_ATTR = 1; if (foliage) m.defines.FOLIAGE = 1; if (snow && mode !== 'cel') m.defines.SNOW = 1; if (spec > 0) m.defines.SPEC = 1;
-  m.userData.cut = foliage > 0 && ink === 0; setTierDefines(m);
+  if (wind) m.defines.WIND = 1; if (windAttr) m.defines.WIND_ATTR = 1; if (foliage) m.defines.FOLIAGE = 1; if (/^character/.test(opts.key || '')) m.defines.PERSON = 1; if (snow && mode !== 'cel') m.defines.SNOW = 1; if (spec > 0) m.defines.SPEC = 1;
+  m.userData.cut = foliage > 0 && ink === 0 && !std.transparent ? std.alphaTest || 0 : 0; setTierDefines(m);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\n${WIND_PARS}`)
@@ -89,7 +90,7 @@ export function toon(opts = {}) {
       .replace('#include <lights_toon_pars_fragment>', 'varying vec3 vViewPosition;')
       .replace('#include <lights_toon_fragment>', '').replace('#include <lights_fragment_begin>', '').replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', SHADE)
       .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SUN_SHADOW}`)
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\n gl_FragColor.a = uInkMask * inkK;\n#endif')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\n gl_FragColor.a = uInkMask * inkK;\n#endif\n#ifdef SOFTCUT\n gl_FragColor.a = smoothstep(alphaTest, SOFTCUT, diffuseColor.a);\n#endif')
       .replace('#include <fog_fragment>', FOG);
   };
   m.customProgramCacheKey = () => 'toon2';
@@ -191,7 +192,7 @@ float frost = 0.; inkK = 1.;
 #if defined(SNOW) && !defined(SNOWK) // SNOWK: the material brings its own snow and puddles (world kit)
   #ifdef FOLIAGE
     float upS = mix(wN.y, .6, .8); // a frosted bush is one soft mass, not a speckle of white and dark leaves
-    alb = mix(alb, vec3(.6, .68, .84), .5 * uSnowfall * outdoor);
+    alb = mix(alb, vec3(.6, .68, .84), .82 * uSnowfall * outdoor);
   #else
     float upS = wN.y + .7 * (1. - smoothstep(.05, .17, wP.y)); // drifts bury the sides of slabs and kerbs
   #endif
@@ -263,7 +264,11 @@ for (int i = 0; i < ${MAX_LAMPS}; i++) {
 }
 vec3 albS = mix(alb, vec3(dot(alb, vec3(.35, .45, .2))), .1); // scattered light lifts and slightly greys very saturated paint, so deep reds stay red
 vec3 lampC = alb * lampL; { float m = max(lampC.r, max(lampC.g, lampC.b)); if (m > .34) lampC *= (.34 + .3 * (1. - exp(-(m - .34) / .3))) / m; } // cream and icing keep their colour right under a lamp
-vec3 col = alb * uSun * key + albS * fill * (1. - .12 * lit) + lampC;
+vec3 sunC = alb * uSun * key;
+#ifdef CEL
+  { float m = max(sunC.r, max(sunC.g, sunC.b)); if (m > .6) sunC *= (.6 + .4 * (1. - exp(-(m - .6) / .4))) / m; veil *= 1. - .8 * smoothstep(.2, .6, dot(alb, vec3(.3, .55, .15))); } // cream cloth in a window beam stays cloth
+#endif
+vec3 col = sunC + albS * fill * (1. - .12 * lit) + lampC;
 col += alb * uSun * vec3(.2, .05, -.01) * edge * gobo;                 // warm bleed where light turns into shade
 col += uSun * veil * lit * .4; // window light bleaches whatever it lands on
 col += uLift * (1. - .5 * inHall) * (1. - .8 * saturate(key)) * (.35 + dot(albS, vec3(.6)));
@@ -290,8 +295,20 @@ if (wetUp > .01) { // damp sheen everywhere, shallow puddles that mirror a brush
 #endif
 { float fres = 1. - saturate(dot(normal, vDir)); col += uRim * uRimK * smoothstep(.6, .72, fres) * (.12 + .88 * saturate(key)) * (.2 + .8 * alb); }
 #ifdef CEL
-  { float dk = 1. - smoothstep(.04, .2, dot(alb, vec3(.3, .55, .15))); col += vec3(.2, .15, .17) * uLampFar.r * dk * smoothstep(.58, .82, 1. - saturate(dot(normal, vDir))) * (.55 + .45 * wN.y); } // after dark a thin lamplit edge lifts black hair and navy cloth off the boards
+  { float dk = 1. - smoothstep(.04, .2, dot(alb, vec3(.3, .55, .15)));
+  #ifdef PERSON
+    #ifdef FINE
+     dk = max(dk, .6) * 2.;
+    #else
+     dk *= .6; // a bright edge breaks into dots without smoothing
+    #endif
+    // people carry it on every colour, so nobody sinks into dark panelling
+  #endif
+  col += vec3(.2, .15, .17) * uLampFar.r * dk * smoothstep(.58, .82, 1. - saturate(dot(normal, vDir))) * (.55 + .45 * wN.y); } // after dark a thin lamplit edge lifts black hair and navy cloth off the boards
 #endif
 col += (uSun * key + uFillUp) * frost * 1.2;
+#if defined(FOLIAGE) && defined(SNOW)
+  col = mix(col, dot(col, vec3(.3, .5, .2)) * vec3(.93, .98, 1.16), .7 * uSnowfall * outdoor * smoothstep(.22, .4, uSun.r)); // by day frosted leaves share the blue of the drifts instead of turning grey; after dark the light itself is violet
+#endif
 reflectedLight.directDiffuse = max(col, 0.);
 `;
