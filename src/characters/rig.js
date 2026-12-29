@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/rng.js';
 import { buildIndex } from './looks.js';
-import { depth } from './guard.js';
+import { depth, ready } from './guard.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 
 export const B = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, clavL: 5, upL: 6, foreL: 7, handL: 8, f1L: 9, f2L: 10, thL: 11, clavR: 12, upR: 13, foreR: 14, handR: 15, f1R: 16, f2R: 17, thR: 18, legL: 19, shinL: 20, footL: 21, toeL: 22, legR: 23, shinR: 24, footR: 25, toeR: 26, sway: 27, hb1: 28, hb2: 29, hb3: 30, hl1: 31, hl2: 32, hr1: 33, hr2: 34, sc1: 35, sc2: 36, hat: 37, cape: 38, drL: 39, drR: 40 };
@@ -85,19 +85,26 @@ export class Rig {
     const { d, pos, bind } = this; pos[0].copy(bind[0]); pos[0].x += p[0]; pos[0].y += p[1]; pos[0].z += p[2]; this.bones[0].position.copy(pos[0]); this.set(0, euler(q1, p, P.hipR));
     this.fk(1, euler(q1, p, P.spine)); this.fk(2, euler(q1, p, P.chest));
     eu.set(p[12] * 0.4 + this.look.x * 0.35, p[13] * 0.4 + this.look.y * 0.35, p[14] * 0.4, 'YXZ'); this.fk(3, q1.setFromEuler(eu)); eu.set(p[12] * 0.6 + this.look.x * 0.65, p[13] * 0.6 + this.look.y * 0.65, p[14] * 0.6, 'YXZ'); this.fk(4, q1.setFromEuler(eu));
-    for (let s = 0; s < 2; s++) this.leg(p, s); for (let s = 0; s < 2; s++) { const A = this.shift[s], C = this.swing[s], F = this.free; A.set(0, 0, 0); C.set(0, 0, 0); this.arm(p, s); if (!this.hull) continue; for (let i = 0; i < 5 && this.clear(s); i++) this.arm(p, s); const k = dt > 0 && F.on ? 1 - Math.exp(-20 * dt) : 1; A.copy(F.shift[s].lerp(A, k)); C.copy(F.swing[s].lerp(C, k)); this.arm(p, s); } this.free.on = true; this.legQ.copy(this.q[B.legL]).slerp(this.q[B.legR], 0.5);
+    for (let s = 0; s < 2; s++) this.leg(p, s); if (this.hull) ready(this); for (let s = 0; s < 2; s++) this.reach(p, s, dt); this.free.on = true; this.legQ.copy(this.q[B.legL]).slerp(this.q[B.legR], 0.5);
     this.fk(B.hat, q1.identity());
+  }
+  /** an arm that hangs free is solved once; one that touches the clothes is tried out roughly first and drawn once at the end */
+  reach(p, s, dt) {
+    const A = this.shift[s], C = this.swing[s], F = this.free, fa = F.shift[s], fc = F.swing[s]; A.set(0, 0, 0); C.set(0, 0, 0); if (!this.hull) return this.arm(p, s);
+    const calm = F.on && !fa.x && !fa.z && !fc.x && !fc.z; this.arm(p, s, calm ? 0 : 1); let n = 0; while (n < 5 && this.clear(s)) { this.arm(p, s, 2); n++; } if (calm && !n) return;
+    const k = dt > 0 && F.on ? 1 - Math.exp(-20 * dt) : 1; fa.lerp(A, k); fc.lerp(C, k); if (!n && fa.lengthSq() + fc.lengthSq() < 1e-9) { fa.set(0, 0, 0); fc.set(0, 0, 0); } A.copy(fa); C.copy(fc); this.arm(p, s);
   }
   /** pushes hand and elbow out of the clothes they would sink into; false once the arm lies free */
   clear(s) {
-    const k = s * 7, g = this.d.g ** 0.5, E = this.pos[7 + k], W = this.pos[8 + k], out = this._o ||= V(), e = this._e ||= V(), h = this._h ||= V(), pt = this._pt ||= V(); e.set(0, 0, 0); h.set(0, 0, 0); let ew = 0, hw = 0;
-    for (const f of KEEP) { const x = depth(this, pt.copy(E).lerp(W, f), 0.03 * g, out); if (x <= 0) continue; e.addScaledVector(out, (1 - f) * x); ew += x; h.addScaledVector(out, f * x); hw += x; }
-    for (let b = 8; b < 11; b++) { const x = depth(this, this.pos[b + k], b === 8 ? 0.028 * g : 0.02, out); if (x > 0) { h.addScaledVector(out, x); hw += x; } }
+    const k = s * 7, g = this.d.g ** 0.5, E = this.pos[7 + k], W = this.pos[8 + k], out = this._o ||= V(), e = this._e ||= V(), h = this._h ||= V(); e.set(0, 0, 0); h.set(0, 0, 0); let ew = 0, hw = 0;
+    for (const f of KEEP) { const x = depth(this, E.x + (W.x - E.x) * f, E.y + (W.y - E.y) * f, E.z + (W.z - E.z) * f, 0.03 * g, out); if (x <= 0) continue; e.addScaledVector(out, (1 - f) * x); ew += x; h.addScaledVector(out, f * x); hw += x; }
+    for (let b = 8; b < 11; b++) { const P = this.pos[b + k], x = depth(this, P.x, P.y, P.z, b === 8 ? 0.028 * g : 0.02, out); if (x > 0) { h.addScaledVector(out, x); hw += x; } }
     if (!ew && !hw) return false; if (ew) this.swing[s].addScaledVector(e, 1.3 / ew / 0.14); if (hw) this.shift[s].addScaledVector(h, 0.9 / hw).clampLength(0, 0.3); return true;
   }
-  arm(p, s) {
+  /** rough: only where elbow, wrist and fingers are; 2 = the shoulder has not moved since */
+  arm(p, s, rough = 0) {
     const o = s ? P.armR : P.armL, k = s * 7, S = this.side[s], m = S.m, { U, F } = this.d, sh = p[P.shrug] * 1, fw = p[P.shrug + 1];
-    this.fk(5 + k, q1.setFromEuler(eu.set(0, -fw * m, sh * m, 'YXZ'))); this.place(6 + k); const a = this.pos[6 + k];
+    if (rough < 2) { this.fk(5 + k, q1.setFromEuler(eu.set(0, -fw * m, sh * m, 'YXZ'))); this.place(6 + k); } const a = this.pos[6 + k];
     const T = t4.set(p[o], p[o + 1], p[o + 2]).sub(this.bind[2]).applyQuaternion(this.q[2]).add(this.pos[2]), sp = p[o + 3];
     T.x += (p[o] - T.x) * sp; T.y += (p[o + 1] - T.y) * sp; T.z += (p[o + 2] - T.z) * sp; T.add(this.shift[s]).sub(a);
     let l = T.length(); const l1 = clamp(l, Math.abs(U - F) + 0.02, (U + F) * 0.995); T.multiplyScalar(l1 / (l || 1)); l = l1;
@@ -105,13 +112,14 @@ export class Rig {
     dir.copy(T).normalize(); pole.set(p[o + 4] * m, p[o + 5], p[o + 6]).applyQuaternion(q1.copy(this.q[2]).slerp(q2.identity(), sp)); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); if (this.hull) { pole.add(this.swing[s].clampLength(0, 0.85)); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); }
     const ca = clamp((U * U + l * l - F * F) / (2 * U * l), -1, 1), sa = Math.sqrt(1 - ca * ca); up.copy(dir).multiplyScalar(ca).addScaledVector(pole, sa); fo.copy(T).addScaledVector(up, -U).normalize(); n.crossVectors(dir, pole);
     // loose cloth over the arm: follows where the upper arm points but never its twist, and slides back towards the shoulder as the arm goes up
-    { const b = B.drL + s, d0 = this.d.belly, c = this.q[5 + k]; this.place(b); t1.copy(up).applyQuaternion(q1.copy(c).invert()); let el = Math.atan2(t1.x * m, -t1.y); if (el < -1) el += 2 * Math.PI; el = clamp(el, -0.3, 2.25); const lift = clamp((el - ARM_A) / 2.4), fz = clamp(t1.z * (1 - Math.min(0.75, 0.25 + d0 * 2.6)) * (1 - 0.7 * lift), -0.6, 0.6); q2.setFromAxisAngle(Z, (el - ARM_A) * m); /* round the shoulder first, then a little forward: never through the unstable straight-up case */ q2.premultiply(q1.setFromAxisAngle(X, -Math.asin(fz))); this.set(b, q3.copy(c).multiply(q2)); this.bones[b].scale.setScalar(1 - 0.2 * lift); }
-    this.set(6 + k, basis(q2, up, n).multiply(S.inv)); this.place(7 + k); const qf = this._qf ||= Q(); basis(qf, fo, n).multiply(S.inv);
+    if (!rough) { const b = B.drL + s, d0 = this.d.belly, c = this.q[5 + k]; this.place(b); t1.copy(up).applyQuaternion(q1.copy(c).invert()); let el = Math.atan2(t1.x * m, -t1.y); if (el < -1) el += 2 * Math.PI; el = clamp(el, -0.3, 2.25); const lift = clamp((el - ARM_A) / 2.4), fz = clamp(t1.z * (1 - Math.min(0.75, 0.25 + d0 * 2.6)) * (1 - 0.7 * lift), -0.6, 0.6); q2.setFromAxisAngle(Z, (el - ARM_A) * m); /* round the shoulder first, then a little forward: never through the unstable straight-up case */ q2.premultiply(q1.setFromAxisAngle(X, -Math.asin(fz))); this.set(b, q3.copy(c).multiply(q2)); this.bones[b].scale.setScalar(1 - 0.2 * lift); }
+    basis(q2, up, n).multiply(S.inv); if (rough) this.q[6 + k].copy(q2); else this.set(6 + k, q2); this.place(7 + k); const qf = this._qf ||= Q(); basis(qf, fo, n).multiply(S.inv);
     // hand: relative to the forearm, blended to an explicit world (root space) fingers/palm frame
     const qh = this._qh ||= Q(); qh.copy(qf).multiply(q1.setFromEuler(eu.set(p[o + 7], p[o + 8] * m, p[o + 9] * m, 'YXZ')));
     if (p[o + 10] > 0.001) { t4.set(p[o + 11] * m, p[o + 12], p[o + 13]); up.set(p[o + 14] * m, p[o + 15], p[o + 16]); basis(q2, t4, up).multiply(S.pal); qh.slerp(q2, Math.min(1, p[o + 10])); }
     // spread half of the twist into the forearm so the wrist never pinches
     q1.copy(qf).invert().multiply(qh); const dt = q1.x * S.dir.x + q1.y * S.dir.y; let ang = 2 * Math.atan2(dt, q1.w); if (ang > Math.PI) ang -= 2 * Math.PI; if (ang < -Math.PI) ang += 2 * Math.PI; qf.multiply(q2.setFromAxisAngle(S.dir, clamp(ang, -1.8, 1.8) * 0.5));
+    if (rough) { this.q[7 + k].copy(qf); this.place(8 + k); this.q[8 + k].copy(qh); this.place(9 + k); this.q[9 + k].copy(qh).multiply(q1.setFromAxisAngle(Z, -p[o + 17] * 1.25 * m)); this.place(10 + k); return; }
     this.set(7 + k, qf); this.place(8 + k); this.set(8 + k, qh); this.handW[s].copy(this.off[9 + k]).multiplyScalar(0.9).applyQuaternion(qh).add(this.pos[8 + k]);
     // fingers curl towards the palm around the z axis (palm faces inwards at rest)
     const c = p[o + 17]; q1.setFromAxisAngle(Z, -c * 1.25 * m); this.fk(9 + k, q1); q1.setFromAxisAngle(Z, -c * 1.35 * m); this.fk(10 + k, q1); const th = p[o + 18]; q1.setFromEuler(eu.set(th * 0.45, 0, -th * 0.7 * m, 'YXZ')); this.fk(11 + k, q1);
