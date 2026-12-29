@@ -38,7 +38,7 @@ export const OUTFITS = {
     k.torso({ col: b, q: 0.012, y1: d.hipsY, rect: RECT.TOR, paint: (g, W, H, r) => { fold0()(g, W, H, r); C.line(g, [W / 2, H * 0.1, W / 2, H], 0.03, a); C.diamonds(g, 0.0001, 0, 0, 0, a); for (let i = 0; i < 5; i++) { const y = H * (0.2 + i * 0.18); g.fillStyle = b; g.beginPath(); g.moveTo(W / 2, y - 0.02); g.lineTo(W / 2 + 0.013, y); g.lineTo(W / 2, y + 0.02); g.lineTo(W / 2 - 0.013, y); g.fill(); } for (const m of [-1, 1]) C.line(g, [W / 2 + m * 0.017, H * 0.1, W / 2 + m * 0.017, H], 0.004, rgba(INK, 0.6)); } });
     k.skirt({ y0: d.spineY - 0.005, y1, flare: 0.075, q: 0.016, col: b, hemCol: a, hemH: 0.034, pleats: 6, depth: 0.007, paint: skirtPaint((g, W, H) => { C.diamonds(g, W, H * 0.68, 0.022, 14, a); }) }); k.band({ y: d.spineY - 0.004, h: 0.036, col: '#7a4a34', q: 0.026 }); k.buckle(d.spineY - 0.004, 0.028, c);
     // cap sleeves
-    for (let s = 0; s < 2; s++) k.b.loft([k.armRing(s, -0.06 * d.g, 0.046 * d.g, 0.044 * d.g, { off: -0.014 }), k.armRing(s, -0.026 * d.g, 0.064 * d.g, 0.063 * d.g, { off: -0.012 }), k.armRing(s, 0.014, 0.073 * d.g, 0.0725 * d.g, { off: -0.006 }), k.armRing(s, 0.045 * k.k, 0.0755 * d.g, 0.0745 * d.g), k.armRing(s, 0.074 * k.k, 0.075 * d.g, 0.0745 * d.g, { col: a, hard: 1 }), k.armRing(s, 0.095 * k.k, 0.073 * d.g, 0.073 * d.g, { col: a })], { seg: 12, sub: 2, fine: true, col: b, w: k.wArm(s), lipB: 0.014 });
+    for (let s = 0; s < 2; s++) k.b.loft([...k.dome(s, 0.045 * k.k, 0.0755 * d.g), k.armRing(s, 0.074 * k.k, 0.075 * d.g, 0.0745 * d.g, { col: a, hard: 1 }), k.armRing(s, 0.095 * k.k, 0.073 * d.g, 0.073 * d.g, { col: a })], { seg: 14, sub: 2, fine: true, col: b, w: k.wArm(s), lipB: 0.014 });
     k.collar({ col: a, spread: 0.3 });
   },
   overalls(k, [a, b, c]) {

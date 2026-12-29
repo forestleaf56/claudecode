@@ -51,23 +51,51 @@ test('cloth settles into its seated shape without a jump', () => {
 test('the same calls give the same pose', () => {
   const pose = () => { const c = createCharacter(look('adult')); c.setAnim('walk', { speed: 1 }); run(c, 77); const p = c.rig.pos[B.toeL].toArray(); c.dispose(); return p; }; assert.deepEqual(pose(), pose());
 });
+// ---- what is laid over something else must stay visible: on the full figure and on the lighter one that is drawn from a distance
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], D = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
+const tri = (V, a, c, d) => { const o = V(a), u = sub(V(c), o), v = sub(V(d), o), n = X(u, v); return { o, u, v, n, m: [0, 1, 2].map((k) => o[k] + (u[k] + v[k]) / 3), r: Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(...sub(u, v))) }; };
+/** how far above P, along dir, the highest front face lies (0 = none within `reach`) */
+const above = (T, P, dir, reach) => { let up = 0; for (const { o, u, v, n, m, r } of T) { if (Math.abs(m[0] - P[0]) > r + reach || Math.abs(m[1] - P[1]) > r + reach || Math.abs(m[2] - P[2]) > r + reach || D(n, dir) <= 0) continue; const h = X(dir, v), det = D(u, h); if (Math.abs(det) < 1e-12) continue; const s = sub(P, o), x = D(s, h) / det; if (x < 0 || x > 1) continue; const k = X(s, u), y = D(dir, k) / det, t = D(v, k) / det; if (y >= 0 && x + y <= 1 && t > 0 && t < reach) up = Math.max(up, t); } return up; };
+/** distance from P along dir to the first face of either side; a point that is already inside counts as 0 */
+const below = (T, P, dir) => { let lo = Infinity; for (const { o, u, v, m, r } of T) { const e = sub(m, P), l = D(e, dir); if (D(e, e) - l * l > r * r) continue; const h = X(dir, v), det = D(u, h); if (Math.abs(det) < 1e-12) continue; const w = sub(P, o), x = D(w, h) / det; if (x < 0 || x > 1) continue; const k = X(w, u), y = D(dir, k) / det, t = D(v, k) / det; if (y >= 0 && x + y <= 1 && t > -0.02) lo = Math.min(lo, Math.max(0, t)); } return lo; };
+const looks = async () => {
+  const { sculpt } = await import('../src/characters/character.js'), { Cloth } = await import('../src/characters/cloth.js'), { normalizeLook, LOOK_OPTIONS: O } = await import('../src/characters/looks.js'), out = [];
+  const add = (body, i, extra, acc) => { const at = (l) => l[i % l.length], l = normalizeLook({ body, seed: 1 + (i % 4), outfit: { style: at(O.outfit.style) }, hair: { style: at(O.hair.style) }, face: extra, accessories: [] }), r = sculpt({ ...l, accessories: acc(at) }, false, new Cloth(8, 1)); out.push({ ...r, name: `${body} ${l.seed} ${l.outfit.style} ${l.hair.style}`, acc: acc(at) }); };
+  const hats = ['strawHat', 'beret', 'bakerHat', 'beanie', 'postCap', 'sailorCap', 'topHat', 'headscarf', 'flowerCrown', 'hairBow', 'hairFlower'], neck = ['scarf', 'bowtie', 'necktie', 'necklace', 'earrings'];
+  for (const body of ['adult', 'teen', 'stout', 'elder', 'child']) { for (let i = 0; i < Math.max(O.outfit.style.length, O.hair.style.length); i++) add(body, i, { glasses: i % 2 ? 'round' : 'square' }, () => ['backpack', 'satchel', 'headband']); for (let i = 0; i < hats.length; i++) add(body, i, { glasses: 'halfmoon', beard: i % 2 ? 'none' : 'short' }, (at) => [hats[i], at(neck), 'basket', 'pencil']); }
+  return out;
+};
+let made; const all = () => (made ||= looks());
 test('straps and headbands lie on the clothes and the hair: every top and every hairstyle on every build', async () => {
-  const { sculpt } = await import('../src/characters/character.js'), { Cloth } = await import('../src/characters/cloth.js'), { normalizeLook, LOOK_OPTIONS: O } = await import('../src/characters/looks.js');
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], D = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], bad = []; let bands = 0;
   // a band has five points per row, the middle one on top. From points on its face, look outwards: cloth above within 6 cm means that the band is sunk
-  const sunk = (geo, b) => {
-    const V = (i) => geo.pos.slice(i * 3, i * 3 + 3), q = (r, k) => V(b.from + r * 5 + k), R = (b.to - b.from) / 5, T = b.S.map(([a, c, d]) => [V(a), sub(V(c), V(a)), sub(V(d), V(a))]), N = []; let sg = 0, deep = 0, n = 0, under = 0;
-    for (let i = 1; i < R - 2; i++) { const f = X(sub(q(i, 2), q(i, 1)), sub(q(i + 1, 1), q(i, 1))), l = Math.hypot(...f); N[i] = f.map((v) => v / l); sg += D(N[i], sub(q(i, 2), q(i, 0))); }
-    for (let i = 1; i < R - 2; i++) for (const j of [1, 2]) {
-      const P = [q(i, j), q(i, j + 1), q(i + 1, j), q(i + 1, j + 1)].reduce((s, p) => s.map((v, k) => v + p[k] / 4), [0, 0, 0]), dir = N[i].map((v) => v * Math.sign(sg)); let up = 0;
-      for (const [o, u, v] of T) { const h = X(dir, v), det = D(u, h); if (Math.abs(det) < 1e-12) continue; const s = sub(P, o), x = D(s, h) / det; if (x < 0 || x > 1) continue; const k = X(s, u), y = D(dir, k) / det, t = D(v, k) / det; if (y >= 0 && x + y <= 1 && t > 0 && t < 0.06 && D(X(u, v), dir) > 0) up = Math.max(up, t); }
-      n++; if (up > 0.001) under++; deep = Math.max(deep, up);
-    }
-    return [under / n, deep];
-  };
-  for (const body of ['adult', 'teen', 'stout', 'elder', 'child']) for (let i = 0; i < Math.max(O.outfit.style.length, O.hair.style.length); i++) {
-    const at = (l) => l[i % l.length], l = normalizeLook({ body, seed: 1 + (i % 4), outfit: { style: at(O.outfit.style) }, hair: { style: at(O.hair.style) }, accessories: [] }), { b } = sculpt({ ...l, accessories: ['backpack', 'satchel', 'headband'] }, false, new Cloth(8, 1));
-    for (const s of b.bands) { bands++; const [share, deep] = sunk(b, s); if (share > 0.05 || deep > 0.012) bad.push(`${body} ${l.seed} ${l.outfit.style} ${l.hair.style} ${s.kind}: ${(share * 100).toFixed(0)}% under, ${(deep * 1000).toFixed(0)} mm`); }
+  const bad = []; let bands = 0;
+  for (const { b, d, name } of await all()) for (const s of b.bands) {
+    const V = (i) => b.pos.slice(i * 3, i * 3 + 3), q = (r, k) => V(s.from + r * 5 + k), R = (s.to - s.from) / 5, T = s.S.map(([a, c, e]) => tri(V, a, c, e)), N = []; let sg = 0, deep = 0, n = 0, under = 0; bands++;
+    for (let i = 1; i < R - 2; i++) { N[i] = unit(X(sub(q(i, 2), q(i, 1)), sub(q(i + 1, 1), q(i, 1)))); sg += D(N[i], sub(q(i, 2), q(i, 0))); }
+    for (let i = 1; i < R - 2; i++) for (const j of [1, 2]) { const P = [q(i, j), q(i, j + 1), q(i + 1, j), q(i + 1, j + 1)].reduce((w, p) => w.map((v, k) => v + p[k] / 4), [0, 0, 0]), up = above(T, P, N[i].map((v) => v * Math.sign(sg)), 0.06); n++; if (up > 0.001) under++; deep = Math.max(deep, up); }
+    if (under / n > 0.05 || deep > 0.012) bad.push(`${name} ${s.kind}: ${((under / n) * 100).toFixed(0)}% under, ${(deep * 1000).toFixed(0)} mm`);
+    if (s.kind !== 'headband') continue;
+    // a hoop, not horns: smooth between its ends (the last row on each side is tucked under the hair on purpose) and close to the head or hair below it
+    let bend = 0, gap = 0; const c = [0, d.chinY + d.hd * 0.55]; for (let i = 1; i < R - 1; i++) { const p = q(i, 2), to = unit([-p[0], c[1] - p[1], 0]); if (i > 1 && i < R - 2) bend = Math.max(bend, (Math.acos(Math.min(1, D(unit(sub(p, q(i - 1, 2))), unit(sub(q(i + 1, 2), p))))) * 180) / Math.PI); gap = Math.max(gap, below(T, p, to)); }
+    if (bend > 22 || gap > 0.045) bad.push(`${name} headband: bends ${bend.toFixed(0)} degrees, stands off ${(gap * 1000).toFixed(0)} mm`);
   }
   assert.ok(bands > 300, `${bands} bands`); assert.deepEqual(bad, []);
+});
+test('the lighter figures keep every belt, apron, pocket, trim, glasses and strap: same shape, same colour, nothing sinks', async () => {
+  const { addLevels, addLow } = await import('../src/characters/lod.js'), bad = []; let light = 0, full = 0, low = 0, lows = 0, look = 0;
+  for (const { b, name, acc } of await all()) {
+    const geo = b.build(); addLevels(geo, b.loose); const L = geo.userData.lod, P = b.pos, V = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], easy = new Uint8Array(b.n); for (const [x, y] of b.loose) easy.fill(1, x, y); full += L.all / 3; light += L.mid / 3;
+    // every outfit and accessory once on the coarse level of the low quality tier too, in turn on all builds
+    const coarse = look % 34 % 5 === Math.floor(look / 34); look++; if (coarse) { addLow(geo, b.loose); low += (L.low.mid + L.low.midInk + L.low.far) / 3; lows++; }
+    const I = geo.index.array, area = (t) => { const o = V(t[0]); return Math.hypot(...X(sub(V(t[1]), o), sub(V(t[2]), o))) / 2; };
+    const list = (from, n) => { const thin = new Map(), solid = new Map(); for (let i = from; i < from + n; i += 3) { const t = [I[i], I[i + 1], I[i + 2]]; (easy[t[0]] && easy[t[1]] && easy[t[2]] ? solid : thin).set((t[0] * 32768 + t[1]) * 32768 + t[2], t); } return { thin, solid }; }, A = list(0, L.all);
+    /** share of the thin layers that lies open on the full figure but below something on this one */
+    const covered = (Z) => { const fresh = [...Z.solid].filter(([k]) => !A.solid.has(k)).map(([, t]) => tri(V, ...t)); let hid = 0, sum = 0, F; for (const t of Z.thin.values()) { const T = tri(V, ...t), ar = Math.hypot(...T.n), n = unit(T.n); if (ar < 1e-9) continue; sum += ar; if (above(fresh, T.m, n, 0.03) > 0.001) { F ||= [...A.solid.values()].map((s) => tri(V, ...s)); if (above(F, T.m, n, 0.03) <= 0.0005) hid += ar; } } return hid / sum; };
+    const Z = list(L.midAt, L.mid), lost = [...A.thin].filter(([k, t]) => !Z.thin.has(k) && area(t) > 1e-9).length, c = covered(Z); // same corners = same area and colour
+    if (lost) bad.push(`${name} ${acc}: ${lost} thin triangles lost`); if (c > 0.01) bad.push(`${name} ${acc}: ${(c * 100).toFixed(1)}% of the thin layers disappears`);
+    if (!coarse) continue;
+    const paint = (M) => { const q = new Map(); for (const t of M.values()) { const v = t[0] * 3, k = [0, 1, 2].map((j) => Math.round(b.col[v + j] * 60)).join(); q.set(k, (q.get(k) || 0) + area(t)); } return q; }, Q = list(L.low.midAt, L.low.mid), was = paint(A.thin), is = paint(Q.thin), h = covered(Q);
+    for (const [k, v] of was) if (v > 0.002 && Math.abs((is.get(k) || 0) / v - 1) > 0.12) bad.push(`${name} ${acc} on low: colour ${k} keeps ${(((is.get(k) || 0) / v) * 100).toFixed(0)}% of its area`); if (h > 0.03) bad.push(`${name} ${acc} on low: ${(h * 100).toFixed(1)}% of the thin layers disappears`);
+  }
+  assert.deepEqual(bad, []); assert.ok(light < full * 0.97); assert.ok(lows === 34 && low / lows < 9000, `${Math.round(low / lows)} triangles on low`);
 });

@@ -30,7 +30,9 @@ export function refine(rings, sub = 2) {
 function lerpW(a, b, t) { const m = {}; for (let i = 0; i < a.length; i += 2) m[a[i]] = (m[a[i]] || 0) + a[i + 1] * (1 - t); for (let i = 0; i < b.length; i += 2) m[b[i]] = (m[b[i]] || 0) + b[i + 1] * t; return Object.entries(m).flatMap(([k, v]) => [+k, v]); }
 
 export class SkinBuilder {
-  constructor() { this.pos = []; this.nor = []; this.smo = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.tier = 0; this.tiers = [[], [], []]; this.n = 0; this.detail = 1; this.sit = new Map(); this.bands = []; }
+  constructor() { this.pos = []; this.nor = []; this.smo = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.tier = 0; this.tiers = [[], [], []]; this.n = 0; this.detail = 1; this.snug = 0; this.sit = new Map(); this.bands = []; this.free = 0; this.loose = []; }
+  /** what fn models may lose points when the figure is small on screen; everything else (belts, aprons, trims, glasses, straps ...) keeps all of them */
+  easy(fn, k = 1) { const f = this.free; this.free = k; fn(); this.free = f; return this; }
   /** 0 = casts shadow + ink + colour, 1 = ink + colour, 2 = colour only */
   at(tier, fn) { const t = this.tier; this.tier = Math.max(t, tier); fn(); this.tier = t; return this; }
 
@@ -53,7 +55,7 @@ export class SkinBuilder {
     let vote = 0; for (let i = 0; i < R; i++) { const c = [0, 0, 0]; rows[i].forEach((p) => { c[0] += p[0] / C; c[1] += p[1] / C; c[2] += p[2] / C; }); rows[i].forEach((p, j) => { const n = N[i][j]; vote += n[0] * (p[0] - c[0]) + n[1] * (p[1] - c[1]) + n[2] * (p[2] - c[2]); }); }
     const sg = (vote < 0 ? -1 : 1) * (o.flip ? -1 : 1);
     const W = typeof o.w === 'function' ? o.w : null, cc = wrap ? C + 1 : C;
-    let prevCol = null, base = 0; this.rowAt = []; const idx = this.tiers[this.tier];
+    const n0 = this.n; let prevCol = null, base = 0; this.rowAt = []; const idx = this.tiers[this.tier];
     const emitRow = (i, color) => {
       _c.set(color); const cr = _c.r, cg = _c.g, cb = _c.b, start = this.n; this.rowAt.push({ i, start, C: cc });
       for (let j = 0; j < cc; j++) {
@@ -78,7 +80,7 @@ export class SkinBuilder {
       }
       base = next;
     }
-    return this;
+    if (this.free) this.loose.push([n0, this.n, this.snug]); return this;
   }
   weights(w) {
     const e = []; for (let i = 0; i < w.length; i += 2) if (w[i + 1] > 0.004) e.push([w[i], w[i + 1]]);
@@ -127,11 +129,13 @@ export class SkinBuilder {
   }
   /** farthest crossing of the ray o + d*t (0 < t < max) with a surface: { t, w: skin weights there } or null */
   hit(S, o, d, max = 1) {
-    let bt = -1, bk = null, bu = 0, bv = 0; for (const k of S) {
+    let F = S.balls; if (!F) { F = S.balls = new Float64Array(S.length * 4); S.forEach((k, i) => { const x = (k[6] + k[9]) / 3, y = (k[7] + k[10]) / 3, z = (k[8] + k[11]) / 3; F[i * 4] = k[3] + x; F[i * 4 + 1] = k[4] + y; F[i * 4 + 2] = k[5] + z; F[i * 4 + 3] = Math.max(x * x + y * y + z * z, (k[6] - x) ** 2 + (k[7] - y) ** 2 + (k[8] - z) ** 2, (k[9] - x) ** 2 + (k[10] - y) ** 2 + (k[11] - z) ** 2) * 1.01 + 1e-9; }); } // a ball around every triangle: most are passed over at a glance
+    const dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]; let bt = -1, bk = null, bu = 0, bv = 0; for (let i = 0, f = 0; i < S.length; i++, f += 4) {
+      const ex = F[f] - o[0], ey = F[f + 1] - o[1], ez = F[f + 2] - o[2], ed = ex * d[0] + ey * d[1] + ez * d[2]; if (ex * ex + ey * ey + ez * ez - ed * ed / dd > F[f + 3]) continue; const k = S[i];
       const px = d[1] * k[11] - d[2] * k[10], py = d[2] * k[9] - d[0] * k[11], pz = d[0] * k[10] - d[1] * k[9], det = k[6] * px + k[7] * py + k[8] * pz; if (Math.abs(det) < 1e-12) continue; const x = o[0] - k[3], y = o[1] - k[4], z = o[2] - k[5], u = (x * px + y * py + z * pz) / det; if (u < -1e-4 || u > 1.0001) continue;
       const qx = y * k[8] - z * k[7], qy = z * k[6] - x * k[8], qz = x * k[7] - y * k[6], v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < -1e-4 || u + v > 1.0001) continue; const t = (k[9] * qx + k[10] * qy + k[11] * qz) / det; if (t > bt && t > 0 && t < max) { bt = t; bk = k; bu = u; bv = v; }
     }
-    if (!bk) return null; const m = {}; [[bk[0], 1 - bu - bv], [bk[1], bu], [bk[2], bv]].forEach(([v, q]) => { for (let i = 0; i < 4; i++) { const w = this.sw[v * 4 + i] * q; if (w > 0.002) m[this.si[v * 4 + i]] = (m[this.si[v * 4 + i]] || 0) + w; } }); return { t: bt, w: Object.entries(m).flatMap(([b, w]) => [+b, w]) };
+    if (!bk) return null; const m = {}; [[bk[0], 1 - bu - bv], [bk[1], bu], [bk[2], bv]].forEach(([v, q]) => { for (let i = 0; i < 4; i++) { const w = this.sw[v * 4 + i] * q; if (w > 0.002) m[this.si[v * 4 + i]] = (m[this.si[v * 4 + i]] || 0) + w; } }); return { t: bt, k: bk, w: Object.entries(m).flatMap(([b, w]) => [+b, w]) };
   }
   /**
    * A flat band laid over whatever is already there. pts: rough path [{ p, n }] (n = outward), W half width, T thickness; o.S = surface, o.reach = how far it may be lifted.
