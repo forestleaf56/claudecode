@@ -3,13 +3,15 @@ import { DOOR, STREET_W, STREET_E } from '../core/layout.js';
 import { ITEMS } from '../props/catalog.js';
 import { RECIPES, TAGS } from '../data/recipes.js';
 import { REGULARS } from '../data/regulars.js';
+import { STAFF } from '../data/staff.js';
 import { WEATHER } from '../data/events.js';
 import { MOOD_LINES, REVIEWS } from '../data/dialogue.js';
 import { ECO, MIN_PER_SEC, QUALITY, clamp } from './core.js';
 
 const TAU = Math.PI * 2;
 export const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
-const NAMES = 'Ada Alder Anselm Bea Birch Bram Clem Cosmo Dora Edda Elm Emil Etta Fern Finn Flora Gil Greta Hal Hazel Ida Ines Ivo Jory June Kit Lark Leo Linnea Lotte Lune Mabel Marlow Milo Mira Nell Niko Oda Orla Otis Pearl Percy Petra Pia Quill Rafe Remy Rosa Rufus Sage Sol Tansy Theo Tilda Tove Una Vera Wilf Willa Yara Zeke'.split(' ');
+const KNOWN = new Set([...Object.values(REGULARS), ...Object.values(STAFF)].flatMap((p) => p.name.split(' '))); // nobody who drops in shares a name with someone the player gets to know
+export const NAMES = 'Ada Alder Anselm Bea Birch Bram Clem Cosmo Dora Edda Elm Emil Etta Fern Finn Flora Gil Greta Hal Hazel Ida Ines Ivo Jory June Kit Lark Leo Linnea Lotte Lune Mabel Marlow Milo Mira Nell Niko Oda Orla Otis Pearl Percy Petra Pia Quill Rafe Remy Rosa Rufus Sage Sol Tansy Theo Tilda Tove Una Vera Wilf Willa Yara Zeke'.split(' ').filter((n) => !KNOWN.has(n));
 export const WALK = 1.35;
 
 export function installCustomers(G) {

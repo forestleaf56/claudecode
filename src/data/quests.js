@@ -34,7 +34,7 @@ q('m04', 'Somewhere to Sit', 'bram', 1, 'More people came than there were chairs
 q('m05', 'The Neighbour Price', 'lenka', 1, 'Shelves empty faster than you would think. Lay in some ingredients, then see the day through to its end.', 'Buy ingredients from the market list, then close up when the day winds down. You can also set the pantry to restock itself.',
   [g('buyIngredient', 8, 'Buy 8 ingredients'), g('endDay', 1, 'Finish the day')], { money: 70, xp: 25 }, `
   narrator neutral | Someone has pushed a price list under the door. At the bottom, in red: "NEIGHBOUR PRICE. SAME AS THE ORDINARY PRICE BUT I SMILE. L. VARROW."`, `
-  narrator neutral | You turn off the lights, and stand there for a minute in the dark. It doesn’t feel empty. It feels as if it is holding its breath.`);
+  narrator neutral | The first time you turn off the lights yourself, you stand there for a minute in the dark. It doesn’t feel empty. It feels as if it is holding its breath.`);
 q('m06', 'A Page Comes Home', 'maud', 2, 'People here are not unfriendly. They have merely got out of practice. Sit down with a few of them and talk.', 'When a regular is at a table, go up to them and talk. A heart bubble means that they have something particular to say.',
   [g('talk', 3, 'Chat with regulars 3 times')], { xp: 30, money: 50, gems: 1 }, `
   maud neutral | You have been open for days, and you have not yet asked me one impertinent question. It is unsettling. Come and be nosy.`, `

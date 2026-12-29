@@ -47,3 +47,7 @@ test('pictures and shelves keep the windows clear, garlands may hang above them'
   assert.ok(G.canPlace('painting_hills', 7.5, 0, 0).ok); assert.ok(G.canPlace('painting_hills', 0, 4.5, 1).ok); assert.ok(G.canPlace('bunting', 9, 0, 0).ok);
   const free = (type) => { const w = 1; let n = 0; for (let x = w / 2; x <= 12 - w / 2; x++) n += G.canPlace(type, x, 0, 0).ok; for (let z = w / 2; z <= 9 - w / 2; z++) n += G.canPlace(type, 0, z, 1).ok; return n; }; assert.ok(free('painting_hills') >= 9, 'plenty of wall left: ' + free('painting_hills'));
 });
+test('passing guests never share a name with a regular or a member of staff', async () => {
+  const { NAMES } = await import('../src/game/customers.js'), { REGULARS } = await import('../src/data/regulars.js'), { STAFF } = await import('../src/data/staff.js');
+  const known = [...Object.values(REGULARS), ...Object.values(STAFF)].map((p) => p.name).join(' ').split(' '); assert.deepEqual(NAMES.filter((n) => known.includes(n)), []); assert.ok(NAMES.length >= 45, 'still a village full of names: ' + NAMES.length);
+});
