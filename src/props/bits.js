@@ -1,5 +1,5 @@
 // Reusable hand-made bits: crockery, jars, books, baskets, pots, flowers, cabinets. All draw into a Builder.
-import { THREE, PI, TAU, box, lathe, tube, slab, pillow, ball, leaf, leaflet, clump, join, at, paint, rnd, pick, col, mixc, dark, light, circleShape, crease, flicker } from './pk.js';
+import { THREE, geo, PI, TAU, box, lathe, tube, slab, pillow, ball, leaf, leaflet, clump, join, at, paint, rnd, pick, col, mixc, dark, light, circleShape, crease, flicker } from './pk.js';
 import { CELL } from './paint.js';
 import { isWood } from './catalog.js';
 /** [top, frame] for a two-tone piece: pale top on dark legs, or a timber top on a painted frame */
@@ -89,6 +89,12 @@ export function knob(b, x, y, z, r = 0.02, c = BRASS) { b.m(lathe([[0, 0], [r * 
 export function pull(b, x, y, z, w = 0.12, c = BRASS) { b.m(tube([[-w / 2, 0, 0], [-w * 0.42, -0.012, 0.03], [w * 0.42, -0.012, 0.03], [w / 2, 0, 0]], 0.0115, { rad: 5, seg: 8 }), c, x, y, z); }
 /** raised-panel door/drawer front facing +z, base at y */
 export function front(b, x, y, z, w, h, c, o = {}) { b.w(box(w, h, 0.035, { b: 0.01 }), c, x, y, z); if (h > 0.16 && !o.flat) { b.w(box(w - 0.1, h - 0.1, 0.022, { b: 0.014, edge: 1.4 }), o.inset || mixc(c, '#fff0cc', 0.14), x, y + 0.05, z + 0.02); b.d(box(w - 0.084, 0.012, 0.012, { b: 0.002 }), dark(c, 0.4), x, y + h - 0.052, z + 0.014); } if (o.pull) pull(b, x, y + h / 2, z + 0.02, Math.min(0.16, w * 0.4)); else if (o.knob !== undefined) knob(b, x + o.knob * (w / 2 - 0.045), y + h * (o.ky ?? 0.62), z + 0.022, 0.021); }
+/** A marble vein lying on a top: one broad, wandering band across the slab, soft because its edges take the stone's own colour, tapering to nothing at both ends. */
+export function veins(b, x, y, z, L, w, c, base) {
+  const n = 7, k = new THREE.Color(c), k0 = new THREE.Color(base), ph = rnd(0, 6), pos = [], cc = [], P = (i, s) => { const t = i / n, q = w * 0.5 * Math.sin(Math.PI * t) ** 0.7 * (0.75 + 0.35 * Math.sin(t * 9 + ph)); return [(t - 0.5) * L * 0.5 + 0.035 * Math.sin(t * 7 + ph) + s * q, 0, (0.5 - t) * L + s * q * 0.5, s]; };
+  for (let i = 0; i < n; i++) for (const s of [-1, 0]) for (const v of [P(i, s), P(i, s + 1), P(i + 1, s + 1), P(i, s), P(i + 1, s + 1), P(i + 1, s)]) { pos.push(v[0], v[1], v[2]); (v[3] ? k0 : k).toArray(cc, cc.length); }
+  b.add('stone', geo(pos, pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), new Array(pos.length / 3 * 2).fill(0), cc), '#fff', x, y, z, 0, 0, 0, 1, { ink: false });
+}
 /**
  * Counter / station base. w,d footprint; layout: array of columns [{w, rows:[{h, t:'door'|'drawer'|'open'|'panel', k}]}]; top: 'plank'|'marble'|'tile'|'none'
  */
@@ -106,7 +112,7 @@ export function cabinet(b, W, colors, o = {}) {
 }
 export function topSlab(b, W, D, H, th, kind, c2, o = {}) {
   const TD = Math.min(0.94, D + 0.12), y = H - th;
-  if (kind === 'marble') { b.s(box(W - 0.005, th, TD, { b: 0.022, edge: 1.12 }), '#fbeee4', 0, y, 0); for (let i = 0; i < 3 * W; i++) b.d(tube([[0, 0, 0], [0.08, 0, 0.09], [0.11, 0, 0.19], [0.21, 0, 0.27]], 0.008, { rad: 3, seg: 5 }), '#d8c0c0', rnd(-W / 2 + 0.04, W / 2 - 0.26), H + 0.0005, rnd(-0.36, 0.05)); }
+  if (kind === 'marble') { b.s(box(W - 0.005, th, TD, { b: 0.022, edge: 1.12 }), '#fbeee4', 0, y, 0); for (let i = 0; i < W; i++) veins(b, i + 0.5 - W / 2 + rnd(-0.06, 0.06), H + 0.0012, 0.03, 0.74, 0.07, '#e3cdca', '#fbeee4'); }
   else if (kind === 'tile') { b.w(box(W - 0.005, th, TD, { b: 0.016 }), c2, 0, y, 0); const n = Math.round(W / 0.16), m = 5, gx = (W - 0.08) / n, gz = (TD - 0.08) / m; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b.m(box(gx - 0.012, 0.014, gz - 0.012, { b: 0.005, wonk: 0.002 }), (i + j) % 2 ? mixc('#fbf0d8', '#d8c8a8', rnd(0, 0.5)) : mixc(o.tile || '#3f9a92', '#ffffff', rnd(0, 0.25)), -W / 2 + 0.04 + gx * (i + 0.5), H - 0.006, -TD / 2 + 0.04 + gz * (j + 0.5)); }
   else if (kind !== 'none') { planks(b, W - 0.004, th, TD, c2, y, 3, { even: true, b: 0.018 }); }
 }

@@ -19,7 +19,7 @@ export const col = (c) => _c.set(c).clone();
 export const mixc = (a, b, t) => col(a).lerp(_c2.set(b), t);
 export const dark = (c, k = 0.3) => mixc(c, '#3a1f33', k), light = (c, k = 0.3) => mixc(c, '#fff3d6', k);
 
-function geo(pos, nor, uv, colr, aS) {
+export function geo(pos, nor, uv, colr, aS) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr || new Float32Array(pos.length).fill(1), 3)); if (aS) g.setAttribute('aSmooth', new THREE.Float32BufferAttribute(aS, 3)); return g;
 }
@@ -64,7 +64,7 @@ export function lathe(profile, seg = 14, o = {}) {
   const P = profile.filter((p, i) => !i || Math.hypot(p[0] - profile[i - 1][0], p[1] - profile[i - 1][1]) > 1e-5), n = P.length - 1, pos = [], nor = [], uv = [], cc = [];
   const bn = Array.from({ length: n }, (_, i) => { const dr = P[i + 1][0] - P[i][0], dy = P[i + 1][1] - P[i][1], l = Math.hypot(dr, dy); return [dy / l, -dr / l]; });
   const cr = Math.cos(o.crease ?? 0.95), vn = (i, j) => { const a = bn[i], b = bn[j]; if (!b) return a; if (a[0] * b[0] + a[1] * b[1] < cr) return a; const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); return [x / l, y / l]; };
-  const Rm = Math.max(...P.map((p) => p[0])), arc = [0]; if (!o.arc && !o.flute) seg = segFor(seg, Rm); let fl = o.flute ? (s) => 1 + o.flute * (s % 2 ? -1 : 1) : null; if (fl && DET > 1.5 && !o.arc) { const F = o.flute, ribs = seg >> 1, p1 = rnd(0, 6); /* close-up food: soft wobble or round ribs instead of a zigzag */ if (F <= 0.05) { seg = 30; fl = (s) => { const a = s / seg * TAU; return 1 + F * (0.7 * Math.sin(3 * a + p1) + 0.5 * Math.sin(5 * a - p1)); }; } else { seg = ribs * (ribs < 10 ? 4 : 2); fl = (s) => 1 + F * Math.cos(ribs * s / seg * TAU); } } for (let i = 0; i < n; i++) arc.push(arc[i] + Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])); const ou = rnd(0, 2), sweep = o.arc ?? TAU, a0 = o.a0 ?? 0;
+  const Rm = Math.max(...P.map((p) => p[0])), arc = [0]; if (o.exact) seg = HERO ? o.exact : seg; else if (!o.arc && !o.flute) seg = segFor(seg, Rm); let fl = o.flute ? (s) => 1 + o.flute * (s % 2 ? -1 : 1) : null; if (fl && DET > 1.5 && !o.arc) { const F = o.flute, ribs = seg >> 1, p1 = rnd(0, 6); /* close-up food: soft wobble or round ribs instead of a zigzag */ if (F <= 0.05) { seg = 30; fl = (s) => { const a = s / seg * TAU; return 1 + F * (0.7 * Math.sin(3 * a + p1) + 0.5 * Math.sin(5 * a - p1)); }; } else { seg = ribs * (ribs < 10 ? 4 : 2); fl = (s) => 1 + F * Math.cos(ribs * s / seg * TAU); } } for (let i = 0; i < n; i++) arc.push(arc[i] + Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])); const ou = rnd(0, 2), sweep = o.arc ?? TAU, a0 = o.a0 ?? 0;
   let last = null; const cols = P.map((p) => (last = p[2] ? col(p[2]) : last)); const rot = o.uvrot;
   for (let i = 0; i < n; i++) {
     const n0 = vn(i, i - 1), n1 = vn(i, i + 1), [r0, y0] = P[i], [r1, y1] = P[i + 1], c = cols[i] || { r: 1, g: 1, b: 1 };
@@ -105,7 +105,7 @@ export function pillow(w, h, d, o = {}) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setIndex(id); g.computeVertexNormals();
   const N = g.attributes.normal; for (const [row, s] of [[0, -1], [nv, 1]]) for (let i = 0; i < nu; i++) N.setXYZ(row * nu + i, 0, s, 0);
   const q = g.toNonIndexed(), p = q.attributes.position, n = q.attributes.normal, ou = rnd(0, 2); for (let i = 0; i < p.count; i++) Math.abs(n.getY(i)) > 0.6 ? uv.push(p.getX(i) + ou, p.getZ(i)) : Math.abs(n.getX(i)) > Math.abs(n.getZ(i)) ? uv.push(p.getZ(i) + ou, p.getY(i)) : uv.push(p.getX(i) + ou, p.getY(i));
-  return geo([...p.array], [...n.array], uv);
+  const o2 = geo([...p.array], [...n.array], uv); o2.userData.soft = true; return o2; // cushions lie against each other: their far line stays close to the cloth
 }
 export const ball = (r, o = {}) => pillow(r * 2, r * 2 * (o.sy ?? 1), r * 2, { nu: 10, nv: 6, e: 1, ev: 1, center: true, ...o });
 /** Leaf blade growing along +y, arching toward +z. Closed two-sided sheet with its own ink normals. */
@@ -176,7 +176,7 @@ export function mist(h, w, o = {}) {
   return tag(geo(pos, pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), new Array(pos.length / 3 * 2).fill(0), cc), (i) => fl[i], (i) => off[i]);
 }
 /** falling water on a path (top to bottom): see-through, thinning, with breaks that run down it */
-export const jet = (pts, r0, r1, c, o = {}) => { const g = plain(tube(pts, (t) => r0 + (r1 - r0) * t, { rad: o.rad ?? 5, seg: o.seg ?? 8, open: true }), c), p = g.attributes.position, a = pts[0][1], b = pts[pts.length - 1][1], ph = rnd(0, TAU); g.deleteAttribute('aSmooth'); return tag(g, (i) => [Math.min(1, Math.max(0, (a - p.getY(i)) / (a - b))), ph, 0, 3], () => [0, 0, 0]); };
+export const jet = (pts, r0, r1, c, o = {}) => { const g = plain(tube(pts, (t) => r0 + (r1 - r0) * t, { rad: o.rad ?? 5, seg: o.seg ?? 8, open: true }), c), p = g.attributes.position, a = pts[0][1], b = pts[pts.length - 1][1], ph = rnd(0, TAU); g.deleteAttribute('aSmooth'); return tag(g, (i) => [Math.min(1, Math.max(0, (a - p.getY(i)) / (a - b))), ph, o.foam ? 1 : 0, 3], () => [0, 0, 0]); };
 /** a ring that opens on the water where a jet lands (flat, facing up) */
 export function ripple(r, c, o = {}) {
   const n = o.seg ?? 12, ph = o.ph ?? rnd(0, 1), pos = [], cc = [], fl = [], k = col(c); for (let i = 0; i < n; i++) { const P = (q, f) => [Math.sin(q / n * TAU) * r * f, 0, Math.cos(q / n * TAU) * r * f, (f - 0.55) / 0.45]; for (const v of [P(i, 0.55), P(i, 1), P(i + 1, 1), P(i, 0.55), P(i + 1, 1), P(i + 1, 0.55)]) { pos.push(v[0], v[1], v[2]); cc.push(k.r, k.g, k.b); fl.push([v[3], ph, 0, 4]); } }
@@ -252,16 +252,16 @@ function living(m, kind) {
       else if (aFl.w < 0.) { float k = fract(fT * 1.5 + fP); transformed -= aOff * smoothstep(.8, 1., k); transformed += vec3(sin(fP * 40.) * aFl.z * k, -aFl.w * 4. * k * (1. - k), cos(fP * 40.) * aFl.z * k); }
       else { float t = aFl.x, q = t * sqrt(t), s1 = sin(fT * 5.2 + fP - t * 3.4), s2 = sin(fT * 11.7 + fP * 1.7 - t * 5.6), s3 = sin(fT * 6.6 + fP * 2.3) * .6 + sin(fT * 13.1 + fP * 3.1) * .4;
         transformed.x += aFl.z * q * (s1 * .75 + s2 * .35); transformed.z += aFl.z * q * .4 * cos(fT * 6.1 + fP * 1.3 - t * 3.); transformed.y += aFl.z * t * (.9 * s3); }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLine;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = vLine;'); // sparks and steam stay free of ink
-    } else { s.uniforms.uFxLight = shared.uFxLight; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFl; attribute vec3 aOff; uniform float uTime; varying vec4 vM;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      vM = aFl; if (aFl.w > 3.5) transformed += aOff * (fract(uTime * .8 + aFl.y) - 1.);`).replace('#include <project_vertex>', `#include <project_vertex>
+    } else { s.uniforms.uFxLight = shared.uFxLight; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFl; attribute vec3 aOff; uniform float uTime; varying vec4 vM; varying float vFace;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vM = aFl; vFace = abs(normalize(normalMatrix * normal).z); if (aFl.w > 3.5) transformed += aOff * (fract(uTime * .8 + aFl.y) - 1.);`).replace('#include <project_vertex>', `#include <project_vertex>
       if (aFl.w > 1.5 && aFl.w < 2.5) { mvPosition.x += aOff.x; gl_Position = projectionMatrix * mvPosition; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uFxLight; varying vec4 vM;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= .88 + .1 * sin(uTime * 7.3) + .07 * sin(uTime * 12.7 + 1.) + .05 * sin(uTime * 3.1);').replace('#include <opaque_fragment>', `#include <opaque_fragment>
-      gl_FragColor.a = 0.; if (vM.w > 1.5) { float v = vM.x, u = vM.z, ph = vM.y, a = 0.;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uFxLight; varying vec4 vM; varying float vFace;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= .88 + .1 * sin(uTime * 7.3) + .07 * sin(uTime * 12.7 + 1.) + .05 * sin(uTime * 3.1);').replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      gl_FragColor.a = 0.; if (vM.w > 1.5) { float v = vM.x, u = vM.z, ph = vM.y, a = 0.; vec3 tint = vColor.rgb; /* vec4 in three, always; .rgb also holds for a vec3 */
         if (vM.w < 2.5) { for (int i = 0; i < 2; i++) { float k = float(i), sw = v * (4.6 + k) - uTime * (1.5 + k * .4) + ph + k * 2.1, x = mix(.05, .42, v) * sin(sw) + .1 * v * sin(sw * 2.1 + 1.), w = mix(.13, .36, v), d = (u - x) / w; a += exp(-d * d * (d * cos(sw) > 0. ? 2.2 : .9)) * (.6 - .16 * k); }
           a *= smoothstep(0., .12, v) * pow(1. - v, 1.25) * smoothstep(1., .65, abs(u)) * (.82 + .18 * sin(uTime * 2.1 + ph * 3. - v * 5.)); a = min(a * .95, .5); }
-        else if (vM.w < 3.5) { float n = sin(v * 19. - uTime * 11. + ph) * .55 + sin(v * 33. - uTime * 17. + ph * 2.3) * .45; a = mix(.62, .4, v) * smoothstep(-.95, .15, n + .9 * (1. - v)) * smoothstep(0., .06, v); }
+        else if (vM.w < 3.5) { float n = sin(v * 19. - uTime * 11. + ph) * .55 + sin(v * 33. - uTime * 17. + ph * 2.3) * .45; a = mix(.62, .4, v) * smoothstep(-.95, .15, n + .9 * (1. - v)) * smoothstep(0., .06, v); if (vM.z > .5) { float w = max(1. - smoothstep(.35, .75, vFace), max(smoothstep(.45, .85, n), smoothstep(.84, 1., v))); tint = mix(tint, vec3(.97, 1., 1.), w); a = max(a, .3 * smoothstep(0., .08, v)) * mix(1.15, 1.35, w); } }
         else { float k = fract(uTime * .8 + ph); a = .6 * (1. - k) * smoothstep(0., .12, k) * smoothstep(0., .4, v) * smoothstep(1., .6, v); }
-        gl_FragColor = vec4(vColor.rgb /* vec4 in three, always; .rgb also holds for a vec3 */ * min(uFxLight * .85 + .12, vec3(1.04)) * a, a); }`); } };
+        gl_FragColor = vec4(tint * min(uFxLight * .85 + .12, vec3(1.04)) * a, a); }`); } };
   return m;
 }
 export const cloneLight = (m) => { const c = m.clone(); return m.userData.living ? living(c, m.userData.living) : c; };
@@ -289,31 +289,33 @@ const NONE = [], welds = new WeakMap(); function weld(g) {
  * Lighter copy of a closed part: corners closer than eps fall together on the point that fits their faces best (a bevel becomes its edge, flat faces stay put).
  * away: leave out flat faces that point straight up (1) or down (-1), where the pass can never show them.
  * thin: leave labels, trims and other layers under 12 mm as they are, they would sink into what they lie on.
+ * tight: the closer limits of the painted mesh; a cushion's line uses them too, so both move the same way and the line never comes through the cloth.
+ * leaf: share of eps for open shells, petals and leaves: they have no body to lose.
  * low: pieces smaller than this go to the end (userData.cut = where they start); the low quality tier leaves that end out.
  * solids: boards of the same item; a face with all corners inside one of them is buried and left out.
  * dress: every corner keeps its own colour, normal and uv and only moves, for the painted mesh seen from afar.
- * Works per connected piece; pieces with every side below `drop` are left out. ink: the two sides of a thin sheet stay apart, so the line keeps its direction.
+ * A generator: it pauses now and then, large leaf clumps take a while. Works per connected piece; pieces with every side below `drop` are left out. ink: the two sides of a thin sheet stay apart, so the line keeps its direction.
  */
-export function hullOf(g, eps, { drop = 0, ink = false, dress = false, away = 0, solids = NONE, push = 0.003, thin = false, low = 0 } = {}) {
-  const { P, S, n, at1, m, first, root, box6, Q } = weld(g);
-  for (const b of box6.values()) { const d = [b[3] - b[0], b[4] - b[1], b[5] - b[2]].sort((x, y) => x - y); b[6] = d[2] < drop ? 0 : Math.min(eps, Math.max(d[1] * (dress ? 0.16 : 0.3), 1e-4), b[7] > 0.0025 ? b[7] * (dress ? 1.4 : 2) : 1, thin && d[0] < 0.012 ? Math.max(1e-4, Math.min(d[0] * 0.5, b[7])) : 1); } // thin rods and boards keep their cross-section
+function* hullOf(g, eps, { drop = 0, ink = false, dress = false, away = 0, solids = NONE, push = 0.003, thin = false, low = 0, leaf = 1, tight = dress } = {}) {
+  const { P, S, n, at1, m, first, root, box6, Q } = weld(g); yield;
+  for (const b of box6.values()) { const d = [b[3] - b[0], b[4] - b[1], b[5] - b[2]].sort((x, y) => x - y); b[6] = d[2] < drop ? 0 : Math.min(b[8] ? eps : eps * leaf, Math.max(d[1] * (tight ? 0.16 : 0.3), 1e-4), b[7] > 0.0025 ? b[7] * (tight ? 1.4 : 2) : 1, thin && d[0] < 0.012 ? Math.max(1e-4, Math.min(d[0] * 0.5, b[7])) : 1); } // thin rods and boards keep their cross-section
   const K = dress && g.attributes.color?.array, grid = new Map(), cl = [], of = new Int32Array(m).fill(-1);
   for (let i = 0; i < m; i++) {
-    const c = root(i), r = box6.get(c)[6]; if (!r) continue; const f = first[i] * 3, x = P[f], y = P[f + 1], z = P[f + 2]; let best = -1, bd = r * r;
+    if (i % 250 === 249) yield; const c = root(i), r = box6.get(c)[6]; if (!r) continue; const f = first[i] * 3, x = P[f], y = P[f + 1], z = P[f + 2]; let best = -1, bd = r * r;
     let mine = grid.get(c); if (!mine) grid.set(c, mine = []); if (r > 2e-4) for (const j of mine) { const w = cl[j], D = (w.x - x) ** 2 + (w.y - y) ** 2 + (w.z - z) ** 2; if (D < bd && (!ink || w.s0 * S[f] + w.s1 * S[f + 1] + w.s2 * S[f + 2] > 0.1) && (!K || Math.abs(K[f] - K[w.f]) + Math.abs(K[f + 1] - K[w.f + 1]) + Math.abs(K[f + 2] - K[w.f + 2]) < 0.3)) { bd = D; best = j; } }
     if (best < 0) { best = cl.length; cl.push({ f, c, x, y, z, s0: S[f], s1: S[f + 1], s2: S[f + 2], m: [0, 0, 0], n: [0, 0, 0], q: new Float64Array(10), k: 0, r }); mine.push(best); }
     const w = cl[best]; of[i] = best; w.k++; for (let k = 0; k < 3; k++) { w.m[k] += P[f + k]; w.n[k] += S[f + k]; } for (let k = 0; k < 10; k++) w.q[k] += Q[i * 10 + k];
   }
-  for (const w of cl) {
+  yield; for (const w of cl) {
     const M = w.m.map((v) => v / w.k), q = w.q; w.p = M; if (w.k > 1) { const l = 0.004 * (q[0] + q[3] + q[5]) + 1e-12, a = q[0] + l, b = q[1], c = q[2], d = q[3] + l, e = q[4], f = q[5] + l, X = q[6] + l * M[0], Y = q[7] + l * M[1], Z = q[8] + l * M[2], A = d * f - e * e, B = c * e - b * f, C = b * e - c * d, D = a * A + b * B + c * C;
       const o = [(A * X + B * Y + C * Z) / D, (B * X + (a * f - c * c) * Y + (b * c - a * e) * Z) / D, (C * X + (b * c - a * e) * Y + (a * d - b * b) * Z) / D], t = Math.hypot(o[0] - M[0], o[1] - M[1], o[2] - M[2]), k = t > w.r ? w.r / t : 1; if (Number.isFinite(t)) w.p = M.map((v, i) => v + (o[i] - v) * k); }
     const L = Math.hypot(...w.n); w.n = L > 1e-4 ? w.n.map((v) => v / L) : [w.s0, w.s1, w.s2];
   }
   const gone = (a, b, c) => { if (!away) return false; const p = cl[a].p, q = cl[b].p, t = cl[c].p, ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = t[0] - p[0], vy = t[1] - p[1], vz = t[2] - p[2], X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx; const L = Math.hypot(X, Y, Z) || 1; if (Y * away > 0.98 * L) return true; const k = push / L; near: for (const s of solids) { for (const w of [p, q, t]) { const x = w[0] + X * k, y = w[1] + Y * k, z = w[2] + Z * k, dx = Math.min(x - s[0], s[3] - x), dy = Math.min(y - s[1], s[4] - y), dz = Math.min(z - s[2], s[5] - z); if (dx < 0.001 || dy < 0.001 || dz < 0.001 || (dx < s[9]) + (dy < s[9]) + (dz < s[9]) > 1) continue near; } return true; } return false; };
-  const order = [], tail = []; for (let i = 0; i < n; i += 3) { const b = box6.get(root(at1[i])); (Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < low ? tail : order).push(i); } const half = order.length; order.push(...tail); let cut = 0;
-  if (dress) { const keep = []; for (let w = 0; w < order.length; w++) { const i = order[w]; if (w === half) cut = keep.length; const a = of[at1[i]], b = of[at1[i + 1]], c = of[at1[i + 2]]; if (a >= 0 && a !== b && b !== c && a !== c && !gone(a, b, c)) keep.push(i, i + 1, i + 2); } if (!tail.length) cut = keep.length;
-    const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const s = a.itemSize, out = new a.array.constructor(keep.length * s); keep.forEach((i, j) => { if (k === 'position') out.set(cl[of[at1[i]]].p, j * 3); else for (let q = 0; q < s; q++) out[j * s + q] = a.array[i * s + q]; }); o.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized)); } o.userData.cut = cut; return o; }
-  const pos = [], nor = [], seen = new Set(), add = (l) => { for (const j of l) { pos.push(...cl[j].p); nor.push(...cl[j].n); } }; for (let w = 0; w < order.length; w++) { const i = order[w]; if (w === half) cut = pos.length / 3; const a = of[at1[i]], b = of[at1[i + 1]], c = of[at1[i + 2]]; if (a < 0 || a === b || b === c || a === c) continue; const lo = Math.min(a, b, c), z = cl.length, k = lo === a ? (a * z + b) * z + c : lo === b ? (b * z + c) * z + a : (c * z + a) * z + b; if (seen.has(k)) continue; seen.add(k); if (!gone(a, b, c)) add([a, b, c]); } if (!tail.length) cut = pos.length / 3;
+  yield; const order = [], tail = []; for (let i = 0; i < n; i += 3) { const b = box6.get(root(at1[i])); (Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < low ? tail : order).push(i); } const half = order.length; order.push(...tail); let cut = 0;
+  if (dress) { const keep = []; for (let w = 0; w < order.length; w++) { if (w % 700 === 699) yield; const i = order[w]; if (w === half) cut = keep.length; const a = of[at1[i]], b = of[at1[i + 1]], c = of[at1[i + 2]]; if (a >= 0 && a !== b && b !== c && a !== c && !gone(a, b, c)) keep.push(i, i + 1, i + 2); } if (!tail.length) cut = keep.length;
+    yield; const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const s = a.itemSize, out = new a.array.constructor(keep.length * s); keep.forEach((i, j) => { if (k === 'position') out.set(cl[of[at1[i]]].p, j * 3); else for (let q = 0; q < s; q++) out[j * s + q] = a.array[i * s + q]; }); o.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized)); } o.userData.cut = cut; return o; }
+  const pos = [], nor = [], seen = new Set(), add = (l) => { for (const j of l) { pos.push(...cl[j].p); nor.push(...cl[j].n); } }; for (let w = 0; w < order.length; w++) { if (w % 700 === 699) yield; const i = order[w]; if (w === half) cut = pos.length / 3; const a = of[at1[i]], b = of[at1[i + 1]], c = of[at1[i + 2]]; if (a < 0 || a === b || b === c || a === c) continue; const lo = Math.min(a, b, c), z = cl.length, k = lo === a ? (a * z + b) * z + c : lo === b ? (b * z + c) * z + a : (c * z + a) * z + b; if (seen.has(k)) continue; seen.add(k); if (!gone(a, b, c)) add([a, b, c]); } if (!tail.length) cut = pos.length / 3;
   const o = new THREE.BufferGeometry(), nn = new Float32Array(nor); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); o.setAttribute('aSmooth', new THREE.BufferAttribute(nn, 3)); o.setAttribute('normal', new THREE.BufferAttribute(nn.slice(), 3)); o.userData.cut = cut; return o;
 }
 /** The box-shaped pieces of a part, as [min, max]: what can bury a neighbour's faces. */
@@ -322,25 +324,26 @@ export function solidsOf(g) { return [...weld(g).box6.values()].filter((b) => is
 /**
  * Takes out the triangles of an item's still parts that nothing above the floor line can see: backs inside shelves, what stands behind jars, undersides of tops.
  * A small depth image from 12 sides at 2 heights decides; a triangle only goes if it lies clearly behind the image, neighbours included, in all of them.
- * lines: far ink of the same parts, judged at its full drawn width, and the shadow hulls (the sun stays 0.44 to 0.90 high, within these views). Both show their back faces and never hide anything themselves.
+ * lines: far ink of the same parts, judged at its full drawn width. It shows its back faces and never hides anything itself.
+ * With lines alone (the shadow hulls) they are measured against each other: the sun draws their back faces too, and it needs the outermost of those however deep they lie behind the item's visible side. The sun stays 0.44 to 0.90 high, within these views.
  */
 function* dropUnseen(solid, lines = []) {
-  const list = [...solid, ...lines], own = solid.reduce((a, g) => a + g.attributes.position.count, 0) / 3;
+  yield; if (!solid.length && !lines.length) return; const list = [...solid, ...lines], own = solid.reduce((a, g) => a + g.attributes.position.count, 0) / 3;
   const n = list.reduce((a, g) => a + g.attributes.position.count, 0), P = new Float32Array(n * 3), q = new Float32Array(n * 3), seen = new Uint8Array(n / 3), R = 64, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; let o = 0; for (const g of list) { P.set(g.attributes.position.array, o); if (lines.includes(g)) { const S = g.attributes.aSmooth.array; for (let i = 0; i < S.length; i++) P[o + i] += S[i] * g.userData.wide; } o += g.attributes.position.array.length; }
   for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < b[k]) b[k] = P[i]; if (P[i] > b[k + 3]) b[k + 3] = P[i]; }
   const cx = (b[0] + b[3]) / 2, cy = (b[1] + b[4]) / 2, cz = (b[2] + b[5]) / 2, W = Math.ceil(Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * R) + 6, Z = new Float32Array(W * W), h = W / 2;
   const open = (x, y, z) => { const u = Math.round(x), v = Math.round(y); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if (Z[(v + j) * W + u + i] < z + 0.012) return true; return false; };
   for (let view = 0; view < 24; view++) {
     const a = 0.12 + view * TAU / 12, el = view < 12 ? 0.6 : view % 2 ? 0.33 : 0.92, sa = Math.sin(a), ca = Math.cos(a), se = Math.sin(el), ce = Math.cos(el); Z.fill(-1e9);
-    for (let i = 0; i < P.length; i += 3) { const x = P[i] - cx, y = P[i + 1] - cy, z = P[i + 2] - cz, f = x * sa + z * ca; q[i] = (x * ca - z * sa) * R + h; q[i + 1] = (y * ce - f * se) * R + h; q[i + 2] = f * ce + y * se; }
+    for (let i = 0; i < P.length; i += 3) { const x = P[i] - cx, y = P[i + 1] - cy, z = P[i + 2] - cz, f = x * sa + z * ca; if (i % 18000 === 17997) yield; q[i] = (x * ca - z * sa) * R + h; q[i + 1] = (y * ce - f * se) * R + h; q[i + 2] = f * ce + y * se; }
     for (let pass = 0; pass < 2; pass++) { yield; for (let t = 0, i = 0; i < q.length; t++, i += 9) {
-      const f = t < own ? 0 : 3; if (pass ? seen[t] : f) continue; /* a line turns its back to us: read it the other way round */ const ax = q[i], ay = q[i + 1], bx = q[i + 3 + f], by = q[i + 4 + f], dx = q[i + 6 - f], dy = q[i + 7 - f], A = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax); if (A <= 0) continue; const az = q[i + 2], bz = q[i + 5 + f], dz = q[i + 8 - f];
+      if (t % 900 === 899) yield; const f = t < own ? 0 : 3; if (pass ? seen[t] : f && solid.length) continue; /* a line turns its back to us: read it the other way round */ const ax = q[i], ay = q[i + 1], bx = q[i + 3 + f], by = q[i + 4 + f], dx = q[i + 6 - f], dy = q[i + 7 - f], A = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax); if (A <= 0) continue; const az = q[i + 2], bz = q[i + 5 + f], dz = q[i + 8 - f];
       if (pass && (open(ax, ay, az) || open(bx, by, bz) || open(dx, dy, dz) || open((ax + bx + dx) / 3, (ay + by + dy) / 3, (az + bz + dz) / 3))) { seen[t] = 1; continue; }
       const x1 = Math.max(ax, bx, dx), y0 = Math.ceil(Math.min(ay, by, dy)), y1 = Math.max(ay, by, dy), x0 = Math.ceil(Math.min(ax, bx, dx)), gx = ((bz - az) * (dy - ay) - (dz - az) * (by - ay)) / A, gy = ((dz - az) * (bx - ax) - (bz - az) * (dx - ax)) / A;
       row: for (let v = y0; v <= y1; v++) for (let u = x0; u <= x1; u++) { if ((bx - u) * (dy - v) - (by - v) * (dx - u) < 0 || (dx - u) * (ay - v) - (dy - v) * (ax - u) < 0 || (ax - u) * (by - v) - (ay - v) * (bx - u) < 0) continue; const z = az + gx * (u - ax) + gy * (v - ay); if (pass) { if (open(u, v, z)) { seen[t] = 1; break row; } } else if (z > Z[v * W + u]) Z[v * W + u] = z; }
     } }
   }
-  let t = 0; for (const g of list) { const m = g.attributes.position.count / 3, keep = []; for (let i = 0; i < m; i++) if (seen[t + i]) keep.push(i); t += m; const c0 = (g.userData.cut ?? m * 3) / 3; let c1 = 0; while (c1 < keep.length && keep[c1] < c0) c1++; g.userData.cut = c1 * 3; if (keep.length === m) continue; for (const [k, a] of Object.entries(g.attributes)) { const s = a.itemSize * 3, out = new a.array.constructor(keep.length * s); keep.forEach((i, j) => out.set(a.array.subarray(i * s, i * s + s), j * s)); g.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize, a.normalized)); } }
+  let t = 0; for (const g of list) { yield; const m = g.attributes.position.count / 3, keep = []; for (let i = 0; i < m; i++) if (seen[t + i]) keep.push(i); t += m; const c0 = (g.userData.cut ?? m * 3) / 3; let c1 = 0; while (c1 < keep.length && keep[c1] < c0) c1++; g.userData.cut = c1 * 3; if (keep.length === m) continue; for (const [k, a] of Object.entries(g.attributes)) { const s = a.itemSize * 3, out = new a.array.constructor(keep.length * s); keep.forEach((i, j) => out.set(a.array.subarray(i * s, i * s + s), j * s)); g.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize, a.normalized)); } }
 }
 /** Versions of one mesh in one geometry: [near, far] or, for the ink, [near, far, shadow]. The draw range picks one right before each draw, so there is no extra mesh or draw call. */
 export function versions(lists, total = lists.length) { // total: entries to publish; missing ones repeat the near one, so readers of vers never meet a gap (userData.near marks that)
@@ -367,14 +370,24 @@ export function growOne(ms = 0) {
   rested = performance.now();
 }
 /** Queues templates; done(), a generator, runs once the queue is empty. Returns a function that calls it off. */
-export function growLater(list, done) { for (const T of list) if (T?.grow) wants.add(T); if (job || wants.size) after.add(done); return () => after.delete(done); }
+export function growLater(list, done) { for (const T of list) if (T?.grow) wants.add(T); if (done && (job || wants.size)) after.add(done); return () => after.delete(done); }
 /** Takes over the richer buffers of the same model, in place: every instance shares these geometries. */
 export function graft(T, F) {
   for (const set of ['still', 'skin']) { const to = [...T[set].ms.map((m) => m.geo), T[set].ink], from = [...F[set].ms.map((m) => m.geo), F[set].ink]; to.forEach((g, i) => { if (!g) return; g.dispose(); for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); for (const [k, a] of Object.entries(from[i].attributes)) g.setAttribute(k, a); g.userData.vers = from[i].userData.vers; delete g.userData.near; g.setDrawRange(...g.userData.vers[0]); }); }
+  return T;
+}
+/** versions() in small steps, without the detour over copies. lists: per version the pieces as [geometry, start, count, how many of them come first (the rest is what the low tier leaves out)]. */
+export function* joinVersions(lists, total = lists.length) {
+  const g0 = lists[0][0][0], ks = Object.keys(g0.attributes), vers = [], jobs = []; let at = 0;
+  for (const l of lists) { const from = at; for (const [g, a, c, big = c] of l) if (big) { jobs.push([g, a, big, at]); at += big; } const mid = at; for (const [g, a, c, big = c] of l) if (c > big) { jobs.push([g, a + big, c - big, at]); at += c - big; } vers.push([from, at - from, mid - from]); }
+  const o = new THREE.BufferGeometry(), out = ks.map((k) => { const a = g0.attributes[k]; return new a.array.constructor(at * a.itemSize); }); yield;
+  for (const [g, a, c, to] of jobs) { ks.forEach((k, i) => { const q = g.attributes[k], z = q.itemSize; out[i].set(q.array.subarray(a * z, (a + c) * z), to * z); }); yield; }
+  ks.forEach((k, i) => { const q = g0.attributes[k]; o.setAttribute(k, new THREE.BufferAttribute(out[i], q.itemSize, q.normalized)); }); if (vers.length < total) o.userData.near = true; while (vers.length < total) vers.push(vers[0]); o.userData.vers = vers; o.setDrawRange(vers[0][0], vers[0][1]); return o;
 }
 export function part(g, [start, count, cut]) { const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const s = a.itemSize; o.setAttribute(k, new THREE.BufferAttribute(a.array.slice(start * s, (start + count) * s), s, a.normalized)); } if (cut !== undefined) o.userData.cut = cut; return o; }
 // ---------- builder ----------
 const NOINK = new Set(['spr', 'glow', 'fire', 'flame', 'warm', 'sheen', 'glass', 'pane', 'tintglass', 'rug', 'cut']);
+/* root.casts = true while adding: small parts that stand alone on a lit surface (a vase on a table) keep their shadow at any distance */
 export class Builder {
   constructor(name = 'root', parent = null, pos = [0, 0, 0]) { this.name = name; this.parent = parent; this.pos = pos; this.b = new Map(); this.ink = []; this.nodes = parent ? parent.nodes : []; this.root = parent ? parent.root : this; this.X = null; if (!parent) { this.anchors = {}; this.setup = []; } this.nodes.push(this); }
   /** Everything added inside fn is transformed by (x,y,z,rx,ry,rz,s). */
@@ -382,7 +395,7 @@ export class Builder {
   add(mat, g, c = '#ffffff', x, y, z, rx, ry, rz, s, o = {}) {
     if (this.root.lit && /^(cel|shine|wood|cloth)$/.test(mat)) mat = 'lit'; if (Array.isArray(g)) g = join(g); if (o.ao || o.fn) paint(g, c, o); else paint(g, c);
     if (x !== undefined || rx) at(g, x, y, z, rx, ry, rz, s); if (this.X) { g.applyMatrix4(this.X); if (this.X.determinant() < 0) flip(g); xs(g, this.X); }
-    const k = mat.split(':')[0]; if (!this.b.has(mat)) this.b.set(mat, []); this.b.get(mat).push(g); if ((!NOINK.has(k) || o.ink) && o.ink !== false) this.ink.push(g); return g;
+    const k = mat.split(':')[0]; if (!this.b.has(mat)) this.b.set(mat, []); this.b.get(mat).push(g); if ((!NOINK.has(k) || o.ink) && o.ink !== false) this.ink.push(g); if (this.root.casts) g.userData.cast = true; return g;
   }
   w(g, c, ...a) { return this.add('wood', g, c, ...a); } c(g, c, ...a) { return this.add('cel', g, c, ...a); } m(g, c, ...a) { return this.add('shine', g, c, ...a); } f(g, c, ...a) { return this.add('cloth', g, c, ...a); }
   l(g, c, ...a) { return this.add('leaf', g, c, ...a); } s(g, c, ...a) { return this.add('stone', g, c, ...a); }
@@ -395,22 +408,32 @@ export class Builder {
   /** fn(nodes, group) -> update(dt, t, env); runs once per instance */
   anim(fn) { this.root.setup.push(fn); return this; }
   /** One mesh per material for the still root, one skinned mesh per material for all moving nodes together. whole: the root moves along in the skin too (items that are never baked). */
-  compile(...a) { const it = this.steps(...a); let q; do q = it.next(); while (!q.done); return q.value; }
-  /** The same in small steps, for work spread over many frames. */
-  * steps(inkW = 0.72, whole = false, hangs = false, full = true) {
-    const fin = (g) => { g.userData.shared = true; g.computeBoundingBox(); g.computeBoundingSphere(); return g; }, still = new Map(), skin = new Map(), inkS = [[], [], []], inkM = [[], [], []], fixed = [], lines = [], fine = inkW < 0.6 ? 0.45 : 1, size = new THREE.Box3(), at0 = {}, alone = this.nodes.length < 2;
-    for (const n of this.nodes) for (const g of n.ink) { g.computeBoundingBox(); size.union(g.boundingBox); } const drop = Math.min(hangs ? 0.065 : 0.11, (hangs ? 0.12 : 0.2) * Math.max(...size.getSize(V()).toArray())); // what is too small to throw a readable shadow
+  compile(...a) { let q, T; const it = this.steps(...a); do { T = q?.value || T; q = it.next(); } while (!q.done); return graft(T, q.value); }
+  /** The same in small steps, for work spread over many frames: the first one yields the finished model without its light versions, the rest works those out and returns a model with all of them, ready for graft(). */
+  * steps(inkW = 0.72, whole = false, hangs = false) {
+    const fin = (g) => { g.userData.shared = true; g.computeBoundingBox(); g.computeBoundingSphere(); return g; }, still = new Map(), skin = new Map(), inkS = [[], [], []], inkM = [[], [], []], fixed = [], lines = [], casts = [], fine = inkW < 0.6 ? 0.45 : 1, size = new THREE.Box3(), at0 = {}, alone = this.nodes.length < 2, parts = [];
+    const view = (g, keys) => { const q = new THREE.BufferGeometry(); for (const k of keys) q.setAttribute(k, g.attributes[k]); return q; };
+    const put = (p, g, l) => { if (p.moves) { const c = g.attributes.position.count, a = new Uint8Array(c * 4), w = new Uint8Array(c * 4); for (let i = 0; i < c; i++) { a[i * 4] = p.bone; w[i * 4] = 255; } g.setAttribute('skinIndex', new THREE.BufferAttribute(a, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true)); g.userData.o = p.o; } l.push(g); };
+    const join1 = (l, mat) => { const g = versions(l.slice(0, 1), l.length); l = l[0]; if (l[0].userData.o) { const b = new THREE.Box3(), q = new THREE.Box3(); for (const x of l) { x.computeBoundingBox(); b.union(q.copy(x.boundingBox).translate(V(...x.userData.o))); } g.userData.shared = true; g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); } else fin(g); return { mat, geo: g }; };
+    const T = { anchors: this.anchors, setup: this.setup, inkW, nodes: this.nodes.map((n) => ({ name: n.name, parent: n.parent?.name, pos: n.pos })) };
+    // first the parts as they are
     for (const [bone, n] of this.nodes.entries()) {
-      const up = n.parent ? at0[n.parent.name] : [0, 0, 0], o = at0[n.name] = n.pos.map((v, i) => v + up[i]), moves = !alone && (whole || n !== this);
-      const put = (g, l) => { if (moves) { const c = g.attributes.position.count, a = new Uint8Array(c * 4), w = new Uint8Array(c * 4); for (let i = 0; i < c; i++) { a[i * 4] = bone; w[i * 4] = 255; } g.setAttribute('skinIndex', new THREE.BufferAttribute(a, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true)); g.userData.o = o; } l.push(g); };
-      const solids = []; if (full) for (const [mat, l] of n.b) if (!NOINK.has(mat.split(':')[0])) for (const g of l) { smooth(g); solids.push(...solidsOf(g)); yield; }
-      for (const g of n.ink) { smooth(g); const to = moves ? inkM : inkS; const near = new THREE.BufferGeometry(); for (const k of ['position', 'aSmooth', 'normal']) near.setAttribute(k, g.attributes[k]); if (!full) put(near, to[0]); else [near, hullOf(g, 0.044 * (fine + 1) / 2, { ink: true, drop: 0.06 * fine, away: 1, solids, push: 0.02, low: 0.5 * fine }), hullOf(g, (hangs ? 0.032 : 0.042) * fine, { drop, away: 1, solids, low: 0.55 * fine })].forEach((q, i) => { if (q.attributes.position.count) { put(q, to[i]); if (i && n === this) { q.userData.wide = i === 1 ? 0.016 : 0; lines.push(q); } } }); if (full) yield; }
-      for (const [mat, l] of n.b) { const k = SURF[mat] ? 'cel' : mat, to = moves ? skin : still; if (!to.has(k)) to.set(k, [[], []]); for (const g of l) { const solid = !NOINK.has(k.split(':')[0]); if (!full) { g.deleteAttribute('aSmooth'); if (SURF[mat]) surface(g, mat); put(g, to.get(k)[0]); continue; } if (solid) smooth(g); if (SURF[mat]) surface(g, mat); const far = solid ? hullOf(g, (k === 'cel' || k === 'cloth' ? 0.018 : 0.013) * (fine + 1) / 2, { ink: true, dress: true, drop: 0.012 * fine, away: -1, solids, thin: mat !== 'leaf', low: mat === 'leaf' || mat === 'cloth' || mat === 'rug' ? 0 : 0.06 * fine }) : g.clone(); for (const [i, q] of [g, far].entries()) { q.deleteAttribute('aSmooth'); if (q.attributes.position.count) put(q, to.get(k)[i]); } if (solid && n === this && far.attributes.position.count) fixed.push(far); yield; } }
+      const up = n.parent ? at0[n.parent.name] : [0, 0, 0], o = at0[n.name] = n.pos.map((v, i) => v + up[i]), p = { bone, o, moves: !alone && (whole || n !== this), root: n === this, ink: n.ink, mats: [...n.b] }; parts.push(p);
+      for (const g of n.ink) { smooth(g); g.computeBoundingBox(); size.union(g.boundingBox); put(p, view(g, ['position', 'aSmooth', 'normal']), (p.moves ? inkM : inkS)[0]); }
+      for (const [mat, l] of n.b) { const k = SURF[mat] ? 'cel' : mat, to = p.moves ? skin : still; if (!to.has(k)) to.set(k, [[], []]); for (const g of l) { if (SURF[mat]) surface(g, mat); put(p, view(g, Object.keys(g.attributes).filter((a) => a !== 'aSmooth')), to.get(k)[0]); } }
+      n.b = new Map(); n.ink = [];
     }
-    if (full && fixed.length && fine === 1) yield* dropUnseen(fixed, lines);
-    const join1 = (l, mat) => { const g = versions(full ? l : l.slice(0, 1), l.length); l = l[0]; if (l[0].userData.o) { const b = new THREE.Box3(), q = new THREE.Box3(); for (const x of l) { x.computeBoundingBox(); b.union(q.copy(x.boundingBox).translate(V(...x.userData.o))); } g.userData.shared = true; g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); } else fin(g); return { mat, geo: g }; };
-    const all = (m, ink) => ({ ms: [...m].map(([k, l]) => join1(l, k)), ink: ink[0].length ? join1(ink).geo : null }), T = { anchors: this.anchors, setup: this.setup, inkW, nodes: this.nodes.map((n) => ({ name: n.name, parent: n.parent?.name, pos: n.pos })), still: all(still, inkS), skin: all(skin, inkM) };
-    for (const n of this.nodes) { n.b.clear(); n.ink = []; } return T;
+    const near = (m, ink) => ({ ms: [...m].map(([k, l]) => join1(l, k)), ink: ink[0].length ? join1(ink).geo : null }); yield { ...T, still: near(still, inkS), skin: near(skin, inkM) };
+    // then their light versions
+    const drop = Math.min(hangs ? 0.05 : 0.085, (hangs ? 0.1 : 0.16) * Math.max(...size.getSize(V()).toArray())); // what is too small to throw a readable shadow
+    for (const p of parts) {
+      const solids = []; for (const [mat, l] of p.mats) if (!NOINK.has(mat.split(':')[0])) for (const g of l) { smooth(g); yield; weld(g); yield; solids.push(...solidsOf(g)); }
+      for (const g of p.ink) { const to = p.moves ? inkM : inkS; for (const i of [1, 2]) { const q = i === 1 ? yield* hullOf(g, (g.userData.soft ? 0.018 : 0.044) * (fine + 1) / 2, { ink: true, tight: !!g.userData.soft, leaf: hangs ? 0.5 : 1, drop: 0.06 * fine, away: 1, solids, push: 0.02, low: 0.5 * fine }) : yield* hullOf(g, (g.userData.cast ? 0.02 : hangs ? 0.032 : 0.042) * fine, { drop: g.userData.cast ? 0.03 : drop, away: 1, solids, low: 0.55 * fine, leaf: 0.35 }); if (q.attributes.position.count) { put(p, q, to[i]); if (p.root) { q.userData.wide = i === 1 ? 0.016 : 0; (i === 1 ? lines : casts).push(q); } } yield; } }
+      for (const [mat, l] of p.mats) { const k = SURF[mat] ? 'cel' : mat, to = p.moves ? skin : still; for (const g of l) { const solid = !NOINK.has(k.split(':')[0]), far = solid ? yield* hullOf(g, (k === 'cel' || k === 'cloth' ? 0.018 : 0.013) * (fine + 1) / 2, { ink: true, dress: true, drop: 0.012 * fine, away: -1, solids, thin: mat !== 'leaf', low: mat === 'leaf' || mat === 'cloth' || mat === 'rug' ? 0 : 0.02 * fine }) : g.clone(); far.deleteAttribute('aSmooth'); if (far.attributes.position.count) { put(p, far, to.get(k)[1]); if (solid && p.root) fixed.push(far); } yield; } }
+    }
+    if (fixed.length && fine === 1) { yield* dropUnseen(fixed, lines); yield* dropUnseen(NONE, casts); }
+    const all = function* (m, ink) { const ms = []; for (const [k, l] of m) { yield; const u = joinVersions(l.map((v) => v.map((g) => [g, 0, g.attributes.position.count, g.userData.cut]))); ms.push({ mat: k, geo: yield* u }); } return { ms, ink: ink[0].length ? yield* joinVersions(ink.map((v) => v.map((g) => [g, 0, g.attributes.position.count, g.userData.cut]))) : null }; };
+    return { ...T, still: yield* all(still, inkS), skin: yield* all(skin, inkM) };
   }
 }
 /** The moving nodes of one item act as rigid bones. Geometry is stored in node space, so the bone matrix is simply the node's world matrix; hidden nodes are parked far below the floor. */

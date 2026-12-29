@@ -2,7 +2,7 @@ import { THREE, rbox, mesh } from '../core/kit.js';
 import { toon, shared } from '../render/toon.js';
 import { tex } from '../art/textures.js';
 import { ITEMS } from './catalog.js';
-import { bakeItems, createItem, ghostify, unghost, hasModel, setLamp } from './models.js';
+import { bakeItems, createItem, template, ghostify, unghost, hasModel, setLamp } from './models.js';
 import { RECIPES as R0 } from '../data/recipes.js';
 import { INGREDIENTS as I0 } from '../data/ingredients.js';
 import { createFood, createIngredient, FOOD_KINDS } from './food.js';
@@ -15,7 +15,17 @@ const stats = (root) => { let tris = 0, calls = 0; root.traverse((o) => { if (o.
 const check = (all) => { const bad = [], heavy = []; const probe = (n, f) => { try { const t0 = performance.now(), o = f(), [t, c] = stats(o); o.traverse((q) => { const a = q.geometry?.attributes.position?.array; if (a) for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) { bad.push(n + ' NaN'); break; } }); if (!t) bad.push(n + ' EMPTY'); o.userData.update?.(0.016, 1, { active: true, progress: 0.5, lamp: 0.5 }); o.userData.update?.(0.016, 2, {}); heavy.push([t, c, n, Math.round(performance.now() - t0)]); } catch (e) { bad.push(n + ' THROW ' + e.message + ' ' + (e.stack.match(/props\/[a-z_]+\.js[^)]*/) || '')); } };
   for (const k in ITEMS) { if (!hasModel(k)) bad.push('MISSING ' + k); else for (const s of all ? ITEMS[k].styles : [undefined]) probe(k + (s ? '/' + s.id : ''), () => createItem(k, { style: s?.id })); }
   for (const k of FOOD_KINDS) probe('food ' + k, () => createFood({ kind: k, colors: ['#d8a15a', '#fff3dc'] })); for (const r of RECIPES) if (r.serve) probe('serve ' + r.id, () => createFood(r.serve)); for (const k of INGR) probe('ingr ' + k, () => createIngredient(k)); heavy.sort((a, b) => b[0] - a[0]); return { bad: bad.filter((q) => !q.startsWith('MISSING')).slice(0, 14), missing: bad.filter((q) => q.startsWith('MISSING')).length, nbad: bad.length, n: heavy.length, avg: Math.round(heavy.reduce((s, h) => s + h[0], 0) / heavy.length), ms: heavy.reduce((s, h) => s + h[3], 0), heavy: heavy.slice(0, 24).map((h) => h.slice(0, 3).join(' ')) }; };
+/** Shadow shapes of the light versions against the near ones, from low, middle and high sun: counts cells of 2.5 cm that lie at least one cell inside the near shape and stay lit in the light one. */
+function shadowGaps(types) {
+  const R = 40, W = 200, out = []; const mask = (T, light, a, el) => { const M = new Uint8Array(W * W), sa = Math.sin(a), ca = Math.cos(a), se = Math.sin(el), ce = Math.cos(el), off = T.nodes.map((q) => { const o = [0, 0, 0]; while (q) { q.pos.forEach((v, i) => { o[i] += v; }); const p = q.parent; q = p && T.nodes.find((z) => z.name === p); } return o; });
+    for (const g of [T.still.ink, T.skin.ink]) { if (!g) continue; const [s, n] = g.userData.vers[light ? 2 : 0], P = g.attributes.position.array, B = g.attributes.skinIndex?.array, q = new Float64Array(6); for (let t = s; t < s + n; t += 3) { for (let j = 0; j < 3; j++) { const i = (t + j) * 3, o = off[B ? B[(t + j) * 4] : 0], x = P[i] + o[0], y = P[i + 1] + o[1], z = P[i + 2] + o[2]; q[j * 2] = (x * ca - z * sa) * R + W / 2; q[j * 2 + 1] = (y * ce - (x * sa + z * ca) * se) * R + W / 3; }
+      const A = (q[2] - q[0]) * (q[5] - q[1]) - (q[3] - q[1]) * (q[4] - q[0]); if (A >= 0) continue; /* the sun draws back faces */ for (let v = Math.max(0, Math.ceil(Math.min(q[1], q[3], q[5]))); v <= Math.min(W - 1, Math.max(q[1], q[3], q[5])); v++) for (let u = Math.max(0, Math.ceil(Math.min(q[0], q[2], q[4]))); u <= Math.min(W - 1, Math.max(q[0], q[2], q[4])); u++) if ((q[2] - u) * (q[5] - v) - (q[3] - v) * (q[4] - u) <= 0 && (q[4] - u) * (q[1] - v) - (q[5] - v) * (q[0] - u) <= 0 && (q[0] - u) * (q[3] - v) - (q[1] - v) * (q[2] - u) <= 0) M[v * W + u] = 1; } } return M; };
+  for (const type of types) { const T = template(type); if (T.grow) for (const _ of T.grow()); let gaps = 0, area = 0; for (const [a, el] of [[-1.28, 0.46], [0.29, 0.7], [1.9, 0.88], [3.5, 0.6]]) { const N = mask(T, false, a, el), F = mask(T, true, a, el); let n = 0; for (let v = 1; v < W - 1; v++) for (let u = 1; u < W - 1; u++) { const k = v * W + u; if (!N[k]) continue; area++; if (F[k]) continue; let deep = true; for (let j = -1; j < 2 && deep; j++) for (let i = -1; i < 2; i++) if (!N[k + j * W + i]) { deep = false; break; } if (deep) n++; } gaps = Math.max(gaps, n); } if (gaps) out.push([type, gaps, Math.round(area / 4)]); }
+  return { items: types.length, withGaps: out.length, worst: out.sort((x, y) => y[1] - x[1]).slice(0, 40).map((q) => q.join(' ')) };
+}
 export const views = {
+  // ?view=shadowcheck: window.__stats lists items whose light shadow version lets light through where the full one does not
+  shadowcheck: async ({ params, engine }) => { window.__stats = shadowGaps(params.types ? params.types.split(',') : Object.keys(ITEMS).filter(hasModel)); engine.rig.look(6, 4, { dist: 10, snap: true }); return {}; },
   check: async ({ params, engine }) => { window.__stats = check(!!params.all); engine.rig.look(6, 4, { dist: 10, snap: true }); return {}; },
   // ?cat=station&page=0&per=8  |  ?type=espresso2[&style=teal]  |  ?types=a,b,c  |  &active=1 &all=1 (all styles) &ghost=1 (green, red, then two restored)
   items: async ({ scene, engine, params, fx }) => {
