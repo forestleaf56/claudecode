@@ -14,6 +14,7 @@ const KIND = {
   wight: { man: 1, late: 1, hp: 72, walk: .9, speed: 2.9, dmg: 18, reach: 2.0, wind: .80, rest: 1.3, r: .5, see: 20, stun: .7, turn: 3.6, accel: 6, fade: 16, look: { mud: 0, glow: 0xff4208, power: 2.6 } },
   unrung: { man: 1, armed: 1, late: 1, hp: 78, walk: 1.15, speed: 3.2, dmg: 18, reach: 2.45, wind: .76, rest: 1.05, r: .48, see: 22, stun: .8, turn: 4, accel: 8, fade: 16, look: { mud: .45, glow: 0x9fd0cc, power: 1.1 } },
   ringer: { man: 1, armed: 1, big: 1, late: 1, hp: 70, walk: 1.0, speed: 3.3, dmg: 24, reach: 2.75, wind: .92, rest: .95, r: .6, see: 34, stun: .5, turn: 3.2, accel: 7, fade: 40, push: 3.4, look: { mud: .5, slick: .5, glow: 0xa8dcd2, power: 1.4 } },
+  widow: { late: 1, hp: 62, walk: 1.1, speed: 4.2, dmg: 13, reach: 2.9, wind: .55, rest: 1.4, r: .62, see: 24, stun: .85, turn: 4.2, accel: 9, fade: 16, deep: 1.2, push: 4.5, at: [0, 1.4, 0, 2.6], look: { mud: .7, glow: 0xd8e0a0, power: 1.6 }, beast: { scale: 1.3, walk: 1.1, trot: 2.4, run: 5.8, stride: [.85, .30], bow: 2, neck: 0, fall: .42, roll: .55, side: 1 } },
   tarn: { big: 1, late: 1, hp: 150, walk: 1.0, speed: 4.3, dmg: 28, reach: 4.3, wind: 1.05, rest: 1.7, r: 1.55, see: 36, stun: .5, turn: 1.5, accel: 4, fade: 40, deep: 1.3, push: 4.2, at: [0, 1.4, -.5, 5.2], look: { mud: .25, slick: 1, glow: 0xb9e08c, power: .9 }, beast: { scale: 1, walk: 1.5, trot: 3.2, run: 5.6, stride: [1.35, .30], bow: 3, neck: 0, fall: 1.02, roll: .10, side: 1 } },
 };
 // ---------- husk poses: a body that remembers walking only roughly ----------
