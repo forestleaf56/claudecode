@@ -9,8 +9,23 @@ export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const R0 = rng('world-kit');
 
 /* ---------- uniforms shared by every world material ---------- */
-export const MAX_GLOW = 30;
-export const U = { uGlowK: { value: 0 }, uGlow: { value: Array.from({ length: MAX_GLOW }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowN: { value: 0 }, uFire: { value: new THREE.Vector4(1.5, 0.5, 0.42, 0) }, uGlowC: { value: new THREE.Color(1.0, 0.56, 0.22) }, uGreen: { value: 0 } };
+export const MAX_GLOW = 20, PER_PIXEL = 4;
+const PW = 384, PH = 224, PC = 0.125, PX = -17, PZ = -6, plan = new Uint16Array(PW * PH * 2 * 4), tPlan = new THREE.DataTexture(plan, PW, PH * 2, THREE.RGBAFormat, THREE.HalfFloatType); tPlan.minFilter = tPlan.magFilter = THREE.LinearFilter;
+export const U = { uGlowK: { value: 0 }, uGlow: { value: Array.from({ length: MAX_GLOW }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowN: { value: PER_PIXEL }, tGlow: { value: tPlan }, uFire: { value: new THREE.Vector4(1.5, 0.5, 0.42, 0) }, uGlowC: { value: new THREE.Color(1.0, 0.56, 0.22) }, uGreen: { value: 0 } };
+/** Draws the lamps into one plan of the set, so a pixel reads a texel instead of looping over every lamp.
+ *  Pools: soft flattens the middle, dim weakens the whole pool.
+ *  First half: r = distance to the nearest ground pool in pool radii, g / b = all round lamps on the floor / at wall height (low tier). Second half: the round lamps that reach this cell, nearest first, at most PER_PIXEL. */
+let planned = '';
+export function planGlow(pools, lamps) {
+  const key = JSON.stringify([pools, lamps]); if (key === planned) return; planned = key; // crops and seasons rebuild the set without moving a lamp
+  const N = PW * PH, D = new Float32Array(N).fill(2), F = new Float32Array(N), B = new Float32Array(N), ids = new Uint8Array(N * 4), near = new Float32Array(N * 4).fill(1e9), H = THREE.DataUtils.toHalfFloat; lamps = lamps.slice(0, MAX_GLOW);
+  const over = (x, z, r, fn) => { for (let j = Math.max(0, Math.floor((z - r - PZ) / PC)); j < Math.min(PH, (z + r - PZ) / PC); j++) for (let i = Math.max(0, Math.floor((x - r - PX) / PC)); i < Math.min(PW, (x + r - PX) / PC); i++) fn(j * PW + i, Math.hypot(PX + (i + 0.5) * PC - x, PZ + (j + 0.5) * PC - z)); };
+  for (const { p, r, soft = 0, dim = 0 } of pools) over(p[0], p[2], r * 1.3, (k, d) => { D[k] = Math.min(D[k], Math.max(soft, dim + (1 - dim) * d / r)); });
+  lamps.forEach(({ p, r }, n) => { U.uGlow.value[n].set(...p, r); over(p[0], p[2], r, (k, d) => {
+    const at = (y, f) => { const q = d * d + (p[1] - y) ** 2, a = Math.max(0, 1 - q / (r * r)); return a * a * f(Math.sqrt(q)); }; F[k] += at(0, (q) => 0.45 + 0.55 * p[1] / (q || 1)); B[k] += at(1.7, () => 0.8);
+    if (d > r + PC * 0.71) return; let s = 0; while (s < PER_PIXEL && near[k * 4 + s] <= d) s++; if (s === PER_PIXEL) return; for (let e = PER_PIXEL - 1; e > s; e--) { near[k * 4 + e] = near[k * 4 + e - 1]; ids[k * 4 + e] = ids[k * 4 + e - 1]; } near[k * 4 + s] = d; ids[k * 4 + s] = n + 1; }); });
+  const I = Array.from({ length: MAX_GLOW + 1 }, (_, n) => H(n)); for (let k = 0; k < N; k++) { plan[k * 4] = H(D[k]); plan[k * 4 + 1] = H(F[k]); plan[k * 4 + 2] = H(B[k]); for (let e = 0; e < 4; e++) plan[(N + k) * 4 + e] = I[ids[k * 4 + e]]; } tPlan.needsUpdate = true;
+}
 export const NOISE = /* glsl */`
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 /** Expanding rings where drops land: one drop per cell, moved and re-timed every cycle. */
@@ -27,12 +42,16 @@ const VAPPLY = /* glsl */`
 #endif
  vWN = normalize(mat3(modelMatrix) * nn); }`;
 // broad painted drift in hue and value, damp grime near the ground outdoors
-const WORLD_FRAG = /* glsl */`
+export const WORLD_FRAG = /* glsl */`
 { vec4 q1 = texture2D(tPaint, vWPos.xz * .06 + vWPos.y * vec2(.05, .11)), q2 = texture2D(tPaint, vec2(vWPos.x + vWPos.z, vWPos.y * 1.3) * .21);
   diffuseColor.rgb *= mix(vec3(.86, .85, .93), vec3(1.12, 1.07, .97), smoothstep(.3, .7, q1.g * .6 + q2.g * .4)); }`;
 /** Fake local lamp light on scenery (characters get real lights from the render rig). */
 const GLOW_FRAG = /* glsl */`
-if (uGlowK > .01) { float gl = 0., pool = 0.; for (int i = 0; i < ${MAX_GLOW}; i++) { if (i >= uGlowN) break; vec3 dv = uGlow[i].xyz - vWPos; if (uGlow[i].w < 0.) { float d = length(dv.xz) / -uGlow[i].w; if (d < 1.) { d += (texture2D(tPaint, vWPos.xz * .3).b - .5) * .22 * d; float k = 1. - smoothstep(.22, 1., d); pool = max(pool, k * smoothstep(2.4, .5, vWPos.y) * (.35 + .65 * max(0., vWN.y))); } continue; } float r = uGlow[i].w, a = 1. - dot(dv, dv) / (r * r); if (a <= 0.) continue; a *= a * (.45 + .55 * max(0., dot(normalize(dv), normalize(vWN)))); gl += a; }
+if (uGlowK > .01) { float gl = 0., pool = 0.; vec2 pc = (vWPos.xz - PLAN0) / PLANC; if (min(pc.x, pc.y) > 0. && pc.x < PLANN.x && pc.y < PLANN.y) {
+  vec4 pl = texture2D(tGlow, vec2(pc.x, clamp(pc.y, .5, PLANN.y - .5)) / (PLANN * vec2(1., 2.)));
+  if (pl.r < 1.) { float d = pl.r; d += (texture2D(tPaint, vWPos.xz * .3).b - .5) * .22 * d; pool = (1. - smoothstep(.22, 1., d)) * smoothstep(2.4, .5, vWPos.y) * (.35 + .65 * max(0., vWN.y)); }
+  if (uGlowN == 0) gl = mix(pl.g, pl.b, smoothstep(.15, 1.3, vWPos.y)) * smoothstep(4.6, 2.6, vWPos.y); // low tier: lamps baked into the plan, none evaluated here
+  else { vec4 id = texelFetch(tGlow, ivec2(pc) + ivec2(0, int(PLANN.y)), 0); for (int i = 0; i < uGlowN; i++) { if (id[i] < .5) break; vec4 L = uGlow[int(id[i] + .5) - 1]; vec3 dv = L.xyz - vWPos; float a = 1. - dot(dv, dv) / (L.w * L.w); if (a <= 0.) continue; a *= a * (.45 + .55 * max(0., dot(normalize(dv), normalize(vWN)))); gl += a; } } }
  if (vWPos.y < 3.5 && vWPos.z > -.4 && vWPos.z < 9.3) gl += (vWPos.x > -.1 && vWPos.x < 12.05) ? .17 : (vWPos.x > 12. && vWPos.x < 18.2) ? uGreen : 0.; // lamplit rooms: even amber fill
  gl = min(gl, 1.2); pool = mix(pool, floor(pool * 4. + texture2D(tPaint, vWPos.xz * .4).b) * .25, .3); totalEmissiveRadiance += (min(diffuseColor.rgb, vec3(.62)) + vec3(.13, .12, .08)) * vec3(1., .56, .14) * pool * 2.1 * uGlowK; // street lamp: a flat round pool centred on the post, the same on dark cobble and pale dirt
  gl = mix(gl, floor(gl * 4. + .5) / 4., .3); totalEmissiveRadiance += diffuseColor.rgb * uGlowC * gl * uGlowK; }
@@ -56,7 +75,7 @@ export function patch(m, id, { uniforms = {}, pars = '', frag = WORLD_FRAG, noFl
   m.onBeforeCompile = (s, r) => {
     prev.call(m, s, r); Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VPARS}`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${VAPPLY}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VPARS} uniform float uGlowK, uGreen; uniform vec3 uGlowC; uniform vec4 uGlow[${MAX_GLOW}], uFire; uniform int uGlowN;\n${NOISE}\n${FOOT}\n${pars}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VPARS} uniform float uGlowK, uGreen; uniform vec3 uGlowC; uniform vec4 uGlow[${MAX_GLOW}], uFire; uniform int uGlowN; uniform highp sampler2D tGlow;\nconst vec2 PLAN0 = vec2(${PX}., ${PZ}.), PLANN = vec2(${PW}., ${PH}.); const float PLANC = ${PC};\n${NOISE}\n${FOOT}\n${pars}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${frag}`).replace('#include <emissivemap_fragment>', GLOW_FRAG)
       .replace('float sn = uSnowfall * outdoor', 'float sn = uSnowfall * outdoor * (wP.x > 12. && wP.x < 18.05 && wP.z > .0 && wP.z < 9. && wP.y < 3. ? 0. : 1.)') // no snow under glass
       .replace('alb = mix(alb, sc, sn * .95);', 'sc = mix(sc, vec3(.38, .49, .78), foot(wP.xz)); alb = mix(alb, sc, sn * .95);');
