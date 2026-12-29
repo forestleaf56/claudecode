@@ -34,3 +34,8 @@ Scores are out of 10, where 10 is indistinguishable from a current AAA release. 
 On 26 December the player asked for Smooth exactly as it was before the phone test, and for no more work on it. A cheaper light path (commit 7b6e568) was built, never published, and taken out again.
 Smooth must keep the look and cost of release 3627381 on thornwake `main`. Changes to shared shaders, plants, ground, sky or houses must leave its picture alone: keep new looks behind `!ctx.lite`.
 Baseline, `tools/cost-test.mjs` smooth at 1115 x 515, processor time per frame: village 1528, meadow 767.
+
+## Smooth may improve, but not slow down (29 December)
+
+The player said Smooth can be made better as long as it does not get slower. This replaces "Smooth is settled" above.
+A change to Smooth needs medians of three alternating old and new runs of `tools/cost-test.mjs` that show no slowdown, in the village, the meadow and wherever the change is in view.
