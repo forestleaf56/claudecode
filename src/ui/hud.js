@@ -2,7 +2,7 @@
 import { h, fill, fmt, anim, pop, bump, roller, bar, setBar } from './dom.js';
 import { icon, foodIcon, hasIcon, INK, cel, circ, ln, flat, shade, light, starD } from './icons.js';
 import { SEASONS } from './db.js';
-import { guideStep, dayStep, reminder, GUIDED } from '../game/objective.js';
+import { guideStep, dayStep, lacks, reminder, GUIDED } from '../game/objective.js';
 const clock = (m) => { const q = Math.floor(m / 10) * 10, H = Math.floor(q / 60) % 24, M = q % 60; return `${((H + 11) % 12) + 1}:${String(M).padStart(2, '0')} ${H < 12 ? 'am' : 'pm'}`; };
 const SKY = [[0, '#2f3a72'], [330, '#6a5b95'], [420, '#f2b58a'], [540, '#8fcbe4'], [900, '#7fc0e2'], [1020, '#f0b872'], [1140, '#c66f7a'], [1260, '#41407c'], [1440, '#2f3a72']];
 const BUB = { order: 'exclaim', chat: 'chat', heart: 'heart', angry: 'angry', eat: 'eat', pay: 'coin', zzz: 'zzz', talk: 'journal', happy: 'smile' };
@@ -60,7 +60,7 @@ export function createHud(U) {
   }
   let starK = '', goalK = '', dateK = '', heldK = null;
   /** a young café is led guest by guest; whatever the quest is about waits on the second line */
-  const live = () => { const q = (U.q('questList') || [])[0]; const step = U.q('objective'), s = U.s, day = (lv) => dayStep(s.time.phase, lv, q, s.items, s.recipes, (id) => s.money < 20 || U.q('canCook', id)?.ok !== false); return s.level > GUIDED ? guideStep(step, s.level, q) || remind.pick(step || day(GUIDED)) : guideStep(step, s.level, q) || day(s.level); };
+  const live = () => { const q = (U.q('questList') || [])[0]; const step = U.q('objective'), s = U.s, day = (lv) => dayStep(s.time.phase, lv, q, s.items, s.recipes, (id) => s.money < 20 || !lacks(id, s.pantry)); return s.level > GUIDED ? guideStep(step, s.level, q) || day(s.level) || remind.pick(step || day(GUIDED)) : guideStep(step, s.level, q) || day(s.level); };
   const remind = reminder();
   function paintGoal() {
     let q = null; const list = U.q('questList'), now = live(); if (list?.length) q = (!now && list.find((x) => x.ready)) || list[0]; const k = (q ? q.id + JSON.stringify(q.goals.map((g) => [g.n, g.done])) + q.ready : '') + (now ? now.kind + now.label : ''); if (k === goalK) return; const old = goalK; goalK = k; goal.hidden = !q && !now; if (!q && !now) return;
@@ -70,7 +70,7 @@ export function createHud(U) {
   }
   function paintTickets() {
     const seen = new Set(), G = U.game, want = []; for (const e of G.entities?.customers || []) if (e.wants ? e.state === 'waiting' : e.bubble?.kind === 'wait') { const ws = e.wants ? e.wants.filter((w) => !w.got) : [{ recipe: e.bubble.recipe }]; if (ws.length) want.push([e, ws]); }
-    const max = innerWidth < innerHeight ? 5 : innerWidth < 1000 ? 6 : 9; want.sort((a, b) => (a[0].bubble?.patience ?? 1) - (b[0].bubble?.patience ?? 1)); const extra = want.length - max;
+    const tall = innerWidth < innerHeight, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, room = tall ? signWrap.getBoundingClientRect().left - rail.offsetLeft - 1.6 * rem : 0, max = tall ? Math.max(2, Math.min(5, Math.floor(room / (2.95 * rem)))) : innerWidth < 1000 ? 6 : 9; want.sort((a, b) => (a[0].bubble?.patience ?? 1) - (b[0].bubble?.patience ?? 1)); const extra = want.length - max;
     for (const [e, ws] of want.slice(0, max)) {
       const r = U.db.RECIPES[ws[0].recipe]; if (!r) continue; seen.add(e.id); let tk = tickets.get(e.id); const key = ws.map((w) => w.recipe).join(); const pat = e.waitMax ? Math.max(0, 1 - e.waitT / e.waitMax) : e.bubble?.patience ?? 1;
       if (!tk || tk.key !== key) { const old = tk?.el; const b = bar(pat, 'green'); const rd = h('span.rdy', { hidden: true }, icon('check')); const c = h('button.tick.s-ticket', { 'aria-label': `${e.name}: ${r.name}`, 'data-skip': true, onclick: () => U.do('interact', { kind: 'customer', id: e.id, x: e.x, z: e.z }) }, foodIcon(r.serve, 'food'), h('span.who', ws.length > 1 ? `${e.name} +${ws.length - 1}` : e.name), b, rd); tk = { el: c, bar: b, rd, key }; tickets.set(e.id, tk); if (old) old.replaceWith(c); else rail.append(c); anim(c, [{ transform: 'translateY(-90px) rotate(6deg)' }, { transform: 'translateY(6px) rotate(-3deg)', offset: 0.6 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' }); }
@@ -78,7 +78,8 @@ export function createHud(U) {
       const ready = (G.entities.hero?.held || []).some((q) => q.recipe === ws[0].recipe) || (G.jobs || []).some((j) => j.recipe === ws[0].recipe && j.state === 'ready'); tk.rd.hidden = !ready;
     }
     for (const [id, tk] of tickets) if (!seen.has(id)) { tickets.delete(id); const c = tk.el; anim(c, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-60px) rotate(-14deg)', opacity: 0 }], { duration: 240, easing: 'ease-in', fill: 'forwards' }); setTimeout(() => c.remove(), 230); }
-    void extra;
+    const low = innerHeight <= 480 && !tall && !goal.hidden ? goal.offsetTop + goal.offsetHeight + 3 + 'px' : ''; if (rail.style.top !== low) rail.style.top = low; // held sideways the tickets hang under the goal card, however long it is
+    rail.dataset.more = extra > 0 ? '+' + extra : ''; rail.classList.toggle('more', extra > 0);
   }
   function paintHeld() { const held = U.game.entities?.hero?.held || [], k = held.map((x) => x.recipe + x.quality).join(); if (k === heldK) return; const more = k.length > (heldK || '').length; heldK = k; tray.hidden = !held.length; fill(tray, held.map((x) => foodIcon(x))); if (more && held.length) bump(tray.lastChild, 1.5); }
   function paintPrompt() {
@@ -148,17 +149,17 @@ export function createHud(U) {
   /** number or icon that floats up from a world position */
   // The word follows its guest while the view moves, and stops at the edge of the screen instead of leaving it.
   const floats = new Set(), RISE = 62;
-  function setFloat(f) { const p = U.project(f.x, f.y, f.z); if (!p) return; const q = keepIn({ x: p.x, y: p.y - RISE / 2 }, { w: f.w, h: f.h + RISE }, { w: innerWidth, h: innerHeight, rects }); f.el.style.transform = `translate(${q.x.toFixed(1)}px,${(q.y + RISE / 2).toFixed(1)}px) translate(-50%,-50%)`; }
+  function setFloat(f) { const p = U.project(f.x, f.y, f.z); if (!p) return; const q = keepIn({ x: p.x + (p.x + f.dx < 40 || p.x + f.dx > innerWidth - 40 ? -f.dx : f.dx), y: p.y - RISE / 2 - (f.dx < 0 ? 36 : 0) }, { w: f.w, h: f.h + RISE }, { w: innerWidth, h: innerHeight, rects }); f.el.style.transform = `translate(${q.x.toFixed(1)}px,${(q.y + RISE / 2).toFixed(1)}px) translate(-50%,-50%)`; }
   function paintFloats() { for (const f of floats) setFloat(f); }
-  function float(html, x, y, z, color) {
-    if (!Number.isFinite(x) || !U.project(x, y, z)) return; const b = h('div.num.ink-t.fl-in', { html, style: color ? `color:${color}` : '' }), el = h('div.fl', b); world.append(el); const f = { el, x, y, z, w: el.offsetWidth * 1.15, h: el.offsetHeight }; floats.add(f); setFloat(f);
+  function float(html, x, y, z, color, dx = 0) { // dx: pixels to the side, so that coins rise next to the payer's bubble, not through it; at the edge of the screen they change sides, and the tip always floats a line higher
+    if (!Number.isFinite(x) || !U.project(x, y, z)) return; const b = h('div.num.ink-t.fl-in', { html, style: color ? `color:${color}` : '' }), el = h('div.fl', b); world.append(el); const f = { dx, el, x, y, z, w: el.offsetWidth * 1.15, h: el.offsetHeight }; floats.add(f); setFloat(f);
     anim(b, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'translateY(-22px) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translateY(-42px)', opacity: 1, offset: 0.7 }, { transform: `translateY(-${RISE}px)`, opacity: 0 }], { duration: 1250, easing: 'ease-out', fill: 'both' }); setTimeout(() => { floats.delete(f); el.remove(); }, 1240);
   }
   // what a level pays is counted when its card has said so, not before
-  const owed = { money: 0, gems: 0 }; let gemN = null;
+  const owed = { money: 0, gems: 0 }; let gemN = null, gemAt = 0;
   bus.on('level', ({ level, info }) => { const w = info?.reward || U.db.LEVELS.find?.((l) => l.level === level)?.reward || {}; owed.money += w.money || 0; owed.gems += w.gems || 0; });
   bus.on('level:shown', ({ reward: w = {} }) => { if (!(owed.money + owed.gems)) return; owed.money = Math.max(0, owed.money - (w.money || 0)); owed.gems = Math.max(0, owed.gems - (w.gems || 0)); slow = 0; if (w.money) bump(purse.querySelector('.ic'), 1.35); });
-  bus.on('money', ({ delta, x, z, why }) => { if (!S) return; if (delta > 0) bump(purse.querySelector('.ic'), 1.35); if (Number.isFinite(x)) float(`${delta > 0 ? '+' : ''}${fmt(delta)}${icon(why === 'tip' ? 'heart' : 'coin')}`, x, 1.6, z, why === 'tip' ? '#ffd9cf' : '#ffe9a8'); });
+  bus.on('money', ({ delta, x, z, why }) => { if (!S) return; if (delta > 0) bump(purse.querySelector('.ic'), 1.35); if (Number.isFinite(x)) float(`${delta > 0 ? '+' : ''}${fmt(delta)}${icon(why === 'tip' ? 'heart' : 'coin')}`, x, 1.6, z, why === 'tip' ? '#ffd9cf' : '#ffe9a8', why === 'tip' ? -58 : 58); });
   bus.on('customer:served', ({ entity: e, serve }) => { if (e) thanks = { e, t: 1.2 }; const q = serve?.quality; if (e && q) float({ perfect: 'Perfect!', great: 'Lovely!', good: 'Good', ok: 'Fine' }[q] || '', e.x, 2.2, e.z, q === 'perfect' ? '#ffd24a' : '#fff6df'); });
   bus.on('cook:ready', () => input.vibrate('tick')); bus.on('customer:served', () => input.vibrate('tap')); bus.on('minigame:result', () => input.vibrate('good')); bus.on('level', () => input.vibrate('big'));
 
@@ -198,7 +199,7 @@ export function createHud(U) {
       t += dt; S = U.s; const j = input.joy; joy.classList.toggle('on', !!j && vis); if (j) { joy.style.left = j.x + 'px'; joy.style.top = j.y + 'px'; joy.querySelector('.kn').setAttribute('transform', `translate(${((j.dx || 0) * 0.85).toFixed(1)} ${((j.dy || 0) * 0.85).toFixed(1)})`); } else { const f = input.device === 'touch' && vis && t < 14; joy.classList.toggle('hint', f); if (f) { joy.style.left = (input.leftHanded ? innerWidth - 100 : 96) + 'px'; joy.style.top = innerHeight - 96 + 'px'; } }
       if (!S || !U.ctx.playing) { if (bubs.size || jobs.size) { world.textContent = ''; bubs.clear(); jobs.clear(); } return; } if (!vis && !U.layers.at(-1)?.hud) return;
       paintWorld(dt); paintPrompt(); if ((slow -= dt) > 0) return; slow = 0.12; camT++;
-      money.set(Math.max(0, S.money - owed.money)); const gn = Math.max(0, S.gems - owed.gems); if (gn !== gemN) { const up = gemN !== null && gn > gemN; gemN = gn; gems.textContent = fmt(gn); /* written once per change: rewriting it during the bump could blank it for a frame */ if (up) bump(gems, 1.5); } const need = U.q('xpNeed') ?? U.db.LEVELS.find?.((l) => l.level === S.level + 1)?.xp ?? U.game.derived?.xpNext ?? 100; md.set(S.level, S.xp / Math.max(1, need));
+      money.set(Math.max(0, S.money - owed.money)); const gn = Math.max(0, S.gems - owed.gems); if (gn !== gemN) { const up = gemN !== null && gn > gemN; gemN = gn; if (up) bump(gems.previousElementSibling, 1.5); /* the thistle hops, never the figure: a scaled number is a layer of its own and could be painted empty */ } const gt = fmt(gn); if (gems.textContent !== gt || performance.now() - gemAt > 2000) { gemAt = performance.now(); gems.textContent = gt; } /* and it is painted afresh from the state every other second, whatever happened before */ if (money.textContent === '') money.set(S.money, true); const need = U.q('xpNeed') ?? U.db.LEVELS.find?.((l) => l.level === S.level + 1)?.xp ?? U.game.derived?.xpNext ?? 100; md.set(S.level, S.xp / Math.max(1, need));
       const sk = (Math.round(S.stars * 4) / 4).toFixed(2); if (sk !== starK) { starK = sk; fill(stars, icon('star'), h('span.num', S.stars.toFixed(1))); }
       const m = S.time.minutes; time.textContent = clock(m); let i = SKY.findIndex((k) => k[0] > m); i = Math.max(1, i < 0 ? SKY.length - 1 : i); const a = SKY[i - 1], b = SKY[i], f = (m - a[0]) / (b[0] - a[0]); sky.setAttribute('fill', mixc(a[1], b[1], Math.max(0, Math.min(1, f)))); const day = m > 360 && m < 1170, u = day ? (m - 360) / 810 : ((m < 360 ? m + 1440 : m) - 1170) / 630, an = Math.PI * (1 - u); orb.setAttribute('transform', `translate(${(86 + Math.cos(an) * 58).toFixed(1)} ${(84 - Math.sin(an) * 56).toFixed(1)})`); orb.firstChild.style.display = day ? '' : 'none'; orb.lastChild.style.display = day ? 'none' : '';
       const sd = U.db.eco.SEASON_DAYS || 14, dk = S.time.day + S.time.weather; if (dk !== dateK) { dateK = dk; const se = SEASONS[S.time.season || 0]; fill(date, icon(se.id), h('span', `${se.name} ${((S.time.day - 1) % sd) + 1}`), icon(hasIcon(S.time.weather) ? S.time.weather : 'sunny')); }

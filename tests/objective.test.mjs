@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { createGame } from '../src/game/index.js'; import { serviceStep } from '../src/game/objective.js'; import { bus } from '../src/core/bus.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createGame } from '../src/game/index.js'; import { serviceStep } from '../src/game/objective.js'; import { bus } from '../src/core/bus.js'; import { RECIPES } from '../src/data/recipes.js';
 const make = () => { const g = createGame({ bus }); g.newGame({ seed: 3 }); return g; }, calm = (g) => { while (g.scene) g.act.endDialogue(); }, run = (g, n, f) => { for (let i = 0; i < n; i++) { calm(g); g.update(0.05); if (f?.()) return true; } return false; };
 test('the live step follows a guest from order to table', () => {
   const g = make(); run(g, 5); assert.equal(g.query.objective(), null, 'nothing to serve before opening'); assert.ok(g.act.openCafe().ok); assert.ok(run(g, 900, () => g.query.objective()?.kind === 'order'), 'points at the first guest'); const o = g.query.objective(), e = g.entities.customers.find((c) => c.id === o.id); assert.ok(Math.hypot(o.target.x - e.x, o.target.z - e.z) < 0.01);
@@ -50,4 +50,17 @@ test('past the guided levels a hint only comes back for someone standing still',
 test('the pantry is filled before the doors open', async () => {
   const { dayStep } = await import('../src/game/objective.js'), { QUESTS } = await import('../src/data/quests.js'), items = [{ uid: 'r', type: 'register', x: 3, z: 4 }], quest = { id: 'm07', quest: QUESTS.m07, goals: [{ done: false }] }, menu = { hollowCoffee: { known: true, onMenu: true }, oatCookie: { known: true, onMenu: true } }, bake = Object.keys(menu).at(-1);
   const s = dayStep('prep', 4, quest, items, menu, (id) => id !== bake); assert.equal(s.kind, 'stock'); assert.equal(s.recipe, bake); assert.equal(dayStep('prep', 4, quest, items, menu).kind, 'open'); assert.equal(dayStep('open', 4, quest, items, menu, () => false), null);
+});
+test('a full oven is never offered: a free one, a dish to lift out, the next order, or a wait without a target', () => {
+  const need = Object.values(RECIPES).find((r) => r.station === 'oven').id, items = [{ uid: 'o1', type: 'oven', x: 1, z: 1 }, { uid: 'o2', type: 'oven', x: 2, z: 1 }, { uid: 'e', type: 'espresso', x: 5, z: 1 }];
+  const guest = (id, recipe) => ({ id, name: 'Maud', state: 'waiting', x: 3, z: 6, wants: [{ recipe, got: null }], bubble: { kind: 'wait', patience: 1 } }), run = (jobs, list, guests) => serviceStep({ phase: 'open', items: list, jobs, slots: () => 1, entities: { hero: { held: [] }, customers: guests } }), one = [items[0], items[2]], other = { recipe: 'applePocket', slot: 0 }, g = [guest('a', need)];
+  assert.equal(run([{ uid: 'o1', state: 'cooking', ...other }], items, g).uid, 'o2');
+  const wait = run([{ uid: 'o1', state: 'cooking', ...other }], one, g); assert.equal(wait.kind, 'wait'); assert.equal(wait.target.x, undefined); assert.equal(wait.uid, undefined); assert.match(wait.label, /is next/);
+  const out = run([{ uid: 'o1', state: 'ready', ...other }], one, g); assert.equal(out.kind, 'collect'); assert.equal(out.uid, 'o1');
+  assert.equal(run([{ uid: 'o1', state: 'cooking', ...other }], one, [...g, guest('b', 'hollowCoffee')]).uid, 'e');
+});
+test('an empty pantry is named at every level and whatever the goal', async () => {
+  const { dayStep, lacks } = await import('../src/game/objective.js'), menu = { hollowCoffee: { known: true, onMenu: true }, morningCloud: { known: true, onMenu: true } }, q = { id: 'm09', quest: { goals: [{ type: 'zone', zone: 'garden' }] }, goals: [{ done: false }] };
+  assert.equal(lacks('hollowCoffee', {}), true); assert.equal(lacks('hollowCoffee', RECIPES.hollowCoffee.ingredients), false);
+  const s = dayStep('prep', 9, q, [], menu, (id) => !lacks(id, {})); assert.equal(s.kind, 'stock'); assert.match(s.label, /2 dishes/); assert.equal(dayStep('prep', 9, q, [], menu), null); assert.equal(dayStep('open', 9, q, [], menu, () => false), null);
 });

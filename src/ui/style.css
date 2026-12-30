@@ -49,7 +49,7 @@
 .joy{position:absolute;width:7.4rem;height:7.4rem;margin:-3.7rem 0 0 -3.7rem;opacity:0;transition:opacity .15s;left:0;top:0}.joy.on{opacity:.95}.joy.hint{opacity:.42}.joy svg{position:absolute;inset:0;width:100%;height:100%}.joy .kn{will-change:transform}
 .world{position:absolute;inset:0;overflow:clip}.bub{position:absolute;left:0;top:0;width:3.5rem;height:4rem;margin:-4rem 0 0 -1.75rem;will-change:transform;transform-origin:50% 100%}.bub>svg.bg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.bub .ic{position:absolute;left:.72rem;top:.62rem;width:2.05rem;height:2.05rem}.bub.sm{width:2.6rem;height:3rem;margin:-3rem 0 0 -1.3rem}.bub.sm .ic{left:.5rem;top:.42rem;width:1.6rem;height:1.6rem}.bub.act-t{filter:drop-shadow(0 0 5px #ffd24a) drop-shadow(0 0 2px #ffd24a)}
 .jobb{position:absolute;left:0;top:0;width:3.1rem;height:3.1rem;margin:-3.1rem 0 0 -1.55rem;will-change:transform}.jobb svg.rg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.jobb .ic{position:absolute;inset:.55rem;width:2rem;height:2rem}.jobb.rdy{animation:hop .8s ease-in-out infinite}@keyframes hop{50%{margin-top:-3.6rem}}
-.fl{position:absolute;left:0;top:0;font-size:1.45rem;display:flex;gap:.15rem;align-items:center;white-space:nowrap;pointer-events:none}.fl .ic{width:1.5rem;height:1.5rem}
+.fl{z-index:5;position:absolute;left:0;top:0;font-size:1.45rem;display:flex;gap:.15rem;align-items:center;white-space:nowrap;pointer-events:none}.fl .ic{width:1.5rem;height:1.5rem}
 .toasts{position:absolute;left:50%;top:calc(var(--st) + 8.7rem);transform:translateX(-50%);display:flex;flex-direction:column;gap:.4rem;align-items:center;z-index:70;pointer-events:none;width:max-content;max-width:min(94vw,34rem)}.toast{display:flex;align-items:center;gap:.6rem;padding:.35rem 1.15rem .6rem .8rem;font-size:1.03rem;font-weight:700}.toast .ic{width:2rem;height:2rem}
 .saver{position:absolute;right:calc(100% + .3rem);top:1.6rem;display:flex;align-items:center;gap:.3rem;color:var(--cream);opacity:0;transition:opacity .35s;font-size:.9rem;z-index:60;pointer-events:none}.saver .ic{width:1.6rem;height:1.6rem}.saver.on{opacity:1}.saver.on .ic{animation:quill .9s ease-in-out 2}@keyframes quill{25%{transform:rotate(-14deg) translateX(-4px)}75%{transform:rotate(10deg) translateX(4px)}}
 
@@ -232,3 +232,10 @@
 /* the reason a spot will not do is read at a glance; Place goes grey with it */
 .bm .why.no{display:flex;align-items:center;gap:.3rem;margin-top:.25rem;padding:.15rem .6rem .3rem .35rem;color:#9c2f22;font-size:.98rem;font-weight:800;line-height:1.05;white-space:normal}.bm .why.no .ic{width:1.35rem;height:1.35rem;flex:none}.bm .why:not(.no){color:#dff0b0}
 @media (max-aspect-ratio:1/1){.mini .tip:has(.mg-meter){display:grid;grid-template-columns:auto 1fr;gap:.35rem .6rem}.mini .tip .mg-meter{grid-column:1/-1;justify-self:center}}
+/* the plank and the notes share one column: while a plank hangs, the notes wait below it */
+@media (min-aspect-ratio:1/1) and (min-height:481px){.toasts{transition:top .2s}#ui:not(.modal):not(.talking):has(.banner) .toasts{top:calc(var(--st) + 11.9rem)}}
+@media (min-aspect-ratio:1/1){#ui:not(.modal):not(.talking):has(.fest) .toasts{top:auto!important;bottom:calc(var(--sb) + 5.6rem);left:50%}}
+.rail.more::after{content:attr(data-more);position:absolute;right:-.1rem;top:-.35rem;z-index:4;min-width:1.7rem;padding:.1rem .35rem;border:2.4px solid var(--ink);border-radius:1rem;background:#c64f3b;color:#fff1cb;font-weight:800;font-size:.82rem;line-height:1.1;text-align:center}
+.sts2 .why2{grid-column:1/-1;font-size:.95rem;line-height:1.2;color:var(--ink2)}
+.cant{color:#9c2f22;font-weight:700}
+@media (max-aspect-ratio:1/1){.rail{gap:.15rem}.rail .tick{flex:0 0 2.8rem;width:2.8rem;min-width:0;padding-left:.15rem;padding-right:.15rem}}

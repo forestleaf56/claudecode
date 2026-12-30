@@ -8,13 +8,17 @@ export const LESSONS = ['m01', 'm02', 'm03'], GUIDED = 4; // up to this level a 
 export const callName = (n) => { const w = String(n || '').trim().split(/\s+/); return (/^(dr|mr|mrs|ms|prof|sir|old|the)\.?$/i.test(w[0]) && w[1] ? w.slice(0, 2) : w.slice(0, 1)).join(' '); };
 // goals that only move while the doors are open; before that, the next thing to do is to open them
 const NEEDS_GUESTS = ['serve', 'talk', 'gift', 'hearts', 'perfect', 'earn', 'stars', 'level', 'master', 'endDay'];
+/** the pantry cannot make even one of these; a missing machine is another matter */
+export const lacks = (id, pantry = {}) => Object.entries(RECIPES[id]?.ingredients || {}).some(([k, n]) => (pantry[k] || 0) < n);
 /** the hinge of the day for a young café: open up in the morning when the goal needs guests (or nothing else is asked), go to bed when the last one has left */
 export const dayStep = (phase, level, quest, items = [], recipes = {}, canServe = () => true) => {
-  if (level > GUIDED || LESSONS.includes(quest?.id)) return null; const g = quest && !quest.ready ? quest.quest?.goals?.[quest.goals.findIndex((k) => !k.done)] : null, goal = g?.type;
+  if (LESSONS.includes(quest?.id)) return null; const g = quest && !quest.ready ? quest.quest?.goals?.[quest.goals.findIndex((k) => !k.done)] : null, goal = g?.type;
+  // a dish on the menu that the pantry cannot make sends its guests home: shop before the doors open, whatever the level or the goal, the goal's own dishes first
+  const out = phase === 'prep' && goal !== 'buyIngredient' ? Object.keys(recipes).filter((id) => recipes[id].onMenu && RECIPES[id] && !canServe(id)).sort((a, b) => (RECIPES[b].cat === g?.cat) - (RECIPES[a].cat === g?.cat)) : [], shop = out.length ? { kind: 'stock', recipe: out[0], label: out.length > 1 ? `Restock: ${out.length} dishes cannot be made` : `Buy what ${RECIPES[out[0]].name} needs`, target: { ui: 'pantry' } } : null;
+  if (level > GUIDED) return shop;
   // a quest about bakes goes nowhere while no bake is on the menu, and nothing else in the café says so
   if (phase === 'prep' && goal === 'serve' && (g.cat || g.recipe)) { const fits = Object.keys(recipes).filter((id) => recipes[id].known !== false && RECIPES[id] && (g.recipe ? id === g.recipe : RECIPES[id].cat === g.cat)); if (fits.length && !fits.some((id) => recipes[id].onMenu)) return { kind: 'menu', recipe: fits[0], label: `Put ${RECIPES[fits[0]].name} on the menu`, target: { ui: 'recipes' } }; }
-  // a dish on the menu that the pantry cannot make sends its guests home: shop before the doors open, the goal's own dishes first
-  const out = phase === 'prep' && goal !== 'buyIngredient' ? Object.keys(recipes).filter((id) => recipes[id].onMenu && RECIPES[id] && !canServe(id)).sort((a, b) => (RECIPES[b].cat === g?.cat) - (RECIPES[a].cat === g?.cat)) : []; if (out.length && (!goal || NEEDS_GUESTS.includes(goal))) return { kind: 'stock', recipe: out[0], label: `Buy what ${RECIPES[out[0]].name} needs`, target: { ui: 'pantry' } };
+  if (shop) return shop;
   if (goal && !NEEDS_GUESTS.includes(goal)) return null; const till = items.find((i) => ITEMS[i.type]?.station === 'register');
   return phase === 'prep' && till ? { kind: 'open', label: 'Open the café', target: spot(till, 1.2) } : phase === 'evening' ? { kind: 'sleep', label: 'End the day', target: { ui: 'sign' } } : null;
 };
@@ -32,7 +36,7 @@ const spot = (o, y) => ({ x: o.x, y, z: o.z }), person = (e) => ({ x: e.x, y: 0.
  * Order of care: carry what is in hand, fetch what is ready, take orders, cook what is still missing, and shop for what cannot be cooked.
  * `display` is what stands in the case, `dirty` the tables nobody can sit at, `carry` how many dishes fit in two hands.
  */
-export function serviceStep({ phase, items = [], entities = {}, jobs = [], display = [], dirty = [], carry = 2, menu = [] }, canServe = () => true) {
+export function serviceStep({ phase, items = [], entities = {}, jobs = [], display = [], dirty = [], carry = 2, menu = [], slots = () => 1 }, canServe = () => true) {
   if (phase !== 'open' && phase !== 'closing') return null;
   const held = entities.hero?.held || [], guests = (entities.customers || []).filter((c) => !c.gone && c.state !== 'leaving'), urgent = (a, b) => (a.bubble?.patience ?? 1) - (b.bubble?.patience ?? 1);
   const open = (c) => (c.state === 'waiting' ? (c.wants || []).filter((w) => !w.got) : []), machine = (st) => items.find((i) => ITEMS[i.type]?.station === st), nm = (id) => RECIPES[id]?.name || 'the order', who = (c) => callName(c.name) || 'your guest';
@@ -46,11 +50,15 @@ export function serviceStep({ phase, items = [], entities = {}, jobs = [], displ
   // with nothing left to sell the next guest turns round at the door, so shopping then comes before the next order; one dish short of that it waits its turn
   const out = menu.filter((id) => !canServe(id) && !display.some((d) => d.recipe === id && d.n > 0)), shop = out.length && menu.length - out.length < 2 ? { kind: 'stock', recipe: out[0], label: `Buy what ${nm(out[0])} needs`, target: { ui: 'pantry' } } : null; if (shop && out.length === menu.length) return shop;
   if (ask) return till ? { kind: 'order', uid: till.uid, label: `Take ${who(ask)}’s order at the till`, target: spot(till, 1.2) } : { kind: 'order', id: ask.id, label: `Take ${who(ask)}’s order`, target: person(ask) }; // whoever queues is served across the counter
-  const pool = jobs.flatMap((j) => Array(j.count || 1).fill(j.recipe)).concat(held.map((k) => k.recipe)); let brewing = null, short = null;
-  for (const c of want) for (const w of open(c)) { const i = pool.indexOf(w.recipe); if (i >= 0) { pool.splice(i, 1); brewing ||= jobs.find((j) => j.recipe === w.recipe); continue; } const m = machine(RECIPES[w.recipe]?.station); if (m && !canServe(w.recipe)) short ||= w.recipe; else if (m) return { kind: 'cook', uid: m.uid, recipe: w.recipe, label: `Make ${nm(w.recipe)} for ${who(c)}`, target: spot(m, 1.2) }; }
+  const pool = jobs.flatMap((j) => Array(j.count || 1).fill(j.recipe)).concat(held.map((k) => k.recipe)); let brewing = null, short = null, busy = null;
+  const free = (st) => items.find((i) => ITEMS[i.type]?.station === st && jobs.filter((j) => j.uid === i.uid).length < slots(i.uid)); // a full oven takes nothing more, however it is tapped
+  for (const c of want) for (const w of open(c)) { const i = pool.indexOf(w.recipe); if (i >= 0) { pool.splice(i, 1); brewing ||= jobs.find((j) => j.recipe === w.recipe); continue; } const st = RECIPES[w.recipe]?.station, m = machine(st); if (!m) continue; if (!canServe(w.recipe)) { short ||= w.recipe; continue; } const f = free(st); if (!f) { busy ||= { st, recipe: w.recipe }; continue; } return { kind: 'cook', uid: f.uid, recipe: w.recipe, label: `Make ${nm(w.recipe)} for ${who(c)}`, target: spot(f, 1.2) }; }
+  // every machine of that kind is taken: a finished dish nobody claims can be lifted out to make room, otherwise there is only waiting, and nothing worth a tap
+  const mine = busy ? jobs.filter((j) => items.some((i) => i.uid === j.uid && ITEMS[i.type]?.station === busy.st)) : [], done = held.length < carry && mine.find((j) => j.state === 'ready'), oven = done && items.find((i) => i.uid === done.uid); if (oven) return { kind: 'collect', uid: oven.uid, recipe: done.recipe, label: `Take out the ${nm(done.recipe)}`, target: spot(oven, 1.2) };
   if (short) return { kind: 'stock', recipe: short, label: `Buy what ${nm(short)} needs`, target: { ui: 'pantry' } };
   if (shop) return shop;
   if (dirty.length && guests.some((c) => c.party?.state === 'waitSeat')) return { kind: 'clear', label: 'Clear a table for the next guest', target: spot(dirty[0], 0.8) };
+  if (busy) return { kind: 'wait', recipe: busy.recipe, label: mine[0] ? `${nm(busy.recipe)} is next, after the ${nm(mine[0].recipe)}` : `${nm(busy.recipe)} is next`, target: {} };
   if (brewing) { const m = items.find((i) => i.uid === brewing.uid); if (m) return { kind: 'wait', uid: m.uid, recipe: brewing.recipe, label: `${nm(brewing.recipe)} is nearly ready`, target: spot(m, 1.2) }; }
   return null;
 }
