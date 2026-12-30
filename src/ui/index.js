@@ -126,11 +126,13 @@ export function createUI(ctx) {
     if (!L.hud) { input.zoom = input.panX = input.panY = 0; }
   }
 
+  // the pictures for the next level's card are taken long before it opens
+  let soonLv = 0; const soon = () => { const l = ctx.playing && U.s?.level; if (l && l !== soonLv) { soonLv = l; thumbs.warm((U.q('unlocksAt', l + 1) || []).filter((u) => u.kind === 'item').slice(0, 8).map((u) => u.id)); } };
   const ui = {
     U, root, get paused() { return !ctx.playing || layers.some((l) => l.pause); }, get modal() { return layers.length > 0; },
     loading: (p, label) => scenes.loading(p, label),
     ready() { booted = true; applySettings(); scenes.loaded(); if (!ctx.noTitle) scenes.title(); },
-    update(dt) { if (ctx.engine) input.yaw = ctx.engine.rig.yaw; route(dt); for (const l of layers) l.tick?.(dt); hud.update(dt); build.update?.(dt); mini.update(dt); scenes.update?.(dt); thumbs.update(); focus.update(dt); },
+    update(dt) { if (ctx.engine) input.yaw = ctx.engine.rig.yaw; route(dt); for (const l of layers) l.tick?.(dt); hud.update(dt); build.update?.(dt); mini.update(dt); scenes.update?.(dt); soon(); thumbs.update(); focus.update(dt); },
     open: (tab, arg) => book.open(tab, arg), show: (name, arg) => scenes[name]?.(arg), toast,
   };
   return ui;

@@ -128,9 +128,14 @@ export function createHud(U) {
     if (thanks) return; const h = U.game.entities?.hero, key = n ? n.kind + (n.id || n.uid || '') : ''; if (key !== nudged) { nudged = key; nudge = 0; } if (!n || panned > 0 || h?.moving || input.joy || !U.view?.panBy || nudge < 0) return; const o = { w: innerWidth, h: innerHeight, rects };
     if (!nudge && inClear(p, { ...o, k: 26 })) return; if (inClear(p, { ...o, k: 44 }) || (nudge += dt) > 2.4) { nudge = nudge > 2.4 ? -1 : 0; return; } slide(p, dt, 120);
   }
+  /** a notice that would lie on the ring hangs in its second place instead, and stays there until it is gone */
+  let away = false, moves = 0; function makeRoom(p) {
+    const t = [...U.topEl.querySelectorAll('.toasts>.toast,.banner')].map((e) => e.getBoundingClientRect()).filter((r) => r.width); if (!t.length) moves = 0; const hit = p && moves < 2 && t.some((r) => p.x > r.left - 34 && p.x < r.right + 34 && p.y > r.top - 34 && p.y < r.bottom + 34);
+    const on = t.length > 0 && away !== !!hit; if (hit) moves++; if (on !== away) U.root.classList.toggle('aside', (away = on));
+  }
   function paintGuide(dt) {
-    if (--aimT < 0) { aimT = 12; target = aim(); if (lit !== (target.ui || null)) { lit?.classList.remove('wanted'); lit = target.ui || null; lit?.classList.add('wanted'); } } if (target.x === undefined) { guide.hidden = ring.hidden = true; return; } const p = U.project(target.x, target.y, target.z); if (!p) { guide.hidden = ring.hidden = true; return; }
-    reveal(p, live(), dt); const m = place2(p, side); side = m.side; ring.hidden = !m.seen; guide.hidden = false; if (m.seen) ring.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; guide.style.transform = `translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px)`; guide.firstChild.style.rotate = m.a.toFixed(0) + 'deg'; edges.push({ x: m.x, y: m.y + 24 });
+    if (--aimT < 0) { aimT = 12; target = aim(); if (lit !== (target.ui || null)) { lit?.classList.remove('wanted'); lit = target.ui || null; lit?.classList.add('wanted'); } } if (target.x === undefined) { guide.hidden = ring.hidden = true; makeRoom(null); return; } const p = U.project(target.x, target.y, target.z); if (!p) { guide.hidden = ring.hidden = true; makeRoom(null); return; }
+    reveal(p, live(), dt); const m = place2(p, side); side = m.side; ring.hidden = !m.seen; makeRoom(m.seen ? p : null); guide.hidden = false; if (m.seen) ring.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; guide.style.transform = `translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px)`; guide.firstChild.style.rotate = m.a.toFixed(0) + 'deg'; edges.push({ x: m.x, y: m.y + 24 });
   }
   let side = 0; const place2 = (p, last) => aimMarker(p, { w: innerWidth, h: innerHeight, rects, last, order: target.guest ? [2, 3, 1] : [0, 1, 2, 3] });
   function paintWorld(dt) {
