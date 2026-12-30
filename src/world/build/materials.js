@@ -94,7 +94,8 @@ export async function createMaterials(ctx) {
   const load = async (n, srgb) => { const t = await loader.loadAsync(dir + n + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const names = [...new Set(Object.values(TEX)), 'ground']; await Promise.all(names.map(async n => { const [c, nm, r] = await Promise.all([load(n + '_c', true), load(n + '_n'), low ? null : load(n + '_r')]); cache[n] = { c, n: nm, r }; }));
   if (ctx.lite) cache.turf.roof = await load('turf_l', true);   // the same turf with its courses painted in
-  const made = new Map(), noise = ctx.lite ? noiseTexture() : null, head = ctx.lite ? HEAD_F.replace(/float bN\(vec3 p\)\{.*\n/, NOISE_LITE) : HEAD_F;
+  // So rough that on the lightest tier nobody misses their sheen.
+  const dull = new Set(['tar', 'wood', 'pale', 'stone', 'turf', 'soil', 'peat', 'lichen', 'cloth', 'rope', 'hay', 'brush', 'clay', 'sail']), made = new Map(), noise = ctx.lite ? noiseTexture() : null, head = ctx.lite ? HEAD_F.replace(/float bN\(vec3 p\)\{.*\n/, NOISE_LITE) : HEAD_F;
   function patch(m, name, sway) {
     const key = name + '|' + (sway ?? ''), body = BODY[name], moss = MOSSK[name];
     m.onBeforeCompile = s => {
@@ -108,8 +109,8 @@ export async function createMaterials(ctx) {
         #endif
         vData = aData; ${sway ? SWAY[sway] : ''} vWP = (twM * vec4(transformed, 1.)).xyz; vWN = mat3(twM) * normal; twO = twM[3].xyz; ${name === 'carved' ? 'vLP = position; vLN = normal;' : ''}`);
       if (name === 'carved') s.vertexShader = 'varying vec3 vLP; varying vec3 vLN;\n' + s.vertexShader;
-      if (m.isMeshStandardMaterial) s.fragmentShader = head + (name === 'carved' ? CARVE : '') + 'flat varying vec3 twO;\n' + s.fragmentShader
-        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + (ctx.lite ? body.replace(/rs = bN\(.*?\) \+ 2\.\)/, 'rs = n1') : body) + (name === 'turf' && !ctx.lite ? SODS : '') + (moss ? MOSS.replace('uMossK', moss.toFixed(2)) : '') + (/tar|wood|pale|stone|carved|obsid|clay/.test(name) ? FLOOD : '') + 'diffuseColor.rgb = bCol * mix(.8, 1., bAO);')
+      if (!m.isMeshDepthMaterial) s.fragmentShader = head + (name === 'carved' ? CARVE : '') + 'flat varying vec3 twO;\n' + s.fragmentShader
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + COMMON + (ctx.lite ? body.replace(/rs = bN\(.*?\) \+ 2\.\)/, 'rs = n1').replace('bN(vWP * .8 + 3.) * .7 + bN(vWP * 3.1) * .3', 'bN(vWP * .8 + 3.) * .8 + bL * 1.2').replace('bN(vWP * 1.3 + 11.)', '1. - n1') : body) + (name === 'turf' && !ctx.lite ? SODS : '') + (moss ? (ctx.lite ? MOSS.replace(/vec3 mt = .*?; float ml = .*?;/, 'float ml = .07;') : MOSS).replace('uMossK', moss.toFixed(2)) : '') + (/tar|wood|pale|stone|carved|obsid|clay/.test(name) ? FLOOD : '') + 'diffuseColor.rgb = bCol * mix(.8, 1., bAO);')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * bRough, .05, 1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
         .replace('#include <emissivemap_fragment>', name === 'glass' ? `{ vec2 g = vMapUv; float c = bH(floor(vWP * .7)); float pane = .55 + .45 * bN(vec3(g * 3., c * 9.)); float v = 1. - .55 * length((g - vec2(.5, .35)) * vec2(1.1, 1.)); float fl = .92 + .08 * sin(uTime * (5. + c * 3.) + c * 40.); totalEmissiveRadiance += vec3(1., .43, .12) * pane * v * fl * uGlow * 5.5 * step(.18, c); }` : '#include <emissivemap_fragment>')
@@ -120,11 +121,11 @@ reflectedLight.indirectDiffuse *= ${low ? '1.7 * mix(.3, 1., bAO)' : '1.18 * mix
       if (name === 'turf' && !ctx.lite) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));   // grass blades are lit the same from both sides
       if (name === 'net') s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '');
     };
-    m.customProgramCacheKey = () => 'tw-build-' + key + (m.isMeshStandardMaterial ? '' : '-depth'); return m;
+    m.customProgramCacheKey = () => 'tw-build-' + key + (m.isMeshDepthMaterial ? '-depth' : ''); return m;
   }
   function get(name, sway) {
     const key = name + '|' + (sway ?? ''); if (made.has(key)) return made.get(key);
-    const t = cache[TEX[name]], m = new THREE.MeshStandardMaterial({ map: t?.roof ?? t?.c ?? cache.metal.c, normalMap: t?.n ?? null, roughnessMap: t?.r ?? null, roughness: t?.r ? 1 : .88, metalness: 1 });
+    const t = cache[TEX[name]], map = t?.roof ?? t?.c ?? cache.metal.c, m = ctx.lite && dull.has(name) ? new THREE.MeshLambertMaterial({ map, normalMap: name === 'turf' ? null : t?.n ?? null }) : new THREE.MeshStandardMaterial({ map, normalMap: t?.n ?? null, roughnessMap: t?.r ?? null, roughness: t?.r ? 1 : .88, metalness: 1 });
     if (t) m.normalScale.setScalar(NS[name] ?? 1); if (name === 'cloth' || name === 'net' || name === 'sail') m.side = THREE.DoubleSide; if (name === 'turf' && !ctx.lite) { m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide; } if (name === 'net') { m.transparent = true; m.depthWrite = false; m.alphaTest = .03; } if (name === 'rope' || name === 'eel') m.normalMap = null;
     m.name = 'build-' + name; patch(m, name, sway); if (sway) { m.userData.depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }), 'dark', sway); m.userData.depth.name = name; }
     made.set(key, m); return m;
