@@ -15,7 +15,7 @@ export const shared = {
   tLamps: F(null), uLampMap: { value: new THREE.Vector4(-10, -4, 1 / 36, 1 / 24) }, uLampFar: C(0, 0, 0), // plan of the lamps that have no real light slot (see pools.js): origin xz, 1 / size
   uRoom: { value: new THREE.Vector4(0, 0, 12, 9) }, // hall x0,z0,x1,z1: inside it the sun is filtered by a virtual roof
   uRoof: { value: new THREE.Vector3(3.4, 0.95, 1) }, // roof height, how much key still falls through it, enabled
-  uMist: F(0), uDapple: F(0.6), uCloud: F(0.3), uWet: F(0), uSnowfall: F(0), uFolA: C(1, 1, 1), uFolB: C(1, 1, 1), uFolK: F(0),
+  uMist: F(0), uDapple: F(0.6), uCloud: F(0.3), uWet: F(0), uSnowfall: F(0), uGlass: F(0), uFolA: C(1, 1, 1), uFolB: C(1, 1, 1), uFolK: F(0),
   uLampP: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4(0, -50, 0, 1)) }, uLampC: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Color(0, 0, 0)) }, uLampN: F(0),
   uSunMat: { value: new THREE.Matrix4() }, uShadowNB: F(0.02), tPaint: F(null),
 };
@@ -149,6 +149,7 @@ varying vec3 vWPos; uniform mat4 uSunMat; uniform float uShadowNB;
 uniform vec3 uSun, uFillUp, uFillDn, uFillIn, uBounce, uLift, uRim, uShade, uSkyCol, uRoomLamp, uLampFar, uFolA, uFolB; uniform sampler2D tLamps; uniform vec4 uLampMap;
 uniform float uMist;
 uniform float uRimK, uSpec, uGloss, uWet, uSnowfall, uFolK, uFol, uInkMask;
+uniform float uGlass;
 uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec3 uLampC[${MAX_LAMPS}]; uniform int uLampN; float inkK;
 ${LIGHT_GLSL}`;
 const FOG = /* glsl */`
@@ -175,7 +176,7 @@ float sunShadow(vec2 warp, vec3 wn) { // offset along the lit-facing normal here
 }`;
 const SHADE = /* glsl */`
 vec3 alb = diffuseColor.rgb, wP = vWPos, wN = normalize((vec4(normal, 0.) * viewMatrix).xyz), vDir = normalize(vViewPosition);
-float inHall = insideHall(wP - wN * .02), outdoor = 1. - inHall;
+float inHall = insideHall(wP - wN * .02), outdoor = 1. - inHall, open = outdoor * (wP.x > 12. && wP.x < 18.05 && wP.z > 0. && wP.z < 9. && wP.y < 3. ? 1. - uGlass : 1.); // open: the sky above; no snow under the conservatory glass once it is mended
 #ifdef FINE
   vec4 br = texture2D(tPaint, vec2(wP.x + wP.z * .31 + wP.y * .23, wP.z * .87 + wP.y * 1.07 - wP.x * .17) * .29) - .5;
 #else
@@ -192,11 +193,11 @@ float frost = 0.; inkK = 1.;
 #if defined(SNOW) && !defined(SNOWK) // SNOWK: the material brings its own snow and puddles (world kit)
   #ifdef FOLIAGE
     float upS = mix(wN.y, .6, .8); // a frosted bush is one soft mass, not a speckle of white and dark leaves
-    alb = mix(alb, vec3(.6, .68, .84), .82 * uSnowfall * outdoor);
+    alb = mix(alb, vec3(.6, .68, .84), .82 * uSnowfall * open);
   #else
     float upS = wN.y + .7 * (1. - smoothstep(.05, .17, wP.y)); // drifts bury the sides of slabs and kerbs
   #endif
-  { float sn = uSnowfall * outdoor * smoothstep(.38, .62, upS + br.b * .5);
+  { float sn = uSnowfall * outdoor * open * smoothstep(.38, .62, upS + br.b * .5);
     if (sn > .01) { // drifts: a cheap slope from the cloud noise gives blue hollows and warm crests, plus frost glints
       vec2 q = wP.xz * .085; float h0 = texture2D(tPaint, q).g, sl = clamp((h0 - texture2D(tPaint, q + uSunDir.xz * .02).g) * 7. + br.b * .35, -1., 1.);
       vec3 sc = mix(vec3(.62, .73, .95), vec3(.97, .96, .95), smoothstep(-.55, .35, sl)); alb = mix(alb, sc, sn * .95);
@@ -276,7 +277,8 @@ col += uLift * (1. - .5 * inHall) * (1. - .8 * saturate(key)) * (.35 + dot(albS,
 if (uLampFar.r > .01) { // furniture and guests share the lamplit room and take light from every lamp; scenery that already glows adds nothing
   vec2 ed = smoothstep(vec2(-.2), vec2(2.4), wP.xz - uRoom.xy); vec3 amb = uRoomLamp * inHall * (.8 + .3 * wN.y) * mix(1.1, .5, smoothstep(.8, 3.2, wP.y)) * (.62 + .38 * ed.x * ed.y);
   amb += uLampFar * texture2D(tLamps, (wP.xz - uLampMap.xy) * uLampMap.zw).r * (.62 + .38 * wN.y) * smoothstep(.04, .3, wP.y) * smoothstep(3.4, 1.8, wP.y); // the floor itself gets the painted pool
-  col += max(alb * amb - totalEmissiveRadiance, 0.);
+  vec3 far = alb * amb; { float m = max(far.r, max(far.g, far.b)); if (m > .34) far *= (.34 + .2 * (1. - exp(-(m - .34) / .2))) / m; } // pale table tops beside a lamp keep their grain
+  col += max(far - totalEmissiveRadiance, 0.);
 }
 
 #ifdef SPEC
@@ -307,8 +309,16 @@ if (wetUp > .01) { // damp sheen everywhere, shallow puddles that mirror a brush
   col += vec3(.2, .15, .17) * uLampFar.r * dk * smoothstep(.58, .82, 1. - saturate(dot(normal, vDir))) * (.55 + .45 * wN.y); } // after dark a thin lamplit edge lifts black hair and navy cloth off the boards
 #endif
 col += (uSun * key + uFillUp) * frost * 1.2;
+#ifdef PERSON
+  if (outdoor > .01) { float nt = outdoor * smoothstep(.34, .56, uLampFar.r), e = smoothstep(.5, .85, 1. - saturate(dot(normal, vDir))); // moonlight on people in the street, or they sink into the dark ground
+    col += nt * (alb * vec3(.07, .085, .13) + vec3(.012, .016, .03));
+    #ifdef FINE
+      col += nt * e * vec3(.045, .065, .12) * (.4 + .6 * saturate(wN.y + .4));
+    #endif
+  }
+#endif
 #if defined(FOLIAGE) && defined(SNOW)
-  col = mix(col, dot(col, vec3(.3, .5, .2)) * vec3(.93, .98, 1.16), .7 * uSnowfall * outdoor * smoothstep(.22, .4, uSun.r)); // by day frosted leaves share the blue of the drifts instead of turning grey; after dark the light itself is violet
+  col = mix(col, dot(col, vec3(.3, .5, .2)) * vec3(.93, .98, 1.16), .7 * uSnowfall * open * smoothstep(.22, .4, uSun.r)); // by day frosted leaves share the blue of the drifts instead of turning grey; after dark the light itself is violet
 #endif
 reflectedLight.directDiffuse = max(col, 0.);
 `;

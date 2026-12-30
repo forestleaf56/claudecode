@@ -53,7 +53,7 @@ export class Lighting {
   /** env = {hour: 0..24, weather:'sunny'|'cloudy'|'rain'|'snow'|'fog'|'storm', season}. Weather and season cross-fade. */
   set(env) { Object.assign(this.env, env); }
   /** World positions of warm light sources (vec3 or [x,y,z], optional .radius / .power). The nearest few to the camera target are lit, driven by `lighting.lamp`; the rest get a painted pool and halo, unless they carry `.power` (scenery paints its own). */
-  setLampPositions(list) { this.lamps = list.map((p) => (p.isVector3 ? p : Object.assign(new THREE.Vector3(...(Array.isArray(p) ? p : [p.x, p.y, p.z])), { radius: p.radius, power: p.power }))); }
+  setLampPositions(list) { this.lamps = list.map((p) => (p.isVector3 ? p : Object.assign(new THREE.Vector3(...(Array.isArray(p) ? p : [p.x, p.y, p.z])), { radius: p.radius, power: p.power }))); shared.uGlass.value = this.lamps.some((p) => p.x > 12 && p.x < 18.05 && p.z > 0 && p.z < 9) ? 1 : 0; /* the glasshouse only has a lamp once it stands */ }
   /** Hall rectangle that gets the virtual roof; pass null to disable (open-air scenes). */
   setRoom(r) { if (r) { shared.uRoom.value.set(r.x0, r.z0, r.x1, r.z1); if (r.h) shared.uRoof.value.x = r.h; } shared.uRoof.value.z = r ? 1 : 0; }
   applyQuality() { const s = this.sun.shadow; s.mapSize.setScalar(quality.shadow); this.maxLamps = { low: 2, medium: 3 }[quality.name] ?? 4; if (s.map) { s.map.depthTexture?.dispose(); s.map.dispose(); s.map = null; } this.extent = 0; }
