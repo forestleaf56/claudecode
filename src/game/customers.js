@@ -122,7 +122,7 @@ export function installCustomers(G) {
     e.onSeatLost = () => { const s2 = findSeats(1); if (s2) { s2[0].who = e; goSeat(e, s2[0]); } else { leaveOne(e, 'full'); } };
   };
   const seated = (e) => { e.state = e.wants.length ? 'waiting' : 'seated'; e.t = 0; G.setAnim(e, 'sit'); const p = e.party; if (!p.toRegister && p.state === 'seating' && p.m.every((q) => q.sit || q.gone)) { p.state = 'ordering'; p.t = 0; p.wait = patienceFor(p, 80); p.m.forEach((q) => { q.bubble = { kind: 'order', patience: 1 }; q.state = 'ordering'; }); } };
-  const GENTLE = { 1: { wait: 2.8, parties: 2 }, 2: { wait: 2, parties: 3 }, 3: { wait: 1.5, parties: 4 } }; // the first days forgive a slow novice: long patience, and guests only come as fast as they are served
+  const GENTLE = { 1: { wait: 2.8, parties: 2 }, 2: { wait: 2, parties: 3 }, 3: { wait: 1.5, parties: 4 }, 4: { wait: 1.35, parties: 5 }, 5: { wait: 1.2, parties: 6 } }; // the first days forgive a slow novice: long patience, and guests only come as fast as they are served. It ends in steps, so the first festival is not a cliff
   const patienceFor = (p, base) => base * (p.m[0].patienceMul || 1) * G.mult('patience') * (0.9 + 0.35 * G.cozyNorm) * (G.s.settings.assist ? 1.7 : 1) * (GENTLE[G.s.time.day]?.wait || 1);
 
   // ------------------------------------------------------------------ register queue
@@ -180,7 +180,7 @@ export function installCustomers(G) {
     s.today.served++; s.today.recipes[serve.recipe] = (s.today.recipes[serve.recipe] || 0) + 1; G.stat('served'); if (serve.quality === 'perfect') { s.today.perfect++; G.stat('perfect'); }
     if (by === 'hero') G.stat('heroServed'); G.addMastery(serve.recipe, serve.quality === 'perfect' ? 2 : 1); const q = { perfect: 1.4, great: 1.15, good: 1, ok: 0.7 }[serve.quality]; G.addXp(ECO.xpForServe(r.tier || 1) * q, e.x, e.z);
     G.count('serve', { recipe: serve.recipe, tags: r.tags, cat: r.cat, regular: e.regular }); if (serve.quality === 'perfect') G.count('perfect', { recipe: serve.recipe, tags: r.tags, cat: r.cat });
-    G.emit('customer:served', { entity: e, serve, by }); if (e.wants.every((x) => x.got)) { e.state = 'eating'; e.t = 0; if (!e.seat) { e.t = 0; } } return true;
+    if (by === 'hero') G.thanksT = 1.3; G.emit('customer:served', { entity: e, serve, by }); if (e.wants.every((x) => x.got)) { e.state = 'eating'; e.t = 0; if (!e.seat) { e.t = 0; } } return true;
   };
   const EAT = 12;
   const rate = (e) => {
@@ -208,7 +208,7 @@ export function installCustomers(G) {
   const leaveOne = (e, why) => {
     if (e.state === 'leaving') return; const p = e.party, seat = G.seatMap.get(e.seat); e.state = 'leaving'; e.why = why; e.onSeatLost = null;
     if (seat?.dish) { seat.dish.dirty = true; seat.dish.t = 0; if (e.wants.some((w) => w.got) && R() < 0.28 / G.mult('cleanliness') && G.dirt.length < 12) G.dirt.push({ id: 'd' + nid++, x: seat.ap.x + (R() - 0.5) * 0.4, z: seat.ap.z + (R() - 0.5) * 0.4, t: 0 }); }
-    if (why === 'slow') { G.s.today.lost++; G.stat('lost'); e.face = 'sad'; e.bubble = { kind: 'angry' }; e.bubbleT = 2.5; G.review(e, (GENTLE[s0().day] ? 2.9 : 1.9) + R() * 0.6, e.wants[0]?.recipe); if (e.regular) G.addPoints(e.regular, ECO.HEART_GAINS.waitedTooLong || 0); G.emit('customer:angry', { entity: e }); } else if (why === 'soldout' || why === 'full') { G.s.today.lost++; e.bubble = { kind: why === 'full' ? 'full' : 'soldout' }; e.bubbleT = 2.2; } else if (why === 'done' && R() < 0.25) { say(e, 'goodbye'); G.setAnim(e, 'wave', 0.9); }
+    const T = G.s.today, why1 = { slow: 'lostSlow', full: p.mode === 'dine' && G.world.seats.filter((q) => q.ok && !q.who && q.dish?.dirty).length >= p.m.length ? 'lostDirty' : 'lostSeat', soldout: 'lostSold' }[why]; if (why1) T[why1] = (T[why1] || 0) + 1; if (why === 'slow') { G.s.today.lost++; G.stat('lost'); e.face = 'sad'; e.bubble = { kind: 'angry' }; e.bubbleT = 2.5; G.review(e, (GENTLE[s0().day] ? 2.9 : 1.9) + R() * 0.6, e.wants[0]?.recipe); if (e.regular) G.addPoints(e.regular, ECO.HEART_GAINS.waitedTooLong || 0); G.emit('customer:angry', { entity: e }); } else if (why === 'soldout' || why === 'full') { G.s.today.lost++; e.bubble = { kind: why === 'full' ? 'full' : 'soldout' }; e.bubbleT = 2.2; } else if (why === 'done' && R() < 0.25) { say(e, 'goodbye'); G.setAnim(e, 'wave', 0.9); }
     release(e); const west = R() < 0.5; const go = () => G.walk(e, west ? STREET_W.x : STREET_E.x, 15.2 + R() * 1.8, () => { e.gone = true; });
     if (e.sit || e.seat) { G.standUp(e); } go(); G.emit('customer:leave', { entity: e, why, happy: why === 'done' });
   };
@@ -221,7 +221,7 @@ export function installCustomers(G) {
     const s = G.s, list = G.entities.customers, open = s.time.phase === 'open';
     if (open && G.spawn) {
       const sp = G.spawn, m = s.time.minutes, wait = G.parties.filter((p) => p.state === 'waitSeat').length; sp.acc += (G.demand() * curve(m) / area) * MIN_PER_SEC * dt * (wait > 2 ? 0.4 : 1);
-      const gentle = GENTLE[s.time.day], busy = G.parties.filter((p) => p.state !== 'leaving' && p.m.some((e) => e.state !== 'eating' && e.state !== 'leaving')).length, full = gentle && busy >= gentle.parties; if (full) sp.acc = Math.min(sp.acc, 1);
+      const gentle = GENTLE[s.time.day], busy = G.parties.filter((p) => p.state !== 'leaving' && p.m.some((e) => e.state !== 'eating' && e.state !== 'leaving')).length, room = !gentle || G.world.seats.filter((q) => q.ok && !q.who && !q.dish?.dirty).length - G.parties.reduce((n, p) => n + (p.state === 'arriving' || p.state === 'waitSeat' ? p.m.length : 0), 0) >= Math.max(2, sp.next || 1), full = gentle && (busy >= gentle.parties || !room); if (full) sp.acc = Math.min(sp.acc, 1);
       if (!sp.begun) { sp.begun = true; if (s.time.day === 1) { const i = sp.regs.findIndex((q) => q.id === 'maud'); if (i >= 0) sp.regs.splice(i, 1); const p = G.spawnParty(1, REGULARS.maud ? 'maud' : undefined, true); p.mode = 'dine'; p.first = true; sp.acc = 0; } }
       sp.quiet = busy ? 0 : (sp.quiet || 0) + dt; if (sp.quiet > (gentle ? 3 : 7)) { sp.quiet = 0; sp.acc = Math.max(sp.acc, 1); sp.next = 1; } // no dead air
       while (!full && sp.regs.length && sp.regs[0].at <= m) { const q = sp.regs.shift(); G.spawnParty(1, q.id, !!gentle); sp.acc -= 0.6; }

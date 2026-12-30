@@ -22,7 +22,7 @@ q('m02', 'The First Cup', 'odalys', 1, 'The machine is older than you are, and i
 q('m03', 'Turn the Sign', 'maud', 1, 'There is a woman outside in a postmistress’s cap, looking at her watch. The sign has two sides. It has been showing the same one since autumn.', 'Turn the sign by the door to open. Take an order, make it, and carry it to the table while the patience ring is still green.',
   [g('openCafe', 1, 'Open the café'), g('serve', 3, 'Serve 3 customers')], { money: 60, xp: 20 }, `
   maud neutral | It is eight o’clock. That sign says CLOSED. One of us is mistaken.`, `
-  maud neutral | Hm. It’s hot. It’s tea. It’s here.
+  maud neutral | Hm. It’s what I asked for. It’s here.
   narrator happy | You will learn, in time, that this is a rave review.`);
 q('m04', 'Somewhere to Sit', 'bram', 1, 'More people came than there were chairs. This is what is known as a good problem. Buy a piece of furniture and find it a home.', 'Open the furniture catalogue, choose something, and place it. Chairs should face a table.',
   [g('buyItem', 1, 'Buy something for the café')], { money: 60, xp: 20, items: { stool_square: 2 } }, `

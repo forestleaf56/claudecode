@@ -31,7 +31,7 @@ export function newState(opts = {}) {
     display: [], jobs: [], reviews: [], orders: [], offers: [], buffs: [], history: [], today: blankDay(), titles: [], tried: {}, seen: {},
   };
 }
-export const blankDay = () => ({ served: 0, lost: 0, earned: 0, tips: 0, spent: 0, wages: 0, xp: 0, ratings: [], recipes: {}, regulars: [], levelUps: 0, perfect: 0, bought: {}, talked: {}, gifted: {}, arrivals: 0, festival: null, festScore: 0 });
+export const blankDay = () => ({ served: 0, lost: 0, lostSeat: 0, lostSlow: 0, lostDirty: 0, lostSold: 0, earned: 0, tips: 0, spent: 0, wages: 0, xp: 0, ratings: [], recipes: {}, regulars: [], levelUps: 0, perfect: 0, bought: {}, talked: {}, gifted: {}, arrivals: 0, festival: null, festScore: 0 });
 
 const num = (v, d, lo = -Infinity, hi = Infinity) => (Number.isFinite(+v) && v !== null ? Math.min(hi, Math.max(lo, +v)) : d);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
