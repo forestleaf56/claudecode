@@ -74,7 +74,7 @@ def build(name, C):
         k = np.clip((waist - v[:, 1] - .10 * S) / max(waist - max(bottom, knee * .9) - .06, .05), 0, 1) ** .8 * .82; sx = np.clip(v[:, 0] / .16 / S * .5 + .5, 0, 1); sx = sx * sx * (3 - 2 * sx); low = np.clip((knee - v[:, 1]) / (knee * .7), 0, 1) * .55; W = np.zeros((len(v), len(BONES))); W[:, B('hips')[0]] = 1 - k
         for s_, q in (('L', sx), ('R', 1 - sx)): W[:, B(f'thigh.{s_}')[0]] = k * q * (1 - low); W[:, B(f'calf.{s_}')[0]] = k * q * low
         t = np.clip((v[:, 1] - waist + .04) / .06, 0, 1)[:, None]; return v, f, uv, W * (1 - t) + b.weights(v) * t
-    sv, sf, suv, sw = skirt(waist + .03, hem, -4, 364, .014, .20 if gown else .24, 100, 32 if gown else 20, .06, cb, 34 if gown else 26); m = cloth(b, sv, sf, suv, .02, .006, sw); mat(m, lay, tint); parts.append(m); top_bv, scol = tcol, (sv, sf)
+    sv, sf, suv, sw = skirt(waist + .03, hem, -4, 364, .014, .20 if gown else .24, 100, 32 if gown else 20, .06, cb, 34 if gown else 26); m = cloth(b, sv, sf, suv, .02, .006, sw); mat(m, lay, tint); m.skirt = True; parts.append(m); top_bv, scol = tcol, (sv, sf)
     if C.get('vest'):
         near_ = (coat.p[:, 1] < J['upperarm.L'][1] - .03 * S) & (coat.w[:, ARMS].sum(1) < .2); coat.mat[near_, 3] = .16; l, t = C['vest']; m, vv, vf, va = torso(.019, 1, waist - .03, 0, l, t, .35, 12, .12); parts.append(m); tcol = (np.vstack([tcol[0], vv]), tcol[1] + [[i + len(tcol[0]) for i in q] for q in vf])
     if C.get('apron'):
@@ -84,7 +84,7 @@ def build(name, C):
             if prev is not None and y < waist: r = np.maximum(r, prev)
             prev = r; P.append(np.stack([np.sin(a) * r, np.full(n, y), np.cos(a) * r + cz], 1))
         v = np.array(P).reshape(-1, 3); f = [[i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1] for i in range(mm - 1) for j in range(n - 1)]; uv = [np.stack([v[q][:, 0], v[q][:, 1]], 1) for q in f]; e = edges_of(f); v = smooth(v, e, 3); W = b.weights(v); kd = KDTree(len(sv)); [kd.insert(Vector(p), i) for i, p in enumerate(sv)]; kd.balance(); low = v[:, 1] < waist
-        W[low] = np.array([sw[kd.find(Vector(p))[1]] for p in v[low]]); m = cloth(b, v, f, uv, .012, .005, W); parts.append(mat(m, l, t, .5))
+        W[low] = np.array([sw[kd.find(Vector(p))[1]] for p in v[low]]); m = cloth(b, v, f, uv, .012, .005, W); m.apron = True; parts.append(mat(m, l, t, .5))
         if bib:
             for s_ in (1, -1):
                 o = v[0 if s_ < 0 else n - 1]; q = spline([o + [0, -.01, .002], [s_ * .10 * S, J['upperarm.L'][1] + .02, J['chest'][2] + .11 * S], [s_ * .085 * S, ny + .005, J['neck'][2] + .0], [s_ * .07 * S, J['upperarm.L'][1] - .02, J['chest'][2] - .13 * S], [s_ * .02, waist + .1, cz - .13 * S]], 30); nn = []
@@ -235,7 +235,21 @@ def build(name, C):
     if C.get('tone'): sk.tint *= 1
     ey = eyes(b); ft = features(b, {'joss': 7, 'luth': 9, 'hob': 9, 'fisher': 6, 'wick': 2}.get(name, 3), 2 if C['sex'] > .5 else 1); brow = ft.uv[:, 0] < .7; ft.tint[:] = np.where(brow[:, None], np.clip(hair_c * .5, .006, 1), .012); hair = join([ft] + hp); outfit = join(parts); d_ = outfit.p; sm_ = np.sin(d_[:, 0] * 23 + 4 * np.sin(d_[:, 1] * 11)) * np.sin(d_[:, 1] * 17 + 3 * np.sin(d_[:, 2] * 19)); dirt = np.clip(.30 + .35 * sm_ + .8 * np.clip((knee * 1.3 - d_[:, 1]) / knee, 0, 1) + .35 * np.clip(1 - np.abs(d_[:, 1] - waist) / .22, 0, 1) * (d_[:, 2] > cz), 0, 1); outfit.mat[:, 2] = np.maximum(outfit.mat[:, 2], dirt); outfit.tint = outfit.tint * (1 - .42 * dirt[:, None]) + np.array([.040, .031, .022]) * .42 * dirt[:, None]
     T_ = tree([sk, outfit, hair]); [ao(x, T_, r_, .15 * S) for x, r_ in ((sk, 32), (skf, 16), (outfit, 20), (hair, 12))]; oe = edges_of(outfit.tri.tolist()); outfit.mat[:, 1] = .38 + .62 * smooth(outfit.mat[:, 1], oe, 3, .5); hair.mat[:, 1] = .4 + .6 * hair.mat[:, 1]; meta = dict(height=C['tall'], kind='person', skin=C['skin'], eye=C['eye'])
-    near = dict(skin=decimate(sk, min(1, 21000 / len(sk.tri)), True), eyes=decimate(ey, .4), hair=hair, outfit=decimate(outfit, min(1, 18000 / len(outfit.tri)), True)); fs = decimate(skf, min(1, 2300 / len(skf.tri))); far = dict(skin=fs, outfit=decimate(outfit, 2500 / len(outfit.tri)), hair=decimate(hair, min(1, 900 / len(hair.tri))))
+    def thin(m, n): # each garment by itself, or a point of the skirt takes its cloth and weights from the trousers under it
+        from mathutils.kdtree import KDTree
+        ends = np.cumsum([0] + [len(q.p) for q in parts]); e = decimate(m, n / len(m.tri), True); kd = KDTree(len(m.p)); [kd.insert(Vector(p), i) for i, p in enumerate(m.p)]; kd.balance()
+        took = np.bincount([np.searchsorted(ends, kd.find(Vector(p))[1], 'right') - 1 for p in e.p[e.tri].mean(1)], minlength=len(parts)); out = [] # as many triangles as it would get in the whole
+        for g_, a_, z_, k_ in zip(parts, ends[:-1], ends[1:], took):
+            t = m.tri[(m.tri[:, 0] >= a_) & (m.tri[:, 0] < z_)] - a_; q = Mesh(m.p[a_:z_].copy(), m.n[a_:z_], m.uv[a_:z_].copy(), t, m.w[a_:z_], m.tint[a_:z_].copy(), m.mat[a_:z_].copy()); ap = hasattr(g_, 'apron'); q = decimate(q, min(1, max(k_ * (2.2 if ap else 1), 12) / len(t)), True); out.append(q)
+            if ap: q.p = q.p + q.n * .02 # clear of the skirt's larger facets
+        if any(hasattr(g_, 'apron') for g_ in parts): # and the skirt a little in where the apron lies on it
+            ap = np.vstack([g_.p for g_ in parts if hasattr(g_, 'apron')]); kd = KDTree(len(ap)); [kd.insert(Vector(p), i) for i, p in enumerate(ap)]; kd.balance()
+            for g_, q in zip(parts, out):
+                if hasattr(g_, 'skirt'):
+                    r_ = (q.p - [0, 0, cz]) * [1, 0, 1]; r_ /= np.linalg.norm(r_, axis=1, keepdims=True); d = np.array([np.array(kd.find(Vector(p))[0]) for p in q.p]) - q.p; side = np.linalg.norm(d - (d * r_).sum(1, keepdims=True) * r_, axis=1)
+                    q.p = q.p - r_ * .04 * ((side < .025) & (np.linalg.norm(d, axis=1) < .12))[:, None] # only what it covers
+        return join(out)
+    near = dict(skin=decimate(sk, min(1, 21000 / len(sk.tri)), True), eyes=decimate(ey, .4), hair=hair, outfit=decimate(outfit, min(1, 18000 / len(outfit.tri)), True)); fs = decimate(skf, min(1, 2300 / len(skf.tri)), True); far = dict(skin=fs, outfit=thin(outfit, 2500), hair=decimate(hair, min(1, 900 / len(hair.tri))))
     JT = {k: J[k] for k in BONES}; print(' ', name, 'near', {k: len(m.tri) for k, m in near.items()}, 'far', {k: len(m.tri) for k, m in far.items()}); write_glb(OUT + f'folk_{name}.glb', JT, PARENT, near, BONES, meta); FAR and write_glb(OUT + f'folk_{name}_far.glb', JT, PARENT, far, BONES, meta)
 if __name__ == '__main__':
     for n in [a for a in sys.argv[1:] if a in FOLK] or FOLK: print(n, flush=True); build(n, FOLK[n])

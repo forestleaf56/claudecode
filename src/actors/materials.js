@@ -166,6 +166,12 @@ export function hairMaterial(assets, { gloss = 1, tint = 0xffffff, blend = false
     swap(s, 'aomap_fragment', AO + ' reflectedLight.indirectSpecular *= hairTint * 2.2;');
   }, 'actor-hair' + blend);
 }
+/** Shadow of clothes: what a skirt hides is cast from further back, so a bent thigh throws no dark patch through the cloth over it. */
+export function outfitDepth() {
+  const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+  m.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 _mat;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z -= projectionMatrix[2][2] * 0.22 * (_mat.x > 11.5 && _mat.x < 14.5 ? 0.0 : clamp(1.0 - abs(_mat.w / 255.0 * 2.0 - 1.0), 0.0, 1.0));'); };
+  m.customProgramCacheKey = () => 'actor-outfit-depth'; return m;
+}
 export function hairDepth(assets) {
   const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = s => { s.uniforms.uHair = { value: assets.hair }; s.vertexShader = `attribute vec4 _mat; varying vec2 vU; varying float vS;\n` + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vU = uv; vS = _mat.w;'); s.fragmentShader = `uniform sampler2D uHair; varying vec2 vU; varying float vS;\n` + s.fragmentShader.replace('#include <map_fragment>', 'if (texture2D(uHair, vU).a < 0.4 && vS < 230.0) discard;'); };

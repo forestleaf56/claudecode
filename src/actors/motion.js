@@ -122,7 +122,7 @@ export class HumanMotion {
     const { b, R, world: W, pos: T } = this, A = this.side[s], r = s === 'R', o = r ? P.rx : P.lx, len = this.armL[s], C = 'clavicle' + s, U = 'upperarm' + s, F = 'forearm' + s, H = 'hand' + s;
     // The collarbone lifts with a raised arm.
     const raise = clamp((p[o + 1] + .45) * 24, 0, 24) + (r ? p[P.rclav] : p[P.lclav]), fwd = clamp(p[o + 2] * 14, -10, 14); q1.setFromEuler(e1.set(0, -A.k * fwd * D, A.k * raise * D)); b[C].quaternion.copy(q1); W[C].multiplyQuaternions(W.chest, q1); T[C].subVectors(R[C], R.chest).applyQuaternion(W.chest).add(T.chest); T[U].subVectors(R[U], R[C]).applyQuaternion(W[C]).add(T[C]);
-    const tgt = v1.set(p[o], p[o + 1], p[o + 2]).multiplyScalar(len).applyQuaternion(W.chest); const d = clamp(tgt.length(), abs(A.up - A.fore) + .04, len * .995); tgt.normalize();
+    const tgt = v1.set(p[o], p[o + 1], p[o + 2]).multiplyScalar(len).applyQuaternion(W.chest), hold = this.hold; if (hold && hold.w > .01) tgt.lerp(v2.subVectors(hold[s], T[U]), hold.w); /* a hand on a prop: hold = { w, L, R } in body space */ const d = clamp(tgt.length(), abs(A.up - A.fore) + .04, len * .995); if (hold) hold.miss = max(hold.miss, tgt.length() - len * .99); tgt.normalize();
     // Pole: elbows point back, down and out.
     const pole = v2.set(A.k * (.45 + (r ? p[P.rpole] : p[P.lpole])), -.55, -.75).applyQuaternion(W.chest); pole.addScaledVector(tgt, -pole.dot(tgt)).normalize();
     const c = clamp((A.up * A.up + d * d - A.fore * A.fore) / (2 * A.up * d), -1, 1), sn = sqrt(1 - c * c), elbow = v3.copy(tgt).multiplyScalar(c * A.up).addScaledVector(pole, sn * A.up).add(T[U]), hand = T[H].copy(tgt).multiplyScalar(d).add(T[U]);
