@@ -6,13 +6,15 @@ import { TREES } from './catalog.js';
 import info from './impostors.json';
 // Cascades smaller than this radius get real low-poly casters; wider ones get sun-facing impostor cards.
 const NEAR = 18.5;
+const block = f => f.x / 678 + f.y / 128 * 4 + (f.fh < 200 ? 64 : 0);
 export async function createTrees(ctx, parts, tex, list, Q) {
   const lacks = TREES.filter(t => !info[t] || [2].some(g => !parts[`${t}_${g}`])); if (lacks.length) { console.warn('vegetation: no geometry for', lacks.join()); const spare = TREES.find(t => !lacks.includes(t)); for (const o of list) if (lacks.includes(o.t)) o.t = spare; }
+  if (Q.low) Q.band = .8; // no temporal filter here to hide a dithered change of detail, so it is kept short
   const group = new THREE.Group(), low = Q.low, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d), pre = Q.lods.map((l, i) => ({ d: l, fade: V4(i ? Q.lods[i - 1] - Q.band : -2, i ? Q.lods[i - 1] : -1, l - Q.band, l) }));
   const [firD, firN, leafD, leafN, birchD, birchN, barkD, barkN, impD, impN] = await Promise.all([tex('fir_d', 1), tex('fir_n'), tex('leaf_d', 1), tex('leaf_n'), tex('birch_d', 1, 1), tex('birch_n', 0, 1), tex('bark_d', 1, 1), tex('bark_n', 0, 1), tex('imp_d', 1), tex('imp_n')]);
   const cache = new Map(), mat = (m, lod, sh) => { const k = m + lod + !!sh; if (cache.has(k)) return cache.get(k); const fade = sh ? V4(0, 0, 0, 0) : pre[lod].fade; let r;
-    if (m === 'fir') r = vegMaterial('leaf', { map: firD, nrm: firN, fade, amp: [.0011, .16, .012], trans: [.42, .52, .2], tint: [.92, 1, .92], cover: .20, normalScale: .7, autumn: .3 });
-    else if (m === 'leaf') r = vegMaterial('leaf', { map: leafD, nrm: leafN, fade, amp: [.0015, .30, .035], trans: [.46, .54, .18], tint: [.54, .63, .50], cover: .10, normalScale: .8 });
+    if (m === 'fir') r = vegMaterial('leaf', { map: firD, nrm: firN, fade, amp: [.0011, .16, .012], trans: [.42, .52, .2], tint: [.92, 1, .92], cover: 0, normalScale: .7, autumn: .3 });
+    else if (m === 'leaf') r = vegMaterial('leaf', { map: leafD, nrm: leafN, fade, amp: [.0015, .30, .035], trans: [.46, .54, .18], tint: [.54, .63, .50], cover: 0, normalScale: .8 });
     else if (m === 'birch') r = vegMaterial('wood', { map: birchD, nrm: birchN, limb: 1, fade, amp: [.0015, .30, 0], normalScale: .9 }); else if (m === 'bark') r = vegMaterial('wood', { map: barkD, nrm: barkN, fade, amp: [.0015, .30, 0] });
     else r = vegMaterial('wood', { map: barkD, nrm: barkN, bark: barkD, barkN, fade, amp: [.0011, .16, 0], normalScale: 1.4, tint: [1.45, 1.36, 1.25] }); cache.set(k, r); return r; };
   // Uniform buffers differ per LOD, so each LOD needs its own material instance; programs are shared.
@@ -28,14 +30,14 @@ export async function createTrees(ctx, parts, tex, list, Q) {
   const chunkMeshes = [];
   for (const items of chunks.values()) {
     const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('normal', quad.attributes.normal); g.setAttribute('uv', quad.attributes.uv); const n = items.length, a = new Float32Array(n * 4), b = new Float32Array(n * 4), d = new Float32Array(n * 4), box = new THREE.Box3(), v = new THREE.Vector3();
-    items.forEach((o, i) => { a.set([o.x, o.y, o.z, o.s], i * 4); b.set([o.cos, o.sin, o.tint, o.seed], i * 4); const f = info[o.t]; d.set([f.first, f.h, f.cy, 0], i * 4); box.expandByPoint(v.set(o.x, o.y, o.z)); });
+    items.forEach((o, i) => { a.set([o.x, o.y, o.z, o.s], i * 4); b.set([o.cos, o.sin, o.tint, o.seed], i * 4); const f = info[o.t]; d.set([block(f), f.h, f.cy, f.w], i * 4); box.expandByPoint(v.set(o.x, o.y, o.z)); });
     g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 4)); g.setAttribute('iD', new THREE.InstancedBufferAttribute(d, 4)); g.instanceCount = n; box.expandByScalar(9); box.max.y += 14; g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     const rec = { g, items, n }; const m = new THREE.Mesh(g, im); m.matrixAutoUpdate = false; m.castShadow = !low; m.receiveShadow = false; m.customDepthMaterial = im.userData.depth; m.onBeforeShadow = (r, o, c, sc) => { g.instanceCount = sc.right >= NEAR ? rec.n : 0; }; m.onAfterShadow = () => { g.instanceCount = rec.n; }; group.add(m); chunkMeshes.push(rec);
   }
   // Phones: one compact draw of sun-facing cards for the trees nearby, in place of whole chunks.
   let sq = null; const SQ = 92; if (low) { const cap = 1400, g = new THREE.InstancedBufferGeometry(), at = ['iA', 'iB', 'iD'].map(n => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }); g.index = quad.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, quad.attributes[k]);
     g.instanceCount = 0; const m = new THREE.Mesh(g, im); m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = true; m.customDepthMaterial = im.userData.depth; sq = { g, at, n: 0, cap }; m.onBeforeShadow = (r, o, c, sc) => { g.instanceCount = sc.right >= NEAR ? sq.n : 0; }; m.onAfterShadow = () => { g.instanceCount = 0; }; group.add(m); }
-  const pushQuad = o => { if (sq.n >= sq.cap) return; const i = sq.n++ * 4, [a, b, d] = sq.at, f = info[o.t]; a.array[i] = o.x; a.array[i + 1] = o.y; a.array[i + 2] = o.z; a.array[i + 3] = o.s; b.array[i] = o.cos; b.array[i + 1] = o.sin; b.array[i + 2] = o.tint; b.array[i + 3] = o.seed; d.array[i] = f.first; d.array[i + 1] = f.h; d.array[i + 2] = f.cy; };
+  const pushQuad = o => { if (sq.n >= sq.cap) return; const i = sq.n++ * 4, [a, b, d] = sq.at, f = info[o.t]; a.array[i] = o.x; a.array[i + 1] = o.y; a.array[i + 2] = o.z; a.array[i + 3] = o.s; b.array[i] = o.cos; b.array[i + 1] = o.sin; b.array[i + 2] = o.tint; b.array[i + 3] = o.seed; d.array[i] = block(f); d.array[i + 1] = f.h; d.array[i + 2] = f.cy; d.array[i + 3] = f.w; };
   const all = [...Object.values(sets).flat(), ...Object.values(shA)];
   return { group, count: list.length, recleared() {
     for (const c of chunkMeshes) { let k = 0; const A = ['iA', 'iB', 'iD'].map(n => c.g.attributes[n]); c.items = c.items.filter((o, i) => { if (o.dead) return false; if (k !== i) for (const a of A) a.array.copyWithin(k * 4, i * 4, i * 4 + 4); k++; return true; }); if (k !== c.n) { c.n = c.g.instanceCount = k; for (const a of A) a.needsUpdate = true; } }

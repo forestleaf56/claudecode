@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 export { THREE }; // for the bake page
 export const BASE = './assets/veg/';
 // Files frozen for this tier; the rest is shared.
-const OWN = new Set(['trees.glb', 'leaf_d_lo.webp', 'leaf_n_lo.webp', 'imp_d_lo.webp', 'imp_n_lo.webp']), url = f => (OWN.has(f) ? './assets/veg-smooth/' : BASE) + f;
+const OWN = new Set(['trees.glb']), url = f => (OWN.has(f) ? './assets/veg-smooth/' : BASE) + f;
 export async function loadParts(name) {
   const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url(`${name}.glb`)), out = {}; g.scene.updateMatrixWorld(true);
   g.scene.traverse(o => {
@@ -17,7 +17,16 @@ export async function loadParts(name) {
     const id = o.parent && o.parent !== g.scene && /_\d$/.test(o.parent.name) ? o.parent.name : o.name.replace(/(_\d)_\d$/, '$1'); (out[id] ??= []).push({ mat: o.material.name, geo: d });
   }); return out;
 }
+// Alpha-tested atlases bring their own sharpened mipmaps (tools/veg-atlas.py, mipchain). A browser that cannot cut them out uses plain ones.
+const OWN_MIPS = new Set(['leaf_d', 'fir_d', 'imp_d']);
+async function withMips(L, t, file) {
+  try {
+    const im = (await L.loadAsync(BASE + file + '_m.webp')).image, n = im.height, cut = [[0, 0, n]]; for (let k = n >> 1, y = 0; y + k <= n && k >= 4; y += k, k >>= 1) cut.push([n, y, k]);
+    t.mipmaps = [t.image, ...await Promise.all(cut.map(([x, y, k]) => createImageBitmap(im, x, y, k, k, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))]; t.generateMipmaps = false;
+  } catch (e) { console.warn('vegetation: plain mipmaps for', file, e.message); }
+  return t;
+}
 export function textures(low, aniso) {
   const L = new THREE.TextureLoader(), cache = new Map();
-  return (name, srgb, repeat) => { const k = name; if (!cache.has(k)) cache.set(k, L.loadAsync(url(`${name}${low ? '_lo' : ''}.webp`)).then(t => { t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })); return cache.get(k); };
+  return (name, srgb, repeat) => { const k = name, file = name + (low ? '_lo' : ''); if (!cache.has(k)) cache.set(k, L.loadAsync(BASE + file + '.webp').then(t => OWN_MIPS.has(name) ? withMips(L, t, file) : t).then(t => { t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })); return cache.get(k); };
 }

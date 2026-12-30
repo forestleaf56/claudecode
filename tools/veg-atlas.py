@@ -62,23 +62,110 @@ def spray(seed, kind):
             z = size * r.uniform(.68, 1.1) * (1 - .25 * t); st = at + L.norm(d) * z * .18; s.stem(np.stack([at, (at + st) / 2, st]), .0013, .0009) if kind != 'sallow' else 0
             s.leaf(src, at + L.norm(d) * z * (.12 if kind != 'sallow' else 0), d, z, r.uniform(0, .45), tint())
     if kind == 'weep': # birch: a few long thin shoots that hang almost straight down, with air between them
-        n = 7; xs = (np.arange(n) - (n - 1) / 2) * .118 + r.normal(size=n) * .03; r.shuffle(xs)
+        n = 10; xs = (np.arange(n) - (n - 1) / 2) * .086 + r.normal(size=n) * .022; r.shuffle(xs)
         s.stem(np.array([[xs.min() * .5, .455, 0], [0, .487, 0], [xs.max() * .5, .455, 0]]), .003, .003)
         for i, x in enumerate(xs):
-            a = np.array([x * .45, .47, 0]); ln = r.uniform(.28, .82) if i else .9; k = np.linspace(0, 1, 16)[:, None]; bow = np.minimum(1, k * 3.2) ** .6; wob = np.cumsum(r.normal(0, .0045, (16, 3)), 0)
-            c = np.concatenate([a[0] + (x - a[0]) * bow + r.normal() * .05 * k * k, a[1] - ln * k, r.normal() * .05 * k], 1) + wob * k; c[:, 0] = np.clip(c[:, 0], -.44, .44); s.stem(c, .0024, .0008)
-            leaves(c, int(ln * 38), .056, .05, .7)
+            a = np.array([x * .45, .47, 0]); ln = r.uniform(.30, .84) if i else .9; k = np.linspace(0, 1, 16)[:, None]; bow = np.minimum(1, k * 3.2) ** .6; wob = np.cumsum(r.normal(0, .0045, (16, 3)), 0)
+            c = np.concatenate([a[0] + (x - a[0]) * bow + r.normal() * .05 * k * k, a[1] - ln * k, r.normal() * .05 * k], 1) + wob * k; c[:, 0] = np.clip(c[:, 0], -.44, .44); s.stem(c, .0030, .0013); leaves(c, int(ln * 62), .050, .05, .7)
+            for j in range(int(ln * 9)): # short side shoots, so a hanging strand never thins to a row of separate leaves
+                q = r.uniform(.08, .85) * 15; m = c[int(q)]; e = m + np.array([r.choice([-1, 1]) * r.uniform(.02, .05), -r.uniform(.05, .13), r.normal() * .02]); w = curve(r, m, e, 0, 6, .006); s.stem(w, .0018, .0010); leaves(w, 6, .040, .2, .6)
         return s
     # Unit cell: x in -.5..5, y from .5 (attachment) down to -.5 (tip).
     main = curve(r, (0, .485, 0), (r.normal() * .06, -.36, 0), r.normal() * .05); s.stem(main, .0048, .0013)
-    size = .068 if kind == 'birch' else .13; leaves(main, 24, size)
+    size = .058 if kind == 'birch' else .13; leaves(main, 30 if kind == 'birch' else 24, size)
     ns = {'birch': 13, 'sallow': 9}[kind]
     for i in range(ns):
         t = .06 + .72 * i / ns; k = int(t * 13); a = main[k]; sg = 1 if i % 2 else -1; ln = (.44 - .2 * t) * r.uniform(.6, 1.15); an = r.uniform(.35, .95)
         b = a + np.array([sg * math.sin(an) * ln, -math.cos(an) * ln, r.normal() * .05]); b[0] = np.clip(b[0], -.41, .41); b[1] = max(b[1], -.42)
-        c = curve(r, a, b, -sg * .03); c[0] = a; s.stem(c, .0023, .0009); leaves(c, int(5 + ln * (30 if kind == 'birch' else 24)), size * .95, .12)
+        c = curve(r, a, b, -sg * .03); c[0] = a; s.stem(c, .0023, .0009); leaves(c, int(5 + ln * (42 if kind == 'birch' else 24)), size * .95, .12)
     return s
 
+class Needles:
+    """Conifer boughs built needle by needle. Unit cell as in Spray; colours are display values."""
+    def __init__(s, seed): s.r = np.random.default_rng(seed); s.v, s.f, s.c, s.n = [], [], [], []
+    def add(s, v, f, c, n): b = len(s.v); s.v += [tuple(x) for x in v]; s.f += [tuple(i + b for i in q) for q in f]; s.c += [tuple(x) for x in c]; s.n += [tuple(x) for x in n]
+    def stem(s, p, r0, r1, col=(.34, .255, .18)):
+        n = len(p); t = L.norm(np.gradient(p, axis=0)); sd = L.norm(np.c_[-t[:, 1], t[:, 0], np.zeros(n)]); w = np.linspace(r0, r1, n)[:, None]; V, F, C, N = [], [], [], []
+        for i in range(n):
+            for j in (-1, 0, 1): V.append(p[i] + sd[i] * w[i] * j + [0, 0, .001 - .001 * abs(j)]); C.append(np.array(col) * s.r.uniform(.8, 1.2)); N.append(L.norm(sd[i] * j * .8 + [0, 0, 1]))
+        for i in range(n - 1):
+            for j in (0, 1): a = i * 3 + j; F.append((a, a + 1, a + 4, a + 3))
+        s.add(V, F, C, N)
+    def needles(s, p, ln, step, tone, spread=.95, brush=0., wid=.0021):
+        L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; k = max(2, int(L_[-1] / step)); r = s.r
+        for i in range(k):
+            for sg in (-1, 1):
+                q = (i + r.random()) / k * L_[-1]; j = min(np.searchsorted(L_, q, 'right') - 1, len(p) - 2); u = (q - L_[j]) / max(1e-9, L_[j + 1] - L_[j]); a = p[j] + (p[j + 1] - p[j]) * u; ax = L.norm(p[j + 1] - p[j]); sd = np.array([-ax[1], ax[0], 0]) * sg
+                g = spread * r.uniform(.75, 1.2); up = r.normal() * .45 + .1 + brush * r.normal(); d = L.norm(ax * math.cos(g) + sd * math.sin(g) + [0, 0, up]); z = ln * r.uniform(.7, 1.12) * (1 - .35 * (q / L_[-1]) ** 3); w = L.norm(np.array([-d[1], d[0], 0])) * wid * r.uniform(.8, 1.2)
+                z0 = np.array([0, 0, .004 + up * .01]); n = L.norm(sd * .55 + [0, 0, 1.]); t = tone * r.uniform(.72, 1.25); young = np.clip((q / L_[-1] - .55) * 2, 0, 1) * r.random(); c = (np.array([.215, .315, .135]) * (1 - young) + np.array([.40, .50, .21]) * young) * t
+                if r.random() < .025: c = np.array([.42, .31, .16]) * t
+                s.add([a - w * .8 + z0, a + w * .8 + z0, a + d * z * .6 + w + z0, a + d * z + z0, a + d * z * .6 - w + z0], [(0, 1, 2, 3, 4)], [c * .82, c * .82, c, c * 1.12, c], [n] * 5)
+
+def conifer_cell(seed, kind):
+    s = Needles(seed); r = s.r
+    def twig(a, b, sag, ln, step, r0, tone=1., n=8): c = curve(r, a, b, sag, n, .012); c[0] = a; s.stem(c, r0, r0 * .45); s.needles(c, ln, step, tone); return c
+    if kind == 'bough': # a flat branch from above: a main stem, side branches and their twigs, open between them
+        m = twig((0, .49, 0), (r.normal() * .03, -.47, 0), r.normal() * .03, .026, .0065, .0056, 1., 20)
+        for i in range(25):
+            t = .05 + .87 * i / 25; a = m[min(18, int(t * 19))]; sg = 1 if i % 2 else -1; w = .47 * (1 - t) ** .75 * r.uniform(.62, 1.08) + .03; an = r.uniform(.72, 1.0); b = a + np.array([sg * math.sin(an) * w, -math.cos(an) * w, 0]); b[0] = np.clip(b[0], -.47, .47); c = twig(a, b, -sg * .015, .026, .0065, .0034, r.uniform(.8, 1.1))
+            for j in range(int(w * 17)):
+                u = .22 + .72 * (j + r.random() * .5) / max(1, int(w * 17)); a2 = c[min(6, int(u * 7))]; ax = L.norm(b - a); s2 = 1 if j % 2 else -1; an2 = r.uniform(.6, .95) * s2; d = np.array([ax[0] * math.cos(an2) - ax[1] * math.sin(an2), ax[0] * math.sin(an2) + ax[1] * math.cos(an2), 0]); l2 = w * (.40 - .22 * u) * r.uniform(.7, 1.2) + .018; twig(a2, a2 + d * l2, 0, .023, .0065, .0024, r.uniform(.75, 1.2), 5)
+    elif kind == 'fringe': # a branch from the side: twigs hang from it in tassels of uneven length
+        m = np.c_[np.linspace(-.495, .47, 24), .40 + .055 * np.sin(np.linspace(0, 2.6, 24)) - .10 * np.linspace(0, 1, 24) ** 2, np.zeros(24)]; s.stem(m, .0085, .003); s.needles(m, .024, .008, 1.)
+        n = 44
+        for i in range(n):
+            t = (i + r.random()) / n; a = m[min(22, int(t * 23))]; env = .30 + .55 * math.sin(math.pi * min(1, t * .9 + .12)) ** 1.2; l = env * r.choice([.35, .55, .8, 1.]) * r.uniform(.75, 1.05); b = a + np.array([r.normal() * .03 + .05, -l, 0]); b[0] = np.clip(b[0], -.48, .48); b[1] = max(b[1], -.48); c = twig(a, b, r.normal() * .012, .023, .0066, .0026, r.uniform(.72, 1.15), 9)
+            for j in range(int(l * 15)): u = r.uniform(.05, .85); a2 = c[int(u * 8)]; twig(a2, a2 + [r.choice([-1, 1]) * r.uniform(.015, .055), -r.uniform(.03, .09), 0], 0, .021, .0066, .002, r.uniform(.72, 1.2), 4)
+        for i in range(9): a = m[2 + i * 2]; twig(a, a + [r.uniform(.03, .09), r.uniform(.02, .07), 0], 0, .022, .0066, .002, 1.1, 4)
+    elif kind == 'pad': # an old pine: forked twigs that end in round brushes of long needles
+        tips = []
+        for i in range(17):
+            an = (i / 16 - .5) * 2.7 + r.normal() * .08; l = (.80 - .25 * abs(an)) * r.uniform(.42, 1.05); b = np.array([math.sin(an) * l * .75, .47 - math.cos(an) * l, 0]); b[0] = np.clip(b[0], -.40, .40); c = curve(r, (0, .49, 0), b, r.normal() * .05, 10, .02); c[0] = (0, .49, 0); s.stem(c, .0055, .003); tips.append((c[-1], c[-1] - c[-3], r.uniform(.8, 1.2)))
+            for j in range(2): a = c[r.integers(4, 8)]; d = np.array([r.choice([-1, 1]) * r.uniform(.05, .11), -r.uniform(.03, .10), 0]); s.stem(np.array([a, a + d * .5, a + d]), .003, .002); tips.append((a + d, d, r.uniform(.7, 1.1)))
+        for p, d, tn in tips:
+            d = L.norm(d); p = np.clip(p, -.41, .41)
+            for k in range(105):
+                an = r.normal() * 1.05; e = np.array([d[0] * math.cos(an) - d[1] * math.sin(an), d[0] * math.sin(an) + d[1] * math.cos(an), 0]); a = p - d * r.uniform(0, .055); z = r.uniform(.045, .078); w = np.array([-e[1], e[0], 0]) * .0021; zz = np.array([0, 0, r.uniform(.002, .03)]); c = np.array([.25, .345, .175]) * tn * r.uniform(.65, 1.3); n = L.norm(np.array([*(e[:2] * .7), 1.]))
+                s.add([a - w + zz, a + w + zz, a + e * z * .6 + w + zz, a + e * z + zz, a + e * z * .6 - w + zz], [(0, 1, 2, 3, 4)], [c * .8, c * .8, c, c * 1.15, c], [n] * 5)
+    else: # a dying branch: grey twigs, a few living tufts and beard lichen
+        m = curve(r, (0, .49, 0), (.05, -.46, 0), .06, 18, .03); m[0] = (0, .49, 0); grey = (.42, .38, .33); s.stem(m, .0075, .003, grey)
+        for i in range(19):
+            t = .06 + .86 * i / 19; a = m[int(t * 17)]; sg = 1 if i % 2 else -1; w = (.42 - .22 * t) * r.uniform(.45, 1.1); b = a + np.array([sg * w * .8, -w * r.uniform(.1, .7), 0]); b[0] = np.clip(b[0], -.46, .46); c = curve(r, a, b, 0, 8, .03); c[0] = a; s.stem(c, .0042, .0022, grey)
+            if r.random() < .5: s.needles(c[3:], .025, .008, r.uniform(.7, 1.))
+            for j in range(4):
+                a2 = c[r.integers(2, 8)]; d = a2 + np.array([sg * r.uniform(.0, .08), -r.uniform(.03, .11), 0]); e = curve(r, a2, d, 0, 5, .02); s.stem(e, .0025, .0018, grey)
+                if r.random() < .42: s.needles(e, .023, .0075, r.uniform(.7, 1.1))
+                elif r.random() < .5:
+                    for q in range(5): g = curve(r, a2, a2 + [r.normal() * .02, -r.uniform(.05, .13), 0], 0, 5, .015); s.stem(g, .0022, .0014, (.44, .47, .36))
+    return s
+
+def render_cols(sp, out):
+    S = bpy.context.scene; res = {}; v, c, n = map(np.array, (sp.v, sp.c, sp.n)); print(out, len(sp.f), 'faces', flush=True)
+    for rp in ('albedo', 'normal'):
+        me = bpy.data.meshes.new('s'); me.from_pydata(v.tolist(), [], sp.f); a = me.attributes.new('k', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', (np.clip(c, 0, 1) if rp == 'albedo' else n * .5 + .5).astype(np.float32).reshape(-1))
+        m = bpy.data.materials.new('k'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); o_, e, k = nt.nodes.new('ShaderNodeOutputMaterial'), nt.nodes.new('ShaderNodeEmission'), nt.nodes.new('ShaderNodeAttribute'); k.attribute_name = 'k'; nt.links.new(k.outputs['Vector'], e.inputs[0]); nt.links.new(e.outputs[0], o_.inputs[0]); me.materials.append(m)
+        o = bpy.data.objects.new('s', me); S.collection.objects.link(o); f = f'{L.TMP}/{out}_{rp}.png'; S.render.filepath = f; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(o); res[rp] = np.asarray(Image.open(f).convert('RGBA')).astype(float) / 255
+    return res
+
+def mipchain(name, rgb, a, cells, cut=.42, sharp=(1.1, .55), first=.0):
+    """Ships our own mipmaps next to an alpha-tested atlas, as <name>_m.webp and <name>_lo_m.webp: level 1 at the left, the rest stacked at its right.
+    Averaged mipmaps close the gaps between twigs and wash out their tones, so far trees turn into flat blobs. Here every level is sharpened and then
+    scaled, cell by cell, until as much of it passes the alpha test as at full size."""
+    blur = lambda x: (np.roll(x, 1, 0) + np.roll(x, -1, 0) + 2 * x) / 4
+    soft = lambda x: blur(blur(x).swapaxes(0, 1)).swapaxes(0, 1)
+    half = lambda x: x.reshape(x.shape[0] // 2, 2, x.shape[1] // 2, 2, *x.shape[2:]).mean((1, 3))
+    n0 = a.shape[0]; full = [(a[y * n0 // 2048:(y + h) * n0 // 2048, x * n0 // 2048:(x + w) * n0 // 2048] > cut).mean() for x, y, w, h in cells]; lev = {}; p, w = rgb * (a[..., None] + .02), a + .02; al = a
+    for l in range(1, 9):
+        p, w, al = half(p), half(w), half(al); c = p / w[..., None]; c = np.clip(c + sharp[1] * (c - soft(c)) * (al[..., None] > .2), 0, 1); b = np.clip(al + sharp[0] * (al - soft(al)), 0, 1); n = b.shape[0]
+        for (x, y, cw, ch), f in zip(cells, full):
+            t = b[y * n // 2048:max(y * n // 2048 + 1, (y + ch) * n // 2048), x * n // 2048:max(x * n // 2048 + 1, (x + cw) * n // 2048)]; k = np.linspace(.4, 5, 231); t *= k[np.argmin([abs((t * q > cut).mean() - f) for q in k])]
+        lev[l] = np.concatenate([c, np.clip(b, .02, 1)[..., None]], 2)
+    for tag, s0 in (('', 1), ('_lo', 2)):
+        n = n0 // s0 // 2; im = np.zeros((n, n + n // 2, 4)); y = 0; im[:, :n] = lev[s0]
+        for l in range(s0 + 1, 9): q = lev[l]; im[y:y + len(q), n:n + len(q)] = q; y += len(q)
+        i = Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype('u1')); f = f'{L.OUT}/{name}{tag}_m.webp'; i.save(f + '.tmp', 'WEBP', quality=86, method=6, exact=True, alpha_quality=92); os.replace(f + '.tmp', f); print('mips', name + tag, i.size, os.path.getsize(f) // 1024, 'KB')
+
+QUARTERS = [(x, y, 1024, 1024) for y in (0, 1024) for x in (0, 1024)]
 def render(sp, out):
     S = bpy.context.scene; res = {}
     v, uv, t = map(np.array, (sp.v, sp.uv, sp.t)); names = sorted(set(sp.m))
@@ -120,16 +207,19 @@ def save(name, rgb, a=None, q=88, aq=92):
     print('tex', name, im.size, os.path.getsize(f'{L.OUT}/{name}.webp') // 1024, 'KB')
 
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['spray', 'fir', 'bark']
+    what = sys.argv[1:] or ['spray', 'fir', 'firbark', 'bark']
     if 'spray' in what:
         setup(); A = np.zeros((2048, 2048, 4)); Nn = np.zeros((2048, 2048, 3)); Nn[:] = (.5, .5, 1); lf = np.zeros((2048, 2048))
         for i, (sd, k) in enumerate([(11, 'weep'), (12, 'weep'), (13, 'birch'), (21, 'sallow')]):
             r = render(spray(sd, k), f'spray{i}'); y, x = (i // 2) * R, (i % 2) * R; al = r['albedo'][..., 3]
             A[y:y + R, x:x + R, :3] = r['albedo'][..., :3]; A[y:y + R, x:x + R, 3] = al; w = r['normal'][..., 3:]; Nn[y:y + R, x:x + R] = r['normal'][..., :3] * w + Nn[y:y + R, x:x + R] * (1 - w); lf[y:y + R, x:x + R] = r['leaf'][..., 0]
-        rgb = dilate(A[..., :3], (A[..., 3] > .6) * 1.); save('leaf_d', rgb, A[..., 3]); lf = dilate(lf[..., None].repeat(3, 2), A[..., 3])[..., 0]; Nn[..., 2] = lf; save('leaf_n', Nn)
+        rgb = dilate(A[..., :3], (A[..., 3] > .6) * 1.); save('leaf_d', rgb, A[..., 3]); lf = dilate(lf[..., None].repeat(3, 2), A[..., 3])[..., 0]; Nn[..., 2] = lf; save('leaf_n', Nn); mipchain('leaf_d', rgb, A[..., 3], QUARTERS)
     if 'fir' in what:
-        t = f'{L.PH}/fir_tree_01/textures/fir_tree_01_twig_'; a = load(t + 'alpha_2k.png', 'L'); d = load(t + 'diff_2k.png'); n = load(t + 'nor_gl_2k.png'); m = load(t + 'mask_2k.png', 'L')
-        save('fir_d', d, a); n[..., 2] = m; save('fir_n', n)
+        setup(); A = np.zeros((2048, 2048, 4)); Nn = np.zeros((2048, 2048, 3)); Nn[:] = (.5, .5, 1)
+        for i, (sd, k) in enumerate([(31, 'bough'), (32, 'fringe'), (33, 'pad'), (34, 'dying')]):
+            q = render_cols(conifer_cell(sd, k), f'fir{i}'); y, x = (i // 2) * R, (i % 2) * R; A[y:y + R, x:x + R] = q['albedo']; w = q['normal'][..., 3:]; Nn[y:y + R, x:x + R] = q['normal'][..., :3] * w + Nn[y:y + R, x:x + R] * (1 - w)
+        rgb = dilate(A[..., :3], (A[..., 3] > .6) * 1.); green = np.clip((rgb[..., 1] - rgb[..., 0] * 1.02) * 14, 0, 1); save('fir_d', rgb, A[..., 3]); Nn[..., 2] = green; save('fir_n', Nn); mipchain('fir_d', rgb, A[..., 3], QUARTERS)
+    if 'firbark' in what:
         b = f'{L.PH}/fir_tree_01/textures/fir_tree_01_'
         for k in ('bark',):
             save(f'{k}_d', load(f'{b}{k}_diff_2k.png', size=2048 if k != 'bark' else 1024), q=84); n = load(f'{b}{k}_nor_gl_2k.png', size=1024); n[..., 2] = load(f'{b}{k}_rough_2k.png', 'L', 1024); save(f'{k}_n', n, q=84)

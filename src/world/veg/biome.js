@@ -48,22 +48,27 @@ export function placeAll(ground, B) {
     const f = B.forest(x, z, h), r = hash(i, j, 3), wet = wetAt(x, z), sl = slopeAt(x, z); let near = 0; for (let k = 0; k < 4; k++) near = Math.max(near, roadAt(x + [2.6, -2.6, 0, 0][k], z + [0, 0, 2.6, -2.6][k]));
     if (near > .1) continue;
     const north = ss(120, -240, z), birchy = ss(.08, -.08, B.noise(x / 62 + 3, z / 62) + (north - .5) * .45 + (B.shadeAt(x, z) - .5) * .5 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
-    let t = null, s = 1, top = 17;
+    let t = null, s = 1, top = 17, young = false;
+    // Young growth comes up in thickets a few strides across, tallest in the middle, with open turf between them.
+    const grp = ss(.02, .40, B.noise(x / 13 - 31, z / 13 + 7) * .68 + B.noise(x / 5.3 + 3, z / 5.3) * .36), thick = 1.75 * grp, rise = .34 + .95 * hash(i, j, 10) ** 1.5 * (.45 + .55 * grp);
+    // Conifers sort themselves: old pines on dry knolls, spruce with boughs down to the ground at edges and in the open, bare-legged spruce inside.
+    const dry = ss(.12, .38, B.noise(x / 58 + 17, z / 58 - 23) * .8 + (1 - B.moistAt(x, z)) * .35 - .12), dying = ss(.30, .55, B.noise(x / 24 - 60, z / 24 + 44)), openly = ss(.95, .55, f);
     // Edges break into groves with bays between them; the interior closes up. Heights drift from stand to stand, with the odd veteran above the rest.
     const edge = 1 - ss(.40, .85, f), stand = 1 + edge * (1.35 * ss(-.28, .26, B.noise(x / 36 + 70, z / 36) * .66 + B.noise(x / 14, z / 14 + 5) * .44) - 1);
     const size = Math.min(1.75, Math.max(.45, (.46 + 1.2 * hash(i, j, 10) ** 1.7) * (.80 + .34 * f)) * (1 + .30 * B.noise(x / 43 - 9, z / 43 + 14) + .14 * B.noise(x / 15 + 2, z / 15)) * (1 - .16 * edge) * (hash(i, j, 13) < .05 ? 1.28 : 1));
     if (r < f * .80 * stand) {
       if (q < .06 + birchy * .74) { t = g < .28 ? 'birchA' : g < .52 ? 'birchB' : g < .74 ? 'birchC' : 'birchD'; s = size; top = 14; }
-      else { t = g < .26 ? 'firA' : g < .50 ? 'firB' : g < .70 ? 'firC' : g < .84 ? 'firD' : g < .93 ? 'sapA' : 'sapB'; s = t[0] === 's' ? .7 + .8 * hash(i, j, 10) : size; top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
-      if (hash(i, j, 11) < .045) { t = 'snag'; s = Math.min(s, 1.15); }
-    } else if (r < f * .80 * stand + ss(.03, .4, f) * (1 - .55 * f) * .30) { // understorey and forest edge
-      t = q < birchy * .75 ? (g < .5 ? 'birchS' : g < .78 ? 'sallowA' : 'sallowB') : g < .55 ? 'sapB' : 'sapA'; s = .4 + .7 * hash(i, j, 10); top = 5;
+      else { t = g > .93 ? 'sapB' : g > .86 ? 'sapA' : g > .86 - .05 - .12 * dying ? 'firD' : g < .74 * dry + .05 ? 'firC' : hash(i, j, 14) < .22 + .62 * openly ? 'firA' : 'firB'; s = t[0] === 's' ? .7 + .8 * hash(i, j, 10) : size; top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
+      if (hash(i, j, 11) < .025 + .16 * dying) { t = 'snag'; s = Math.min(s, 1.15); }
+    } else if (r < f * .80 * stand + ss(.03, .4, f) * (1 - .55 * f) * .30 * thick) { // understorey and forest edge
+      t = q < birchy * .75 ? (g < .5 ? 'birchS' : g < .78 ? 'sallowA' : 'sallowB') : g < .55 ? 'sapB' : 'sapA'; s = rise; young = true; top = 5;
     } else if (h < 24 && v < .3 && r > .987 - .30 * wet * ss(.7, 1.3, h) * ss(-.12, .4, B.noise(x / 27 + 50, z / 27))) { t = g < .6 ? 'sallowA' : 'sallowB'; s = .8 + .55 * hash(i, j, 10); top = 2.8; }
-    else if (h < 140 && v < .2 && r < .24 && r < .24 * ss(.08, .5, Math.max(B.forest(x + 8, z), B.forest(x - 8, z), B.forest(x, z + 8), B.forest(x, z - 8)))) { // scrub in front of the treeline
-      t = g < .3 ? 'sallowB' : g < .5 ? 'sallowA' : g < .74 ? 'birchS' : 'sapB'; s = .35 + .7 * hash(i, j, 10); top = 4; }
+    else if (h < 140 && v < .2 && r < .42 && r < .24 * thick * ss(.08, .5, Math.max(B.forest(x + 8, z), B.forest(x - 8, z), B.forest(x, z + 8), B.forest(x, z - 8)))) { // scrub in front of the treeline
+      t = g < .3 ? 'sallowB' : g < .5 ? 'sallowA' : g < .74 ? 'birchS' : 'sapB'; s = rise; young = true; top = 4; }
     else if (r > .9955 && v < .2 && h < 130) { t = g < .55 ? 'birchB' : g < .8 ? 'birchA' : 'firB'; s = .8 + .4 * hash(i, j, 10); top = 14; } // lone trees
     if (!t || (v > .12 && (t[0] === 'f' || hash(i, j, 12) > .35)) || v > .42) continue; if (!B.sight(x, z, h, top * s) || B.open(x, z, top > 6 ? 1.6 : .6)) continue;
     const k = key(x, z); if (occupied.has(k)) continue; occupied.set(k, 1); put(trees, t, x, z, s, i, j, .06 + sl * .22);
+    if (young && hash(i, j, 15) < .55) for (let k = 0; k < 2; k++) { const a = hash(i, j, 16 + k) * 6.283, q = .9 + 1.3 * hash(i, j, 18 + k), X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (roadAt(X, Z) < .02 && waterAt(X, Z) < .05) put(trees, t, X, Z, s * (.35 + .5 * hash(i, j, 20 + k)), i * 3 + k + 1, j * 5 + 2, .05); }
   }
   // Rocks: strewn on slopes, crags and stream banks; clustered by noise.
   const RC = 7.3, rn = Math.floor(2 * H / RC);

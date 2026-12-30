@@ -1,4 +1,4 @@
-"""Turns the CC0 fir scans into game LODs and grows the birches and sallow bushes. Writes .cache/veg/trees.glb."""
+"""Grows every tree and bush: spruces, an old pine, broken and dead trunks, birches and sallows. Writes .cache/veg/trees.glb."""
 import bpy, sys, os, glob, math, importlib.util
 import numpy as np
 s = importlib.util.spec_from_file_location('L', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'veg-lib.py')); L = importlib.util.module_from_spec(s); s.loader.exec_module(L); M = L.M
@@ -60,45 +60,6 @@ def lods(name, cards, wood, trunk, axisfn, mats, ref, budgets, trunkfac):
         prims.insert(0, (mats[0], t)); out[f'{name}_{li}'] = prims
     print(name, 'cards', len(cards), 'H %.1f' % H, [sum(len(m.f) for _, m in out[f'{name}_{i}']) for i in range(len(budgets))], flush=True)
 
-def split(m):
-    lab = L.weld_islands(m); fl = lab[m.f[:, 0]]; return [m.faces(fl == k) for k in np.unique(fl)]
-
-def regrid(m, sides=16):
-    """Resamples a scanned trunk onto a clean cylinder grid: same lean, taper and root flare, but bark coordinates that survive LODs."""
-    T = m.p[m.f]; A = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1); g = np.random.default_rng(3); k = g.choice(len(A), 60000, p=A / A.sum()); u = np.sort(g.random((60000, 2)), 1); w = np.c_[u[:, 0], u[:, 1] - u[:, 0], 1 - u[:, 1]]; q = (T[k] * w[:, :, None]).sum(1)
-    H = q[:, 2].max(); zs = np.r_[0, .1, .22, .4, .65, 1.0, 1.5, np.linspace(2.2, H, max(5, int(H / 1.1)))] if H > 4 else np.linspace(0, H, 12); th = np.linspace(0, 2 * np.pi, sides, endpoint=False); C, R = [], []
-    for z in zs:
-        h = .05 + .02 * z
-        while (np.abs(q[:, 2] - z) < h).sum() < 60: h *= 1.4
-        s = q[np.abs(q[:, 2] - z) < h][:, :2]; c = np.median(s, 0)
-        for _ in range(4): d = s - c; r = np.hypot(*d.T); a = np.arctan2(d[:, 1], d[:, 0]); med = np.median(r); ok = r < med * 1.7; c = c + np.array([(np.cos(a) * r)[ok].mean(), (np.sin(a) * r)[ok].mean()]) * .7
-        d = s - c; r = np.hypot(*d.T); a = np.arctan2(d[:, 1], d[:, 0]); med = np.median(r); rr = []
-        for t in th: o = np.abs((a - t + np.pi) % (2 * np.pi) - np.pi) < .45; rr.append(np.clip(np.median(r[o]), .6 * med, 1.6 * med) if o.sum() > 3 else med)
-        rr = np.array(rr); C.append(c); R.append((rr * 2 + np.roll(rr, 1) + np.roll(rr, -1)) / 4)
-    C, R = np.array(C), np.array(R); cap = np.median(R[min(4, len(R) - 1)]) * 1.9; R = np.minimum(R, cap); R[-1] *= .3; C = np.r_[C[:1], C]; R = np.r_[R[:1] * 1.08, R]; zs = np.r_[-.35, zs]; n = sides + 1; rep = max(1, round(np.median(R[len(R) // 3]) * 6.283 * .9)); P, N, U, f = [], [], [], []
-    for i, z in enumerate(zs):
-        for j in range(n): t = th[j % sides]; P.append([C[i][0] + math.cos(t) * R[i][j % sides], C[i][1] + math.sin(t) * R[i][j % sides], z]); N.append([math.cos(t), math.sin(t), .05]); U.append([j / sides * rep, z * .5])
-    for i in range(len(zs) - 1):
-        for j in range(sides): a = i * n + j; f += [[a, a + 1, a + n + 1], [a, a + n + 1, a + n]]
-    c = np.ones((len(P), 4)); c[:, 3] = 0; return M(np.array(P), L.norm(np.array(N)), np.array(U), c, f)
-
-def fir(src, variant, name, budgets, trunkmat, ref=3.0, snag=None, cut=None):
-    o = bpy.data.objects[f'{src}_{variant}_LOD2']; m, mi = L.from_mesh(o.data); mn = [x.name if x else '' for x in o.data.materials]; pick = lambda *k: m.faces(np.isin(mi, [i for i, x in enumerate(mn) if any(q in x for q in k)]))
-    m.c = np.c_[m.c[:, :3], m.c[:, 0]]
-    cards = cards_from(pick('twig')); wood = split(pick('dead')) if 'dead' in ' '.join(mn) else []; tr = pick('trunk')
-    br = split(pick('_bark') if len(tr.f) else m.faces(np.isin(mi, [i for i, x in enumerate(mn) if x.endswith('_branches')])))
-    if not len(tr.f): br.sort(key=lambda b: -np.ptp(b.p[:, 2])); tr = br.pop(0); tr.c[:, 3] = 1
-    else: # drop the scanned soil plinth, keep the root flare
-        z = tr.p[tr.f, 2].max(1); r = np.hypot(tr.p[tr.f, 0], tr.p[tr.f, 1]).max(1); tr = tr.faces(((z > .16) & (r < .75)) | (r < .34))
-    tr = regrid(tr, 16 if ref > 2.5 else 8); trunkmat = 'fbark'
-    if cut: # an old tree that lost its top and most of one side
-        zt = cut * tr.p[:, 2].max(); r_ = np.random.default_rng(41); tr = tr.faces(tr.p[tr.f, 2].max(1) < zt); cards = [c for c in cards if c[3][2] < zt and (c[3][0] > -.4 or r_.random() < .3 or c[3][2] < zt * .45 and r_.random() < .6)]; wood = [w for w in wood if w.p[:, 2].max() < zt + .2]; br = [b for b in br if b.p[:, 2].max() < zt + .2]
-    ax = lambda q: np.c_[q[:, :2] / np.maximum(.3, np.hypot(q[:, 0], q[:, 1]))[:, None] * .85, np.full(len(q), .55)]
-    lods(name, cards, wood + br, tr, ax, (trunkmat, 'fir'), ref, budgets, None)
-    if snag: lods(snag, [], wood + br, tr, ax, (trunkmat, 'fir'), ref, [(0, 900, 3000, .3), (0, 500, 900, .7), (0, 90, 160, 1.4)], None)
-
-def load(a): bpy.ops.wm.open_mainfile(filepath=glob.glob(f'{L.PH}/{a}/*.blend')[0], load_ui=False)
-
 def bend(a, d, ln, n, grav, wob):
     """A shoot that starts along d and is pulled by gravity (negative lifts it)."""
     p = [np.array(a, float)]; d = L.norm(np.array(d, float))
@@ -112,6 +73,117 @@ def spraycard(a, d, face, ln, cell, bendy):
         t = i / 2
         for sgn in (-.5, .5): Q.append(a + d * ln * t * 1.02 + sd * sgn * ln * .94 + fn * (-bendy * ln * t * t - .06 * ln * abs(sgn))); U.append((cu + .5 * (.5 + sgn * .94), cv + .5 * (.995 - .985 * t)))
     Q = np.array(Q); return (Q, np.array(U), ln, Q.mean(0))
+
+# ---- conifers, all grown here: spire spruce, forest spruce, old pine, storm-broken veteran, bare snag, two kinds of young tree
+def boughcard(a, d, up, ln, wd, cell, droop, segs):
+    """A flat branch: attached at a, running along d, its face towards up, sagging by droop."""
+    d = L.norm(d); sd = L.norm(np.cross(d, up)); fn = np.cross(sd, d); fn = fn if fn[2] > 0 else -fn; cu, cv = CELL[cell]; Q, U = [], []
+    for i in range(segs + 1):
+        t = i / segs
+        for sg in (-.5, .5): Q.append(a + d * ln * t + sd * sg * wd - fn * (droop * ln * t * t)); U.append((cu + .5 * (.5 + sg * .96), cv + .5 * (.992 - .975 * t)))
+    Q = np.array(Q); return (Q, np.array(U), ln, Q.mean(0))
+def fringecard(p, t0, t1, drop, flip, segs, tilt):
+    """Tassels under a branch: a strip that hangs from the polyline p between t0 and t1."""
+    cu, cv = CELL[1]; Q, U = [], []; a0 = at(p, t0)[0]; ax = L.norm(at(p, t1)[0] - a0); sd = L.norm(np.cross(ax, [0, 0, 1]))
+    for i in range(segs + 1):
+        t = i / segs; q = at(p, min(.999, t0 + (t1 - t0) * t))[0]
+        for e in (0, 1): Q.append(q + np.array([0, 0, drop * (.12 if e == 0 else -.88)]) + sd * tilt * drop * e); U.append((cu + .5 * (.01 + .98 * (1 - t if flip else t)), cv + .5 * (.995 if e == 0 else .02)))
+    Q = np.array(Q); return (Q, np.array(U), np.linalg.norm(a0 - at(p, t1)[0]), Q.mean(0))
+def emit(name, sets, woods, trunks, axisfn, ref, H):
+    """One entry per LOD in each list; cards are made for their distance, not thinned out of the near tree."""
+    ctr = np.array([c[3] for c in sets[0]]) if sets[0] else np.zeros((1, 3)); size = np.array([c[2] for c in sets[0]]) if sets[0] else np.zeros(1); vis = lambda p: L.sky_visibility(p, ctr, size ** 2 * .26) if sets[0] else np.ones(len(p)); n = []
+    for li, (cards, wood, tr) in enumerate(zip(sets, woods, trunks)):
+        tr.c[:, 3] = 0; t = shade(tr, vis, 1e9, True, tr.c[:, 3]); wood = [w for w in wood if len(w.f)]
+        if wood: t = M.join([t, shade(M.join(wood), vis, ref, True, 1.0)])
+        prims = [('fbark', t)]
+        if cards: prims.append(('fir', shade(cards_mesh(cards, axisfn, blend=.68), vis, ref)))
+        out[f'{name}_{li}'] = prims; n.append((len(cards), len(prims[0][1].f), len(prims[1][1].f) if cards else 0))
+    print(name, 'H %.1f' % H, 'cards, wood, leaves', n, flush=True)
+def stem(H, lean, r0, wob, nseg=15, top=.03):
+    yaw = rng.random() * 6.28; p = bend([0, 0, -.35], np.array([math.cos(yaw) * lean, math.sin(yaw) * lean, 1]), H + .35, nseg, -.06, wob); tt = np.linspace(0, 1, nseg + 1); r = r0 * ((1 - tt) ** .8 * (1 - top) + top); r[0] *= 1.75; r[1] *= 1.04
+    q = at(p, .02)[0]; return np.insert(p, 1, q, 0), np.insert(r, 1, r[0] * .72)
+def trunklods(p, r, sides=(12, 8, 5), cap=0):
+    o = [L.tube(p, r, sides[0], max(1, round(r[2] * 6.283 * .9)), .5, rng.random())]
+    for s, k in ((sides[1], 2), (sides[2], 4)): ix = np.unique(np.r_[0, 1, 2, np.arange(2 + k, len(p), k), len(p) - 1]); o.append(L.tube(p[ix], r[ix], s, max(1, round(r[2] * 6.283 * .9)), .5, 0))
+    return o
+def limb(p, r0, r1=.006, reach=1.):
+    """A limb for each LOD. reach < 1 ends the simple ones inside the foliage, where a straight stick would stand clear of the needles."""
+    a, b = (len(p) - 1, len(p) - 1) if reach >= 1 else (max(2, round((len(p) - 1) * .7)), max(1, round((len(p) - 1) * reach)))
+    return [L.tube(p, np.linspace(r0, r1, len(p)), 5, .25, .5), L.tube(p[[0, a // 2, a]], np.array([r0, (r0 + r1) / 2, r1 * .5]), 4, .25, .5), L.tube(p[[0, b]], np.array([r0, r1 * .5]), 3, .25, .5)]
+def seedname(n): global rng; rng = np.random.default_rng(sum(map(ord, n)) * 7)
+
+def spruce(name, H, R, base, gap, per, r0, stubs=0, lean=.02, thin=0., cut=None, dying=0., shape=.8, far=1.):
+    """Whorls of sagging boughs whose tips turn up. base: height of the lowest living whorl. gap, per: spacing of whorls and boughs in each."""
+    seedname(name); tp, tr = stem(H, lean, r0, .02 + .02 * thin, top=.02 if not cut else .45); S, W = [[], [], []], [[], [], []]; zt = lambda z: at(tp, min(.999, (z + .35) / (H + .35)))[0]; side = rng.random() * 6.28
+    z = base; wi = 0
+    while z < H - (.35 if not cut else .1):
+        u = (z - base) / (H - base); prof = max(.05, (1 - u) ** shape * (.62 + .38 * min(1, u / .12))); n = max(3, per + int(rng.integers(-1, 2)) - (u > .8)); wm = rng.uniform(.82, 1.1)
+        for i in range(n):
+            yw = wi * 1.1 + i * 6.283 / n + rng.normal() * .22; ln = R * prof * wm * rng.uniform(.72, 1.14) * (1.35 if rng.random() < .05 else 1)
+            if thin and (rng.random() < thin or math.cos(yw - side) > .1 and rng.random() < thin * 1.3): continue
+            el = np.interp(u, [0, .5, .85, 1], [-.12, .16, .55, .95]) + rng.normal() * .08; a = zt(z + rng.normal() * gap * .22); d = np.array([math.cos(yw) * math.cos(el), math.sin(yw) * math.cos(el), math.sin(el)]); sag = np.interp(u, [0, .6, 1], [.34, .22, .02])
+            q = [a]; dd = d.copy() # sag first, then lift the tip
+            for g in range(6): dd = L.norm(dd + [0, 0, -sag if g < 3 else sag * .8]); q.append(q[-1] + dd * ln / 6)
+            p = np.array(q); dead = rng.random() < dying; cl = 3 if dead else 0
+            for li, w in enumerate(limb(p, .012 + .013 * ln, .004, .5)):
+                if li < 2 or ln > R * .8: W[li].append(w)
+            up = np.array([0, 0, 1.]); sdv = np.cross(d, up); roll = lambda m: L.norm(up + sdv * rng.uniform(-m, m)); mk = lambda li, t, l, w, a2, dr, sg: (lambda pt: S[li].append(boughcard(pt[0], L.norm(pt[1] * math.cos(a2) + np.cross(up, pt[1]) * math.sin(a2)), roll(.5), l, w, cl, dr, sg)))(at(p, t))
+            # near: many small boughs; middle: three; far: one bough and one row of tassels per limb
+            m = max(3, int(ln * 4.2))
+            for g in range(m): t = .16 + .74 * (g + rng.random() * .6) / m; mk(0, t, ln * (.62 - .30 * t) * rng.uniform(.85, 1.15) + .16, ln * (.44 - .20 * t) + .14, (1 if g % 2 else -1) * rng.uniform(.45, .85), rng.uniform(.06, .26), 2)
+            mk(0, .52, ln * .54 + .1, ln * .40 + .1, 0, .12, 2)
+            for t, a2, k in ((.12, .5, .60), (.30, -.55, .56), (.46, .08, .60)): mk(1, t, ln * k + .12, ln * .50 + .12, a2 + rng.normal() * .15, .14, 1)
+            mk(2, .06, ln * .98 + .1, ln * .80 + .12, rng.normal() * .1, .10, 1)
+            if not dead:
+                dr = (.30 + .30 * ln) * rng.uniform(.75, 1.2) * np.interp(u, [0, .75, 1], [1, .85, .5])
+                for t0, t1 in ((.04, .52), (.44, .98)): S[0].append(fringecard(p, t0, t1, dr * rng.uniform(.8, 1.1), rng.random() < .3, 2, rng.normal() * .18))
+                S[1].append(fringecard(p, .05, .98, dr, False, 2, rng.normal() * .2)); S[2].append(fringecard(p, .06, .98, dr * 1.12 * far, False, 1, rng.normal() * .22))
+        z += gap * rng.uniform(.8, 1.2) * (1 - .35 * u); wi += 1
+    if not cut: # the leader and its last twigs
+        top = at(tp, .985)[0]
+        for li, n in enumerate((6, 4, 3)):
+            for i in range(n): yw = i * 6.283 / n + .4; S[li].append(boughcard(top - np.array([0, 0, .10 + .035 * H]), [math.cos(yw) * .05, math.sin(yw) * .05, 1], [math.cos(yw), math.sin(yw), 0], .35 + .055 * H, .20 + .022 * H, 0, 0, 1))
+    for i in range(stubs): # dead lower branches
+        zz = base * (.28 + .70 * (i + rng.random()) / stubs); yw = i * 2.4; a = zt(zz); l = rng.uniform(.25, .9) * R * .55; p = bend(a, [math.cos(yw), math.sin(yw), rng.uniform(-.35, .1)], l, 4, .15, .10)
+        for li, w in enumerate(limb(p, .013, .005)):
+            if li < 2: W[li].append(w)
+        if i % 3 == 0:
+            for li in (0, 1): S[li].append(boughcard(p[1], p[3] - p[0], [0, 0, 1], l * 1.1, l * .7, 3, .2, 1))
+    ax = lambda q: np.c_[(q[:, :2] - np.array([zt(max(0, v))[:2] for v in q[:, 2]])) / np.maximum(.3, np.hypot(q[:, 0], q[:, 1]))[:, None] * .9, np.full(len(q), .42)]
+    emit(name, S, W, trunklods(tp, tr), ax, R, H)
+
+def pine(name, H, R, base, nb, r0):
+    """An old pine: a tall bare trunk with a bend in it, then a few heavy crooked limbs that carry flat separate cushions."""
+    seedname(name); tp, tr = stem(H * .93, .05, r0, .055, top=.16); S, W, C = [[], [], []], [[], [], []], []; pads = []
+    for i in range(nb):
+        u = ((i + rng.random() * .7) / nb) ** .9; z = base + (H * .92 - base) * u; yw = i * 2.4 + rng.normal() * .45; ln = R * np.interp(u, [0, .25, .6, 1], [.72, 1., .86, .38]) * rng.uniform(.6, 1.15); a = at(tp, min(.995, z / (H * .93)))[0]; el = np.interp(u, [0, 1], [.05, .95]) + rng.normal() * .15
+        p = bend(a, [math.cos(yw) * math.cos(el), math.sin(yw) * math.cos(el), math.sin(el)], ln, 7, -.10, .22)
+        for li, w in enumerate(limb(p, .03 + .022 * ln, .012)): W[li].append(w)
+        for t in ((.60, .97) if ln > 1.5 else (.95,)): c = at(p, t)[0] + [0, 0, .12]; pads.append((c, rng.uniform(.85, 1.35) * (.75 + .12 * ln)))
+        if ln > 2: q = bend(at(p, .5)[0], np.cross(at(p, .5)[1], [0, 0, rng.choice([-1, 1])]) + [0, 0, .5], ln * .4, 4, -.1, .15); pads.append((q[-1], rng.uniform(.75, 1.15))); [W[li].append(w) for li, w in enumerate(limb(q, .03, .012)[:2])]
+    pads.append((at(tp, .99)[0] + [0, 0, .1], 1.25))
+    for c, r in pads:
+        for li, (n, z) in enumerate(((22, .80), (12, 1.0), (max(4, 210 // len(pads)), 1.38))):
+            for i in range(n): # cushions: twigs fan up and out from the limb end
+                yw = i * 2.4 + rng.random(); e = rng.uniform(.05, 1.0) if i % 4 else 1.35; d = np.array([math.cos(yw) * math.cos(e), math.sin(yw) * math.cos(e), math.sin(e)]); o = np.array([math.cos(yw) * r * .25, math.sin(yw) * r * .25, -.10 * r]); f = L.norm(np.array([-math.sin(yw), math.cos(yw), rng.normal() * .8])); f = f if i % 2 else L.norm(np.array([0, 0, 1.]) + rng.normal(size=3) * .3)
+                S[li].append(boughcard(c + o, d, f, r * z * rng.uniform(.8, 1.1) * (1 - .30 * math.sin(e)), r * z * .95, 2, .05, 1))
+    P = np.array([c for c, _ in pads])
+    def ax(q): i = np.argmin(np.linalg.norm(P - q.mean(0), axis=1)); return (q - P[i]) * [1, 1, 1.4] + [0, 0, .45] + np.r_[(P[i] - [0, 0, H * .7])[:2] * .12, 0]
+    for i in range(4): yw = i * 2.1; p = bend(at(tp, .42 + .05 * i)[0], [math.cos(yw), math.sin(yw), .1], rng.uniform(.3, .8), 3, .1, .1); [W[li].append(w) for li, w in enumerate(limb(p, .025, .010)[:2])]
+    emit(name, S, W, trunklods(tp, tr, (14, 9, 6)), ax, R, H)
+
+def deadwood(name, H, r0):
+    """A dead standing trunk: snapped off, its limbs broken to stubs, one or two still long."""
+    seedname(name); tp, tr = stem(H, .05, r0, .035, top=.42); n = 24; W = [[], [], []]; S = [[], [], []]; tr[-1] *= .35
+    for k in range(3): # splinters where it broke
+        yw = k * 2.1 + .3; a = at(tp, .985)[0] + np.array([math.cos(yw), math.sin(yw), 0]) * r0 * .24; p = np.array([a - [0, 0, .5], a, a + [math.cos(yw) * .04, math.sin(yw) * .04, rng.uniform(.25, .85)]]); [W[li].append(L.tube(p, np.array([r0 * .22, r0 * .15, .008]), 4, .25, .5)) for li in range(3)]
+    for i in range(n):
+        u = .22 + .74 * (i + rng.random()) / n; a, _ = at(tp, u); yw = i * 2.4 + rng.normal() * .3; long = i % 6 == 1 or rng.random() < .16; ln = (rng.uniform(1.3, 2.7) if long else rng.uniform(.2, .8)) * (1.12 - .5 * u); p = bend(a, [math.cos(yw), math.sin(yw), rng.uniform(-.25, .25)], ln, 6 if long else 4, .22 if long else .05, .16)
+        for li, w in enumerate(limb(p, .022 + .018 * ln, .010)):
+            if li < 2 or long or ln > .5: W[li].append(w)
+        if long:
+            for g in range(5): b, bx = at(p, .3 + .14 * g); q = bend(b, bx * .5 + np.cross(bx, [0, 0, 1 if g % 2 else -1]) + [0, 0, -.35], ln * rng.uniform(.15, .38), 4, .4, .15); [W[li].append(w) for li, w in enumerate(limb(q, .013, .006)) if li < 2 or g % 2]
+    emit(name, S, W, trunklods(tp, tr, (12, 8, 6)), lambda q: q, 2., H)
 
 def birch(name, H, lean, crown, nb, budgets, stems=1, r0=.17):
     global rng; rng = np.random.default_rng(abs(hash(name)) % 1000 if False else sum(map(ord, name)))
@@ -152,18 +224,17 @@ def sallow(name, H, n, budgets):
 B0, B1, B2 = lambda c, t, b: (c, t, b, 0), lambda c, t, b: (c, t, b, .9), lambda c: (c, 60, 90, 1.5)
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    birch('birchA', 15.5, .05, 2.9, 40, [B0(2300, 300, 9000), B1(2100, 110, 1200), B2(980)])
-    birch('birchB', 12.5, .10, 2.4, 34, [B0(1800, 300, 9000), B1(1500, 110, 1100), B2(800)])
+    birch('birchA', 14.5, .06, 3.3, 40, [B0(2300, 300, 9000), B1(2100, 110, 1200), B2(980)])
+    birch('birchB', 12.5, .22, 2.4, 30, [B0(1800, 300, 9000), B1(1500, 110, 1100), B2(800)])
     birch('birchC', 13.5, .06, 2.3, 28, [B0(2300, 560, 9000), B1(2100, 240, 1300), B2(980)], stems=2, r0=.15)
     birch('birchS', 5.2, .06, 1.15, 17, [B0(620, 200, 3000), B1(340, 90, 400), B2(240)], r0=.10)
     sallow('sallowA', 2.6, 13, [B0(286, 90, 1000), B1(260, 40, 300), B2(130)]); sallow('sallowB', 1.7, 9, [B0(198, 90, 700), B1(180, 40, 200), B2(100)])
-    load('fir_tree_01')
-    fir('fir_tree_01', 'a', 'firA', [(4400, 900, 2700, .5), B1(2000, 320, 500), B2(330)], 'trunk_a')
-    fir('fir_tree_01', 'b', 'firB', [(3700, 900, 2300, .5), B1(1500, 320, 450), B2(270)], 'trunk_b')
-    fir('fir_tree_01', 'c', 'firC', [(1500, 900, 2800, .4), B1(620, 420, 900), B2(190)], 'trunk_c', snag='snag')
-    fir('fir_tree_01', 'b', 'firD', [(3000, 900, 1900, .5), B1(1100, 320, 450), B2(200)], 'trunk_b', cut=.72)
-    load('fir_sapling_medium')
-    birch('birchD', 14.5, .04, 1.45, 30, [B0(1300, 260, 6000), B1(818, 110, 800), B2(560)], r0=.11)
-    fir('fir_sapling_medium', 'a', 'sapA', [B0(1300, 260, 2200), B1(520, 90, 420), B2(170)], 'trunk_c', 2.2)
-    fir('fir_sapling_medium', 'c', 'sapB', [B0(860, 200, 1300), B1(360, 70, 260), B2(130)], 'trunk_c', 1.8)
+    birch('birchD', 15.0, .03, 1.75, 34, [B0(1300, 260, 6000), B1(818, 110, 800), B2(560)], r0=.11)
+    spruce('firA', 18.5, 2.75, 1.5, .62, 5, .25, stubs=6)
+    spruce('firB', 16.5, 2.0, 6.8, .50, 5, .21, stubs=22, lean=.03, shape=.62)
+    pine('firC', 14.5, 3.0, 7.8, 17, .27)
+    spruce('firD', 11.0, 2.7, 2.6, .58, 5, .28, stubs=9, lean=.10, thin=.42, cut=True, dying=.45, shape=.30)
+    deadwood('snag', 9.0, .25)
+    spruce('sapA', 6.4, 1.55, .35, .40, 5, .075, shape=.92, lean=.03)
+    spruce('sapB', 4.2, .95, .55, .44, 4, .045, shape=.70, lean=.09, thin=.12)
     L.write_glb(f'{L.TMP}/trees.glb', out)
