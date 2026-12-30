@@ -4,9 +4,11 @@ import { gltf } from './batch.js';
 // Scans come from many places; pull them into one muted, weathered palette.
 function tone(m, name) {
   if (m.userData.toned) return; m.userData.toned = true; const rock = /rock|pit/.test(name), leaf = /nettle/.test(name), wood = /barrel|bucket|crate|basket|stool|table/.test(name), sat = rock ? .28 : leaf ? .85 : .55, k = rock ? [.8, .84, .86] : leaf ? [.75, .8, .7] : [.72, .7, .66];
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))), diffuseColor.rgb, ${sat.toFixed(2)}) * vec3(${k.map(v => v.toFixed(2)).join()});`); if (wood) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse *= .5; reflectedLight.indirectDiffuse *= 1.9;'); }; m.customProgramCacheKey = () => 'tw-prop-' + (rock ? 'r' : leaf ? 'l' : wood ? 'w' : 'm');
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))), diffuseColor.rgb, ${sat.toFixed(2)}) * vec3(${k.map(v => v.toFixed(2)).join()});`); if (wood) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse *= .5; reflectedLight.indirectDiffuse *= 1.9; reflectedLight.directSpecular *= .06; reflectedLight.indirectSpecular *= .4;'); }; m.customProgramCacheKey = () => 'tw-prop-' + (rock ? 'r' : leaf ? 'l' : wood ? 'w' : 'm');
   if (wood) { m.roughnessMap = m.metalnessMap = null; m.roughness = 1; m.metalness = 0; m.normalScale.setScalar(.25); }   // old dry wood: the scans' polish turned the low sun into white stripes
 }
+// Small things are dropped sooner than large ones.
+const size = n => /nettle/.test(n) ? .8 : /lantern|basket|bucket|pot|stool|spade|axe/.test(n) ? .55 : .68;
 const files = new Map(), model = n => files.get(n) ?? files.set(n, gltf.loadAsync(`./assets/build/props/${n}.glb`)).get(n);
 export async function createProps(ctx, items) { // items: {name, matrix, part?}
   const by = new Map(); for (const it of items) (by.get(it.name) ?? by.set(it.name, []).get(it.name)).push(it);
@@ -28,6 +30,6 @@ export async function createProps(ctx, items) { // items: {name, matrix, part?}
   }));
   ctx.scene.add(group); const last = new THREE.Vector3(1e9, 0, 0), P = new THREE.Vector3(), M = new THREE.Matrix4();
   return { update(cam) { if (last.distanceToSquared(cam) < 4) return; last.copy(cam); const near = low ? 2.5 : 11, far = low ? 24 : 80;
-    for (const s of sets) { const name = s.name; let a = 0, b = 0; for (const it of s.its) { const d = P.setFromMatrixPosition(it.matrix).distanceTo(cam) / (it.big ?? (name === 'nettle_plant' ? .45 : 1)); if (d > far) continue; const l = d < near ? 0 : 1, i = l ? b++ : a++; for (const im of s.lods[l]) im.setMatrixAt(i, M.multiplyMatrices(it.matrix, im.userData.local)); } s.lods.forEach((L, l) => L.forEach(im => { im.count = l ? b : a; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; })); }
+    for (const s of sets) { const name = s.name; let a = 0, b = 0; for (const it of s.its) { const d = P.setFromMatrixPosition(it.matrix).distanceTo(cam) / (it.big ?? (name === 'nettle_plant' ? .45 : 1)); if (d > (low || it.big ? far : far * size(name))) continue; const l = d < near ? 0 : 1, i = l ? b++ : a++; for (const im of s.lods[l]) im.setMatrixAt(i, M.multiplyMatrices(it.matrix, im.userData.local)); } s.lods.forEach((L, l) => L.forEach(im => { im.count = l ? b : a; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; })); }
   }, dispose() { group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); group.removeFromParent(); } };
 }

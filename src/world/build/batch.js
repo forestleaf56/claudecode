@@ -39,7 +39,7 @@ export class Site {
   update(cam) {
     if (this.last.distanceToSquared(cam) < 4) return; this.last.copy(cam); const low = this.ctx.quality === 'low', q = this.ctx.lite ? .3 : low ? .45 : this.ctx.quality === 'medium' ? .75 : 1;
     for (const it of this.items) {
-      const reach = low ? 1 : this.kit[it.kind].reach, d = it.pos.distanceTo(cam) - it.size * .4, s = it.size; const big = it.kind === 'tower' || it.kind[0] === 'c' && s > 6; let l = d < (6 + s * 1.05) * q * (big ? 2.4 : 1) ? 0 : d < (low ? (s > 7 ? 3 + s * 1.1 : 2.5) : 16 + s * 3.6) * q * reach ? 1 : d < (low ? 12 + s * 70 : 30 + s * 75) * q ? 2 : 3; if (low && (l === 0 || l === 2 && d < (it.hero ??= hero(it.kind)))) l = 1; if (l === it.lod) continue; it.lod = l;
+      const reach = low ? 1 : this.kit[it.kind].reach, d = it.pos.distanceTo(cam) - it.size * .4, s = it.size; const big = it.kind === 'tower' || it.kind[0] === 'c' && s > 6; let l = d < (6 + s * 1.05) * q * (big ? 2.4 : 1) ? 0 : d < (low ? (s > 7 ? 3 + s * 1.1 : 2.5) : 11 + s * 2.2) * q * reach ? 1 : d < (low ? 12 + s * 70 : 30 + s * 75) * q ? 2 : 3; if (low && (l === 0 || l === 2 && d < (it.hero ??= hero(it.kind)))) l = 1; if (l === it.lod) continue; it.lod = l;
       for (const { b, h, id } of it.ids) { const g = id.get(it.kind + l); if (g === undefined) b.setVisibleAt(h, false); else { b.setGeometryIdAt(h, g); b.setVisibleAt(h, true); } }
     }
   }
