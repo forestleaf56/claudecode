@@ -16,7 +16,7 @@ import { Poser, CLIPS, ONESHOT, trayArms } from './anims.js';
 import { Tools, TOOL } from './tools.js';
 import { bags } from './bags.js';
 import { normalizeLook } from './looks.js';
-import { addLevels, level, lowLevel } from './lod.js';
+import { addLevels, coarser, level } from './lod.js';
 
 /** Cel material with a painted decal layer: uv.x < 2 -> cloth atlas, uv.x > 2 -> face. */
 export function decalMaterial(cloth, face, key = 'character', { skin, ...opts } = {}) {
@@ -40,10 +40,10 @@ export function decalMaterial(cloth, face, key = 'character', { skin, ...opts } 
 /** triangles are sorted by importance: the shadow map and the ink shell only draw the part of the index they need */
 const all = (r, s, c, g) => g.setDrawRange(0, g.userData.lod?.all ?? Infinity);
 export function limitDraws(m) {
-  m.onBeforeShadow = (r, ob, c, sc, g) => { const L = level(m, c, g); L ? g.setDrawRange(L.farAt, L.far) : g.setDrawRange(0, g.userData.shadowCount); }; m.onAfterShadow = (r, ob, c, sc, g) => all(r, ob, c, g);
+  m.onBeforeShadow = (r, ob, c, sc, g) => { const L = level(m, c, g, true); L ? g.setDrawRange(L.farAt, L.far) : g.setDrawRange(0, g.userData.shadowCount); }; m.onAfterShadow = (r, ob, c, sc, g) => all(r, ob, c, g);
   m.onBeforeRender = (r, s, c, g) => { const L = level(m, c, g); if (L) g.setDrawRange(L.midAt, L.mid); }; m.onAfterRender = all;
 }
-export function limitInk(o, m = o) { o.onBeforeRender = (r, s, c, g) => { const L = level(m, c, g); L ? g.setDrawRange(L.midAt, L.midInk) : g.setDrawRange(0, g.userData.inkCount); }; o.onAfterRender = all; }
+export function limitInk(o, m = o) { o.onBeforeRender = (r, s, c, g) => { const L = level(m, c, g); L ? g.setDrawRange(L.inkAt ?? L.midAt, L.midInk) : g.setDrawRange(0, g.userData.inkCount); }; o.onAfterRender = all; }
 const cache = new Map(), LIMIT = 36;
 /** colours as drawn: keeps silhouettes and faces legible for every combination */
 const legible = (l) => { const skin = skinTone(l.skin); return { ...l, skin, hair: { ...l.hair, color: apart(l.hair.color, skin, isDark(skin) ? -0.5 : -0.24) }, outfit: { ...l.outfit, colors: l.outfit.colors.map((c) => apart(c, skin)) } }; };
@@ -57,7 +57,7 @@ export function sculpt(look, hd, cloth) {
 function buildModel(look0, hd) {
   const look = legible(look0), key = (hd ? 'hd' : '') + JSON.stringify(look); let e = cache.get(key); if (e) { cache.delete(key); cache.set(key, e); e.refs++; return e; }
   const size = hd ? 1024 : quality.texSize >= 1024 ? 512 : 256, cloth = new Cloth(size, look.seed), { d, b, kit, parts } = sculpt(look, hd, cloth);
-  const geo = b.build(); geo.userData.bands = b.bands.map((q) => ({ kind: q.kind, from: q.from, to: q.to, on: q.S.map((k) => [k[0], k[1], k[2]]) })); if (!hd) { addLevels(geo, b.loose); geo.userData.loose = b.loose; lowLevel(geo); } geo.userData.shared = true; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.H * 0.5, 0), d.H * 0.95); if (geo.userData.sit) geo.userData.sit.boundingSphere = geo.boundingSphere; const tex = cloth.texture();
+  const geo = b.build(); geo.userData.bands = b.bands.map((q) => ({ kind: q.kind, from: q.from, to: q.to, on: q.S.map((k) => [k[0], k[1], k[2]]) })); if (!hd) { addLevels(geo, b.loose); geo.userData.loose = b.loose; } geo.userData.shared = true; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.H * 0.5, 0), d.H * 0.95); if (geo.userData.sit) geo.userData.sit.boundingSphere = geo.boundingSphere; const tex = cloth.texture();
   e = { key, geo, hull: hull(geo, kit.own, d), tex, d, dyn: kit.dyn, refs: 1, tris: b.count, parts: { ...parts, bands: b.bands.length, shadow: b.tiers[0].length / 3, ink: geo.userData.inkCount / 3, ...(geo.userData.lod ? { midMain: geo.userData.lod.mid / 3, midInk: geo.userData.lod.midInk / 3, midShadow: geo.userData.lod.far / 3 } : {}) } }; cache.set(key, e);
   for (const [k, v] of cache) { if (cache.size <= LIMIT) break; if (v.refs <= 0) { v.geo.userData.sit?.dispose(); v.geo.dispose(); v.tex.dispose(); cache.delete(k); } } return e;
 }
@@ -83,7 +83,7 @@ export function createCharacter(lookIn, { hd = false } = {}) {
   /** the cloth over the legs settles into its seated shape while the body sits down, and back again: between the two a private copy of the positions is blended */
   let mix = null; const freeMix = () => { if (!mix) return; for (const k in mix.attributes) if (k !== 'position') mix.deleteAttribute(k); mix.setIndex(null); mix.dispose(); mix = null; };
   function drape(dt) {
-    const A = model.geo; lowLevel(A, true); if (mix && mix.index !== A.index) mix.setIndex(A.index); const Z = A.userData.sit, want = Z && /^sit|^sleep/.test(S.anim) ? 1 : 0; S.dr = first ? want : want ? Math.min(1, S.dr + dt / 0.4) : Math.max(0, S.dr - dt / 0.4);
+    const A = model.geo; coarser(mesh, A); if (mix && mix.index !== A.index) mix.setIndex(A.index); const Z = A.userData.sit, want = Z && /^sit|^sleep/.test(S.anim) ? 1 : 0; S.dr = first ? want : want ? Math.min(1, S.dr + dt / 0.4) : Math.max(0, S.dr - dt / 0.4);
     let g = S.dr >= 1 ? Z : A; if (Z && S.dr > 0 && S.dr < 1) {
       if (!mix) { mix = new THREE.BufferGeometry(); for (const k in A.attributes) mix.setAttribute(k, k === 'position' ? new THREE.BufferAttribute(new Float32Array(A.attributes.position.array.length), 3).setUsage(THREE.DynamicDrawUsage) : A.attributes[k]); mix.setIndex(A.index); mix.userData = { shadowCount: A.userData.shadowCount, inkCount: A.userData.inkCount, lod: A.userData.lod }; mix.setDrawRange(0, A.drawRange.count); mix.boundingSphere = A.boundingSphere; }
       const k = S.dr * S.dr * (3 - 2 * S.dr), a = A.attributes.position.array, b = Z.attributes.position.array, o = mix.attributes.position; for (let i = 0; i < a.length; i++) o.array[i] = a[i] + (b[i] - a[i]) * k; o.needsUpdate = true; g = mix;

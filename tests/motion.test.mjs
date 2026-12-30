@@ -82,11 +82,11 @@ test('straps and headbands lie on the clothes and the hair: every top and every 
   assert.ok(bands > 300, `${bands} bands`); assert.deepEqual(bad, []);
 });
 test('the lighter figures keep every belt, apron, pocket, trim, glasses and strap: same shape, same colour, nothing sinks', async () => {
-  const { addLevels, addLow } = await import('../src/characters/lod.js'), bad = []; let light = 0, full = 0, low = 0, lows = 0, look = 0;
+  const { addLevels, addSmall, addLow } = await import('../src/characters/lod.js'), bad = []; let light = 0, full = 0, low = 0, lows = 0, crowd = 0, guests = 0, look = 0;
   for (const { b, name, acc } of await all()) {
     const geo = b.build(); addLevels(geo, b.loose); const L = geo.userData.lod, P = b.pos, V = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], easy = new Uint8Array(b.n); for (const [x, y] of b.loose) easy.fill(1, x, y); full += L.all / 3; light += L.mid / 3;
     // every outfit and accessory once on the coarse level of the low quality tier too, in turn on all builds
-    const coarse = look % 34 % 5 === Math.floor(look / 34); look++; if (coarse) { addLow(geo, b.loose); low += (L.low.mid + L.low.midInk + L.low.far) / 3; lows++; }
+    const coarse = look % 34 % 5 === Math.floor(look / 34); look++; const guest = coarse && lows % 2 === 0; if (guest) { addSmall(geo, b.loose); crowd += (L.small.mid + L.small.midInk + L.small.far) / 3; guests++; } if (coarse) { addLow(geo, b.loose); low += (L.low.mid + L.low.midInk + L.low.far) / 3; lows++; }
     const I = geo.index.array, area = (t) => { const o = V(t[0]); return Math.hypot(...X(sub(V(t[1]), o), sub(V(t[2]), o))) / 2; };
     const list = (from, n) => { const thin = new Map(), solid = new Map(); for (let i = from; i < from + n; i += 3) { const t = [I[i], I[i + 1], I[i + 2]]; (easy[t[0]] && easy[t[1]] && easy[t[2]] ? solid : thin).set((t[0] * 32768 + t[1]) * 32768 + t[2], t); } return { thin, solid }; }, A = list(0, L.all);
     /** share of the thin layers that lies open on the full figure but below something on this one */
@@ -94,10 +94,17 @@ test('the lighter figures keep every belt, apron, pocket, trim, glasses and stra
     const Z = list(L.midAt, L.mid), lost = [...A.thin].filter(([k, t]) => !Z.thin.has(k) && area(t) > 1e-9).length, c = covered(Z); // same corners = same area and colour
     if (lost) bad.push(`${name} ${acc}: ${lost} thin triangles lost`); if (c > 0.01) bad.push(`${name} ${acc}: ${(c * 100).toFixed(1)}% of the thin layers disappears`);
     if (!coarse) continue;
-    const paint = (M) => { const q = new Map(); for (const t of M.values()) { const v = t[0] * 3, k = [0, 1, 2].map((j) => Math.round(b.col[v + j] * 60)).join(); q.set(k, (q.get(k) || 0) + area(t)); } return q; }, Q = list(L.low.midAt, L.low.mid), was = paint(A.thin), is = paint(Q.thin), h = covered(Q);
-    for (const [k, v] of was) if (v > 0.002 && Math.abs((is.get(k) || 0) / v - 1) > 0.12) bad.push(`${name} ${acc} on low: colour ${k} keeps ${(((is.get(k) || 0) / v) * 100).toFixed(0)}% of its area`); if (h > 0.03) bad.push(`${name} ${acc} on low: ${(h * 100).toFixed(1)}% of the thin layers disappears`);
+    const paint = (M) => { const q = new Map(); for (const t of M.values()) { const v = t[0] * 3, k = [0, 1, 2].map((j) => Math.round(b.col[v + j] * 60)).join(); q.set(k, (q.get(k) || 0) + area(t)); } return q; }, was = paint(A.thin);
+    for (const [at, most, hide] of [['small', 0.08, 0.02], ['low', 0.12, 0.03]]) { if (!L[at]) continue; const Q = list(L[at].midAt, L[at].mid), is = paint(Q.thin), h = covered(Q); for (const [k, v] of was) if (v > 0.002 && Math.abs((is.get(k) || 0) / v - 1) > most) bad.push(`${name} ${acc} on ${at}: colour ${k} keeps ${(((is.get(k) || 0) / v) * 100).toFixed(0)}% of its area`); if (h > hide) bad.push(`${name} ${acc} on ${at}: ${(h * 100).toFixed(1)}% of the thin layers disappears`); }
   }
-  assert.deepEqual(bad, []); assert.ok(light < full * 0.97); assert.ok(lows === 34 && low / lows < 9000, `${Math.round(low / lows)} triangles on low`);
+  assert.deepEqual(bad, []); assert.ok(light < full * 0.97); assert.ok(lows === 34 && low / lows < 7400, `${Math.round(low / lows)} triangles on low`); assert.ok(guests === 17 && crowd / guests < 10600, `${Math.round(crowd / guests)} triangles in a crowd`);
+});
+test('people change to a lighter list with the distance, without flicker, and never the one who matters', async () => {
+  const { addSmall, level } = await import('../src/characters/lod.js'), c = createCharacter({ body: 'adult', seed: 3 }), m = c.root.children.find((o) => o.name === 'character-mesh'), g = m.geometry, L = g.userData.lod; addSmall(g);
+  const cam = (d) => ({ matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.8, d, 1] }, projectionMatrix: { elements: [0, 0, 0, 0, 0, 3.7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }), at = (d) => { const l = level(m, cam(d), g); return l === null ? 'full' : l === L ? 'light' : l === L.small ? 'small' : '?'; };
+  assert.deepEqual([4, 9, 16].map(at), ['full', 'light', 'small']); let d = 16; while (at(d) === 'small') d -= 0.05; const back = d; while (at(d) !== 'small') d += 0.05;
+  assert.ok(d / back > 1.08, `changes at ${back.toFixed(2)} and ${d.toFixed(2)} m`); const seen = new Set(); for (let i = 0; i < 40; i++) seen.add(at((d + back) / 2 + (i % 2 ? 0.2 : -0.2))); assert.equal(seen.size, 1);
+  c.root.userData.star = true; assert.equal(at(16), 'light'); c.dispose();
 });
 /** how deep (m) hands and forearms lie under the clothes of the trunk, measured on the drawn, posed mesh: a point counts when cloth covers it outwards, forwards, sideways and upwards */
 function buried(c, limit) {
