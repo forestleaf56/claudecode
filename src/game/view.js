@@ -230,7 +230,7 @@ export function createView({ game, engine, env, fx, bus }) {
     if (lampsDirty || lampRef !== env.lampPositions) { lampsDirty = false; lampRef = env.lampPositions; engine.lighting.setLampPositions([...(lampRef || []), ...game.world.lamps.map((l) => new THREE.Vector3(l.x, l.y, l.z))]); }
   }
   const t0 = performance.now(); while (performance.now() - t0 < (quality.name === 'low' ? 1600 : 1100) && prebuild()); // still behind the loading screen
-  const portraits = createPortraits({ engine, take(look) { const k = keyOf(look), a = pool.get(k)?.pop(); return a || createCharacter(look); }, give(look, a) { const k = keyOf(look), l = pool.get(k) || []; pool.set(k, l); a.root.position.set(0, 0, 0); a.root.rotation.y = 0; if (l.length < 1) l.push(a); else a.dispose(); } });
+  const portraits = createPortraits({ engine });
   const view = { root, portrait: portraits.portrait, previewHero: portraits.preview, update, /** builds one more waiting look; false when all are ready. The loading screen may call it in a loop. */ prebuild, setCamera, zoomBy, panBy, screenPos, pick, setBuildGhost, setGrid: (b) => { gridOn = !!b; }, hideItem(uid, h) { if (h) hidden.add(uid); else hidden.delete(uid); const o = items.get(uid); if (o) { if (baked) unbake(); o.root.visible = !h; } }, get camera() { return cam; }, chars, items, rebuild() { itemsDirty = true; },
     /** main or UI may forward the input object each frame: wheel / pinch zoom and drag pan */
     control(i) { if (open.has('build') || open.has('title')) return; if (i.zoom) { zoomBy(i.zoom); i.zoom = 0; } if (i.panX || i.panY) { panBy(i.panX, i.panY); i.panX = i.panY = 0; } } };
