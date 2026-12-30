@@ -394,6 +394,28 @@ def make(name):
             k.push(tr(-2.6, 0, 3.1, -np.pi / 2)); w = Body(7.2, 2.5, wall='lap', F=.6, E=2.1, H=4.5, sag=.3, rib=2.2, op=dict(right=[('door', 1.93)], front=[('win', 4.6, .9)], back=[('win', 2., .9)])); body(k, w, meta); k.pop(); chimney(k, 2.4, .7, 4., 6.3, meta, .8); bx = [[0, 0, 5, 3], [-2.6, 3.2, 2.3, 3.4]]
         elif name == 'stilt':
             b = Body(8.4, 2.9, wall='lap', F=1.55, E=2.1, H=5., worn=((2., .55, 1., .22, 1), (0, .4, 1.2, .25, -1)), sag=.55, lop=.2, patch=((-1., .2, 1.3, 1.1),), rib=2.1, base='stilt', op=dict(front=[('door', 3.65), ('win', 6., .9), ('win', 1.4, .9)], back=[('win', 3.6, .9)], left=[('win', 2., .9)])); body(k, b, meta); louvre(k, b, meta); bx = [[0, 0, 4, 2.7]]
+        elif name == 'ringhall':   # the ringers' hall at Marrow: one end still roofed and lit, the other down to its ribs since the flood
+            b = Body(9.4, 3.8, F=1.4, E=2.5, H=6.9, wall='lap', base='stilt', sag=.7, lop=.35, rib=1.9, prow=1.1, shag=1.3, dips=((2.6, .4, 1.2),), patch=((-2.6, .2, 1.5, 1.4), (1.2, .35, 1.4, 1.1)), worn=((3., .5, 1.5, .35, 1), (2.6, .4, 1.6, .3, -1)), op=dict(front=[('door', 4.), ('win', 1.7, .95), ('win', 6.6, .95)], back=[('win', 3., .95)], left=[('win', 2.8, 1.)])); k.push(tr(-3.4)); body(k, b, meta); louvre(k, b, meta)
+            for i, x in enumerate((6.3, 8.2, 10.1, 12.)):   # what is left of the far bays
+                for sg in (1, -1):
+                    cut = (1., 1., 1., .62)[i] if sg == 1 else (1., .72, 1., .34)[i]; t = np.linspace(.05, cut, 11); z, y = b.prof(np.full(11, 4.6), t, .1); lx = .16 * i * np.linspace(0, 1, 11) ** 2
+                    P = [V(x, -2.4, b.hw - .1), V(x, b.F + .4, b.hw + .22), V(x, b.F + b.E * .6, b.hw + .28)] + [V(x + q, yy, zz) for q, yy, zz in zip(lx, y, z)]; P = smooth(P, {0: 24, 1: 12, 2: 7}[d]) * V(1, 1, sg); up = nrm(np.cross(np.gradient(P, axis=0), V(1, 0, 0))) * sg
+                    k.beam(P, up if d < 2 else -up, np.linspace(.27, .16, len(P)), np.linspace(.3, .18, len(P)), 'pale', c=.035, damp=lambda Q: .8 - Q[:, 1] * .1, rnd=R(.2, .7), back=True, caps=True, jag=.1 if cut < 1 and d == 0 else 0)
+            k.beam([(4.4, b.F + b.E + float(b.crest(4.4)) + .05, 0), (6.4, 6.55, 0), (8.6, 6.3, .05), (10.4, 5.75, .1)], UP_, .27, .25, 'pale', c=.04, damp=.4, rnd=.4)   # broken ridge
+            for t, x0, x1, sg in ((.3, 4.4, 12.2, 1), (.62, 4.4, 9.4, 1), (.28, 4.4, 10.3, -1), (.55, 4.4, 7.2, -1)): z, y = b.prof(4.6, t, -.05); k.beam([(x0, float(y), sg * float(z)), ((x0 + x1) / 2, float(y) - .12, sg * float(z)), (x1, float(y) - R(.1, .5), sg * (float(z) + R(0, .2)))], UP_, .13, .13, 'wood', c=.015, damp=.5, rnd=R())
+            for x0, x1, t0, t1, sg in ((4.5, 6.9, .02, .42, 1), (4.5, 5.9, .4, .86, 1), (4.5, 7.6, .0, .3, -1), (4.5, 5.7, .28, .8, -1), (8.3, 9.8, .02, .24, 1)):   # sods still holding on
+                n = {0: (12, 9), 1: (6, 4), 2: (3, 2)}[d]; X, T = np.meshgrid(np.linspace(x0, x1, n[0]), np.linspace(t0, t1, n[1]), indexing='ij'); rg = fbm(np.stack([X * 1.3, T * 5 + sg, X * 0], -1), 3); z, y = b.prof(X * 0 + 4.6, np.clip(T + .16 * rg, 0, 1), .1); X = X + .7 * fbm(np.stack([T * 6, T * 0 + x1, T * 0], -1), 3) * (X > (x0 + x1) / 2); W = np.stack([X, y, z * sg], -1); lo = W - UP_ * .2
+                k.grid(W, 'turf', uv=np.stack([X / 2, T * 2.5], -1), damp=.7, flip=V(0, 1, sg)); k.grid(lo, 'tar', flip=V(0, -1, -sg))
+                for e0, e1, o in ((W[-1], lo[-1], V(1, 0, 0)), (W[:, 0], lo[:, 0], V(0, -.3, sg))): k.grid(np.stack([e0, e1 - UP_ * (R(0, .2, len(e0))[:, None] if d == 0 else .1)], 1), 'soil', flip=o)
+            for x in (4.9, 6.3, 8.2, 10.1): k.beam([(x, b.F - .2, -b.hw + .3), (x, b.F - .22, 0), (x, b.F - .2 - (x > 9) * .7, b.hw - .3)], UP_, .16, .2, 'wood', damp=.6)
+            q = 0
+            for i in range(26 if d < 2 else 7):   # floor and wall boards, with gaps where the river helped itself
+                w = 1 if d < 2 else 3.7; z = -b.hw + .4 + i * .27 * w
+                if R() > .22: k.board((4.6, b.F - .06, z), (R(6.2, 10.6), b.F - .06 - R(0, .15), z), UP_, .25 * w, .05, 'wood', seg=2, damp=.55, rnd=R())
+            for sg in (1, -1):
+                for i in range(9 if d < 2 else 3):
+                    w = 1 if d < 2 else 3; x1 = (9.9, 9.7, 8.1, 8.3, 7.9, 6.2, 6.4, 5.8, 5.3)[int(i * w)]; k.board((4.6, b.F + .1 + i * .25 * w, sg * (b.hw - .28)), (x1 + R(-.3, .3), b.F + .1 + i * .25 * w - R(0, .1), sg * (b.hw - .28)), V(0, 0, sg), .26 * w, .04, 'tar', seg=2, damp=.5, rnd=R(0, 1))
+            k.pop(); bx = [[-3.4, 0, 4.7, 3.7], [5.4, 3.5, 4.4, .3], [5.4, -3.5, 4.4, .3]]; meta['doors'] = []
         elif name == 'smoke':
             b = Body(5.2, 2.35, wall='lap', F=.5, E=2.3, H=6.3, sag=.18, bow=.05, rib=1.6, prow=.8, op=dict(front=[('door', 2.05)], right=[('win', 1.8, 1.9)])); body(k, b, meta); louvre(k, b, meta); bx = [[0, 0, 2.4, 2.2]]
         elif name == 'byre':
@@ -411,6 +433,6 @@ def make(name):
             k.push(tr(6.5, 0, -.75, .13)); w = Body(6.6, 2.5, F=.4, E=1.9, H=4.1, dips=((-.8, .15, .8),), worn=((-1.4, .5, 1., .25, 1),), sag=.45, lop=.3, rib=2.1, patch=((.6, .22, 1.5, 1.2),), op=dict(front=[('win', 3.4, .85)], right=[('win', 1.9, .85)])); body(k, w, meta); k.pop(); chimney(k, 1.9, -.8, 4.8, 7.1, meta, .85); bx = [[0, 0, 4, 3.1], [6.4, -.75, 3.1, 2.3]]
         meta['box'] = bx; meta['h'] = b.F + b.H + 1; lods.append(k)
     B.dump(name, lods, OUT, meta)
-ALL = 'hall hall_low hall_tall long ell stilt smoke byre hut boat round lean twin'.split()
+ALL = 'ringhall hall hall_low hall_tall long ell stilt smoke byre hut boat round lean twin'.split()
 if __name__ == '__main__':
     with Pool(3) as p: p.map(make, sys.argv[1:] or ALL, chunksize=1)

@@ -1,4 +1,5 @@
-// The Sunken Belfry: a leaning, half-drowned bell tower and its broken causeway.
+// The Sunken Belfry: a leaning, half-drowned bell tower, its broken causeway, and the ringers' yard on the bank:
+// a long hall half fallen into the water, the hut that is still lived in, and the cold furnace where the bells were cast.
 import { WATER_LEVEL } from '../../heightfield.js';
 import { mat, local } from '../place.js';
 export default function (P) {
@@ -15,6 +16,17 @@ export default function (P) {
     const p0 = [cx - ux * 1.2, cz - uz * 1.2]; for (const [sg, k, sc, t] of [[1, 'stand2', .62, .07], [-1, 'stand0', .5, -.1]]) { const px = p0[0] - uz * 2.7 * sg, pz = p0[1] + ux * 2.7 * sg; P.add(k, mat(px, Y(px, pz) - .35, pz, Math.atan2(-ux, -uz), sc, t, t)); P.collide({ x: px, z: pz, r: .7 }); }
     P.add('punt', mat(-263, WATER_LEVEL + .04, 424, 1.9, 1, .16, .05)); P.add('walk_a', mat(-264.5, 1., 431, .3)); P.dirt.push({ x: cx - ux * 2, z: cz - uz * 2, rx: 4, rz: 5, yaw: 0, k: 1 }); P.trodden(-239, 441.5, cx - ux * 2, cz - uz * 2); P.trodden(-247, 432, -264, 432);
     for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), r = rnd(36, 42), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (Math.hypot(px + 246, pz - 428) > 8) P.prop(i % 2 ? 'rock_moss_set_01' : 'rock_moss_set_02', px, pz, a, rnd(.4, 1.1), -.15, i, 3); }
-    P.house('stilt', -271, 440, .9); }
+    P.house('stilt', -271, 440, .9);
+    // The ringers' hall runs out from the bank towards the tower; a covered way and a lean-to tie it to the hut.
+    P.house('ringhall', -278.6, 427.4, 1.62, { y: WATER_LEVEL - .3, tilt: [.012, -.02] }); P.set('passage', -275.8, 437.6, .5, { y: .75, worn: false }); P.set('annex', -267.3, 435.5, 2.47);
+    P.worn(-261.5, 433.4, 8.5, 5, .35, .95); P.trodden(-243.5, 438.4, -256, 434.4, 1.05); P.worn(-252.4, 408.4, 6, 5, .3, .95); P.trodden(-247.4, 421, -251, 411);
+    P.walk({ pts: [[-265.4, 430.4], [-272.9, 429.4]] }); P.walk({ pts: [[-272.9, 430.6], [-272.8, 419]] });
+    for (const [px, pz, yw, k, t] of [[-270.3, 424.6, 1.45, 1, .03], [-269.8, 419.6, 1.9, .95, -.04]]) P.add('punt', mat(px, WATER_LEVEL + .04, pz, yw, k, t, .02)); P.put('punt', -259.6, 428.4, .5, 1, .5, 0, 2.7); P.collide({ x: -259.6, z: 428.4, hx: 1.9, hz: .6, yaw: .5 });
+    for (const [k, px, pz, yw] of [['logpile', -262.2, 439.2, .9], ['netframe', -258.6, 438.9, .75], ['netframe', -266.6, 428.6, 2.5], ['eelrack', -256.2, 436.7, .8], ['logpile', -249.2, 404.6, 1.5], ['peat', -255.6, 404.8, .4]]) P.set(k, px, pz, yw, { worn: false });
+    // Bell-founding gear: furnace, lifting beam, and a cracked casting nobody carried down to the water.
+    { const kx = -252.6, kz = 409.2; P.put('kiln', kx, kz, .7, .92, -.1); P.collide({ x: kx, z: kz, r: 2.4 }); P.foot(kx, kz, 2.2, 2.2, 0); P.set('crane', -257.4, 411.2, 1.1, { s: .9, worn: false }); P.put('bell_t', -255.6, 414.4, .6, .9, 1.05, .1, 1.95); P.collide({ x: -255.6, z: 414.4, r: .8 }); }
+    P.put('bell_t', -253.6, 437.3, .5, .8, 1., .22, .16); P.collide({ x: -253.6, z: 437.3, r: .7 }); P.set('cart', -262.2, 430.6, 2.6, { worn: false }); P.set('logpile', -256.6, 434.9, 2.2, { worn: false });
+    P.litter([['wooden_crate_01', -254.9, 435.9, .3, 1.2], ['wicker_basket_01', -252.9, 435.7, 1, 1.2], ['rusted_spade_01', -252.2, 436.9, 1, 1.2], ['wine_barrel_01', -262.8, 435.3, .3, 1], ['wine_barrel_01', -262, 434.6, 1.4, .95], ['wooden_crate_01', -263.6, 431.9, .5, 1.2], ['wicker_basket_02', -263.6, 432.9, .4, 1.2], ['wooden_bucket_02', -260.8, 436.4, 0, 1.2], ['wooden_crate_01', -254.8, 406.4, .9, 1.2], ['wooden_bucket_01', -250.3, 412.2, 0, 1.2], ['tree_stump_01', -261.4, 438, 0, .85]]);
+  }
   for (const [k, m] of P.items) if (/chime|stand/.test(k)) P.clear(m.elements[12], m.elements[14], 2);
 }
