@@ -246,8 +246,9 @@
 /* wide screens: planks and notes hang in the column under the clock. The kitchen, and the ring on whatever the arrow means, is top centre */
 @media (min-aspect-ratio:1/1) and (min-height:481px){#ui:not(.modal):not(.talking) .toasts{left:auto;right:calc(var(--sr) + .9rem);transform:none;top:calc(var(--st) + 14.3rem);align-items:flex-end;max-width:21rem}#ui:not(.modal):not(.talking):has(.banner) .toasts{top:calc(var(--st) + 19.9rem)}
 #ui:not(.modal):not(.talking) .banner{top:calc(var(--st) + 14.3rem)!important;left:calc(100% - var(--sr) - 11.4rem)!important;max-width:21rem}.banner{width:max-content}.banner>div>div:last-child:not(.disp){max-width:none!important;white-space:normal;line-height:1.15}
-#ui:not(.modal):not(.talking):has(.fest) .toasts{left:auto}}
-/* second place for notices, for when the ring is where they hang */
-@media (min-aspect-ratio:1/1) and (min-height:481px){#ui.aside:not(.modal):not(.talking) .toasts{right:auto;left:calc(var(--sl) + .9rem);align-items:flex-start}#ui.aside:not(.modal):not(.talking) .banner{left:calc(var(--sl) + 11.4rem)!important}}
+#ui:not(.modal):not(.talking):has(.fest) .toasts{left:auto;bottom:calc(var(--sb) + 8.6rem)}}
+/* second place for notices, for when the ring is where they hang: .aside moves the notes, .aside-b the plank */
+@media (min-aspect-ratio:1/1) and (min-height:481px){#ui.aside:not(.modal):not(.talking) .toasts{right:auto;left:calc(var(--sl) + .9rem);align-items:flex-start}#ui.aside-b:not(.modal):not(.talking) .banner{left:calc(var(--sl) + 11.4rem)!important}
+#ui.aside:not(.aside-b):not(.modal):not(.talking) .toasts,#ui.aside-b:not(.aside):not(.modal):not(.talking) .toasts{top:calc(var(--st) + 14.3rem)}}
 @media (max-aspect-ratio:1/1){#ui.aside:not(.modal):not(.talking) .toasts{top:calc(var(--st) + 21.5rem)}}
-@media (max-height:480px) and (min-aspect-ratio:1/1){#ui.aside:not(.modal):not(.talking) .toasts{top:auto!important;bottom:calc(var(--sb) + 7.7rem)}#ui.aside:not(.modal):not(.talking) .banner{top:auto!important;bottom:calc(var(--sb) + 7.5rem)}#ui.aside:not(.modal):not(.talking):has(.banner) .toasts{bottom:calc(var(--sb) + 11.6rem)}}
+@media (max-height:480px) and (min-aspect-ratio:1/1){#ui.aside:not(.modal):not(.talking) .toasts{top:auto!important;bottom:calc(var(--sb) + 7.7rem)}#ui.aside-b:not(.modal):not(.talking) .banner{top:auto!important;bottom:calc(var(--sb) + 7.5rem)}#ui.aside-b:not(.aside):not(.modal):not(.talking) .toasts{top:calc(var(--st) + .3rem)!important}#ui.aside.aside-b:not(.modal):not(.talking) .toasts{bottom:calc(var(--sb) + 11.9rem)}}

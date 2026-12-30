@@ -128,10 +128,9 @@ export function createHud(U) {
     if (thanks) return; const h = U.game.entities?.hero, key = n ? n.kind + (n.id || n.uid || '') : ''; if (key !== nudged) { nudged = key; nudge = 0; } if (!n || panned > 0 || h?.moving || input.joy || !U.view?.panBy || nudge < 0) return; const o = { w: innerWidth, h: innerHeight, rects };
     if (!nudge && inClear(p, { ...o, k: 26 })) return; if (inClear(p, { ...o, k: 44 }) || (nudge += dt) > 2.4) { nudge = nudge > 2.4 ? -1 : 0; return; } slide(p, dt, 120);
   }
-  /** a notice that would lie on the ring hangs in its second place instead, and stays there until it is gone */
-  let away = false, moves = 0; function makeRoom(p) {
-    const t = [...U.topEl.querySelectorAll('.toasts>.toast,.banner')].map((e) => e.getBoundingClientRect()).filter((r) => r.width); if (!t.length) moves = 0; const hit = p && moves < 2 && t.some((r) => p.x > r.left - 34 && p.x < r.right + 34 && p.y > r.top - 34 && p.y < r.bottom + 34);
-    const on = t.length > 0 && away !== !!hit; if (hit) moves++; if (on !== away) U.root.classList.toggle('aside', (away = on));
+  /** a notice that would lie on the ring hangs in its second place instead, and stays there until it is gone; planks and notes choose each for themselves */
+  const spots = [['.toasts>.toast', 'aside'], ['.banner', 'aside-b']].map(([q, cls]) => ({ q, cls, on: false, n: 0 })); function makeRoom(p) {
+    for (const s of spots) { const t = [...U.topEl.querySelectorAll(s.q)].map((e) => e.getBoundingClientRect()).filter((r) => r.width); if (!t.length) s.n = 0; const hit = p && s.n < 2 && t.some((r) => p.x > r.left - 36 && p.x < r.right + 36 && p.y > r.top - 36 && p.y < r.bottom + 36), on = t.length > 0 && s.on !== !!hit; if (hit) s.n++; if (on !== s.on) U.root.classList.toggle(s.cls, (s.on = on)); }
   }
   function paintGuide(dt) {
     if (--aimT < 0) { aimT = 12; target = aim(); if (lit !== (target.ui || null)) { lit?.classList.remove('wanted'); lit = target.ui || null; lit?.classList.add('wanted'); } } if (target.x === undefined) { guide.hidden = ring.hidden = true; makeRoom(null); return; } const p = U.project(target.x, target.y, target.z); if (!p) { guide.hidden = ring.hidden = true; makeRoom(null); return; }
