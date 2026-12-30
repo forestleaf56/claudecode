@@ -1,6 +1,7 @@
 // Mirrors the headless sim into the 3D scene: characters, furniture, food, effects, camera. Reads game state, never writes it.
 import * as THREE from 'three';
 import { createCharacter, createPet, randomLook, normalizeLook } from '../characters/index.js';
+import { archPieces } from './arch.js';
 import { createItem, createFood, ghostify, unghost, bakeItems } from '../props/models.js';
 import { ITEMS, footprint } from '../props/catalog.js';
 import { RECIPES } from '../data/recipes.js';
@@ -146,19 +147,26 @@ export function createView({ game, engine, env, fx, bus }) {
   }
 
   // ------------------------------------------------------------------ the door arch sinks out of the way when it hides someone; the night curtain covers a season change
-  const ARCH = { x0: 4.2, x1: 7.9, y: 0.9, z0: 8.7, z1: 9.98, plane: 9.12, top: 3.1 }, arch = new THREE.Group(), split = new WeakSet(), parts = new Map(); arch.name = 'door-arch'; root.add(arch); let archHold = 0;
-  function splitArch() { // the hall is merged by material: lift the arch triangles into meshes of our own whenever the world rebuilds one
-    for (const m of env.group.children) {
-      const g = m.geometry; if (!m.isMesh || m.isInstancedMesh || !m.name.startsWith('world:') || g.index || !g.attributes.position || split.has(g)) continue; split.add(g); parts.get(m)?.removeFromParent(); parts.get(m)?.geometry.dispose(); parts.delete(m);
-      const p = g.attributes.position, hit = []; for (let i = 0; i < p.count; i += 3) { const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3; if (x < ARCH.x0 || x > ARCH.x1) continue; const z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3; if (z < ARCH.z0 || z > ARCH.z1 || Math.max(p.getY(i), p.getY(i + 1), p.getY(i + 2)) < ARCH.y) continue; hit.push(i); }
-      if (!hit.length) continue; const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const s = a.itemSize, out = new a.array.constructor(hit.length * 3 * s); hit.forEach((i, n) => out.set(a.array.subarray(i * s, (i + 3) * s), n * 3 * s)); o.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized)); }
-      for (const i of hit) for (const j of [i + 1, i + 2]) p.setXYZ(j, p.getX(i), p.getY(i), p.getZ(i)); p.needsUpdate = true; const c = new THREE.Mesh(o, m.material); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder; c.customDepthMaterial = m.customDepthMaterial; c.name = 'arch:' + m.name; arch.add(c); parts.set(m, c);
-    }
+  const ARCH = { x0: 3.6, x1: 8.2, y: 1.2, z0: 8.7, z1: 9.98, plane: 9.12, top: 3.1, px0: 4.2, px1: 7.9 }, arch = new THREE.Group(), split = new WeakSet(), parts = new Map(), veil = { value: 1 }, veiled = new Map(); arch.name = 'door-arch'; root.add(arch); let archHold = 0, signs = null;
+  /** the same material with a fine screen-door fade; everything else stays shared with the original, light and weather included */
+  function veilOf(m) {
+    let c = veiled.get(m); if (c) return c; c = m.clone(); c.defines = m.defines; c.userData = m.userData; c.shadowSide = m.shadowSide;
+    c.onBeforeCompile = (s, r) => { m.onBeforeCompile(s, r); s.uniforms.uVeil = veil; s.fragmentShader = 'uniform float uVeil;\n' + s.fragmentShader.replace('void main() {', 'void main() { if (uVeil < .995 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) >= uVeil) discard;'); };
+    c.customProgramCacheKey = () => m.customProgramCacheKey() + '|veil'; c.userVersion = m.version; veiled.set(m, c); return c;
   }
-  const behind = (c) => { const e = engine.camera.position, k = (ARCH.plane - c.z) / (e.z - c.z); if (!(k > 0 && k < 1)) return false; const x = c.x + (e.x - c.x) * k, y = 1 + (e.y - 1) * k; return x > ARCH.x0 && x < ARCH.x1 && y < ARCH.top; };
+  function splitArch() { // the hall is merged by material: lift the arch, piece by whole piece, into meshes of our own whenever the world rebuilds one
+    for (const m of env.group.children) {
+      const g = m.geometry; if (!m.isMesh || m.isInstancedMesh || !m.name.startsWith('world:') || /leaf|grass/.test(m.name) || g.index || !g.attributes.position || split.has(g)) continue; split.add(g); parts.get(m)?.removeFromParent(); parts.get(m)?.geometry.dispose(); parts.delete(m);
+      const hit = archPieces(g.attributes.position.array, ARCH); if (!hit.length) continue; const p = g.attributes.position, o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const s = a.itemSize, out = new a.array.constructor(hit.length * 3 * s); hit.forEach((i, n) => out.set(a.array.subarray(i * s, (i + 3) * s), n * 3 * s)); o.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized)); }
+      for (const i of hit) for (const j of [i + 1, i + 2]) p.setXYZ(j, p.getX(i), p.getY(i), p.getZ(i)); p.needsUpdate = true; const c = new THREE.Mesh(o, veilOf(m.material)); c.userData.casts = c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder; c.customDepthMaterial = m.customDepthMaterial; c.name = 'arch:' + m.name; arch.add(c); parts.set(m, c);
+    }
+    if (!signs?.parent) { signs = env.group.getObjectByName('world:signface')?.parent || null; signs?.traverse((o) => { if (o.isMesh) { o.material = veilOf(o.material); o.userData.casts = o.castShadow; } }); }
+  }
+  const behind = (c) => { const e = engine.camera.position, k = (ARCH.plane - c.z) / (e.z - c.z); if (!(k > 0 && k < 1)) return false; const x = c.x + (e.x - c.x) * k, y = 1 + (e.y - 1) * k; return x > ARCH.px0 && x < ARCH.px1 && y < ARCH.top; };
   function updateArch(dt) {
     splitArch(); let hide = open.has('build'); /* decorating: the floor by the door must be in sight */ if (!hide && /follow|dialogue|station/.test(cam.mode) && !open.has('title')) for (const c of chars.values()) if (c.kind !== 'passer' && c.kind !== 'pet' && behind(c)) { hide = true; break; } archHold = hide ? 0.9 : archHold - dt;
-    arch.position.y = damp(arch.position.y, archHold > 0 ? -3.3 : 0, archHold > 0 ? 7 : 4, dt); arch.visible = arch.position.y > -3.15;
+    veil.value = Math.max(0, Math.min(1, veil.value + (archHold > 0 ? -dt * 4 : dt * 2.5))); const on = veil.value > 0.01, cast = veil.value > 0.5; for (const [m, c] of veiled) if (c.userVersion !== m.version) { c.userVersion = m.version; c.map = m.map; c.needsUpdate = true; }
+    arch.visible = on; if (signs) signs.visible = on; for (const c of arch.children) c.castShadow = cast && c.userData.casts; signs?.traverse((o) => { if (o.isMesh) o.castShadow = cast && o.userData.casts; });
   }
   const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uA: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform float uA; void main(){ gl_FragColor = vec4(.022, .01, .035, uA); }' })); curtain.frustumCulled = false; curtain.renderOrder = 1e4; curtain.visible = false; curtain.raycast = () => {}; root.add(curtain); let dark = 0, wake = 0;
   bus.on('season', () => { if (live || dark > 0.5) wake = 4; });
