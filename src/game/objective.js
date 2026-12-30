@@ -57,7 +57,7 @@ export function serviceStep({ phase, items = [], entities = {}, jobs = [], displ
   const mine = busy ? jobs.filter((j) => items.some((i) => i.uid === j.uid && ITEMS[i.type]?.station === busy.st)) : [], done = held.length < carry && mine.find((j) => j.state === 'ready'), oven = done && items.find((i) => i.uid === done.uid); if (oven) return { kind: 'collect', uid: oven.uid, recipe: done.recipe, label: `Take out the ${nm(done.recipe)}`, target: spot(oven, 1.2) };
   if (short) return { kind: 'stock', recipe: short, label: `Buy what ${nm(short)} needs`, target: { ui: 'pantry' } };
   if (shop) return shop;
-  const waits = guests.some((c) => c.party?.state === 'waitSeat'); if (dirty.length && (waits || clean < 2 && phase === 'open')) return { kind: 'clear', label: 'Clear a table for the next guest', target: spot(dirty[0], 0.8) };
+  const waits = guests.some((c) => c.party?.state === 'waitSeat'); if (dirty.length && (waits || clean < 2 && phase === 'open')) { const q = dirty.find((d) => d.table) || dirty[0]; return { kind: 'clear', seat: q.key, label: 'Clear a table for the next guest', target: q.table ? { x: q.tx, y: (q.ty || 0.75) + 0.1, z: q.tz } : spot(q, 0.8) }; } // the ring goes round the dishes, not the chair
   if (busy) return { kind: 'wait', recipe: busy.recipe, label: mine[0] ? `${nm(busy.recipe)} is next, after ${mine[0].recipe === busy.recipe ? 'this one' : `the ${nm(mine[0].recipe)}`}` : `${nm(busy.recipe)} is next`, target: {} };
   if (brewing) { const m = items.find((i) => i.uid === brewing.uid); if (m) return { kind: 'wait', uid: m.uid, recipe: brewing.recipe, label: `${nm(brewing.recipe)} is nearly ready`, target: spot(m, 1.2) }; }
   return null;

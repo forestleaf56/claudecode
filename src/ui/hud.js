@@ -112,7 +112,7 @@ export function createHud(U) {
   let aimT = 0, target = {}, lit = null;
   /** the card and the arrow are also the shortest way to do what they say, wherever the target hides */
   function go(arrow) {
-    const n = live(); if (n && n.kind !== 'wait') { if (n.kind === 'open' || n.kind === 'sleep') doSign(); else if (n.kind === 'stock' || n.kind === 'menu') U.book.open(); else if (n.kind === 'clear') U.do('moveTo', n.target.x, n.target.z); else U.do('interact', { kind: n.id ? 'customer' : 'item', id: n.id || n.uid, uid: n.uid, x: n.target.x, z: n.target.z }); return true; }
+    const n = live(); if (n && n.kind !== 'wait') { if (n.kind === 'open' || n.kind === 'sleep') doSign(); else if (n.kind === 'stock' || n.kind === 'menu') U.book.open(); else if (n.kind === 'clear') U.do('interact', { kind: 'dish', id: n.seat, x: n.target.x, z: n.target.z }); else U.do('interact', { kind: n.id ? 'customer' : 'item', id: n.id || n.uid, uid: n.uid, x: n.target.x, z: n.target.z }); return true; }
     if (!arrow || target.x === undefined) return false; const p = U.project(target.x, target.y, target.z); if (p) tapWorld({ x: p.x, y: p.y, touch: true }); return true;
   }
   /** someone who needs something must not stay behind the buttons or past the edge: the view slides over a little while the player stands still */

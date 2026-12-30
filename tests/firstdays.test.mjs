@@ -20,3 +20,11 @@ test('a day goes on when nobody clears the tables, and the goal asks for it', ()
   G.spawn ||= { acc: 0, regs: [], begun: true }; for (const s of G.world.seats) { s.who = null; s.dish = { serves: [], dirty: true, t: 0 }; } G.parties.length = 0; G.entities.customers.length = 0; const n = G.s.today.arrivals;
   assert.equal(game.query.objective()?.kind, 'clear', 'dirty tables that keep guests away are the next thing to do'); for (let i = 0; i < 400; i++) { G.scene = null; game.update(0.1); } assert.ok(G.s.today.arrivals > n, 'somebody still comes in');
 });
+test('one tap on the goal clears the table, wherever the hero stands', () => {
+  const { game } = simulate({ days: 1, staff: false, seed: 8 }), G = game._G; G.scene = null; G.sceneQueue.length = 0; G.s.time.phase = 'open'; G.s.time.minutes = 660; G.spawn ||= { acc: 0, regs: [], begun: true };
+  for (const only of G.world.seats.filter((q) => q.ok)) {
+    G.parties.length = 0; G.entities.customers.length = 0; for (const s of G.world.seats) { s.who = null; s.dish = s === only ? { serves: [], dirty: true, t: 0 } : null; if (s !== only) s.who = {}; }
+    G.scene = null; G.minigame = null; G.sceneQueue.length = 0; const o = game.query.objective(); assert.equal(o?.kind, 'clear'); assert.equal(o.seat, only.key); if (only.table) assert.ok(Math.hypot(o.target.x - only.tx, o.target.z - only.tz) < 0.01, 'the ring is on the table');
+    const r = game.act.interact({ kind: 'dish', id: o.seat, x: o.target.x, z: o.target.z }); assert.ok(r.ok, r.reason); for (let i = 0; i < 90 && only.dish; i++) { G.scene = null; G.sceneQueue.length = 0; G.tickHero(0.1); } assert.equal(!!only.dish?.dirty, false, `seat ${only.key} was cleared`);
+  }
+});
