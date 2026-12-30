@@ -222,7 +222,7 @@ export function material(name) {
   else if (kind === 'lit') m = toon({ mode: 'cel', vertexColors: true, rim: 0.2, spec: 0.35, gloss: 40, emissive: '#ffc27a', emissiveIntensity: 0.2 }); else if (kind === 'pane') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.08, depthWrite: false, rim: 0.3, spec: 0.6, gloss: 60 });
   else if (kind === 'glass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, rim: 1, spec: 1, gloss: 60 });
   else if (kind === 'tintglass') m = toon({ mode: 'cel', vertexColors: true, transparent: true, opacity: 0.72, depthWrite: true, rim: 0.8, spec: 1, gloss: 50 });
-  else if (kind === 'glow') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.userData.lamp = true; } else if (kind === 'fire') { m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.color.setScalar(1.55); }
+  else if (kind === 'glow') { m = living(new THREE.MeshBasicMaterial({ vertexColors: true }), 'glow'); m.userData.lamp = true; } else if (kind === 'fire') { m = living(new THREE.MeshBasicMaterial({ vertexColors: true }), 'fire'); m.color.setScalar(1.55); }
   else if (kind === 'flame') { m = living(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'flame'); m.color.setScalar(1.05); } else if (kind === 'warm') m = living(over({ blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), 'warm'); // premultiplied: light has alpha 0, vapour and water cover
   else if (kind === 'sheen') m = over({ blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
   else if (kind === 'art') m = toon({ mode: 'cel', map: map(arg), vertexColors: true, rim: 0.05 }); else if (kind === 'rug') m = P({ map: map(arg), rim: 0.02 }); else if (kind === 'cut') m = P({ map: map(arg), alphaTest: 0.5, side: 2 });
@@ -245,14 +245,14 @@ function perVertex(m) {
 /** Hooks the moving-light shader onto a MeshBasicMaterial. Clones lose onBeforeCompile, so go through here (or cloneLight) every time. */
 function living(m, kind) {
   m.userData.living = kind; m.customProgramCacheKey = () => 'prop-' + kind;
-  m.onBeforeCompile = (s) => { s.uniforms.uTime = shared.uTime;
+  m.onBeforeCompile = (s) => { thinFog.call(m, s); s.uniforms.uTime = shared.uTime;
     if (kind === 'flame') { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFl; attribute vec3 aOff; uniform float uTime; varying float vLine;').replace('#include <begin_vertex>', `#include <begin_vertex>
       float fT = uTime, fP = aFl.y; vLine = aFl.w == 0. ? 1. : 0.;
       if (aFl.w > 0.) { float k = fract(fT * (.34 + .16 * fract(fP * 7.3)) + fP); transformed -= aOff * min(1., k * k * 1.15 + step(k, .02)); transformed += vec3(sin(k * 9. + fP * 20.) * aFl.z, aFl.w * k, cos(k * 7. + fP * 13.) * aFl.z * .5); }
       else if (aFl.w < 0.) { float k = fract(fT * 1.5 + fP); transformed -= aOff * smoothstep(.8, 1., k); transformed += vec3(sin(fP * 40.) * aFl.z * k, -aFl.w * 4. * k * (1. - k), cos(fP * 40.) * aFl.z * k); }
       else { float t = aFl.x, q = t * sqrt(t), s1 = sin(fT * 5.2 + fP - t * 3.4), s2 = sin(fT * 11.7 + fP * 1.7 - t * 5.6), s3 = sin(fT * 6.6 + fP * 2.3) * .6 + sin(fT * 13.1 + fP * 3.1) * .4;
         transformed.x += aFl.z * q * (s1 * .75 + s2 * .35); transformed.z += aFl.z * q * .4 * cos(fT * 6.1 + fP * 1.3 - t * 3.); transformed.y += aFl.z * t * (.9 * s3); }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLine;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = vLine;'); // sparks and steam stay free of ink
-    } else { thinFog.call(m, s); s.uniforms.uFxLight = shared.uFxLight; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFl; attribute vec3 aOff; uniform float uTime; varying vec4 vM; varying float vFace;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    } else if (kind === 'warm') { s.uniforms.uFxLight = shared.uFxLight; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFl; attribute vec3 aOff; uniform float uTime; varying vec4 vM; varying float vFace;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vM = aFl; vFace = abs(normalize(normalMatrix * normal).z); if (aFl.w > 3.5) transformed += aOff * (fract(uTime * .8 + aFl.y) - 1.);`).replace('#include <project_vertex>', `#include <project_vertex>
       if (aFl.w > 1.5 && aFl.w < 2.5) { mvPosition.x += aOff.x; gl_Position = projectionMatrix * mvPosition; }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uFxLight; varying vec4 vM; varying float vFace;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= .88 + .1 * sin(uTime * 7.3) + .07 * sin(uTime * 12.7 + 1.) + .05 * sin(uTime * 3.1);').replace('#include <opaque_fragment>', `#include <opaque_fragment>
@@ -267,8 +267,16 @@ function living(m, kind) {
 export const cloneLight = (m) => { const c = m.clone(); return m.userData.living ? living(c, m.userData.living) : c; };
 /** Light added over (or a sheen laid on) what is already drawn. The target's alpha is the ink mask, so it is left alone. */
 const over = (o) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, ...o }); m.onBeforeCompile = thinFog; m.customProgramCacheKey = () => 'prop-over'; return m; };
-/** Fog on added light: it swallows the light and brings none of its own, or the whole shape would show as a milky patch. Vapour (alpha above 0, premultiplied) takes the fog's colour by its cover. */
-function thinFog(s) { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace(/gl_FragColor\.rgb = mix\([^;]*;/, `gl_FragColor.rgb = gl_FragColor.rgb * (1. - fogFactor) + fogColor * fogFactor * ${this.name === 'prop-sheen' ? '0.' : 'gl_FragColor.a'};`)); }
+/**
+ * Fog for the unlit materials, on the rule the painted surfaces follow (hazeAt in render/toon.js): thin inside the house. With the plain fog a fire in the kitchen looked switched off between clear bricks.
+ * Added light is swallowed by fog and brings no colour of its own, or its whole shape would show as a milky patch; vapour (alpha above 0, premultiplied) takes the fog's colour by its cover.
+ */
+function thinFog(s) {
+  const light = this.userData.living === 'warm' ? 'gl_FragColor.a' : this.blending === THREE.CustomBlending ? '0.' : '1.'; s.uniforms.uRoom = shared.uRoom; s.uniforms.uRoof = shared.uRoof;
+  s.vertexShader = s.vertexShader.replace('#include <fog_pars_vertex>', '#include <fog_pars_vertex>\nvarying vec2 vHouse;').replace('#include <fog_vertex>', '#include <fog_vertex>\n vHouse = (modelMatrix * vec4(transformed, 1.)).xz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nvarying vec2 vHouse; uniform vec4 uRoom; uniform vec3 uRoof;').replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace(/gl_FragColor\.rgb = mix\([^;]*;/, `vec2 hq = max(max(uRoom.xy - vec2(.3, .9) - vHouse, vHouse - uRoom.zw - .35), 0.); fogFactor *= 1. - .84 * uRoof.z * (1. - smoothstep(0., 2.2, length(hq)));
+    gl_FragColor.rgb = gl_FragColor.rgb * (1. - fogFactor) + fogColor * fogFactor * ${light};`));
+}
 let lampSet = -1;
 export function setLamp(v = 0.6) { lampLevel.value = v; if (Math.abs(v - lampSet) < 0.004) return; lampSet = v; for (const m of mats.values()) if (m.userData.lamp) m.color.setRGB(0.86 + v * 0.72, 0.84 + v * 0.36, 0.8 + v * 0.02); }
 setLamp(0.6);
