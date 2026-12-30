@@ -276,7 +276,7 @@ def gable(k, b, e, W2, hw, yt):
     for sg in (1, -1):
         z, y = b.prof(np.full(len(t), x), t, -.36); P = np.stack([z * 0 + x + e * .16, y, z * sg], 1); k.beam(P, nrm(np.cross(np.gradient(P, axis=0), o)) * sg, .08, .24, 'pale', c=.015, damp=.2, rnd=.45)
     if lod == 2:   # far model: one boarded sheet that follows the arch, with the post and the founder's boss kept
-        z, y = b.prof(np.full(5, x), np.linspace(.05, 1, 5), -.24); y = np.maximum(y, yt - .1); k.grid(np.stack([np.stack([y * 0 + x, y, z * q], 1) for q in (-1, 0, 1)], 1), 'tar', flip=o, rnd=.5)
+        z, y = b.prof(np.full(5, x), np.linspace(.05, 1, 5), -.24); y = np.maximum(y, yt - .1); k.grid(np.stack([np.stack([y * 0 + x, y, z * q], 1) for q in (-1, 0, 1)], 1), 'wood', flip=o, rnd=.8)
         k.beam([(x + e * .15, yt + .1, 0), (x + e * .16, pk - .05, 0)], o, .17, .09, 'pale', caps=False)
         if b.boss and pk - yt > 1.5: r = min(.46, (pk - yt) * .17); a = np.arange(8) * np.pi / 4; c = V(x + e * .3, yt + (pk - yt) * .46, 0); P = np.r_[[c], c + np.c_[a * 0 - e * .04, np.sin(a) * r, np.cos(a) * r]]; k.add('pale', P, np.repeat(o[None], 9, 0), P[:, [2, 1]], np.tile([1, .5, .2, .6], (9, 1)), [(0, i + 1, (i + 1) % 8 + 1) for i in range(8)])
         return
@@ -285,14 +285,14 @@ def gable(k, b, e, W2, hw, yt):
         for sg in (1, -1):
             zz = np.linspace(.03, g + .3, 40); yy = y - .55 * zz; ok = np.array([yy[j] < ytop(zz[j]) - .02 and yy[j] > yt + .2 for j in range(40)])
             if ok.sum() > 2:
-                j = np.flatnonzero(ok); a, c = j[0], j[-1]; q = e * (.07 + (i % 2) * .03); k.board((x + q, yy[a], sg * zz[a]), (x + q, yy[c], sg * zz[c]), o, .27, .032, 'tar', seg=1, bow=.008, damp=.15, rnd=.93 + .06 * R() if R() > .86 else R(.3, .84))
+                j = np.flatnonzero(ok); a, c = j[0], j[-1]; q = e * (.06 + (i % 2) * .045 + R(0, .012)); k.board((x + q, yy[a], sg * zz[a]), (x + q, yy[c], sg * zz[c]), o, .238 if i % 2 else .262, .042, 'wood', seg=1, bow=.008, damp=.1, rnd=R(.45, 1))
         y += .25; i += 1
     k.beam([(x + e * .15, yt + .1, 0), (x + e * .16, pk - .05, 0)], o, .15, .09, 'pale', c=.02)
     if b.boss and pk - yt > 1.5: k.push(tr(x + e * .2, yt + (pk - yt) * .46, 0, e * np.pi / 2)); rings(k, min(.46, (pk - yt) * .17)); k.pop()
     ops = b.op.get('right' if e > 0 else 'left', []); hol = [(c - (.85 if ty == 'door' else 1.35 if ty == 'gate' else .8), c + (.85 if ty == 'door' else 1.35 if ty == 'gate' else .8)) for ty, c, *_ in ops]
     s = .55
     while s < 2 * g - .3:   # battens over the lower boards
-        if not any(a < s < c for a, c in hol): z = (g - s) * e; k.beam([(x + e * .1, b.F + .02, z), (x + e * .11 + R(-.01, .01), yt + .05, z + R(-.02, .02))], o, .075, .05, 'wood', c=.01, damp=lambda P: .6 - (P[:, 1] - b.F) * .5, rnd=R(.3, 1))
+        if not any(a < s < c for a, c in hol): z = (g - s) * e; k.beam([(x + e * .1, b.F + .02, z), (x + e * .11 + R(-.01, .01), yt + .05, z + R(-.02, .02))], o, .085, .06, 'pale', c=.012, damp=lambda P: .6 - (P[:, 1] - b.F) * .5, rnd=R(.3, 1))
         s += R(.62, .8)
     if lod == 0: tally(k, (x + e * .19, yt + .14, -g * .62), (x + e * .19, yt + .14, g * .62), o, 17)
 def roofpatch(k, b, x, t, w=1.4, l=1.3, sg=1):

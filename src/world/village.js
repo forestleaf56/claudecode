@@ -8,6 +8,7 @@ const modules = import.meta.glob('./build/sites/*.js', { eager: true });
 // Places still being built are skipped unless the page is opened with ?wip.
 const READY = new Set(['harrowmere', 'sunken-belfry', 'crag-shrine', 'saltmarket', 'tarnhold', 'parish', 'lowreach', 'rookery', 'glassquarry', 'windstair', 'oxbow', 'eelweirs', 'blackmere', 'kilns']), WIP = new URLSearchParams(location.search).has('wip');
 const FAR = { harrowmere: 1.9, 'sunken-belfry': 1.5, 'crag-shrine': 1.1, tarnhold: 1.3 };
+const WARM = new THREE.Color(1, .95, .85), EARTH = new THREE.Color(1, .84, .62);
 export async function createVillage(ctx) {
   const low = ctx.quality === 'low', base = ctx.lite ? 170 : low ? 260 : ctx.quality === 'medium' ? 400 : 520, meta = await (await fetch('./assets/build/kit.json')).json(), mats = await createMaterials(ctx), places = {};
   for (const s of ctx.ground.layout.sites) {
@@ -23,6 +24,7 @@ export async function createVillage(ctx) {
   await settle(ctx.view ? { x: ctx.view.pos[0], z: ctx.view.pos[2] } : ctx.ground.layout.spawn);
   return { places, update(dt_, t) {
     uniforms.uTime.value = t; uniforms.uWind.value.set(ctx.wind.dir.x, ctx.wind.strength, ctx.wind.dir.y); const h = ctx.time.hour; uniforms.uGlow.value = Math.max(THREE.MathUtils.smoothstep(h, 16.6, 18.4), 1 - THREE.MathUtils.smoothstep(h, 6.2, 7.6));
+    { const day = THREE.MathUtils.smoothstep(h, 5.8, 8) * (1 - THREE.MathUtils.smoothstep(h, 17.6, 19.4)); uniforms.uBounce.value.copy(ctx.sun?.color ?? WARM).multiplyScalar(Math.min(4, ctx.sun?.intensity ?? 3) * .3 * day).multiply(EARTH); }   // sunlit ground lights the walls that face away from the sun
     if (last.distanceToSquared(cam) > 64) { last.copy(cam); stream(); } for (const p of all) p.update(cam); lm.update(cam, t);
   }, dispose() { all.forEach(p => p.unload()); lm.dispose(); mats.dispose(); } };
 }

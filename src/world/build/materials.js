@@ -1,6 +1,6 @@
 // Shared settlement materials. Vertex data: r = AO, g = arris coordinate or sway weight, b = damp/moss, a = per-part random.
 import * as THREE from 'three';
-export const uniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(.8, 0, .6) }, uGlow: { value: 0 } };
+export const uniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(.8, 0, .6) }, uGlow: { value: 0 }, uBounce: { value: new THREE.Color(0, 0, 0) } };
 const HEAD_V = /* glsl */`
 attribute vec4 aData; varying vec4 vData; varying vec3 vWP; varying vec3 vWN; uniform float uTime; uniform vec3 uWind;
 `;
@@ -12,7 +12,7 @@ const SWAY = {
     d += vec3(uWind.z, .25, -uWind.x) * w * .14 * uWind.y * sin(uTime * 4.2 + o.x * 3.1 + o.y * 2.3 + o.z * 2.7); mat3 m = mat3(twM); transformed += (d * m) / max(1e-4, dot(m[0], m[0])); }`,
 };
 const HEAD_F = /* glsl */`
-varying vec4 vData; varying vec3 vWP; varying vec3 vWN; uniform sampler2D uMoss; uniform float uGlow; uniform float uTime;
+varying vec4 vData; varying vec3 vWP; varying vec3 vWN; uniform sampler2D uMoss; uniform vec3 uBounce; uniform float uGlow; uniform float uTime;
 float bH(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float bN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(bH(i), bH(i + vec3(1,0,0)), f.x), mix(bH(i + vec3(0,1,0)), bH(i + vec3(1,1,0)), f.x), f.y), mix(mix(bH(i + vec3(0,0,1)), bH(i + vec3(1,0,1)), f.x), mix(bH(i + vec3(0,1,1)), bH(i + vec3(1,1,1)), f.x), f.y), f.z); }
 `;
@@ -31,7 +31,7 @@ const MOSS = /* glsl */`
 `;
 // Each body edits bCol (linear albedo), bRough (multiplier) and bMetal.
 const BODY = {
-  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.05, .037, .026) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .5 + .5 * bN(vWP * .45) + .5 * bO; tarC *= .85 + .75 * bO2; float coat = fract(bO * 41.7); if (coat < .3) tarC *= vec3(1.75, .98, .72); else if (coat > .72) wear = min(1., wear + .32); else if (coat > .5) tarC *= .6;   // each house has its own brew: red ochre, black, or worn to silver
+  tar: `float wear = smoothstep(.5, .95, nn * .75 + bE * .3 + (bR - .35) * .5 + bL * 1.2 + bD * .15); vec3 tarC = vec3(.078, .06, .044) * (.5 + bL * 7.); vec3 grey = bL * vec3(1.95, 1.62, 1.28) + vec3(.02, .015, .01); wear *= .5 + .5 * bN(vWP * .45) + .5 * bO; tarC *= .85 + .75 * bO2; float coat = fract(bO * 41.7); if (coat < .3) tarC *= vec3(1.75, .98, .72); else if (coat > .72) wear = min(1., wear + .32); else if (coat > .5) tarC *= .75;   // each house has its own brew: red ochre, black, or worn to silver
     bCol = mix(tarC, grey, wear * .8); bRough = mix(.95, 1.2, wear); if (bR > .925) { bCol = bL * vec3(2.5, 1.85, 1.25) + .02; bRough = 1.05; }
     else if (bR > .85) { float c = bO; vec3 dye = c < .4 ? vec3(.125, .036, .022) : c < .72 ? vec3(.05, .078, .085) : vec3(.165, .092, .03); bCol = mix(dye * (.35 + bL * 5.5), grey, smoothstep(.4, .8, nn * .85 + bE * .6 + bD * .2)); }
     bCol *= mix(1., .62, bD);
@@ -115,7 +115,7 @@ export async function createMaterials(ctx) {
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
         .replace('#include <emissivemap_fragment>', name === 'glass' ? `{ vec2 g = vMapUv; float c = bH(floor(vWP * .7)); float pane = .55 + .45 * bN(vec3(g * 3., c * 9.)); float v = 1. - .55 * length((g - vec2(.5, .35)) * vec2(1.1, 1.)); float fl = .92 + .08 * sin(uTime * (5. + c * 3.) + c * 40.); totalEmissiveRadiance += vec3(1., .43, .12) * pane * v * fl * uGlow * 5.5 * step(.18, c); }` : '#include <emissivemap_fragment>')
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-reflectedLight.indirectDiffuse *= ${low ? '1.7 * mix(.3, 1., bAO)' : '1.18 * mix(.16, 1., bAO)'}; reflectedLight.indirectSpecular *= bAO * bAO * ${name === 'tar' ? '.3' : name === 'stone' || name === 'wood' ? '.6' : '1.'}; reflectedLight.directDiffuse *= mix(.65, 1., smoothstep(0., .45, bAO));${name === 'dark' ? ' reflectedLight.directDiffuse = reflectedLight.directSpecular = reflectedLight.indirectDiffuse = reflectedLight.indirectSpecular = vec3(0.);' : ''}`);
+reflectedLight.indirectDiffuse *= ${low ? '1.7 * mix(.36, 1., bAO)' : '1.18 * mix(.28, 1., bAO)'}; ${/^(tar|wood|pale|stone)$/.test(name) ? '{ float bn = normalize(vWN).y; reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb) * uBounce * (.5 - .5 * bn) * mix(.35, 1., bAO); }' : ''} reflectedLight.indirectSpecular *= bAO * bAO * ${name === 'tar' ? '.3' : name === 'stone' || name === 'wood' ? '.6' : '1.'}; reflectedLight.directDiffuse *= mix(.65, 1., smoothstep(0., .45, bAO));${name === 'dark' ? ' reflectedLight.directDiffuse = reflectedLight.directSpecular = reflectedLight.indirectDiffuse = reflectedLight.indirectSpecular = vec3(0.);' : ''}`);
       if (name === 'carved') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float e = .008, c0 = tCarve(vLP, vLN); vec3 dx = vec3(e, 0., 0.), dy = vec3(0., e, 0.); vec2 g = vec2(tCarve(vLP + dx, vLN) - c0, tCarve(vLP + dy, vLN) - c0) * .9; vec3 px = normalize(dFdx(vLP) + 1e-6), wx = normalize(dFdx(-vViewPosition)), tx = normalize(cross(vec3(0., 1., 0.), normal) + 1e-5); normal = normalize(normal + (viewMatrix * vec4(0., 1., 0., 0.)).xyz * g.y + normalize(cross((viewMatrix * vec4(0., 1., 0., 0.)).xyz, normal)) * g.x); }`);
       if (name === 'turf' && !ctx.lite) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));   // grass blades are lit the same from both sides
