@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ITEMS, styleOf } from './catalog.js';
-import { Builder, instantiate, material, setLamp, seed, setHero, setDetail, box, pickVersion, joinVersions, graft, growOne, growLater, AT_ONCE } from './pk.js';
+import { Builder, instantiate, material, setLamp, seed, setHero, setDetail, box, pickVersion, pickMany, joinVersions, graft, growOne, growLater, AT_ONCE } from './pk.js';
 import { Squash } from './physics.js';
 import { addOutline } from '../render/outline.js';
 import { shared } from '../render/toon.js';
@@ -35,11 +35,12 @@ export function bakeItems(items) {
   const by = new Map(), hidden = [], group = new THREE.Group(); group.name = 'baked-items';
   for (const it of items) { it.updateMatrixWorld(true); for (const m of it.userData.static || []) { if (!m.visible) continue; const k = m.material; if (!by.has(k)) by.set(k, []); by.get(k).push({ m, at: m.matrixWorld.clone() }); m.visible = false; hidden.push(m); } }
   const merged = function* (list) {
-    const gs = []; for (const { m, at } of list) { const g = m.geometry.clone().applyMatrix4(at); if (m.userData.isOutline) { const a = g.attributes.aSmooth, n = new THREE.Matrix3().getNormalMatrix(at), v = new THREE.Vector3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix3(n).normalize(); a.setXYZ(i, v.x, v.y, v.z); } } gs.push(g); yield; }
-    const all = Math.min(...gs.map((g) => g.userData.vers?.length || 0)), n = gs.some((g) => g.userData.near) ? Math.min(1, all) : all; /* as long as one model has no far version, all show the near one */ let g; if (n) { g = yield* joinVersions(Array.from({ length: n }, (_, i) => gs.map((q) => [q, ...q.userData.vers[i]])), all); const b = g.boundingBox = new THREE.Box3(); for (const q of gs) { if (!q.boundingBox) q.computeBoundingBox(); b.union(q.boundingBox); } g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); } else { g = mergeGeometries(gs); g.computeBoundingBox(); g.computeBoundingSphere(); } gs.forEach((q) => q.dispose()); return g;
+    const gs = []; for (const { m, at } of list) { const g = m.geometry.clone(); g.setIndex(null); g.applyMatrix4(at); if (m.userData.isOutline) { const a = g.attributes.aSmooth, n = new THREE.Matrix3().getNormalMatrix(at), v = new THREE.Vector3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix3(n).normalize(); a.setXYZ(i, v.x, v.y, v.z); } } gs.push(g); yield; }
+    const all = Math.min(...gs.map((g) => g.userData.vers?.length || 0)), n = gs.some((g) => g.userData.near) ? Math.min(1, all) : all; /* as long as one model has no far version, all show the near one */ let g; if (n) { g = yield* joinVersions(Array.from({ length: n }, (_, i) => gs.map((q) => [q, ...q.userData.vers[i]])), all); const b = g.boundingBox = new THREE.Box3(); for (const q of gs) { if (!q.boundingBox) q.computeBoundingBox(); b.union(q.boundingBox); } g.userData.boxes = gs.map((q) => q.boundingBox); g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); } else { g = mergeGeometries(gs); g.computeBoundingBox(); g.computeBoundingSphere(); } gs.forEach((q) => q.dispose()); return g;
   };
-  const all = [...by.values()].map((list) => { const src = list[0].m, m = new THREE.Mesh(atOnce(merged(list)), src.material); if (m.geometry.userData.vers) pickVersion(m); m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; m.renderOrder = src.renderOrder; m.userData.isOutline = src.userData.isOutline; m.userData.noOutline = true; if (m.userData.isOutline) m.raycast = () => {}; group.add(m); return [m, list]; });
-  const drop = growLater(items.map((it) => it.userData.tpl), function* () { for (const [m, list] of all) { const old = m.geometry; const g = yield* merged(list); if (!all.length) { g.dispose(); return; } m.geometry = g; old.dispose(); yield; } }); // the light far versions join a moment later
+  const choose = (m, list) => { const u = m.geometry.userData; if (u.places) pickMany(m, list.map((q, i) => ({ g: q.m.geometry, at: q.at, box: u.boxes[i] })), u.places); };
+  const all = [...by.values()].map((list) => { const src = list[0].m, m = new THREE.Mesh(atOnce(merged(list)), src.material);  m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; m.renderOrder = src.renderOrder; m.userData.isOutline = src.userData.isOutline; m.userData.noOutline = true; choose(m, list); if (m.userData.isOutline) m.raycast = () => {}; group.add(m); return [m, list]; });
+  const drop = growLater(items.map((it) => it.userData.tpl), function* () { for (const [m, list] of all) { const old = m.geometry; const g = yield* merged(list); if (!all.length) { g.dispose(); return; } m.geometry = g; choose(m, list); old.dispose(); yield; } }); // the light far versions join a moment later
   return { group, release() { drop(); hidden.forEach((m) => { m.visible = true; }); all.length = 0; group.children.forEach((m) => m.geometry.dispose()); group.removeFromParent(); } };
 }
 /** Lightweight look: transparent ghost used while placing. ok=true green, false red. */
