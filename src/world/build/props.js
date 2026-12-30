@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { gltf } from './batch.js';
 // Scans come from many places; pull them into one muted, weathered palette.
 function tone(m, name) {
-  if (m.userData.toned) return; m.userData.toned = true; const rock = /rock|pit/.test(name), leaf = /nettle/.test(name), sat = rock ? .28 : leaf ? .85 : .55, k = rock ? [.8, .84, .86] : leaf ? [.75, .8, .7] : [.72, .7, .66];
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))), diffuseColor.rgb, ${sat.toFixed(2)}) * vec3(${k.map(v => v.toFixed(2)).join()});`); }; m.customProgramCacheKey = () => 'tw-prop-' + (rock ? 'r' : leaf ? 'l' : 'w');
+  if (m.userData.toned) return; m.userData.toned = true; const rock = /rock|pit/.test(name), leaf = /nettle/.test(name), wood = /barrel|bucket|crate|basket|stool|table/.test(name), sat = rock ? .28 : leaf ? .85 : .55, k = rock ? [.8, .84, .86] : leaf ? [.75, .8, .7] : [.72, .7, .66];
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))), diffuseColor.rgb, ${sat.toFixed(2)}) * vec3(${k.map(v => v.toFixed(2)).join()});`); if (wood) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse *= .5; reflectedLight.indirectDiffuse *= 1.9;'); }; m.customProgramCacheKey = () => 'tw-prop-' + (rock ? 'r' : leaf ? 'l' : wood ? 'w' : 'm');
+  if (wood) { m.roughnessMap = m.metalnessMap = null; m.roughness = 1; m.metalness = 0; m.normalScale.setScalar(.25); }   // old dry wood: the scans' polish turned the low sun into white stripes
 }
 const files = new Map(), model = n => files.get(n) ?? files.set(n, gltf.loadAsync(`./assets/build/props/${n}.glb`)).get(n);
 export async function createProps(ctx, items) { // items: {name, matrix, part?}
