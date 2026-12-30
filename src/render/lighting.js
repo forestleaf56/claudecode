@@ -90,7 +90,7 @@ export class Lighting {
     shared.uFxLight.value.copy(now.sun).multiplyScalar(0.6).add(now.up); shared.uMist.value = thick * lerp(0.42, 0.72, night); shared.uDapple.value = clamp(w.dap * ss.dap * lerp(1, 0.6, night)); shared.uCloud.value = w.cloud; shared.uWet.value = w.wet; shared.uSnowfall.value = Math.max(ss.snow, env.weather === 'snow' ? 0.9 * (1 - Math.abs(w.fill - W.fill) * 2) : 0);
     shared.uFolA.value.copy(ss.fa); shared.uFolB.value.copy(ss.fb); shared.uFolK.value = ss.fk; const wv = shared.uWind.value; wv.set(w.wind, 0, w.wind * 0.35);
     const m = (this.keyLevel = Math.max(now.sun.r, now.sun.g, now.sun.b, 1e-3)); this.sun.color.copy(now.sun).multiplyScalar(1 / m); this.sun.intensity = m * Math.PI; this.hemi.color.copy(now.up); this.hemi.groundColor.copy(now.dn); this.hemi.intensity = Math.PI;
-    shared.uRoomLamp.value.copy(LAMP_WARM).multiplyScalar(this.lamp * 0.2); shared.uLampFar.value.copy(LAMP_WARM).multiplyScalar(this.lamp * 0.62); this.updateLamps(dt, center);
+    shared.uRoomLamp.value.copy(LAMP_WARM).multiplyScalar(this.lamp * 0.2); shared.uLampFar.value.copy(LAMP_WARM).multiplyScalar(this.lamp * 0.62 * (1 - 0.6 * this.flashK)); this.updateLamps(dt, center);
   }
   updateLamps(dt, center) {
     const n = Math.min(this.maxLamps, MAX_LAMPS), o = this.order; o.length = 0; for (const p of this.lamps) o.push(p);

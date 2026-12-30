@@ -263,8 +263,16 @@ for (int i = 0; i < ${MAX_LAMPS}; i++) {
   lampL += uLampC[i] * max(a, 0.);
   glint += pow(saturate(dot(wN, normalize(d + (vec4(vDir, 0.) * viewMatrix).xyz))), 60.) * a;
 }
+float far = 0.; // share of the light that comes from lamps without a slot
+if (uLampFar.r > .01) {
+  float a = texture2D(tLamps, (wP.xz - uLampMap.xy) * uLampMap.zw).g * mix(.6, 1., smoothstep(-.2, .8, wN.y)) * smoothstep(3.4, 1.8, wP.y);
+  #ifndef CEL
+    a = mix(a, floor((a + br.b * .1) * 5. + .5) * .2, .22);
+  #endif
+  if (a > .001) { vec3 l = uLampFar * 1.613 * a; far = l.r / (lampL.r + l.r); lampL += l; }
+}
 vec3 albS = mix(alb, vec3(dot(alb, vec3(.35, .45, .2))), .1); // scattered light lifts and slightly greys very saturated paint, so deep reds stay red
-vec3 lampC = alb * lampL; { float m = max(lampC.r, max(lampC.g, lampC.b)); if (m > .34) lampC *= (.34 + .3 * (1. - exp(-(m - .34) / .3))) / m; } // cream and icing keep their colour right under a lamp
+vec3 lampC = alb * lampL; { float m = max(lampC.r, max(lampC.g, lampC.b)); if (m > .34) lampC *= (.34 + .3 * (1. - exp(-(m - .34) / .3))) / m; lampC = max(lampC - totalEmissiveRadiance * far, 0.); } // cream and icing keep their colour right under a lamp
 vec3 sunC = alb * uSun * key;
 #ifdef CEL
   { float m = max(sunC.r, max(sunC.g, sunC.b)); if (m > .6) sunC *= (.6 + .4 * (1. - exp(-(m - .6) / .4))) / m; veil *= 1. - .8 * smoothstep(.2, .6, dot(alb, vec3(.3, .55, .15))); } // cream cloth in a window beam stays cloth
@@ -277,8 +285,8 @@ col += uLift * (1. - .5 * inHall) * (1. - .8 * saturate(key)) * (.35 + dot(albS,
 if (uLampFar.r > .01) { // furniture and guests share the lamplit room and take light from every lamp; scenery that already glows adds nothing
   vec2 ed = smoothstep(vec2(-.2), vec2(2.4), wP.xz - uRoom.xy); vec3 amb = uRoomLamp * inHall * (.8 + .3 * wN.y) * mix(1.1, .5, smoothstep(.8, 3.2, wP.y)) * (.62 + .38 * ed.x * ed.y);
   amb += uLampFar * texture2D(tLamps, (wP.xz - uLampMap.xy) * uLampMap.zw).r * (.62 + .38 * wN.y) * smoothstep(.04, .3, wP.y) * smoothstep(3.4, 1.8, wP.y); // the floor itself gets the painted pool
-  vec3 far = alb * amb; { float m = max(far.r, max(far.g, far.b)); if (m > .34) far *= (.34 + .2 * (1. - exp(-(m - .34) / .2))) / m; } // pale table tops beside a lamp keep their grain
-  col += max(far - totalEmissiveRadiance, 0.);
+  vec3 near = alb * amb; { float m = max(near.r, max(near.g, near.b)); if (m > .34) near *= (.34 + .2 * (1. - exp(-(m - .34) / .2))) / m; } // pale table tops beside a lamp keep their grain
+  col += max(near - totalEmissiveRadiance, 0.);
 }
 
 #ifdef SPEC
