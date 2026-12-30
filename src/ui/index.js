@@ -16,7 +16,7 @@ import { createMinigames } from './mini.js';
 import { createScenes } from './scenes.js';
 import { createThumbs } from './thumbs.js';
 
-const GLYPH = { interact: ['padA', 'keyE', 'tap'], confirm: ['padA', 'keySpace', 'tap'], back: ['padB', 'keyEsc'], x: ['padX', 'keyX'], x2: ['padY', 'keyX'], rotate: ['padX', 'keyR'], tabL: ['padLB'], tabR: ['padRB'], menu: ['padStart', 'keyTab'], build: ['padY', 'keyB'], recipes: ['padX', 'keyM'], select: ['padSelect', 'keyO'], move: ['padStick', 'keyWASD', 'joystick'], mix: ['padStick', 'mouse', 'tap'], hit: ['padA', 'keySpace', 'tap'] };
+const GLYPH = { interact: ['padA', 'keyE', 'tap'], confirm: ['padA', 'keySpace', 'tap'], back: ['padB', 'keyEsc'], x: ['padX', 'keyX'], x2: ['padY', 'keyX'], rotate: ['padX', 'keyR'], tabL: ['padLB'], tabR: ['padRB'], menu: ['padStart', 'keyTab'], book: ['padX', 'keyTab'], pause: ['padStart'], build: ['padY', 'keyB'], recipes: ['padX', 'keyM'], select: ['padSelect', 'keyO'], move: ['padStick', 'keyWASD', 'joystick'], mix: ['padStick', 'mouse', 'tap'], hit: ['padA', 'keySpace', 'tap'] };
 
 export function createUI(ctx) {
   const { bus, input } = ctx, root = document.getElementById('ui'); buildArt(); root.textContent = '';

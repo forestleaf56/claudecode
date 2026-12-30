@@ -2,7 +2,7 @@
 import { h, fill, fmt, anim, pop, bump, roller, bar, setBar } from './dom.js';
 import { icon, foodIcon, hasIcon, INK, cel, circ, ln, flat, shade, light, starD } from './icons.js';
 import { SEASONS } from './db.js';
-import { guideStep, dayStep } from '../game/objective.js';
+import { guideStep, dayStep, reminder, GUIDED } from '../game/objective.js';
 const clock = (m) => { const q = Math.floor(m / 10) * 10, H = Math.floor(q / 60) % 24, M = q % 60; return `${((H + 11) % 12) + 1}:${String(M).padStart(2, '0')} ${H < 12 ? 'am' : 'pm'}`; };
 const SKY = [[0, '#2f3a72'], [330, '#6a5b95'], [420, '#f2b58a'], [540, '#8fcbe4'], [900, '#7fc0e2'], [1020, '#f0b872'], [1140, '#c66f7a'], [1260, '#41407c'], [1440, '#2f3a72']];
 const BUB = { order: 'exclaim', chat: 'chat', heart: 'heart', angry: 'angry', eat: 'eat', pay: 'coin', zzz: 'zzz', talk: 'journal', happy: 'smile' };
@@ -21,6 +21,12 @@ const bubbleSvg = `<g stroke-linejoin="round"><path d="M35 4C54 4 66 14 66 32C66
  */
 /** is a spot on the screen with k pixels of air around it, clear of every panel? */
 export const inClear = (p, { w, h, rects = [], k = 4 }) => p.x > k + 4 && p.y > k + 4 && p.x < w - k - 4 && p.y < h - k - 4 && !rects.some((q) => p.x > q.left - k && p.x < q.right + k && p.y > q.top - k && p.y < q.bottom + k);
+/** where a w by h label centred on p may stand: wholly on the screen, and beside a panel rather than under it */
+export function keepIn(p, size, { w, h, rects = [], m = 8, top = m }) {
+  const a = size.w / 2, b = size.h / 2, X = (v) => Math.max(a + m, Math.min(w - a - m, v)), Y = (v) => Math.max(b + top, Math.min(h - b - m, v)); let x = X(p.x), y = Y(p.y);
+  for (const r of rects) if (x + a > r.left && x - a < r.right && y + b > r.top && y - b < r.bottom) y = Y((r.top + r.bottom) / 2 > h / 2 ? r.top - b - 4 : r.bottom + b + 4);
+  return { x, y };
+}
 export function aimMarker(p, { w, h, rects = [], last = 0, r = 24, gap = 58, order = [0, 1, 2, 3] }) {
   const free = (x, y, k = r) => inClear({ x, y }, { w, h, rects, k }), ang = (x, y) => (Math.atan2(p.y - y, p.x - x) * 180) / Math.PI - 90, S = [[0, -1], [0, 1], [1, 0], [-1, 0]];
   if (free(p.x, p.y, 4)) for (const i of order.includes(last) && last ? [last, ...order] : order) { const x = p.x + S[i][0] * gap, y = p.y + S[i][1] * gap; if (free(x, y)) return { x, y, a: ang(x, y), side: i, seen: true }; }
@@ -40,10 +46,10 @@ export function createHud(U) {
   const action = h('button.act.idle', { 'aria-label': 'Interact', html: `<svg class="pl" viewBox="0 0 100 100"><g stroke-linejoin="round"><circle cx="51" cy="55" r="44" fill="#2a1030" opacity=".3"/>${cel('M50 4C78 4 95 22 95 49S77 94 50 94S5 76 5 49S22 4 50 4z', '#c64f3b', { w: 4, o: [-4, -6] })}<path d="M50 13C73 13 86 27 86 48S72 84 50 84S14 70 14 48S27 13 50 13z" fill="none" stroke="#ffe3b8" stroke-width="2.4" stroke-dasharray="6 5" opacity=".8"/></g></svg><span class="in"></span>` });
   const press = (v) => { input.hold('interact', v); action.classList.toggle('down', v); if (v) input.vibrate('tap'); }; action.addEventListener('pointerdown', (e) => { e.preventDefault(); press(true); }); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) action.addEventListener(e, () => press(false));
   const dBtn = (ic, color, key, label, on) => { const b = h(`button.d-b.s-btn-${color}`, { 'aria-label': label, title: label, onclick: on }, icon(ic), U.glyph(key)); return b; };
-  const bBook = dBtn('book', 'teal', 'menu', 'Café book', () => U.book.open()), bBuild = dBtn('build', 'gold', 'build', 'Decorate', () => U.build.enter()), bPause = dBtn('settings', 'cream', '', 'Pause', () => U.scenes.pause());
+  const bBook = dBtn('book', 'teal', 'book', 'Café book', () => U.book.open()), bBuild = dBtn('build', 'gold', 'build', 'Decorate', () => U.build.enter()), bPause = dBtn('settings', 'cream', 'pause', 'Pause', () => U.scenes.pause());
   const dock = h('div.dock', bPause, bBuild, bBook);
   const h1 = md, trEl = dial; const el = h('div.hud.off', h('div.h-tl', md, purse), h('div.h-tr', dial, h('div.h-r2', signWrap, speed, one)), goal, rail, tray, prompt, dock, action, joy); U.hudHost.append(el);
-  const saver = h('div.saver', icon('feather'), h('span.hand', 'saved')); U.topEl.append(saver);
+  const saver = h('div.saver', icon('feather'), h('span.hand', 'saved')); dial.append(saver);
   const bubs = new Map(), jobs = new Map(), tickets = new Map();
 
   const doSign = () => { const p = U.s.time.phase; if (p === 'prep') U.book.opening(); else if (p === 'open') U.confirm({ title: 'Close early?', text: 'Guests already seated will finish up, and nobody new will come in.', yes: 'Close up', icon: 'closed', on: () => U.do('closeCafe') }); else if (p === 'evening') U.do('nextDay'); };
@@ -54,11 +60,12 @@ export function createHud(U) {
   }
   let starK = '', goalK = '', dateK = '', heldK = null;
   /** a young café is led guest by guest; whatever the quest is about waits on the second line */
-  const live = () => { const q = (U.q('questList') || [])[0]; return guideStep(U.q('objective'), U.s.level, q) || dayStep(U.s.time.phase, U.s.level, q, U.s.items); };
+  const live = () => { const q = (U.q('questList') || [])[0]; const step = U.q('objective'), s = U.s, day = (lv) => dayStep(s.time.phase, lv, q, s.items, s.recipes, (id) => s.money < 20 || U.q('canCook', id)?.ok !== false); return s.level > GUIDED ? guideStep(step, s.level, q) || remind.pick(step || day(GUIDED)) : guideStep(step, s.level, q) || day(s.level); };
+  const remind = reminder();
   function paintGoal() {
     let q = null; const list = U.q('questList'), now = live(); if (list?.length) q = (!now && list.find((x) => x.ready)) || list[0]; const k = (q ? q.id + JSON.stringify(q.goals.map((g) => [g.n, g.done])) + q.ready : '') + (now ? now.kind + now.label : ''); if (k === goalK) return; const old = goalK; goalK = k; goal.hidden = !q && !now; if (!q && !now) return;
     const line = (g) => h('p', { cls: g.done ? 'done' : '' }, g.target > 1 ? h('span.n.num', `${Math.min(g.n, g.target)}/${g.target}`) : null, g.label); goal.classList.toggle('ready', !!q?.ready && !now); goal.classList.toggle('live', !!now);
-    if (now) { const g = q?.goals.find((x) => !x.done); fill(goal, h('h4', icon({ serve: 'tray', collect: 'tray', stow: 'display', order: 'quest', cook: 'cook', stock: 'market', clear: 'sparkle', wait: 'wait', open: 'open', sleep: 'moon' }[now.kind] || 'quest'), h('span.grow', now.label)), g ? line(g) : null); }
+    if (now) { const g = q?.goals.find((x) => !x.done); fill(goal, h('h4', icon({ serve: 'tray', collect: 'tray', stow: 'display', order: 'quest', cook: 'cook', stock: 'market', clear: 'sparkle', wait: 'wait', open: 'open', sleep: 'moon', menu: 'menu' }[now.kind] || 'quest'), h('span.grow', now.label)), g ? line(g) : null); }
     else fill(goal, h('h4', icon(q.ready ? 'gift' : 'quest'), h('span.grow', q.quest?.name || q.name || 'Goal')), q.ready ? h('p.hand', { style: 'font-size:1.2rem;color:#2f8577' }, 'Done! Open the book to claim.') : q.goals.map(line)); if (old) bump(goal, 1.08);
   }
   function paintTickets() {
@@ -98,20 +105,27 @@ export function createHud(U) {
     const work = () => (ph === 'prep' ? till() : U.q('objective')?.target || none);
     switch (g.type) {
       case 'visit': return at(it(g.station || 'register')); case 'own': return g.station && it(g.station) ? at(it(g.station)) : ui(bBuild); case 'cook': return at(it(U.db.RECIPES[g.recipe]?.station || 'espresso')); case 'openCafe': return ph === 'prep' ? till() : none; case 'serve': case 'perfect': case 'earn': case 'level': case 'master': case 'stars': return s.level <= 4 ? work() : none; case 'buyItem': case 'cozy': case 'decor': return ui(bBuild); case 'endDay': return ph === 'evening' ? ui(sign) : none;
-      case 'talk': case 'gift': case 'hearts': return at(E.customers.find((c) => c.regular && c.state !== 'leaving' && (!g.regular || c.regular === g.regular) && !s.today.talked[c.regular]), 1.1); case 'zone': case 'buyIngredient': case 'menu': case 'hire': case 'project': case 'learn': case 'upgrade': case 'experiment': return ui(bBook); case 'plant': case 'water': case 'harvest': { if (!s.zones.garden) return ui(bBook); const i = s.garden.findIndex((p, k) => (g.type === 'plant' ? !p && k < (U.q('plotCount') || 0) : g.type === 'harvest' ? p?.growth >= 1 : p && !p.watered)); return i >= 0 ? { x: 12.9 + 0.85 * (i % 6), y: 1.2, z: i < 6 ? 10.6 : 12.6 } : none; } default: return none;
+      case 'talk': case 'gift': case 'hearts': return at(E.customers.find((c) => c.regular && c.sit && !c.slide && !['leaving', 'waiting', 'ordering', 'toSeat'].includes(c.state) /* the game only lets a settled guest chat */ && (!g.regular || c.regular === g.regular) && !s.today.talked[c.regular]), 1.1); case 'zone': case 'buyIngredient': case 'menu': case 'hire': case 'project': case 'learn': case 'upgrade': case 'experiment': return ui(bBook); case 'plant': case 'water': case 'harvest': { if (!s.zones.garden) return ui(bBook); const i = s.garden.findIndex((p, k) => (g.type === 'plant' ? !p && k < (U.q('plotCount') || 0) : g.type === 'harvest' ? p?.growth >= 1 : p && !p.watered)); return i >= 0 ? { x: 12.9 + 0.85 * (i % 6), y: 1.2, z: i < 6 ? 10.6 : 12.6 } : none; } default: return none;
     }
   }
   let aimT = 0, target = {}, lit = null;
   /** the card and the arrow are also the shortest way to do what they say, wherever the target hides */
   function go(arrow) {
-    const n = live(); if (n && n.kind !== 'wait') { if (n.kind === 'open' || n.kind === 'sleep') doSign(); else if (n.kind === 'stock') U.book.open(); else if (n.kind === 'clear') U.do('moveTo', n.target.x, n.target.z); else U.do('interact', { kind: n.id ? 'customer' : 'item', id: n.id || n.uid, uid: n.uid, x: n.target.x, z: n.target.z }); return true; }
+    const n = live(); if (n && n.kind !== 'wait') { if (n.kind === 'open' || n.kind === 'sleep') doSign(); else if (n.kind === 'stock' || n.kind === 'menu') U.book.open(); else if (n.kind === 'clear') U.do('moveTo', n.target.x, n.target.z); else U.do('interact', { kind: n.id ? 'customer' : 'item', id: n.id || n.uid, uid: n.uid, x: n.target.x, z: n.target.z }); return true; }
     if (!arrow || target.x === undefined) return false; const p = U.project(target.x, target.y, target.z); if (p) tapWorld({ x: p.x, y: p.y, touch: true }); return true;
   }
   /** someone who needs something must not stay behind the buttons or past the edge: the view slides over a little while the player stands still */
   let nudge = 0, nudged = '', panned = 0;
+  function slide(p, dt, speed) { const x = innerWidth / 2 - p.x, y = innerHeight * 0.5 - p.y, L = Math.hypot(x, y) || 1, v = Math.min(420, speed + L) * Math.min(dt, 0.05); U.view.panBy((x / L) * v, (y / L) * v); }
+  /** the guest who has just been served stays in the picture while the thanks float up, even if the player walks off at once */
+  let thanks = null;
+  function thank(dt) {
+    if (!thanks) return false; if ((thanks.t -= dt) < 0 || thanks.e.gone) { thanks = null; return false; } if (!U.view?.panBy || panned > 0) return true;
+    const p = U.project(thanks.e.x, 1.4, thanks.e.z); if (p && !inClear(p, { w: innerWidth, h: innerHeight, rects, k: 52 })) slide(p, dt, 240); return true;
+  }
   function reveal(p, n, dt) {
-    panned -= dt; const h = U.game.entities?.hero, key = n ? n.kind + (n.id || n.uid || '') : ''; if (key !== nudged) { nudged = key; nudge = 0; } if (!n || panned > 0 || h?.moving || input.joy || !U.view?.panBy || nudge < 0) return; const o = { w: innerWidth, h: innerHeight, rects };
-    if (!nudge && inClear(p, { ...o, k: 26 })) return; if (inClear(p, { ...o, k: 44 }) || (nudge += dt) > 2.4) { nudge = nudge > 2.4 ? -1 : 0; return; } const x = innerWidth / 2 - p.x, y = innerHeight * 0.5 - p.y, L = Math.hypot(x, y) || 1, v = Math.min(420, 120 + L) * Math.min(dt, 0.05); U.view.panBy((x / L) * v, (y / L) * v);
+    if (thanks) return; const h = U.game.entities?.hero, key = n ? n.kind + (n.id || n.uid || '') : ''; if (key !== nudged) { nudged = key; nudge = 0; } if (!n || panned > 0 || h?.moving || input.joy || !U.view?.panBy || nudge < 0) return; const o = { w: innerWidth, h: innerHeight, rects };
+    if (!nudge && inClear(p, { ...o, k: 26 })) return; if (inClear(p, { ...o, k: 44 }) || (nudge += dt) > 2.4) { nudge = nudge > 2.4 ? -1 : 0; return; } slide(p, dt, 120);
   }
   function paintGuide(dt) {
     if (--aimT < 0) { aimT = 12; target = aim(); if (lit !== (target.ui || null)) { lit?.classList.remove('wanted'); lit = target.ui || null; lit?.classList.add('wanted'); } } if (target.x === undefined) { guide.hidden = ring.hidden = true; return; } const p = U.project(target.x, target.y, target.z); if (!p) { guide.hidden = ring.hidden = true; return; }
@@ -119,7 +133,7 @@ export function createHud(U) {
   }
   let side = 0; const place2 = (p, last) => aimMarker(p, { w: innerWidth, h: innerHeight, rects, last, order: target.guest ? [2, 3, 1] : [0, 1, 2, 3] });
   function paintWorld(dt) {
-    if (!U.engine) return; edges.length = 0; if (--rectT < 0) { rectT = 8; measure(); } paintGuide(dt); const G = U.game, E = G.entities || {}, seen = new Set(), js = new Set(), d = U.engine.rig.focusDist || 20, zoom = Math.max(0.62, Math.min(1.15, 19 / d)); const near = G.nearest; let i = 0;
+    if (!U.engine) return; edges.length = 0; if (--rectT < 0) { rectT = 8; measure(); } remind.tick(dt, vis && !U.layers.length && !U.game.scene && !U.game.entities?.hero?.moving && !input.joy); panned -= dt; thank(dt); paintGuide(dt); paintFloats(); const G = U.game, E = G.entities || {}, seen = new Set(), js = new Set(), d = U.engine.rig.focusDist || 20, zoom = Math.max(0.62, Math.min(1.15, 19 / d)); const near = G.nearest; let i = 0;
     for (const L of [E.customers, E.staff, E.guests]) for (const e of L || []) {
       const b = e.bubble; if (!b) continue; if (++i > 26) break; const food = b.kind === 'wait' && U.db.RECIPES[b.recipe]; const key = b.kind + (b.recipe || ''); const small = b.kind === 'eat' || b.kind === 'zzz' || b.kind === 'chat';
       const hd = { child: 1.25, stout: 1.8, elder: 1.62, teen: 1.62 }[e.look?.body] || 1.85, el = place(bubs, e.id, () => h('div.bub', { html: `<svg class="bg" viewBox="0 0 70 82">${bubbleSvg}<path class="pt2" d="M35 4C54 4 66 14 66 32C66 48 55 58 43 60C40 62 38 72 35 78C32 72 30 62 27 60C15 58 4 48 4 32C4 14 16 4 35 4z" fill="none" stroke-width="4.6" pathLength="100" stroke-dasharray="100"/></svg><span class="ico"></span>` }), e.x, hd - (e.sit ? 0.42 : 0), e.z, seen, zoom, b.kind === 'order' || b.kind === 'wait' || b.kind === 'pay' || b.kind === 'talk'); if (!el) continue;
@@ -132,10 +146,21 @@ export function createHud(U) {
     for (const [id, b] of jobs) if (!js.has(id)) { b.remove(); jobs.delete(id); }
   }
   /** number or icon that floats up from a world position */
-  function float(html, x, y, z, color) { const p = Number.isFinite(x) ? U.project(x, y, z) : null; if (!p) return; const f = h('div.fl.num.ink-t', { html, style: color ? `color:${color}` : '' }); world.append(f); const w = `translate(${p.x}px,${p.y}px) translate(-50%,-50%)`; anim(f, [{ transform: w + ' scale(.4)', opacity: 0 }, { transform: w + ' translateY(-22px) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: w + ' translateY(-42px)', opacity: 1, offset: 0.7 }, { transform: w + ' translateY(-62px)', opacity: 0 }], { duration: 1250, easing: 'ease-out', fill: 'both' }); setTimeout(() => f.remove(), 1240); }
+  // The word follows its guest while the view moves, and stops at the edge of the screen instead of leaving it.
+  const floats = new Set(), RISE = 62;
+  function setFloat(f) { const p = U.project(f.x, f.y, f.z); if (!p) return; const q = keepIn({ x: p.x, y: p.y - RISE / 2 }, { w: f.w, h: f.h + RISE }, { w: innerWidth, h: innerHeight, rects }); f.el.style.transform = `translate(${q.x.toFixed(1)}px,${(q.y + RISE / 2).toFixed(1)}px) translate(-50%,-50%)`; }
+  function paintFloats() { for (const f of floats) setFloat(f); }
+  function float(html, x, y, z, color) {
+    if (!Number.isFinite(x) || !U.project(x, y, z)) return; const b = h('div.num.ink-t.fl-in', { html, style: color ? `color:${color}` : '' }), el = h('div.fl', b); world.append(el); const f = { el, x, y, z, w: el.offsetWidth * 1.15, h: el.offsetHeight }; floats.add(f); setFloat(f);
+    anim(b, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'translateY(-22px) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translateY(-42px)', opacity: 1, offset: 0.7 }, { transform: `translateY(-${RISE}px)`, opacity: 0 }], { duration: 1250, easing: 'ease-out', fill: 'both' }); setTimeout(() => { floats.delete(f); el.remove(); }, 1240);
+  }
+  // what a level pays is counted when its card has said so, not before
+  const owed = { money: 0, gems: 0 }; let gemN = null;
+  bus.on('level', ({ level, info }) => { const w = info?.reward || U.db.LEVELS.find?.((l) => l.level === level)?.reward || {}; owed.money += w.money || 0; owed.gems += w.gems || 0; });
+  bus.on('level:shown', ({ reward: w = {} }) => { if (!(owed.money + owed.gems)) return; owed.money = Math.max(0, owed.money - (w.money || 0)); owed.gems = Math.max(0, owed.gems - (w.gems || 0)); slow = 0; if (w.money) bump(purse.querySelector('.ic'), 1.35); });
   bus.on('money', ({ delta, x, z, why }) => { if (!S) return; if (delta > 0) bump(purse.querySelector('.ic'), 1.35); if (Number.isFinite(x)) float(`${delta > 0 ? '+' : ''}${fmt(delta)}${icon(why === 'tip' ? 'heart' : 'coin')}`, x, 1.6, z, why === 'tip' ? '#ffd9cf' : '#ffe9a8'); });
-  bus.on('customer:served', ({ entity: e, serve }) => { const q = serve?.quality; if (e && q) float({ perfect: 'Perfect!', great: 'Lovely!', good: 'Good', ok: 'Fine' }[q] || '', e.x, 2.2, e.z, q === 'perfect' ? '#ffd24a' : '#fff6df'); });
-  bus.on('cook:ready', () => input.vibrate('tick')); bus.on('customer:served', () => input.vibrate('tap')); bus.on('minigame:result', () => input.vibrate('good')); bus.on('level', () => input.vibrate('big')); bus.on('gems', () => bump(gems, 1.5));
+  bus.on('customer:served', ({ entity: e, serve }) => { if (e) thanks = { e, t: 1.2 }; const q = serve?.quality; if (e && q) float({ perfect: 'Perfect!', great: 'Lovely!', good: 'Good', ok: 'Fine' }[q] || '', e.x, 2.2, e.z, q === 'perfect' ? '#ffd24a' : '#fff6df'); });
+  bus.on('cook:ready', () => input.vibrate('tick')); bus.on('customer:served', () => input.vibrate('tap')); bus.on('minigame:result', () => input.vibrate('good')); bus.on('level', () => input.vibrate('big'));
 
   // ---- playing input ----
   let hold = 0;
@@ -144,18 +169,20 @@ export function createHud(U) {
     const V = U.view; if (input.zoom) { V?.zoomBy?.(input.zoom); input.zoom = 0; } if (input.panX || input.panY) { V?.panBy?.(input.panX, input.panY); panned = 4; input.panX = input.panY = 0; } if (input.device === 'gamepad' && Math.hypot(input.stick2.x, input.stick2.y) > 0.2) { V?.panBy?.(-input.stick2.x * 620 * dt, -input.stick2.y * 620 * dt); }
     if (input.consume('interact')) { const n = G.nearest; if (n) U.do('interact'); }
     if (input.consume('menu')) { if (input.device === 'gamepad') U.scenes.pause(); else U.book.open(); return; } if (input.consume('back')) { if (input.device === 'gamepad' && (G.entities?.hero?.held || []).length) U.do('putAway'); else if (input.device !== 'gamepad') U.scenes.pause(); return; }
-    if (input.consume('x') || input.consume('recipes')) { U.book.open('recipes'); return; } if (input.consume('y') || input.consume('build')) { U.build.enter(); return; } if (input.consume('pantry')) { U.book.open('pantry'); return; } if (input.consume('journal')) { U.book.open('journal'); return; }
+    if (input.consume('x')) { U.book.open(); return; } if (input.consume('recipes')) { U.book.open('recipes'); return; } if (input.consume('y') || input.consume('build')) { U.build.enter(); return; } if (input.consume('pantry')) { U.book.open('pantry'); return; } if (input.consume('journal')) { U.book.open('journal'); return; }
     if (input.pressed('select') || input.pressed('open')) { doSign(); return; }
     for (let i = 0; i < 4; i++) if (input.pressed('speed' + i)) U.do('setSpeed', i); if (input.pressed('tabR')) U.do('setSpeed', Math.min(3, (s.time.speed || 1) + 1)); if (input.pressed('tabL') && input.device === 'gamepad') U.do('setSpeed', Math.max(1, (s.time.speed || 1) - 1));
     for (const tap of input.taps.splice(0)) tapWorld(tap); void hold; void dt;
   }
   function tapWorld(tap) {
-    const G = U.game; let best = null, bd = tap.touch ? 52 : 40; const cand = [];
-    for (const e of G.entities?.customers || []) if (e.state !== 'leaving') cand.push({ kind: 'customer', id: e.id, x: e.x, z: e.z, y: 0.9, w: e.bubble ? 0.8 : 1.1 }, ...(e.bubble ? [{ kind: 'customer', id: e.id, x: e.x, z: e.z, y: 2.1, w: 0.85 }] : []));
+    // a tap inside the ring means the ringed thing, whoever sits in front of it or happens to be nearest
+    const step = ring.hidden ? null : live(), at = step && step.kind !== 'wait' && step.target.x !== undefined && U.project(step.target.x, step.target.y, step.target.z); if (at && Math.hypot(at.x - tap.x, at.y - tap.y) < 28) { go(); mark(step.target.x, step.target.z, true); return; }
+    const G = U.game; let best = null, bd = tap.touch ? 52 : 40; const cand = [], held = G.entities?.hero?.held || [], idle = (e) => e.state === 'waiting' && !(e.wants || []).some((q) => !q.got && held.some((k) => k.recipe === q.recipe)); // only a hello to be had: whoever needs something goes first
+    for (const e of G.entities?.customers || []) if (e.state !== 'leaving') cand.push({ kind: 'customer', id: e.id, x: e.x, z: e.z, y: 0.9, w: idle(e) ? 1.3 : e.bubble ? 0.8 : 1.1 }, ...(e.bubble ? [{ kind: 'customer', id: e.id, x: e.x, z: e.z, y: 2.1, w: idle(e) ? 1.2 : 0.85 }] : []));
     for (const e of [...(G.entities?.staff || []), ...(G.entities?.guests || [])]) cand.push({ kind: e.regular ? 'regular' : 'staff', id: e.regular || e.id, x: e.x, z: e.z, y: 0.9, w: 1.1 }); for (const e of G.entities?.pets || []) cand.push({ kind: 'pet', id: e.id, x: e.x, z: e.z, y: 0.25, w: 1.1 });
     for (const it of U.s.items) { const d = U.db.ITEMS[it.type]; if (d && (d.station || ['station', 'counter', 'table', 'storage'].includes(d.cat))) cand.push({ kind: 'item', id: it.uid, uid: it.uid, x: it.x, z: it.z, y: 0.8, w: d.station ? 0.9 : 1.3, st: !!d.station, table: d.cat === 'table' }); }
     if (U.s.zones.garden) U.s.garden.forEach((p, i) => { const q = { x: 12.9 + 0.85 * (i % 6), z: i < 6 ? 10.6 : 12.6 }; cand.push({ kind: 'plot', id: i, ...q, y: 0.2, w: 1 }); });
-    if (G.nearest) cand.push({ kind: G.nearest.kind, id: G.nearest.id, x: G.nearest.x, z: G.nearest.z, y: 0.7, w: 0.9 });
+    if (G.nearest && G.nearest.kind !== 'customer') cand.push({ kind: G.nearest.kind, id: G.nearest.id, x: G.nearest.x, z: G.nearest.z, y: 0.7, w: 0.9 });
     for (const c of cand) { const p = U.project(c.x, c.y, c.z); if (!p) continue; const d = Math.hypot(p.x - tap.x, (p.y - tap.y) * 0.85) * c.w; if (d < bd) { bd = d; best = c; } }
     const g = U.ground(tap.x, tap.y); if (best) { const r = U.act.interact?.({ kind: best.kind, id: best.id, uid: best.uid, x: best.x, z: best.z }); if (r?.ok) { mark(best.x, best.z, true); return; } if (r?.reason && !/Nothing to do/.test(r.reason)) { U.toast(r.reason, 'info', 'info'); return; } }
     if (g) { const r = U.act.moveTo?.(g.x, g.z); if (r?.ok) mark(g.x, g.z); }
@@ -163,15 +190,15 @@ export function createHud(U) {
   function mark(x, z, hot) { const p = U.project(x, 0, z); if (!p) return; const m = h('div', { style: 'position:absolute;left:0;top:0;width:3rem;height:1.7rem;margin:-.85rem 0 0 -1.5rem', html: `<svg viewBox="0 0 60 34" style="overflow:visible"><ellipse cx="30" cy="17" rx="25" ry="12" fill="none" stroke="${INK}" stroke-width="6.5"/><ellipse cx="30" cy="17" rx="25" ry="12" fill="none" stroke="${hot ? '#ffd24a' : '#fff6df'}" stroke-width="3"/></svg>` }); world.append(m); const w = `translate(${p.x}px,${p.y}px)`; anim(m, [{ transform: w + ' scale(.3)', opacity: 1 }, { transform: w + ' scale(1.050)', opacity: 1, offset: 0.4 }, { transform: w + ' scale(1.250)', opacity: 0 }], { duration: 480, easing: 'ease-out', fill: 'both' }); setTimeout(() => m.remove(), 470); }
 
   return {
-    el, input: gameInput, float, medal: md, doSign,
+    el, input: gameInput, float, medal: md, doSign, step: live,
     show(v) { if (vis === v) return; vis = v; el.classList.toggle('off', !v); world.style.opacity = v || U.layers?.at(-1)?.hud ? 1 : 0; if (!v) { U.act.moveInput?.(0, 0); if (action.classList.contains('down')) press(false); } },
     saved(ok) { if (!ok) { U.toast('The café could not be saved on this device.', 'save', 'bad'); return; } saver.classList.add('on'); clearTimeout(saver._t); saver._t = setTimeout(() => saver.classList.remove('on'), 1900); },
-    rebuild() { S = U.s; starK = goalK = dateK = signK = ''; heldK = null; wasNear = '?'; if (S) { money.set(S.money, true); slow = 0; } },
+    rebuild() { S = U.s; starK = goalK = dateK = signK = ''; heldK = null; wasNear = '?'; gemN = null; owed.money = owed.gems = 0; thanks = null; if (S) { money.set(S.money, true); slow = 0; } },
     update(dt) {
       t += dt; S = U.s; const j = input.joy; joy.classList.toggle('on', !!j && vis); if (j) { joy.style.left = j.x + 'px'; joy.style.top = j.y + 'px'; joy.querySelector('.kn').setAttribute('transform', `translate(${((j.dx || 0) * 0.85).toFixed(1)} ${((j.dy || 0) * 0.85).toFixed(1)})`); } else { const f = input.device === 'touch' && vis && t < 14; joy.classList.toggle('hint', f); if (f) { joy.style.left = (input.leftHanded ? innerWidth - 100 : 96) + 'px'; joy.style.top = innerHeight - 96 + 'px'; } }
       if (!S || !U.ctx.playing) { if (bubs.size || jobs.size) { world.textContent = ''; bubs.clear(); jobs.clear(); } return; } if (!vis && !U.layers.at(-1)?.hud) return;
       paintWorld(dt); paintPrompt(); if ((slow -= dt) > 0) return; slow = 0.12; camT++;
-      money.set(S.money); gems.textContent = fmt(S.gems); const need = U.q('xpNeed') ?? U.db.LEVELS.find?.((l) => l.level === S.level + 1)?.xp ?? U.game.derived?.xpNext ?? 100; md.set(S.level, S.xp / Math.max(1, need));
+      money.set(Math.max(0, S.money - owed.money)); const gn = Math.max(0, S.gems - owed.gems); if (gn !== gemN) { const up = gemN !== null && gn > gemN; gemN = gn; gems.textContent = fmt(gn); /* written once per change: rewriting it during the bump could blank it for a frame */ if (up) bump(gems, 1.5); } const need = U.q('xpNeed') ?? U.db.LEVELS.find?.((l) => l.level === S.level + 1)?.xp ?? U.game.derived?.xpNext ?? 100; md.set(S.level, S.xp / Math.max(1, need));
       const sk = (Math.round(S.stars * 4) / 4).toFixed(2); if (sk !== starK) { starK = sk; fill(stars, icon('star'), h('span.num', S.stars.toFixed(1))); }
       const m = S.time.minutes; time.textContent = clock(m); let i = SKY.findIndex((k) => k[0] > m); i = Math.max(1, i < 0 ? SKY.length - 1 : i); const a = SKY[i - 1], b = SKY[i], f = (m - a[0]) / (b[0] - a[0]); sky.setAttribute('fill', mixc(a[1], b[1], Math.max(0, Math.min(1, f)))); const day = m > 360 && m < 1170, u = day ? (m - 360) / 810 : ((m < 360 ? m + 1440 : m) - 1170) / 630, an = Math.PI * (1 - u); orb.setAttribute('transform', `translate(${(86 + Math.cos(an) * 58).toFixed(1)} ${(84 - Math.sin(an) * 56).toFixed(1)})`); orb.firstChild.style.display = day ? '' : 'none'; orb.lastChild.style.display = day ? 'none' : '';
       const sd = U.db.eco.SEASON_DAYS || 14, dk = S.time.day + S.time.weather; if (dk !== dateK) { dateK = dk; const se = SEASONS[S.time.season || 0]; fill(date, icon(se.id), h('span', `${se.name} ${((S.time.day - 1) % sd) + 1}`), icon(hasIcon(S.time.weather) ? S.time.weather : 'sunny')); }

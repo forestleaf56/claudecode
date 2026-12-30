@@ -30,3 +30,24 @@ test('morning and evening have a next step too', async () => {
   const { dayStep } = await import('../src/game/objective.js'), { QUESTS } = await import('../src/data/quests.js'), items = [{ uid: 'r', type: 'register', x: 3, z: 4 }], q = (id) => ({ id, quest: QUESTS[id], goals: QUESTS[id].goals.map(() => ({ done: false })) });
   assert.equal(dayStep('prep', 3, q('m06'), items).kind, 'open', 'talking to regulars needs guests'); assert.equal(dayStep('prep', 2, q('m04'), items), null, 'furniture can be bought before opening'); assert.equal(dayStep('prep', 1, q('m01'), items), null); assert.equal(dayStep('evening', 3, q('m06'), items).target.ui, 'sign'); assert.equal(dayStep('open', 3, q('m06'), items), null); assert.equal(dayStep('prep', 9, q('m06'), items), null);
 });
+test('a quest about bakes first asks for a bake on the menu', async () => {
+  const { dayStep } = await import('../src/game/objective.js'), { QUESTS } = await import('../src/data/quests.js'), { RECIPES } = await import('../src/data/recipes.js'), items = [{ uid: 'r', type: 'register', x: 3, z: 4 }], quest = { id: 'm07', quest: QUESTS.m07, goals: [{ done: false }] }, bake = Object.values(RECIPES).find((r) => r.cat === 'bakery').id;
+  assert.equal(dayStep('prep', 3, quest, items, { [bake]: { known: true, onMenu: false } }).kind, 'menu'); assert.equal(dayStep('prep', 3, quest, items, { [bake]: { known: true, onMenu: true } }).kind, 'open'); assert.equal(dayStep('prep', 3, quest, items, {}).kind, 'open');
+});
+test('floating words stay on the screen and beside the panels', async () => {
+  const { keepIn } = await import('../src/ui/hud.js'), o = { w: 390, h: 780, rects: [{ left: 5, right: 175, top: 155, bottom: 237 }] };
+  for (const x of [-60, 0, 200, 389, 500]) for (const y of [-40, 100, 200, 400, 900]) { const q = keepIn({ x, y }, { w: 90, h: 90 }, o); assert.ok(q.x >= 45 && q.x <= 345 && q.y >= 45 && q.y <= 735, `${x},${y}`); assert.ok(!(q.x - 45 < 175 && q.y + 45 > 155 && q.y - 45 < 237), `under the card at ${x},${y}`); }
+});
+test('queues are served at the till, and an empty pantry is noticed before guests turn away', () => {
+  const items = [{ uid: 'r', type: 'register', x: 3, z: 4 }, { uid: 'e', type: 'espresso', x: 1, z: 1 }], c = { id: 'g', name: 'Percy', state: 'queue', x: 3, z: 6, party: { queue: 'r' }, bubble: { kind: 'order', patience: 1 } }, live = { phase: 'open', items, entities: { customers: [c] }, menu: ['hollowCoffee', 'morningCloud'] };
+  const s = serviceStep(live); assert.equal(s.uid, 'r'); assert.deepEqual([s.target.x, s.target.z], [3, 4]); assert.equal(s.id, undefined);
+  assert.equal(serviceStep(live, () => false).kind, 'stock'); assert.equal(serviceStep(live, (id) => id === 'hollowCoffee').kind, 'order'); assert.equal(serviceStep({ ...live, entities: { customers: [] } }, (id) => id === 'hollowCoffee').kind, 'stock');
+});
+test('past the guided levels a hint only comes back for someone standing still', async () => {
+  const { reminder } = await import('../src/game/objective.js'), r = reminder(6), a = { kind: 'cook', uid: 'e' }, b = { kind: 'order', id: 'g' };
+  assert.equal(r.pick(a), null); r.tick(7, true); assert.equal(r.pick(a), a); r.tick(1, false); assert.equal(r.pick(a), a, 'stays while the player walks there'); assert.equal(r.pick(b), null, 'the next one has to be waited for again'); r.tick(7, true); assert.equal(r.pick(b), b); assert.equal(r.pick(null), null);
+});
+test('the pantry is filled before the doors open', async () => {
+  const { dayStep } = await import('../src/game/objective.js'), { QUESTS } = await import('../src/data/quests.js'), items = [{ uid: 'r', type: 'register', x: 3, z: 4 }], quest = { id: 'm07', quest: QUESTS.m07, goals: [{ done: false }] }, menu = { hollowCoffee: { known: true, onMenu: true }, oatCookie: { known: true, onMenu: true } }, bake = Object.keys(menu).at(-1);
+  const s = dayStep('prep', 4, quest, items, menu, (id) => id !== bake); assert.equal(s.kind, 'stock'); assert.equal(s.recipe, bake); assert.equal(dayStep('prep', 4, quest, items, menu).kind, 'open'); assert.equal(dayStep('open', 4, quest, items, menu, () => false), null);
+});

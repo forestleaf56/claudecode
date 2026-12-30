@@ -51,7 +51,7 @@
 .jobb{position:absolute;left:0;top:0;width:3.1rem;height:3.1rem;margin:-3.1rem 0 0 -1.55rem;will-change:transform}.jobb svg.rg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.jobb .ic{position:absolute;inset:.55rem;width:2rem;height:2rem}.jobb.rdy{animation:hop .8s ease-in-out infinite}@keyframes hop{50%{margin-top:-3.6rem}}
 .fl{position:absolute;left:0;top:0;font-size:1.45rem;display:flex;gap:.15rem;align-items:center;white-space:nowrap;pointer-events:none}.fl .ic{width:1.5rem;height:1.5rem}
 .toasts{position:absolute;left:50%;top:calc(var(--st) + 8.7rem);transform:translateX(-50%);display:flex;flex-direction:column;gap:.4rem;align-items:center;z-index:70;pointer-events:none;width:max-content;max-width:min(94vw,34rem)}.toast{display:flex;align-items:center;gap:.6rem;padding:.35rem 1.15rem .6rem .8rem;font-size:1.03rem;font-weight:700}.toast .ic{width:2rem;height:2rem}
-.saver{position:absolute;right:calc(var(--sr) + .9rem);bottom:calc(var(--sb) + 5.4rem);display:flex;align-items:center;gap:.3rem;color:var(--cream);opacity:0;transition:opacity .35s;font-size:.9rem;z-index:60;pointer-events:none}.saver .ic{width:1.6rem;height:1.6rem}.saver.on{opacity:1}.saver.on .ic{animation:quill .9s ease-in-out 2}@keyframes quill{25%{transform:rotate(-14deg) translateX(-4px)}75%{transform:rotate(10deg) translateX(4px)}}
+.saver{position:absolute;right:calc(100% + .3rem);top:1.6rem;display:flex;align-items:center;gap:.3rem;color:var(--cream);opacity:0;transition:opacity .35s;font-size:.9rem;z-index:60;pointer-events:none}.saver .ic{width:1.6rem;height:1.6rem}.saver.on{opacity:1}.saver.on .ic{animation:quill .9s ease-in-out 2}@keyframes quill{25%{transform:rotate(-14deg) translateX(-4px)}75%{transform:rotate(10deg) translateX(4px)}}
 
 /* ---- book shell ---- */
 .book{width:min(72rem,100%);height:min(43rem,100%);display:flex;flex-direction:column;position:relative}
@@ -228,3 +228,7 @@
 @media (min-aspect-ratio:1/1) and (min-height:481px){.rail{transform:translateX(round(-50%,1px))}}@media (max-height:520px) and (min-aspect-ratio:1/1){.mini>.ribbon{transform:translateX(round(-50%,1px))}}
 /* two rows of guests on a phone: the back row wears its names above the heads, where the front row cannot cover them */
 @media (max-aspect-ratio:1/1){.gst:nth-child(odd):not(.me) .nm{bottom:auto;top:-.1rem}}
+.fl-in{display:flex;gap:.15rem;align-items:center}
+/* the reason a spot will not do is read at a glance; Place goes grey with it */
+.bm .why.no{display:flex;align-items:center;gap:.3rem;margin-top:.25rem;padding:.15rem .6rem .3rem .35rem;color:#9c2f22;font-size:.98rem;font-weight:800;line-height:1.05;white-space:normal}.bm .why.no .ic{width:1.35rem;height:1.35rem;flex:none}.bm .why:not(.no){color:#dff0b0}
+@media (max-aspect-ratio:1/1){.mini .tip:has(.mg-meter){display:grid;grid-template-columns:auto 1fr;gap:.35rem .6rem}.mini .tip .mg-meter{grid-column:1/-1;justify-self:center}}
