@@ -2,7 +2,8 @@
 // (uplift against river incision and talus failure), so ridgelines, spurs and valleys drain into the real river.
 //   height.u16  1025^2, 2 m cells, (metres + 8) * 160   mask.rgba  road, water, village, wet
 //   aux.webp    signed road distance, abs road distance, loose stone
-//   far.u16     1281^2, 8 m cells, (metres + 40) * 25   surf*.webp / far.webp  normal xz and occlusion
+//   surf*.webp  normal xz and occlusion   .cache/terrain/far-base.u16  1281^2, 8 m cells, (metres + 40) * 25
+// Run bake-peaks.mjs afterwards: it carves and paints the ranges outside the play area from far-base.u16.
 import fs from 'node:fs';
 import sharp from 'sharp';
 const N = 1025, SIZE = 2048, H = SIZE / 2, WL = 0.4, FAR = 5120, FN = 1281;
@@ -241,11 +242,10 @@ const fine = new Float32Array(2048 * 2048), g2 = new Land(N, H); g2.h = h;
 for (let j = 0; j < 2048; j++) for (let i = 0; i < 2048; i++) { const x = i + 0.5 - H, z = j + 0.5 - H, s = Math.hypot(hAt(x + 2, z) - hAt(x - 2, z), hAt(x, z + 2) - hAt(x, z - 2)) / 4; fine[j * 2048 + i] = g2.cubic(x, z) + sm(0.45, 1, s) * 2.4 * ridged(x / 13, z / 13, 3); }
 const b1 = blur(h, N, 7), b2 = blur(h, N, 28), aoN = (i, j) => { const id = Math.min(N - 1, (j + 1) >> 1) * N + Math.min(N - 1, (i + 1) >> 1); return 1 - sat((b1[id] - h[id]) * 0.07) * 0.5 - sat((b2[id] - h[id]) * 0.022) * 0.5; };
 await surface([[F('surf.webp'), 2048], [F('surf-low.webp'), 1024]], 2048, 1, (i, j) => fine[Math.min(2047, Math.max(0, j)) * 2048 + Math.min(2047, Math.max(0, i))], aoN);
-const f1 = blur(far, FN, 7); await surface([[F('far.webp'), FN]], FN, 8, (i, j) => far[Math.min(FN - 1, Math.max(0, j)) * FN + Math.min(FN - 1, Math.max(0, i))], (i, j) => 1 - sat((f1[j * FN + i] - far[j * FN + i]) * 0.018) * 0.7);
 const u16 = new Uint16Array(FN * FN); far.forEach((y, k) => { u16[k] = Math.max(0, Math.min(65535, Math.round((y + 40) * 25))); });
 fs.writeFileSync(F('mask.rgba'), mask); await sharp(aux, { raw: { width: N, height: N, channels: 3 } }).webp({ lossless: true, effort: 5 }).toFile(F('aux.webp'));
 for (const y of h) if (!(y >= -8 && y <= 401)) throw new Error(`height ${y} does not fit height.u16`);
-fs.writeFileSync(F('height.u16'), Buffer.from(Uint16Array.from(h, v => Math.round((v + 8) * 160)).buffer)); fs.writeFileSync(F('far.u16'), Buffer.from(u16.buffer));
+fs.writeFileSync(F('height.u16'), Buffer.from(Uint16Array.from(h, v => Math.round((v + 8) * 160)).buffer)); const stage = new URL('../.cache/terrain/', import.meta.url).pathname; fs.mkdirSync(stage, { recursive: true }); fs.writeFileSync(stage + 'far-base.u16', Buffer.from(u16.buffer));
 fs.writeFileSync(F('water.json'), JSON.stringify({ course: course.map(([x, z], k) => [+x.toFixed(1), +z.toFixed(1), +clevel[k].toFixed(2)]).filter((p, k) => k % 3 === 0 && Math.abs(p[1]) < 1300) }));
 let lo = 1e9, hi = -1e9; for (const y of h) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
 log('baked play area', lo.toFixed(1), hi.toFixed(1), 'steepest road grade', Math.max(...[...roads, ...paths].map(r => Math.max(...r.v.slice(1).map((y, k) => Math.abs(y - r.v[k]) / 2)))).toFixed(2));

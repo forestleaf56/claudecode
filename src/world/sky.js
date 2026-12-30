@@ -92,10 +92,10 @@ export async function createSky(ctx) {
     sun.position.copy(dir).multiplyScalar(100); const m = Math.max(c.r, c.g, c.b, 1e-6); sun.color.copy(c).multiplyScalar(1 / m); sun.intensity = m > 1e-5 ? m : 0;
     sky.skyColor.copy(skyE).lerp(over, P.over); const hour = ctx.time.hour;
     const mix = P.over, dawn = Math.max(smooth(4, 5.4, hour) * (1 - smooth(8.4, 10.6, hour)), .55 * smooth(18.6, 20.5, hour), hour < 5 ? .55 : 0);
-    amb.copy(sky.skyColor).multiplyScalar(.80); const al = amb.r * .3 + amb.g * .5 + amb.b * .2; amb.lerp(tmp.setRGB(al * .97, al, al * 1.05), .35);
+    amb.copy(sky.skyColor).multiplyScalar(.80); const al = amb.r * .3 + amb.g * .5 + amb.b * .2; amb.lerp(tmp.setRGB(al * .95, al, al * 1.07), .24);
     dir.toArray(U.sun); U.sun[3] = ctx.render && tier.shafts && sky.shaftRange ? sky.shaftRange : 0; c.toArray(U.sunCol); amb.toArray(U.amb); U.amb[3] = sky.wetness;
     const hz = P.haze; U.beta[0] = 1.15e-4 * hz; U.beta[1] = 1.7e-4 * hz; U.beta[2] = 2.7e-4 * hz; if (mix > 0) { const g = 1.7e-4 * hz; for (let i = 0; i < 3; i++) U.beta[i] += (g - U.beta[i]) * mix; } U.beta[3] = 900;
-    U.height[0] = P.fog * (1 + 2.2 * dawn); U.height[1] = 2; U.height[2] = 1 / (P.fog > .004 ? 38 : 26); U.mist[0] = .013 * P.mist * dawn + (P.mist > 1.5 ? .012 * (P.mist - 1.5) : 0); U.mist[1] = 1.2; U.mist[2] = 1 / 2.6;
+    U.height[0] = P.fog * (1 + 2.2 * dawn); U.height[1] = 2; U.height[2] = 1 / (P.fog > .004 ? 38 : 26 + 12 * (1 - dawn) * (1 - mix)); U.mist[0] = .013 * P.mist * dawn + (P.mist > 1.5 ? .012 * (P.mist - 1.5) : 0); U.mist[1] = 1.2; U.mist[2] = 1 / 2.6;
     U.misc[0] = hdr ? 1 : 0; U.misc[1] = 1024; const ax = active[0] ? sunDir : moonDir, al2 = Math.hypot(ax.x, ax.z) || 1; U.misc[2] = ax.x / al2; U.misc[3] = ax.z / al2; U.frame[0] = t % 3600; U.frame[2] = ctx.wind.dir.x * 3 * P.wind; U.frame[3] = ctx.wind.dir.y * 3 * P.wind;
     for (let i = 0; i < HORIZON; i++) { U.horiz[i * 4] = hor[i * 3]; U.horiz[i * 4 + 1] = hor[i * 3 + 1]; U.horiz[i * 4 + 2] = hor[i * 3 + 2]; }
     camera.getWorldDirection(vd); const dt = vd.x * U.misc[2] + vd.z * U.misc[3], s = Math.sqrt(Math.max(0, .5 - .5 * dt / (Math.hypot(vd.x, vd.z) || 1))) * (HORIZON - 1), i0 = Math.min(HORIZON - 2, s | 0), f = s - i0; sky.fogColor.setRGB(...[0, 1, 2].map(k => hor[i0 * 3 + k] * (1 - f) + hor[i0 * 3 + 3 + k] * f));

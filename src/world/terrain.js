@@ -1,9 +1,10 @@
 // THORNWAKE ground. One quadtree of instanced grid patches covers 10 km: 2 m cells near the player (exactly the triangles heightAt
 // samples), 8 m and coarser towards the mountain ring. Patches morph into their coarser neighbour, so there are no cracks or pops.
 // ctx.terrain = { mesh (near), group, material, wetness: uniform 0..1, heightTexture, farHeightAt(x, z), woodsAt(x, z), layers, normals, noise }.
+// Beyond about 400 m rock, snow, scree and woods come ready painted from tools/bake-peaks.mjs, on every tier; far shadows follow the hour.
 import { GRID, HALF, WATER_LEVEL } from './heightfield.js';
 const FAR = 5120, FN = 1281, ROOT = 2048, LAYERS = ['grass', 'forest', 'mud', 'road', 'cliff', 'scree', 'snow', 'bed'];
-const TIERS = { smooth: { cells: 32, k: 0.9, tex: 512, layers: 1 }, low: { cells: 32, k: 1.2, tex: 512, layers: 2 }, medium: { cells: 64, k: 1.25, tex: 1024, layers: 3 }, high: { cells: 64, k: 1.35, tex: 1024, layers: 3 }, ultra: { cells: 64, k: 2.4, tex: 1024, layers: 3 } };
+const TIERS = { smooth: { cells: 32, k: 0.9, kf: 1.4, tex: 512, layers: 1 }, low: { cells: 32, k: 1.2, kf: 1.6, tex: 512, layers: 2 }, medium: { cells: 64, k: 1.25, kf: 1.5, tex: 1024, layers: 3 }, high: { cells: 64, k: 1.35, kf: 2.2, tex: 1024, layers: 3 }, ultra: { cells: 64, k: 2.4, kf: 3.2, tex: 1024, layers: 3 } };
 const base = './assets/terrain/';
 const bitmap = async f => { const r = await fetch(base + f); if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
 async function pixels(f, size) { const b = await bitmap(f), c = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), { width: size, height: size }) : new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data; }
@@ -20,7 +21,7 @@ vec3 patchPos() {
 	return vec3( w.x, h - aGrid.z * aNode.z * 1.5, w.y );
 }`;
 const FRAG = /* glsl */`
-uniform highp sampler2DArray tC; uniform highp sampler2DArray tN; uniform sampler2D tSurf; uniform sampler2D tMask; uniform sampler2D tAux; uniform sampler2D tNoise; uniform sampler2D tWoods; uniform float uWet; uniform vec2 uSurf;
+uniform highp sampler2DArray tC; uniform highp sampler2DArray tN; uniform sampler2D tSurf; uniform sampler2D tMask; uniform sampler2D tAux; uniform sampler2D tNoise; uniform sampler2D tWoods; uniform float uWet; uniform vec2 uSurf; uniform sampler2D tPeak; uniform sampler2D tSun; uniform float uDay;
 varying highp vec3 vWP;
 float gSub = 0.0, gShade = 1.0, gDry = 0.0, gMir = 0.62, gPud, gAO, gRough; vec3 gN, gAlb;
 const float TILE[8] = float[8]( 2.6, 2.4, 1.9, 1.7, 6.8, 3.0, 5.0, 2.9 );
@@ -48,6 +49,19 @@ void blocks( vec2 p, vec2 dx, vec2 dy, float k, inout vec4 c, inout vec2 n ) {
 }
 #endif
 vec4 ns( vec2 p ) { return texture2D( tNoise, p ); }
+// Distant ground is painted once by tools/bake-peaks.mjs: beds of rock, scree, snow and woods with their form shading. Scans only add grain.
+vec3 painted( vec3 p, vec3 N, float dist, out vec3 d ) {
+	vec3 c = texture2D( tPeak, ( p.xz + 5120.0 ) / 10240.0 ).rgb; d = vec3( 0.0 );
+	#if TERRAIN_LAYERS > 1
+		float lod = max( 0.0, log2( max( dist, 1.0 ) / 16.0 ) / 2.3219 ), wall = smoothstep( 0.25, 0.7, length( N.xz ) ) * smoothstep( 4200.0, 1200.0, dist ); vec3 px = dFdx( p ), py = dFdy( p ); vec4 cc; vec2 nn; float rr;
+		if ( wall > 0.0 ) {
+			if ( abs( N.x ) > abs( N.z ) ) { planar( vec2( p.z, - p.y ), vec2( px.z, - px.y ), vec2( py.z, - py.y ), 4, lod, cc, nn, rr ); d = vec3( 0.0, - nn.y, nn.x ) * wall; } else { planar( vec2( p.x, - p.y ), vec2( px.x, - px.y ), vec2( py.x, - py.y ), 4, lod, cc, nn, rr ); d = vec3( nn.x, - nn.y, 0.0 ) * wall; }
+			c *= mix( vec3( 1.0 ), clamp( cc.rgb / MEAN[4], 0.35, 1.9 ), wall * 0.8 );
+		}
+	#endif
+	c *= mix( 1.0, 0.62 + 0.76 * ns( vec2( ( p.x + p.z ) / 210.0, p.y / 64.0 ) ).r, 0.85 * smoothstep( 0.92, 0.62, N.y ) ); // thin beds and joints on the walls
+	return c;
+}
 #ifndef TERRAIN_FAR
 // Road relief in metres: wheel tracks pressed 6 to 10 cm into the bed with worn shoulders, wandering and fading along the way.
 float relief( vec2 q, out float level ) {
@@ -73,6 +87,14 @@ void terrainSurface() {
 	#endif
 	vec3 g0 = texture2D( tSurf, ( vWP.xz + uSurf.x ) * uSurf.y ).xyz; vec2 nxz = g0.xy * 2.0 - 1.0; vec3 gn = cross( dFdy( vWP ), dFdx( vWP ) ); gn = normalize( gn.y < 0.0 ? - gn : gn ); vec3 N = vec3( nxz.x, sqrt( max( 0.02, 1.0 - dot( nxz, nxz ) ) ), nxz.y ); N = normalize( N ); N = normalize( mix( N, gn, smoothstep( 0.45, 0.25, gn.y ) * 0.8 ) ); // walls steeper than the 1 m map can say
 	float dist = distance( cameraPosition, p ), tn = length( N.xz ) / N.y; vec2 dx = dFdx( p.xz ), dy = dFdy( p.xz );
+	#ifdef TERRAIN_FAR
+		{ vec2 st = texture2D( tSun, ( p.xz + 5120.0 ) / 10240.0 ).rg; gShade = smoothstep( -0.022, 0.022, uDay - st.r ) * smoothstep( -0.022, 0.022, st.g - uDay ); }
+	#endif
+	float bk = smoothstep( 150.0, 420.0, dist ); vec3 pk = vec3( 0.0 ), pd = vec3( 0.0 );
+	#ifdef TERRAIN_FAR
+		if ( bk > 0.0 ) pk = painted( p, N, dist, pd );
+		if ( bk >= 1.0 ) { gN = normalize( N + pd * 0.6 ); gAO = g0.z; gRough = 0.96; gDry = 1.0; gPud = 0.0; gAlb = pk; return; }
+	#endif
 	vec4 a = ns( p.xz / 41.0 ), b = ns( p.xz / 233.0 + 0.31 ), c = ns( p.xz / 1370.0 + 0.7 ), f = mix( ns( p.xz / 7.3 ), vec4( 0.5 ), smoothstep( 50.0, 160.0, dist ) ); // short tiles bow out before they repeat visibly
 	#ifdef TERRAIN_FAR
 		vec4 mask = vec4( 0.0, 0.0, 0.0, smoothstep( 2.6, 0.7, p.y ) ); float scr = 0.45, ds = 0.0, da = 99.0, flow = 0.0;
@@ -111,6 +133,10 @@ void terrainSurface() {
 	if ( road > 0.004 ) { float edge = max( smoothstep( 3.0, 1.5, da + ( n1 - 0.5 ) * 2.6 ), smoothstep( 4.0, 5.5, da ) * smoothstep( 0.05, 0.5, mask.r + ( n1 - 0.5 ) * 0.7 ) ); road = min( 1.0, road * 2.0 ) * edge; float q = ( abs( wob ) - 0.80 ) / 0.26; rut = exp( - q * q ) * road * ( 0.25 + 0.4 * smoothstep( 0.3, 0.6, a.g ) ); float crown = smoothstep( 0.5, 0.15, abs( wob ) ) * smoothstep( 0.42, 0.62, b.a * 0.4 + a.b * 0.6 ) * ( 1.0 - mask.b * 0.8 ); road *= 1.0 - 0.85 * crown; }
 	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - road; float muddy = clamp( rut * 0.8 + wet * 0.5, 0.0, 0.85 ); w[3] = road * ( 1.0 - muddy ); w[2] += road * muddy;
 	for ( int i = 0; i < 8; i ++ ) w[ i ] *= 1.0 - snowy; w[6] = snowy;
+	#ifndef TERRAIN_FAR
+		bk *= min( 1.0, ( w[4] + w[5] + w[6] ) * 1.15 ); if ( bk > 0.0 ) pk = painted( p, N, dist, pd );
+		if ( bk >= 1.0 ) { gN = normalize( N + pd * 0.8 ); gAO = g0.z; gRough = 0.94; gDry = 0.6; gPud = 0.0; gAlb = pk; return; }
+	#endif
 	#if TERRAIN_LAYERS == 1
 		// One scan per pixel gives the grain, the mean colours of all the ground types here give the hue, so no border shows where the scan changes.
 		vec4 broad = c.brga; float straw = smoothstep( 0.35, 0.72, c.r * 0.5 + b.b * 0.5 ), g1 = 0.75 + 0.5 * n1;
@@ -192,12 +218,12 @@ void terrainSurface() {
 	#if TERRAIN_LAYERS > 1
 		pud = smoothstep( 0.20, 0.30 + 0.35 * uWet, spot ); // rain lays a film that thins out at the rim
 	#endif
-	alb *= mix( 1.0, 0.48, margin ); rough = mix( rough, 0.55, margin * margin * 0.8 ); alb = mix( alb, vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); rough = mix( rough, 0.05, pud ); d *= 1.0 - 0.93 * pud; gPud = pud; gShade = relShade;
+	alb *= mix( 1.0, 0.48, margin ); rough = mix( rough, 0.55, margin * margin * 0.8 ); alb = mix( alb, vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); rough = mix( rough, 0.05, pud ); d *= 1.0 - 0.93 * pud; gPud = pud; gShade *= relShade;
 	#if TERRAIN_LAYERS > 1
 		gMir = mix( 0.50, 0.15, smoothstep( 4.0, 26.0, dist ) * smoothstep( 0.42, 0.10, ( cameraPosition.y - p.y ) / max( dist, 0.1 ) ) ); // seen flat from afar a puddle mirrors banks and trees, not open sky
 	#endif
 	d.xz -= relN * 0.95 * ( 1.0 - pud );
-	d *= smoothstep( 3500.0, 900.0, dist ) * 0.6 + 0.4;
+	d *= smoothstep( 3500.0, 900.0, dist ) * 0.6 + 0.4; alb = mix( alb, pk, bk ); d = mix( d, pd * 0.7, bk );
 	gN = normalize( N + d * 0.95 ); gAO = g0.z * mix( 0.62, 1.0, smoothstep( 0.0, 0.55, hgt ) ); gRough = clamp( max( rough, 0.46 * ( 1.0 - pud ) ), 0.05, 1.0 ); gDry *= 1.0 - pud; gAlb = alb;
 	#ifndef TERRAIN_FAR
 		// Light falls off through the water column before it reaches the bed.
@@ -254,7 +280,7 @@ export async function createTerrain(ctx) {
   const buf = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return r.arrayBuffer(); });
   const arrC = new Uint8Array(S * S * 4 * L), arrN = new Uint8Array(S * S * 4 * L);
   const layer = async (name, l) => { const [c, n, h] = await Promise.all(['c', 'n', 'h'].map(k => pixels(`${name}_${k}${sfx}.webp`, S))), o = l * S * S * 4; if (!ctx.lite && name !== 'cliff') level(h, S); for (let k = 0; k < S * S * 4; k += 4) c[k + 3] = h[k]; arrC.set(c, o); arrN.set(n, o); };
-  const [aux, far16, surfB, farB] = await Promise.all([bitmap('aux.webp'), buf('far.u16'), bitmap(`surf${sfx}.webp`), bitmap('far.webp'), ...LAYERS.map(layer)]);
+  const [aux, far16, surfB, farB, peakB, sunB] = await Promise.all([bitmap('aux.webp'), buf('far.u16'), bitmap(`surf${sfx}.webp`), bitmap('far.webp'), bitmap(`peaks${sfx}.webp`), bitmap('suntime.webp'), ...LAYERS.map(layer)]);
   const aniso = Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
   const array = (data, srgb) => { const t = new THREE.DataArrayTexture(data, S, S, L); t.format = THREE.RGBAFormat; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
   const image = b => { const t = new THREE.Texture(b); t.flipY = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; t.needsUpdate = true; return t; };
@@ -266,7 +292,7 @@ export async function createTerrain(ctx) {
   let forest = () => 0; { const f = Object.values(import.meta.glob('./veg/biome.js'))[0]; if (f) try { forest = (await f()).createBiome(ground).forest; } catch (e) { console.warn('terrain: no biome', e); } }
   const WS = 512, wd = new Uint8Array(WS * WS); for (let j = 0; j < WS; j++) for (let i = 0; i < WS; i++) wd[j * WS + i] = 255 * forest(i * 4 + 2 - HALF, j * 4 + 2 - HALF);
   const tWoods = new THREE.DataTexture(wd, WS, WS, THREE.RedFormat); tWoods.magFilter = THREE.LinearFilter; tWoods.minFilter = THREE.LinearMipmapLinearFilter; tWoods.generateMipmaps = true; tWoods.needsUpdate = true;
-  const shared = { tC: { value: array(arrC, true) }, tN: { value: array(arrN, false) }, tMask: { value: bytes(ground.mask) }, tAux: { value: Object.assign(image(aux), { anisotropy: 1 }) }, tNoise: { value: noise }, tWoods: { value: tWoods }, uWet: wetness, uCam };
+  const shared = { tC: { value: array(arrC, true) }, tN: { value: array(arrN, false) }, tMask: { value: bytes(ground.mask) }, tAux: { value: Object.assign(image(aux), { anisotropy: 1 }) }, tNoise: { value: noise }, tWoods: { value: tWoods }, uWet: wetness, uCam, tPeak: { value: Object.assign(image(peakB), { colorSpace: THREE.SRGBColorSpace }) }, tSun: { value: Object.assign(image(sunB), { anisotropy: 1 }) }, uDay: { value: 0.5 } };
   const sets = {
     near: { tH: { value: nearH }, uGridInfo: { value: new THREE.Vector3(GRID, HALF, 2) }, tSurf: { value: image(surfB) }, uSurf: { value: new THREE.Vector2(HALF, 1 / (2 * HALF)) } },
     far: { tH: { value: floats(farH, FN) }, uGridInfo: { value: new THREE.Vector3(FN, FAR, 8) }, tSurf: { value: image(farB) }, uSurf: { value: new THREE.Vector2(FAR + 4, 1 / (8 * FN)) } },
@@ -304,9 +330,9 @@ export async function createTerrain(ctx) {
   const BL = 80, lo = new Float32Array(BL * BL).fill(1e9), hi = new Float32Array(BL * BL).fill(-1e9);
   for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const y = farH[j * FN + i]; for (let b = Math.max(0, Math.ceil(j / 16) - 1); b <= Math.min(BL - 1, j >> 4); b++) for (let a = Math.max(0, Math.ceil(i / 16) - 1); a <= Math.min(BL - 1, i >> 4); a++) { const k = b * BL + a; if (y < lo[k]) lo[k] = y; if (y > hi[k]) hi[k] = y; } }
   const bounds = new Map(), bound = (x, z, s) => { const k = ((x + FAR) / 32 | 0) * 65536 + ((z + FAR) / 32 | 0) * 128 + Math.round(Math.log2(s)); let b = bounds.get(k); if (!b) { b = new THREE.Box3(new THREE.Vector3(x, 1e9, z), new THREE.Vector3(x + s, -1e9, z + s)); const e = Math.max(1, s / 128); for (let q = 0; q < e; q++) for (let p = 0; p < e; p++) { const c = (Math.min(BL - 1, (z + FAR) / 128 + q | 0)) * BL + Math.min(BL - 1, (x + FAR) / 128 + p | 0); b.min.y = Math.min(b.min.y, lo[c] - 14); b.max.y = Math.max(b.max.y, hi[c] + 14); } bounds.set(k, b); } return b; };
-  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), k = tier.k, keep = low ? 0 : 170;
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), keep = low ? 0 : 170;
   function visit(x, z, s, kind, cx, cz) {
-    const dx = Math.max(x - cx, 0, cx - x - s), dz = Math.max(z - cz, 0, cz - z - s), d = Math.hypot(dx, dz);
+    const dx = Math.max(x - cx, 0, cx - x - s), dz = Math.max(z - cz, 0, cz - z - s), d = Math.hypot(dx, dz), k = kind === 'near' ? tier.k : tier.kf;
     if (d > keep && !frustum.intersectsBox(bound(x, z, s))) return;
     if (d < k * s && s / n > (kind === 'near' ? 2 : 8)) { const h = s / 2, a = cx > x + h ? 1 : 0, b = cz > z + h ? 1 : 0; for (let q = 0; q < 4; q++) visit(x + ((q & 1) ^ a ? h : 0), z + ((q >> 1) ^ b ? h : 0), h, kind, cx, cz); return; }
     if (count[kind] < MAX) data[kind].array.set([x, z, s / n, 2 * k * s], count[kind]++ * 4); if (kind === 'near' && d < 420) casters = count.near;
@@ -326,5 +352,5 @@ export async function createTerrain(ctx) {
       for (const q of ['near', 'far']) { meshes[q].geometry.instanceCount = count[q]; meshes[q].visible = count[q] > 0; data[q].clearUpdateRanges(); data[q].addUpdateRange(0, count[q] * 4); data[q].needsUpdate = true; }
   }
   const before = ctx.scene.onBeforeRender; ctx.scene.onBeforeRender = function (...a) { before.apply(this, a); select(); };
-  return { mesh: meshes.near, update() { wetness.value = ctx.sky?.wetness ?? 0; select(); } };
+  return { mesh: meshes.near, update() { wetness.value = ctx.sky?.wetness ?? 0; shared.uDay.value = (ctx.sky?.night ?? 0) > 0.5 ? 0.5 : (ctx.time.hour - 5) / 15; select(); } };
 }

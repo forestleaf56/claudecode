@@ -15,7 +15,7 @@ Houses, landmarks and yard pieces: authored here with Blender (tools/build-lib.p
 Poly Haven, CC0 (polyhaven.com) - textures: rough_wood, wood_planks_grey, mossy_rock, rock_face_03, sparse_grass, brown_mud_03, forest_ground_04, rough_linen, rust_coarse_01, hessian_230.
 Poly Haven, CC0 - models: wine_barrel_01, wooden_crate_01, wooden_axe_03, wooden_bucket_01, wooden_bucket_02, wicker_basket_01, wicker_basket_02, wooden_lantern_01, ceramic_pot, brass_pot_02, wooden_stool_02, wooden_table_02, rusted_spade_01, tree_stump_01, stone_fire_pit, rock_moss_set_01, rock_moss_set_02, nettle_plant.
 
-## Terrain and water (public/assets/terrain, tools/bake-terrain.mjs, tools/build-terrain-textures.mjs)
+## Terrain and water (public/assets/terrain, tools/bake-terrain.mjs, tools/bake-peaks.mjs, tools/build-terrain-textures.mjs)
 - Ground scans from Poly Haven, CC0: forrest_ground_01, forest_leaves_03, brown_mud_03, rocky_trail, marble_cliff_02, rocks_ground_09, snow_02, river_small_rocks. Regraded, flattened and resized.
 - Heightfields, masks, normals, noise and wave textures: generated for Thornwake in code.
 
