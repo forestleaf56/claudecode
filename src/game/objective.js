@@ -58,7 +58,7 @@ export function serviceStep({ phase, items = [], entities = {}, jobs = [], displ
   if (short) return { kind: 'stock', recipe: short, label: `Buy what ${nm(short)} needs`, target: { ui: 'pantry' } };
   if (shop) return shop;
   if (dirty.length && guests.some((c) => c.party?.state === 'waitSeat')) return { kind: 'clear', label: 'Clear a table for the next guest', target: spot(dirty[0], 0.8) };
-  if (busy) return { kind: 'wait', recipe: busy.recipe, label: mine[0] ? `${nm(busy.recipe)} is next, after the ${nm(mine[0].recipe)}` : `${nm(busy.recipe)} is next`, target: {} };
+  if (busy) return { kind: 'wait', recipe: busy.recipe, label: mine[0] ? `${nm(busy.recipe)} is next, after ${mine[0].recipe === busy.recipe ? 'this one' : `the ${nm(mine[0].recipe)}`}` : `${nm(busy.recipe)} is next`, target: {} };
   if (brewing) { const m = items.find((i) => i.uid === brewing.uid); if (m) return { kind: 'wait', uid: m.uid, recipe: brewing.recipe, label: `${nm(brewing.recipe)} is nearly ready`, target: spot(m, 1.2) }; }
   return null;
 }
