@@ -133,8 +133,8 @@ export function installCustomers(G) {
   const tickQueues = (dt) => {
     for (const [uid, q] of G.queues) { const line = G.world.queueLines.find((l) => l.reg.uid === uid); if (!line) { for (const p of q) { p.queue = null; if (p.mode === 'togo') { p.mode = 'dine'; decide(p); } else { p.toRegister = false; sitLead(p); } } G.queues.delete(uid); continue; }
       q.forEach((p, i) => {
-        const lead = p.m[0], s = line.slots[Math.min(i, line.slots.length - 1)]; if (p.slot !== i || p.navV !== G.nav.version) { p.slot = i; p.navV = G.nav.version; p.m.forEach((e, k) => { if (k === 0) G.walk(e, s.x, s.z, () => { p.atSlot = i; e.want = 1; }); else if (p.mode === 'togo') { const t = line.slots[Math.min(i + 1, line.slots.length - 1)]; G.walk(e, t.x + 0.35, t.z + 0.2); } }); }
-        if (!lead.path && !lead.slide) { const f = i === 0 ? line.reg : line.slots[i - 1]; const h = Math.atan2(f.x - lead.x, f.z - lead.z); lead.heading += angDiff(lead.heading, h) * Math.min(1, dt * 6); }
+        const lead = p.m[0], last = line.slots.length - 1, s = line.slots[Math.min(i, last)] || line.reg; /* a queue can outgrow its standing places: the rest share the last one */ if (p.slot !== i || p.navV !== G.nav.version) { p.slot = i; p.navV = G.nav.version; p.m.forEach((e, k) => { if (k === 0) G.walk(e, s.x, s.z, () => { p.atSlot = i; e.want = 1; }); else if (p.mode === 'togo') { const t = line.slots[Math.min(i + 1, last)] || s; G.walk(e, t.x + 0.35, t.z + 0.2); } }); }
+        if (!lead.path && !lead.slide) { const f = i === 0 || i > last ? line.reg : line.slots[i - 1]; const h = Math.atan2(f.x - lead.x, f.z - lead.z); lead.heading += angDiff(lead.heading, h) * Math.min(1, dt * 6); }
         p.qt += dt * (i === 0 ? 1 : 0.55); const left = clamp(1 - p.qt / p.wait); if (i === 0 && !lead.path) lead.bubble = { kind: 'order', patience: left }; else if (lead.bubble?.kind === 'order') lead.bubble = null;
       });
       for (const p of [...q]) if (p.qt > p.wait) { if (p.mode === 'togo') leave(p, 'slow'); else { q.splice(q.indexOf(p), 1); p.queue = null; p.toRegister = false; sitLead(p); } } // dine-in guests simply sit down and order at the table
@@ -221,16 +221,16 @@ export function installCustomers(G) {
     const s = G.s, list = G.entities.customers, open = s.time.phase === 'open';
     if (open && G.spawn) {
       const sp = G.spawn, m = s.time.minutes, wait = G.parties.filter((p) => p.state === 'waitSeat').length; sp.acc += (G.demand() * curve(m) / area) * MIN_PER_SEC * dt * (wait > 2 ? 0.4 : 1);
-      const gentle = GENTLE[s.time.day], busy = G.parties.filter((p) => p.state !== 'leaving' && p.m.some((e) => e.state !== 'eating' && e.state !== 'leaving')).length, room = !gentle || G.world.seats.filter((q) => q.ok && !q.who && !q.dish?.dirty).length - G.parties.reduce((n, p) => n + (p.state === 'arriving' || p.state === 'waitSeat' ? p.m.length : 0), 0) >= Math.max(2, sp.next || 1), full = gentle && (busy >= gentle.parties || !room); if (full) sp.acc = Math.min(sp.acc, 1);
+      const gentle = GENTLE[s.time.day], busy = G.parties.filter((p) => p.state !== 'leaving' && p.m.some((e) => e.state !== 'eating' && e.state !== 'leaving')).length, room = !gentle || G.world.seats.filter((q) => q.ok && !q.who && !q.dish?.dirty).length - G.parties.reduce((n, p) => n + (p.state === 'arriving' || p.state === 'waitSeat' ? p.m.length : 0), 0) >= Math.max(2, sp.next || 1), full = gentle && (busy >= gentle.parties || !room && !(sp.still > 26)); /* nobody clears up? Then one party comes in all the same and waits by the door, so the day never just stops */ if (full) sp.acc = Math.min(sp.acc, 1);
       if (!sp.begun) { sp.begun = true; if (s.time.day === 1) { const i = sp.regs.findIndex((q) => q.id === 'maud'); if (i >= 0) sp.regs.splice(i, 1); const p = G.spawnParty(1, REGULARS.maud ? 'maud' : undefined, true); p.mode = 'dine'; p.first = true; sp.acc = 0; } }
-      sp.quiet = busy ? 0 : (sp.quiet || 0) + dt; if (sp.quiet > (gentle ? 3 : 7)) { sp.quiet = 0; sp.acc = Math.max(sp.acc, 1); sp.next = 1; } // no dead air
+      sp.quiet = busy ? 0 : (sp.quiet || 0) + dt; sp.still = G.parties.some((p) => p.state === 'arriving' || p.state === 'waitSeat') ? 0 : (sp.still || 0) + dt; if (sp.quiet > (gentle ? 3 : 7)) { sp.quiet = 0; sp.acc = Math.max(sp.acc, 1); sp.next = 1; } // no dead air
       while (!full && sp.regs.length && sp.regs[0].at <= m) { const q = sp.regs.shift(); G.spawnParty(1, q.id, !!gentle); sp.acc -= 0.6; }
       if (sp.acc >= 1 && !full) { const cap = Math.max(1, ...groupCap()), r = R(), n = Math.min(cap, Math.ceil(sp.acc), r < 0.56 ? 1 : r < 0.85 ? 2 : r < 0.95 ? 3 : 4); sp.next ??= n; if (sp.acc >= sp.next) { sp.acc -= sp.next; G.spawnParty(sp.next, undefined, !!gentle); sp.next = Math.min(cap, r < 0.56 ? 1 : r < 0.85 ? 2 : r < 0.95 ? 3 : 4); } }
     }
     tickQueues(dt);
     for (const p of G.parties) {
       p.t += dt;
-      if (p.state === 'waitSeat') { if ((p.retry = (p.retry || 0) + dt) > 0.7) { p.retry = 0; if (p.t > 26 || (!open && p.t > 8)) leave(p, 'full'); else decide(p); } }
+      if (p.state === 'waitSeat') { if ((p.retry = (p.retry || 0) + dt) > 0.7) { p.retry = 0; if (p.t > 26 * (GENTLE[s.time.day]?.wait || 1) || (!open && p.t > 8)) leave(p, 'full'); else decide(p); } }
       else if (p.state === 'ordering') { const left = clamp(1 - p.t / p.wait); for (const e of p.m) if (e.bubble?.kind === 'order') e.bubble.patience = left; if (left <= 0) leave(p, 'slow'); }
       else if ((p.state === 'seating' || p.state === 'arriving') && p.t > 90) leave(p, 'full');
     }

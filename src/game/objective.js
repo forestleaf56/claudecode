@@ -34,9 +34,9 @@ const spot = (o, y) => ({ x: o.x, y, z: o.z }), person = (e) => ({ x: e.x, y: 0.
 /**
  * -> null when nobody needs anything, else { kind, label, uid?, id?, recipe?, target:{x,y,z} | {ui:'pantry'} }
  * Order of care: carry what is in hand, fetch what is ready, take orders, cook what is still missing, and shop for what cannot be cooked.
- * `display` is what stands in the case, `dirty` the tables nobody can sit at, `carry` how many dishes fit in two hands.
+ * `display` is what stands in the case, `dirty` the places nobody can sit at, `clean` how many are free and ready, `carry` how many dishes fit in two hands.
  */
-export function serviceStep({ phase, items = [], entities = {}, jobs = [], display = [], dirty = [], carry = 2, menu = [], slots = () => 1 }, canServe = () => true) {
+export function serviceStep({ phase, items = [], entities = {}, jobs = [], display = [], dirty = [], clean = 9, carry = 2, menu = [], slots = () => 1 }, canServe = () => true) {
   if (phase !== 'open' && phase !== 'closing') return null;
   const held = entities.hero?.held || [], guests = (entities.customers || []).filter((c) => !c.gone && c.state !== 'leaving'), urgent = (a, b) => (a.bubble?.patience ?? 1) - (b.bubble?.patience ?? 1);
   const open = (c) => (c.state === 'waiting' ? (c.wants || []).filter((w) => !w.got) : []), machine = (st) => items.find((i) => ITEMS[i.type]?.station === st), nm = (id) => RECIPES[id]?.name || 'the order', who = (c) => callName(c.name) || 'your guest';
@@ -57,7 +57,7 @@ export function serviceStep({ phase, items = [], entities = {}, jobs = [], displ
   const mine = busy ? jobs.filter((j) => items.some((i) => i.uid === j.uid && ITEMS[i.type]?.station === busy.st)) : [], done = held.length < carry && mine.find((j) => j.state === 'ready'), oven = done && items.find((i) => i.uid === done.uid); if (oven) return { kind: 'collect', uid: oven.uid, recipe: done.recipe, label: `Take out the ${nm(done.recipe)}`, target: spot(oven, 1.2) };
   if (short) return { kind: 'stock', recipe: short, label: `Buy what ${nm(short)} needs`, target: { ui: 'pantry' } };
   if (shop) return shop;
-  if (dirty.length && guests.some((c) => c.party?.state === 'waitSeat')) return { kind: 'clear', label: 'Clear a table for the next guest', target: spot(dirty[0], 0.8) };
+  const waits = guests.some((c) => c.party?.state === 'waitSeat'); if (dirty.length && (waits || clean < 2 && phase === 'open')) return { kind: 'clear', label: 'Clear a table for the next guest', target: spot(dirty[0], 0.8) };
   if (busy) return { kind: 'wait', recipe: busy.recipe, label: mine[0] ? `${nm(busy.recipe)} is next, after ${mine[0].recipe === busy.recipe ? 'this one' : `the ${nm(mine[0].recipe)}`}` : `${nm(busy.recipe)} is next`, target: {} };
   if (brewing) { const m = items.find((i) => i.uid === brewing.uid); if (m) return { kind: 'wait', uid: m.uid, recipe: brewing.recipe, label: `${nm(brewing.recipe)} is nearly ready`, target: spot(m, 1.2) }; }
   return null;
