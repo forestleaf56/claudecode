@@ -48,7 +48,7 @@ const VM = /* glsl */`
 		float mat0 = 0.0, cz = 1.0; float low = step( 0.52, fract( r2 * 5.3 ) ); float L = cv.b * mix( 0.62, 1.22, ck ) * mix( mix( 0.72, 1.15, r2 ), mix( 0.30, 0.55, r2 ), low ) * mix( 0.72, 1.22, n1 ) * mix( 0.22, 1.0, road ) * ( 1.0 - 0.78 * clr ) * uBlade.y; float tall = step( 0.955, fract( r2 * 17.0 ) ); L *= ( 1.0 + tall * 0.55 ) * mix( 1.0, 0.62, vS.x ) * mix( 1.0, 1.38, vS.y * step( 0.35, r2 ) ) * mix( 0.80, 1.18, smoothstep( 0.3, 0.7, sp.g ) );
 		#ifdef GRASS_CARD
 			// A card is a whole clump; short filler creeps out over path edges where single blades give up.
-			L = cv.b * uBlade.y * mix( 0.78, 1.25, r2 ) * mix( 0.8, 1.2, n1 ) * mix( 0.30, 1.0, road ) * ( 1.0 - 0.7 * clr ) * mix( 1.0, 0.74, vS.x ) * mix( 1.0, mix( 0.7, 1.45, fract( r2 * 47.0 ) ), vS.y ) * mix( 1.0, 1.25, vS.z ); mat0 = step( fract( r2 * 61.0 ), MATS + SPARE * smoothstep( 0.62, 0.34, dens ) ) * ( 1.0 - smoothstep( 24.0, 34.0, dist ) ); cz = mix( 0.70, 1.55, smoothstep( 0.42, 0.60, n2 * 0.6 + n1 * 0.4 ) * ( 0.4 + 0.6 * ck ) ); L *= mix( 0.84, 1.30, smoothstep( 0.7, 1.6, cz ) ); float cell = vS.z > 0.5 ? 3.0 : vS.x > 0.5 ? 0.0 : vS.y > 0.5 && fract( r2 * 23.0 ) < 0.38 ? 2.0 : fract( r2 * 9.7 ) < 0.72 ? 1.0 : fract( r2 * 31.0 ) < 0.8 ? 0.0 : 2.0;
+			L = cv.b * uBlade.y * mix( 0.78, 1.25, r2 ) * mix( 0.8, 1.2, n1 ) * mix( 0.30, 1.0, road ) * ( 1.0 - 0.7 * clr ) * mix( 1.0, 0.74, vS.x ) * mix( 1.0, mix( 0.7, 1.45, fract( r2 * 47.0 ) ), vS.y ) * mix( 1.0, 1.25, vS.z ); mat0 = step( fract( r2 * 61.0 ), MATS + SPARE * smoothstep( 0.62, 0.34, dens ) ) * ( 1.0 - smoothstep( 24.0, 34.0, dist ) ); cz = mix( 0.92, 1.55, smoothstep( 0.42, 0.60, n2 * 0.6 + n1 * 0.4 ) * ( 0.4 + 0.6 * ck ) ); L *= mix( 0.84, 1.30, smoothstep( 0.7, 1.6, cz ) ); float cell = vS.z > 0.5 ? 3.0 : vS.x > 0.5 ? 0.0 : vS.y > 0.5 && fract( r2 * 23.0 ) < 0.38 ? 2.0 : fract( r2 * 9.7 ) < 0.72 ? 1.0 : fract( r2 * 31.0 ) < 0.8 ? 0.0 : 2.0;
 			float pick = fract( r2 * 9.7 ); if ( mat0 > 0.5 ) cell = pick < mix( 0.50, 0.08, max( cv.g, smoothstep( 0.66, 0.50, dens ) ) ) ? 0.0 : pick < 0.60 ? 1.0 : pick < 0.86 ? 2.0 : 3.0;
 			vU = vec2( ( cell + 0.5 + 0.49 * position.x * ( r1 * 71.0 - floor( r1 * 71.0 ) > 0.5 ? 1.0 : -1.0 ) ) * 0.25, ( position.y * 0.97 + mat0 + 0.008 ) * 0.5 );
 		#endif
@@ -83,7 +83,7 @@ const VM = /* glsl */`
 export function createGrass(ctx, tex, Q, clears) {
   const group = new THREE.Group(), rings = [], cards = grassCards();
   for (const [i, c0] of Q.grass.entries()) {
-    const c = i ? c0 : { ...c0, density: 17 }; // the clumps are wider than they were, so fewer of them fill the same ground at the same cost
+    const c = i ? c0 : { ...c0, density: 19 }; // the clumps are wider than they were, so fewer of them fill the same ground at the same cost
     const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (c.r0 ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tClear: { value: clears.tex }, tCard: { value: cards }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!c.r0) own.uRing.value.y = -99;
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VP).replace('#include <beginnormal_vertex>', VM).replace('#include <begin_vertex>', '');
