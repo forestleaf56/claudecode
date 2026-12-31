@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { UBO, FOG, U, pass, drawPass } from './chunks.js';
 import { tierOf } from './tiers.js';
 import { createDynamicScale } from './dynres.js';
+import { createLiteOut } from './lite-post.js';
 const DEPTH = /* glsl */`
 uniform sampler2D tDepth; uniform vec4 uProj; uniform vec2 uNF; // uProj: 1/P00, 1/P11, P20, P21
 float lin( float d ) { return uNF.x * uNF.y / ( uNF.y - d * ( uNF.y - uNF.x ) ); }
@@ -168,10 +169,11 @@ export async function createPost(ctx) {
   const { renderer, scene, camera, sky } = ctx, tier = tierOf(ctx), hdr = sky?.hdr ?? true, cheap = !tier.taa || !hdr, still = ctx.headless, HF = THREE.HalfFloatType, canvas = renderer.domElement;
   renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   const useAO = !cheap && tier.ao > 0, useShaft = !cheap && tier.shafts > 0 && !!sky, casc = tier.shadow.splits.length; if (sky) sky.shaftRange = useShaft ? Math.min(170, tier.shadow.splits[casc - 1]) : 0;
-  const type = hdr ? HF : THREE.UnsignedByteType, V = v => ({ value: v }), V2 = () => V(new THREE.Vector2());
-  const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
+  // Smooth has no use for alpha, and 32 bits a pixel instead of 64 halve the memory traffic that slows phones down.
+  const packed = hdr && !!ctx.lite && !!renderer.getContext().getExtension('EXT_color_buffer_float'), base = hdr ? HF : THREE.UnsignedByteType, type = packed ? THREE.UnsignedInt101111Type : base, V = v => ({ value: v }), V2 = () => V(new THREE.Vector2());
+  const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format: packed ? THREE.RGBFormat : THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
   const depthTexture = new THREE.DepthTexture(4, 4, hdr ? THREE.FloatType : THREE.UnsignedIntType); depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter;
-  const R = { scene: rt(4, 4, { depthBuffer: true, depthTexture: cheap ? null : depthTexture }), mips: [], ups: [], expo: [rt(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rt(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })] };
+  const R = { scene: rt(4, 4, { depthBuffer: true, depthTexture: cheap ? null : depthTexture }), mips: [], ups: [], expo: [0, 1].map(() => rt(1, 1, { type: base, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })) };
   if (!cheap) { R.comp = rt(4, 4); R.hist = [rt(4, 4), rt(4, 4)]; if (useAO) R.ao = [0, 1].map(() => rt(4, 4, { type: THREE.UnsignedByteType })); if (useShaft) R.shaft = rt(4, 4); }
   for (let i = 0; i < tier.bloom; i++) { R.mips.push(rt(4, 4)); if (!cheap && i < tier.bloom - 1) R.ups.push(rt(4, 4)); }
   const D = { tDepth: V(depthTexture), uProj: V(new THREE.Vector4()), uNF: V2() }, res = V2(), aoRes = V2(), rep = V(new THREE.Matrix4()), enc = hdr ? {} : { ENCODE: 1 };
@@ -179,6 +181,10 @@ export async function createPost(ctx) {
     down: pass(DOWN, { t: V(null), tExp: V(null), uPx: V2(), uFirst: V(0), uExpCpu: V(0) }, { defines: { ...enc, BMAX: cheap ? '14.0' : '60.0', ...(cheap ? { CHEAP: 1 } : {}) } }), expo: pass(EXPO, { t: V(null), tPrev: V(null), uK: V(1), uBias: V(1) }, { defines: enc }),
     out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(cheap ? .38 : .11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, LOOKP: ctx.lite ? '1.23' : '1.29', LOOKG: ctx.lite ? '1.05' : '1.05', VIGN: ctx.lite ? '0.26' : '0.42', ...(cheap ? { CHEAP: 1, FXAA: 1, ...(ctx.lite ? { SHARP: 1 } : {}) } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
   };
+  // Smooth: the same last pass with its curves in a table. A phone draws in tiles: what a pass will cover completely, or nobody reads again, need not
+  // travel between the tiles and memory.
+  const gl = renderer.getContext(), lite = packed ? createLiteOut({ curve: OUT.slice(OUT.indexOf('vec3 agx('), OUT.indexOf('float h12(')), defines: M.out.defines, target: () => rt(4, 4), values: { uRes: res, uBloom: M.out.uniforms.uBloom, uGrain: M.out.uniforms.uGrain, uSharp: M.out.uniforms.uSharp } }) : null; if (lite) M.out = lite.material;
+  const draw = lite ? (m, target) => { renderer.setRenderTarget(target); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); drawPass(renderer, m, target); } : (m, target) => drawPass(renderer, m, target);
   if (!cheap) {
     M.up = pass(UP, { t: V(null), tBase: V(null), uPx: V2(), uW: V(.6) });
     M.comp = pass(COMP, { ...D, tScene: V(null), tAO: V(null), tShaft: V(null), uShaftPx: V2(), uAO: V(1) }, { defines: { ...(useAO ? { USE_AO: 1 } : {}), ...(useShaft ? { USE_SHAFT: 1 } : {}) } });
@@ -193,13 +199,13 @@ export async function createPost(ctx) {
   function allocate() {
     const w = canvas.width, h = canvas.height; W = Math.max(8, Math.round(w * post.scale)); H = Math.max(8, Math.round(h * post.scale)); res.value.set(W, H); R.scene.setSize(W, H);
     if (!cheap) { R.comp.setSize(W, H); R.hist.forEach(r => r.setSize(W, H)); if (useAO) { aoRes.value.set(Math.ceil(W * tier.ao), Math.ceil(H * tier.ao)); R.ao.forEach(r => r.setSize(aoRes.value.x, aoRes.value.y)); } if (useShaft) R.shaft.setSize(Math.ceil(W / 2), Math.ceil(H / 2)); }
-    let mw = cheap ? W / 2 : W, mh = cheap ? H / 2 : H; R.mips.forEach((r, i) => { mw = Math.max(2, Math.ceil(mw / 2)); mh = Math.max(2, Math.ceil(mh / 2)); r.setSize(mw, mh); R.ups[i]?.setSize(mw, mh); }); frames = 0;
+    let mw = cheap ? W / 2 : W, mh = cheap ? H / 2 : H; R.mips.forEach((r, i) => { mw = Math.max(2, Math.ceil(mw / 2)); mh = Math.max(2, Math.ceil(mh / 2)); r.setSize(mw, mh); R.ups[i]?.setSize(mw, mh); }); lite?.target.setSize(R.mips[0].width, R.mips[0].height); frames = 0;
   }
   // A phone rotating or a browser bar sliding fires many resize events: only the last one reallocates
   ctx.events.on('resize', () => { pending = true; resizeAt = performance.now() + (still || !W ? 0 : 140); });
   const dyn = createDynamicScale({ target, min: minScale }); post.dyn = dyn; post.setScale = s => { post.scale = s; allocate(); };
   function dynamic(now) { if (!post.dynamic || document.hidden) return dyn.skip(); if (dyn.frame(now)) { post.scale = dyn.scale; allocate(); } post.frameMs = dyn.ms; }
-  const onLost = () => { lost = true; }, onRestored = () => { lost = false; sky?.restore(); W = 0; frames = 0; dyn.skip(); };
+  const onLost = () => { lost = true; }, onRestored = () => { lost = false; sky?.restore(); lite?.reset(); W = 0; frames = 0; dyn.skip(); };
   canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onRestored);
   const VP = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), inv = new THREE.Matrix4(), stable = new THREE.Matrix4(), lastPos = new THREE.Vector3(1e9, 0, 0), lastQ = new THREE.Quaternion(), pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3(); let refresh = -1, weatherKey = '';
   ctx.render = dt => {
@@ -211,7 +217,7 @@ export async function createPost(ctx) {
     if (!cheap) { const n = still ? frames : tick % 16 + 1; jx = halton(n, 2) - .5; jy = halton(n, 3) - .5; pe[8] += jx * 2 / W; pe[9] += jy * 2 / H; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     if (sky) { U.sun[3] = sky.shaftRange; sky.upload(); }
     if (ctx.sun?.shadow.schedule) { ctx.sun.shadow.everyFrame = still; ctx.sun.shadow.schedule(); }
-    renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(R.scene); renderer.clear(); renderer.render(scene, camera);
+    renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(R.scene); renderer.clear(); renderer.render(scene, camera); if (lite) { renderer.setRenderTarget(R.scene); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); }
     let src = R.scene; const o = M.out.uniforms;
     if (!cheap) {
       D.uProj.value.set(1 / pe[0], 1 / pe[5], pe[8], pe[9]); D.uNF.value.set(camera.near, camera.far);
@@ -222,13 +228,13 @@ export async function createPost(ctx) {
       rep.value.copy(VP).invert(); rep.value.premultiply(frames === 1 ? VP : prevVP); prevVP.copy(VP);
       const T = M.taa.uniforms; T.tCur.value = R.comp.texture; T.tHist.value = R.hist[histI].texture; T.uJit.value.set(jx, jy); T.uBlend.value = Math.max(still ? .02 : .07, 1 / frames); T.uClip.value = still ? 3.5 : 1.25; histI ^= 1; drawPass(renderer, M.taa, R.hist[histI]); src = R.hist[histI];
     }
-    const d = M.down.uniforms; d.tExp.value = R.expo[expI].texture; d.uExpCpu.value = hdr ? (frames < 2 ? .9 : 0) : o.uExpCpu.value; let from = src; for (let i = 0; i < R.mips.length; i++) { d.t.value = from.texture; d.uPx.value.set(1 / from.width, 1 / from.height); d.uFirst.value = i ? 0 : 1; drawPass(renderer, M.down, R.mips[i]); from = R.mips[i]; }
-    if (hdr) { const e = M.expo.uniforms; e.t.value = src.texture; e.tPrev.value = R.expo[expI].texture; e.uK.value = still || frames < 3 ? 1 : 1 - Math.exp(-dt * 1.4); e.uBias.value = post.bias; expI ^= 1; drawPass(renderer, M.expo, R.expo[expI]); o.tExp.value = R.expo[expI].texture; }
+    const d = M.down.uniforms; d.tExp.value = R.expo[expI].texture; d.uExpCpu.value = hdr ? (frames < 2 ? .9 : 0) : o.uExpCpu.value; let from = src; for (let i = 0; i < R.mips.length; i++) { d.t.value = from.texture; d.uPx.value.set(1 / from.width, 1 / from.height); d.uFirst.value = i ? 0 : 1; draw(M.down, R.mips[i]); from = R.mips[i]; }
+    if (hdr) { const e = M.expo.uniforms; e.t.value = src.texture; e.tPrev.value = R.expo[expI].texture; e.uK.value = still || frames < 3 ? 1 : 1 - Math.exp(-dt * 1.4); e.uBias.value = post.bias; expI ^= 1; draw(M.expo, R.expo[expI]); o.tExp.value = R.expo[expI].texture; }
     else { const L = Math.max(.002, sky.skyColor.g * .55 + sky.sunColor.g * .06); o.uExpCpu.value += (Math.min(11, .53 * L ** -.64) - o.uExpCpu.value) * (still || frames < 3 ? 1 : 1 - Math.exp(-dt * 1.4)); }
-    if (cheap) { o.tB0.value = R.mips[0].texture; o.tB1.value = R.mips[1].texture; o.tB2.value = R.mips[2].texture; }
+    if (lite); else if (cheap) { o.tB0.value = R.mips[0].texture; o.tB1.value = R.mips[1].texture; o.tB2.value = R.mips[2].texture; }
     else { let up = R.mips[R.mips.length - 1]; const u = M.up.uniforms; for (let i = R.ups.length - 1; i >= 0; i--) { u.t.value = up.texture; u.tBase.value = R.mips[i].texture; u.uPx.value.set(1 / up.width, 1 / up.height); drawPass(renderer, M.up, R.ups[i]); up = R.ups[i]; } o.tB0.value = up.texture; }
     if (!cheap && !!M.out.defines.MOTION !== !!post.motionBlur) { if (post.motionBlur) M.out.defines.MOTION = 1; else delete M.out.defines.MOTION; M.out.needsUpdate = true; }
-    o.t.value = src.texture; o.uTime.value = still ? .37 : time % 61; o.uGrain.value = post.grain; const sd = sky?.sunDir.y ?? 1; o.uNight.value = sky?.night ?? 0; o.uGold.value = (1 - Math.min(1, Math.max(0, (sd - .08) / .35))) * (1 - o.uNight.value); drawPass(renderer, M.out, null);
+    o.t.value = src.texture; o.uTime.value = still ? .37 : time % 61; o.uGrain.value = post.grain; const sd = sky?.sunDir.y ?? 1; o.uNight.value = sky?.night ?? 0; o.uGold.value = (1 - Math.min(1, Math.max(0, (sd - .08) / .35))) * (1 - o.uNight.value); lite?.prepare(renderer, R.mips, draw); drawPass(renderer, M.out, null);
   };
-  return { update() {}, dispose() { canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onRestored); ctx.render = null; for (const r of [R.scene, R.comp, R.shaft, ...(R.hist ?? []), ...(R.ao ?? []), ...R.mips, ...R.ups, ...R.expo]) r?.dispose(); Object.values(M).forEach(m => m.dispose()); } };
+  return { update() {}, dispose() { canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onRestored); ctx.render = null; for (const r of [R.scene, R.comp, R.shaft, ...(R.hist ?? []), ...(R.ao ?? []), ...R.mips, ...R.ups, ...R.expo]) r?.dispose(); Object.values(M).forEach(m => m.dispose()); lite?.dispose(); } };
 }
