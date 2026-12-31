@@ -95,7 +95,7 @@ const VM = /* glsl */`
 		objectNormal = normalize( mix( nn + vec3( sd.x, 0.0, sd.y ) * side * 0.45, vUp, 0.45 + 0.4 * smoothstep( 8.0, 45.0, dist ) ) ); if ( mat0 > 0.5 ) objectNormal = vUp; transformed = vec3( w.x, g.x - 0.02, w.y ) + p;
 		vG = vec4( t, side, ck, r2 );
 			#if defined( GRASS_CARD ) && defined( BLOOM )
-				vG.y = 0.0; if ( mat0 < 0.5 && dist > 6.0 ) { vec4 fl = textureLod( tGN, w / 67.0 + 0.43, 0.0 ); float q = fract( r2 * 83.0 ); vG.y = q < 0.75 * smoothstep( 0.50, 0.66, fl.r + td.b * 0.12 ) ? 1.0 : q < 0.7 * smoothstep( 0.52, 0.66, fl.g ) ? 2.0 : q < 0.7 * smoothstep( 0.55, 0.68, fl.b + td.a * 0.08 ) ? 3.0 : 0.0; }
+				vG.y = 0.0; if ( mat0 < 0.5 && dist > 6.0 ) { vec4 fl = textureLod( tGN, w / 67.0 + 0.82, 0.0 ); float q = fract( r2 * 83.0 ); vG.y = q < 0.75 * smoothstep( 0.50, 0.66, fl.r + td.b * 0.12 ) ? 1.0 : q < 0.7 * smoothstep( 0.52, 0.66, fl.g ) ? 2.0 : q < 0.8 * smoothstep( 0.53, 0.65, fl.b + td.a * 0.08 ) ? 3.0 : 0.0; }
 			#endif // The same macro colour the terrain paints, so meadow and ground agree at every distance.
 		vec4 gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vB = vec4( vec3( 0.0445, 0.0660, 0.0170 ) * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), gs ) * ( 0.72 + 0.56 * gn ), max( smoothstep( 12.0, 75.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) ); if ( mat0 > 0.5 ) vB = vec4( mix( vec3( dot( vB.rgb, vec3( 0.34, 0.58, 0.08 ) ) ), vB.rgb, 0.66 ), 0.5 );
 		vB.rgb *= mix( 0.86, 1.16, smoothstep( 0.25, 0.8, cv.b ) ) * mix( vec3( 1.0 ), vec3( 1.92, 1.36, 0.86 ), td.a ) * mix( vec3( 1.0 ), vec3( 0.58, 0.80, 0.62 ), td.b ); 
@@ -130,7 +130,7 @@ export function createGrass(ctx, tex, Q, clears) {
 	 vegAlb *= mix( 1.16, 0.94, smoothstep( 0.0, 0.35, rib ) ) * mix( 0.86, 1.12, vG.z );
 	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.70, 0.45, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 );
 	#if defined( GRASS_CARD ) && defined( BLOOM )
-		if ( vG.y > 0.5 && t > 0.5 ) { vec2 fc = vU * vec2( 60.0, 34.0 ), fi = floor( fc ); fc = fract( fc ) - 0.5; float fk = fract( sin( dot( fi, vec2( 12.7, 78.2 ) ) + vG.w * 91.0 ) * 43758.5 ); if ( fk > mix( 0.66, 0.22, vB.w ) && dot( fc, fc ) < 0.17 ) vegAlb = ( vG.y < 1.5 ? vec3( 0.80, 0.58, 0.035 ) : vG.y < 2.5 ? vec3( 0.80, 0.80, 0.72 ) : vec3( 0.42, 0.20, 0.55 ) ) * ( 0.7 + 0.4 * fk ); }
+		if ( vG.y > 0.5 && t > 0.5 ) { vec2 fc = vU * vec2( 60.0, 34.0 ), fi = floor( fc ); fc = fract( fc ) - 0.5; float fk = fract( sin( dot( fi, vec2( 12.7, 78.2 ) ) + vG.w * 91.0 ) * 43758.5 ); if ( fk > mix( 0.66, 0.22, vB.w ) && dot( fc, fc ) < 0.17 ) vegAlb = ( vG.y < 1.5 ? vec3( 0.80, 0.58, 0.035 ) : vG.y < 2.5 ? vec3( 0.80, 0.80, 0.72 ) : vec3( 0.66, 0.20, 0.46 ) ) * ( 0.7 + 0.4 * fk ); }
 	#endif
  vegAo = mix( mix( 0.66, 1.08, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')

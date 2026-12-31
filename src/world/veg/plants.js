@@ -28,7 +28,7 @@ export async function createPlants(ctx, parts, tex, B, Q, clears) {
         else t = pick(g, ['seed', 1.0 + ss(0, .5, p3) + 3.2 * tl, 'tussock', .55 + wet + 1.3 * tl, 'daisy', 3.4 * ss(.08, .45, p1), 'dandelion', .5 * ss(-.1, .4, -p1), 'bluet', 1.1 * ss(.12, .5, p2), 'nettle', .5 * ss(.15, .5, -p2) + 1.0 * verge * ss(0, .3, p3), 'dock', .3 + .5 * verge, 'shrubC', .04 + .10 * verge, 'spike', .7 * ss(.2, .55, p3) + .5 * tl, 'celandine', .4 * wet, 'shrubB', .16, 'fernA', .10]); if (f <= .3) s *= .86 + .62 * tl;
       }
       if ((t === 'shrubA' || t === 'shrubB' || t === 'shrubC') && B.open(x, z)) t = 'seed';
-      if (!sets[t]) t = fall[t]; if (!t) continue; const a = hash(n, cj, ci + 5) * 6.2832; c.push({ t, x, y: h - .03 - sl * .08, z, s, cos: Math.cos(a), sin: Math.sin(a), tint: hash(n, ci, cj + 9), seed: hash(ci, n, cj + 3) }); y0 = Math.min(y0, h); y1 = Math.max(y1, h);
+      if (t === 'spike' && !Q.low) s *= .62; /* its leaves are broad, and coarse beside the grass */ if (!sets[t]) t = fall[t]; if (!t) continue; const a = hash(n, cj, ci + 5) * 6.2832; c.push({ t, x, y: h - .03 - sl * .08, z, s, cos: Math.cos(a), sin: Math.sin(a), tint: hash(n, ci, cj + 9), seed: hash(ci, n, cj + 3) }); y0 = Math.min(y0, h); y1 = Math.max(y1, h);
     }
     c.y = (y0 + y1) / 2 + .5; c.rad = CS * .72 + (y1 - y0) / 2 + 1; if (cache.size > 1600) cache.clear(); cache.set(k, c); return c;
   }
