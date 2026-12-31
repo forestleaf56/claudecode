@@ -142,7 +142,7 @@ export function makeProps(ctx) {
       if (mesh) { mesh.name = 'herb-' + k; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); herbSets.push([mesh, list.filter(h => h.mesh === mesh), k]); }
     });
     if (one) patchwork(list, shapes, mat);
-    return { list, shut, /** Which kinds can be found now. Asked every few seconds; costs nothing unless the answer changes. */ season(open) { let moved = false; for (const k of kinds) { const s = !open(k); if (s !== shut.has(k)) { s ? shut.add(k) : shut.delete(k); moved = true; } } if (moved) seen.x = 1e9; return moved; }, show(h, on) { if (h.gone === !on) return; h.gone = !on; seen.x = 1e9; } };
+    return { list, shut, /** Which kinds can be found now. Asked with every look round, five times a second; costs nothing unless the answer changes. */ season(open) { let moved = false; for (const k of kinds) { const s = !open(k); if (s !== shut.has(k)) { s ? shut.add(k) : shut.delete(k); moved = true; } } if (moved) seen.x = 1e9; return moved; }, show(h, on) { if (h.gone === !on) return; h.gone = !on; seen.x = 1e9; } };
   }
   return { M, bell, frame, lamp, cart, ferry, planks, board, doorframe, waypost, person, herbs, place, cull };
 }

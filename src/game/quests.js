@@ -169,7 +169,7 @@ export async function createQuests(ctx) {
   const isSafe = () => playing && !P().dead && !T.open && !cine.on && P().health > 0;
   const keepSafe = force => { if (force || isSafe()) safe = S.snapshot(); };
   events.on('autosave', ({ reason } = {}) => { if (!playing) return; if (isSafe()) keepSafe(); else if (reason !== 'hidden') return; if (safe) events.emit('autosaved', S.write(AUTO_KEY, safe)); });
-  events.on('loaded', () => { leaf = 0; clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; hold.sync(); if (!S.data.quests.main) g.start('main'); g.follow(); if (T.open) E.close(); delve.loaded(); });
+  events.on('loaded', () => { clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; hold.sync(); if (!S.data.quests.main) g.start('main'); g.follow(); if (T.open) E.close(); delve.loaded(); });
   const Q = ctx.quest = {
     g, where: posOf, get posts() { const h = hold.post(); return [...waypoints, ...L.posts(), ...(h ? [h] : [])]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id === 'hold' || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
     get prompt() { return near && !ctx.inputLocked ? near.text : ''; }, get playing() { return playing; },
@@ -181,7 +181,7 @@ export async function createQuests(ctx) {
     respawn() { if (ctx.under) { ctx.under.respawn(); return; } let best = waypoints[0], bd = 1e9; for (const w of waypoints) if (S.data.found.includes(w.id)) { const d = Math.hypot(w.at[0] - P().position.x, w.at[1] - P().position.z); if (d < bd) { bd = d; best = w; } } let [bx, bz] = [best.at[0] + 1.6, best.at[1] + 1.6]; if (calm && Math.hypot(calm[0] - P().position.x, calm[1] - P().position.z) < bd) [bx, bz] = stand(calm[0], calm[1]); if (!S.count('redthread')) { S.give('redthread', 1, true); events.emit('notice', { text: 'Somebody has left you a dose of Redthread.', kind: 'note' }); } clearFoes(); ctx.combat?.reset(); P().health = S.stats.maxHealth; P().stamina = S.stats.maxStamina; S.teleport(bx, bz, Math.atan2(P().position.x - bx, P().position.z - bz)); P().play?.('revive', { duration: 1 }); S.lock('dead', false); },
   };
   function start() { playing = true; cine.on = null; S.lock('title', false); ctx.combat?.reset(); keepSafe(true); }
-  let tick = 0, hum = 3, regrow = 0, leaf = 0;
+  let tick = 0, hum = 3, regrow = 0;
   return {
     update(dt, t) {
       if (!ctx.under) props.cull(ctx.camera.position); // below ground it would bring back the plants overhead
@@ -195,7 +195,7 @@ export async function createQuests(ctx) {
         if ((tick -= dt) <= 0) {
           tick = 0.2; const under = ctx.under; if (!under) { if (!ctx.combat?.engaged && !P().dead && !P().swimming && S.nearest > 30) calm = [P().position.x, P().position.z]; encounters(); arrive(p.position); } if ((safeT -= 0.2) <= 0) { safeT = 4; if (!ctx.combat?.engaged) keepSafe(); }
           if (!under) for (const w of waypoints) if (!S.data.found.includes(w.id) && Math.hypot(w.at[0] - p.position.x, w.at[1] - p.position.z) < 26) { S.data.found.push(w.id); S.xp(20); events.emit('discover', w); sfx('discover'); }
-          if ((leaf -= 0.2) <= 0) { leaf = 2; herbs.season(S.inSeason); ctx.water?.setTide?.(tideAt(S.data.day)); } let hb = 1.9; herbSpot.h = null; if (!under) for (const h of herbs.list) if (!h.gone && !herbs.shut.has(h.kind)) { const dx = h.x - p.position.x, dz = h.z - p.position.z; if (Math.abs(dx) < hb && Math.abs(dz) < hb) { const d = Math.hypot(dx, dz); if (d < hb) { hb = d; herbSpot.h = h; } } }
+          herbs.season(S.inSeason); if (!under) ctx.water?.setTide?.(tideAt(S.data.day)); let hb = 1.9; herbSpot.h = null; if (!under) for (const h of herbs.list) if (!h.gone && !herbs.shut.has(h.kind)) { const dx = h.x - p.position.x, dz = h.z - p.position.z; if (Math.abs(dx) < hb && Math.abs(dz) < hb) { const d = Math.hypot(dx, dz); if (d < hb) { hb = d; herbSpot.h = h; } } }
           if ((regrow += 0.2) > 20) { regrow = 0; for (const h of herbs.list) if (h.gone && S.data.played - (S.data.taken[h.id] ?? 0) > 900 && Math.hypot(h.x - p.position.x, h.z - p.position.z) > 60) { delete S.data.taken[h.id]; herbs.show(h, true); } }
           let db = 2.2; dropSpot.d = null; for (const d of drops) { const k = Math.hypot(d.pos.x - p.position.x, d.pos.z - p.position.z); if (k < db) { db = k; dropSpot.d = d; } }
           for (let i = drops.length - 1; i >= 0; i--) if ((drops[i].t -= 0.2) <= 0) drops.splice(i, 1);
