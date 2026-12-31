@@ -69,3 +69,12 @@ A change to Smooth needs medians of three alternating old and new runs of `tools
 - An earlier reading was 22 frames per second at 585 by 270, so the picture was already near its lowest resolution. Then the graphics chip was the limit: plants about 12 ms, ground about 10 ms of the frame.
 - Baseline for all speed work: a clean build of 24cd149 (`.cache/rel24/dist`). From now on nothing may be added to Smooth that costs time, even within measuring noise, until 30 is reached.
 - Commit 7b6e568 drew Smooth with about 40% less work per pixel. It was taken out in 17fc5cf only because the look had to stay frozen then. That reason is gone.
+- Speed test on that phone (same build, Harrowmere, 1040 by 480, Mali-G57 MC2, 90 Hz display). Milliseconds per frame, then the script time spent handing the scene to the driver:
+  full sharpness 63.3 / 16.0; lowest sharpness (.5625) 32.7 / 14.8; tiny picture (.2) 18.2 / 14.5. All rows below are at lowest sharpness:
+  no shadows 34.6 / 12.8; no plants 38.1 / 20.6; no buildings 30.3 / 9.5; no people 32.4 / 9.9; no ground 23.9 / 13.3; no water 33.9 / 13.8; no sky 33.9 / 14.4; no display 32.7 / 14.4; no drawing 11.1 / 0.
+- Reading it: about 18.6 ms does not depend on the picture size, and a full-size picture adds about 44.7 ms, so the lowest size adds about 14. The ground is by far the dearest thing per pixel (about 9 ms at lowest sharpness).
+  Handing over the draw calls costs 14 to 15 ms of script per frame, of which people about 5 and buildings about 5. That is most of the fixed part.
+  A 90 Hz display shows frames in steps of 11.1 ms, so 30 frames per second needs every frame under 33.3 ms, and small differences between rows are hidden or exaggerated by those steps.
+  "No plants" being slower is noise or heat, so this test says nothing about plants. "No drawing" is held at 11.1 by the display.
+- Resolution control simulated with these numbers: it reaches the lowest size as it should and gives about 27 standing, 24 walking, 22 in busy places. So it is not the fault: the frame itself is too dear, and walking has no reserve.
+- Order of work: 1. fewer and cheaper draw calls (people, buildings), 2. the ground's shader, 3. the rest per pixel. Aim: script under 8 ms, whole frame under 26 ms at lowest sharpness while standing, so that walking stays under 33.
