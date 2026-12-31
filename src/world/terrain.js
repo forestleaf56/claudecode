@@ -59,7 +59,12 @@ vec3 painted( vec3 p, vec3 N, float dist, out vec3 d ) {
 			c *= mix( vec3( 1.0 ), clamp( cc.rgb / MEAN[4], 0.35, 1.9 ), wall * 0.8 );
 		}
 	#endif
-	c *= mix( 1.0, 0.62 + 0.76 * ns( vec2( ( p.x + p.z ) / 210.0, p.y / 64.0 ) ).r, 0.85 * smoothstep( 0.92, 0.62, N.y ) ); // thin beds and joints on the walls
+	#if TERRAIN_LAYERS > 1
+		const vec2 GRAIN = vec2( 0.48, 1.04 );
+	#else
+		const vec2 GRAIN = vec2( 0.88, 0.24 ); // Smooth reads the coarse mips, where strong grain turns to stripes
+	#endif
+	c *= mix( 1.0, GRAIN.x + GRAIN.y * ns( vec2( ( p.x + p.z ) / 71.0, ( p.y + p.x * 0.3 ) / 43.0 ) ).r, 0.85 * smoothstep( 0.92, 0.62, N.y ) ); // thin beds and joints on the walls
 	return c;
 }
 #ifndef TERRAIN_FAR
@@ -275,6 +280,20 @@ function createStones(ctx, shared, low) {
   };
 }
 
+// Woods beyond the play area: single firs on the valley floor and the foothills, too far off to be more than an outline.
+function createFarWoods(ctx, heightAt, low) {
+  const { THREE } = ctx, SIDES = low ? 5 : 7, TIERS_ = low ? 2 : 3, MAX = low ? 700 : 3400, P = [], C = [], I = [], rnd = (a, b) => { let q = Math.imul(a, 374761393) ^ Math.imul(b, 668265263); q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+  for (let t = 0; t < TIERS_; t++) { const y0 = 0.06 + t * 0.80 / TIERS_, y1 = t === TIERS_ - 1 ? 1 : y0 + 1.15 / TIERS_, r = 0.21 * (1 - t / TIERS_ * 0.72), o = P.length / 3; P.push(0.02 * (t % 2 ? 1 : -1), y1, 0); C.push(1.25, 1.25, 1.2); for (let i = 0; i < SIDES; i++) { const a = (i + t * 0.4) / SIDES * 6.2832, q = r * (0.72 + 0.5 * rnd(i, t + 7)); P.push(Math.cos(a) * q, y0 - 0.05 * rnd(i, t + 40), Math.sin(a) * q); C.push(0.55, 0.55, 0.6); I.push(o, o + 1 + (i + 1) % SIDES, o + 1 + i); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
+  const mesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), MAX), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(); mesh.material.name = mesh.name = 'far-woods'; let n = 0;
+  for (let k = 0; k < 60000 && n < MAX; k++) { // stands of a few dozen, thinning out with distance, most of them in the open south
+    const x = (rnd(k >> 5, 1) - 0.5) * 4600 + (rnd(k, 2) + rnd(k, 12) - 1) * 190, z = -500 + 2900 * rnd(k >> 5, 3) + (rnd(k, 4) + rnd(k, 14) - 1) * 120, o = Math.max(Math.abs(x), Math.abs(z)) - HALF; if (o < 120 || o > 1500 || rnd(k >> 5, 5) < o / 2600) continue;
+    const y = heightAt(x, z); if (y < 2.0 || y > 190 || Math.hypot(heightAt(x + 8, z) - y, heightAt(x, z + 8) - y) > 7) continue; const t = (9 + 9 * rnd(k, 6)) * (1 + o / 6000);
+    mesh.setMatrixAt(n, M.compose(v.set(x, y - 0.4, z), q.setFromAxisAngle(up, rnd(k, 7) * 6.28), s.set(t * (0.85 + 0.4 * rnd(k, 8)), t, t))); mesh.setColorAt(n++, c.setRGB(0.026, 0.040, 0.017).multiplyScalar(0.7 + 0.7 * rnd(k, 9)));
+  }
+  mesh.count = n; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; ctx.scene.add(mesh);
+}
+
 export async function createTerrain(ctx) {
   const { THREE, ground, renderer } = ctx, low = ctx.quality === 'low', tier = TIERS[ctx.tier ?? ctx.quality] ?? TIERS.high, sfx = low ? '-low' : '', S = tier.tex, L = LAYERS.length;
   const buf = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return r.arrayBuffer(); });
@@ -339,6 +358,7 @@ export async function createTerrain(ctx) {
   }
   const roots = []; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) roots.push([i * ROOT - HALF, j * ROOT - HALF, i || j ? 'far' : 'near']);
   const sample = (x, z) => { const fx = Math.min(FN - 1.001, Math.max(0, (x + FAR) / 8)), fz = Math.min(FN - 1.001, Math.max(0, (z + FAR) / 8)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, p = j * FN + i; return (farH[p] * (1 - u) + farH[p + 1] * u) * (1 - v) + (farH[p + FN] * (1 - u) + farH[p + FN + 1] * u) * v; };
+  if (!ctx.lite) createFarWoods(ctx, sample, low);
   // Woodland mask (0..1) the forest floor is painted from: the planting rule itself.
   const woodsAt = (x, z) => forest(x, z);
   ctx.terrain = { mesh: meshes.near, group, material: meshes.near.material, wetness, heightTexture: nearH, farHeightTexture: sets.far.tH.value, surfaceTexture: sets.near.tSurf.value, layers: shared.tC.value, normals: shared.tN.value, noise, woodsAt, farHeightAt: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < HALF ? ground.heightAt(x, z) : sample(x, z) };
