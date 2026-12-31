@@ -59,3 +59,7 @@ A change to Smooth needs medians of three alternating old and new runs of `tools
   the empty flat meadow in the vista (both pair critics); even rows of trees seen from the crag; dark forest floor without litter; murky, over-sharpened phone start with quest text over the arch;
   a boulder that seems to float in the Smooth hero view; the prop with a tilted plank, pillow-like turf roofs and plain timber at the belfry (both pair critics).
 - Protect: mountains and haze, low sun and smoke, near grass on desktop, the wet track and boardwalk, the bell and curved-rib architecture.
+- Found by the lead after the round (meadow builder: must be fixed): on Smooth the vista ground looks like cracked mud in a storm and at dusk. Pictures before the round-five work: `.shots/weather5`.
+  In rain the ground turns pale grey and glossy while the tufts stay dark; at dusk the ground goes orange-brown and the tufts near black. Ground and tufts must darken, wet and tint together, at no cost.
+  Check storm at 14, mist at 9, clear at 19.2 and clear at 23 as well as a clear day: in `tools/shot.mjs --js`, call `__game.sky.setWeather('storm',0)`, set `__game.time.hour` and `__game.view.hour`, then step a few frames.
+  Mountains and haze were checked in the same conditions on Smooth and High and are fine.
