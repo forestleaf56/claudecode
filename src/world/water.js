@@ -110,7 +110,9 @@ export async function createWater(ctx) {
   }
   const tFlow = new THREE.DataTexture(flow, FS, FS, THREE.RGBAFormat); tFlow.magFilter = tFlow.minFilter = THREE.LinearFilter; tFlow.needsUpdate = true;
   const tarns = (ground.layout.lakes ?? []).filter(l => l.level > WATER_LEVEL + 0.01).map(l => ({ ...l, r2: (l.radius * 1.65) ** 2 }));
-  const levelAt = (x, z) => { for (const l of tarns) if ((x - l.x) ** 2 + (z - l.z) ** 2 < l.r2) return l.level; if (z >= CUT || Math.max(Math.abs(x), Math.abs(z)) >= HALF) return WATER_LEVEL; const fx = Math.min(FS - 1.001, Math.max(0, (x + HALF) / fc - 0.5)), fz = Math.min(FS - 1.001, Math.max(0, (z + HALF) / fc - 0.5)), i = fx | 0, j = fz | 0, q = j * FS + i; if (best[q] > 24) return -1e3; const u = fx - i, v = fz - j; return (level[q] * (1 - u) + level[q + 1] * u) * (1 - v) + (level[q + FS] * (1 - u) + level[q + FS + 1] * u) * v; };
+  // The fen breathes over the weeks (game/tinctures.js says how far). The river takes it up over its last forty metres; the tarns never move.
+  let tide = 0; const tidal = z => tide * Math.min(1, Math.max(0, (z - 110) / 40));
+  const levelAt = (x, z) => { for (const l of tarns) if ((x - l.x) ** 2 + (z - l.z) ** 2 < l.r2) return l.level; if (z >= CUT || Math.max(Math.abs(x), Math.abs(z)) >= HALF) return WATER_LEVEL + tide; const fx = Math.min(FS - 1.001, Math.max(0, (x + HALF) / fc - 0.5)), fz = Math.min(FS - 1.001, Math.max(0, (z + HALF) / fc - 0.5)), i = fx | 0, j = fz | 0, q = j * FS + i; if (best[q] > 24) return -1e3; const u = fx - i, v = fz - j; return (level[q] * (1 - u) + level[q + 1] * u) * (1 - v) + (level[q + FS] * (1 - u) + level[q + FS + 1] * u) * v + tidal(z); };
   ctx.waterHeightAt = (x, z) => { const l = levelAt(x, z); return l > ground.heightAt(x, z) + 0.01 ? l : null; };
   // River ribbon down to the cut, then the fen sheet. The two share the edge at z = CUT.
   const pos = [], fallA = [], idx = [], W = [-26, -17, -12, -7, 0, 7, 12, 17, 26], reach = course.filter(p => p[1] < CUT + 12); let row = 0;
@@ -120,7 +122,7 @@ export async function createWater(ctx) {
     if (row++) for (let i = 0; i < W.length - 1; i++) { const p = (row - 2) * W.length + i, q = p + W.length; idx.push(p, p + 1, q, p + 1, q + 1, q); }
   }
   const sheet = (x0, x1, z0, z1, n) => { const s = pos.length / 3; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { pos.push(x0 + (x1 - x0) * i / n, WATER_LEVEL, z0 + (z1 - z0) * j / n); fallA.push(0, 0); } for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = s + j * (n + 1) + i, q = p + n + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); } };
-  sheet(-5120, 5120, CUT, 5120, 24);
+  sheet(-5120, 5120, CUT, 5120, 24); const fenEnd = pos.length / 3;
   for (const l of tarns) { const s = pos.length / 3, n = 24, R = l.radius * 1.6; pos.push(l.x, l.level, l.z); fallA.push(-1, 0); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; pos.push(l.x + Math.cos(a) * R, l.level, l.z + Math.sin(a) * R); fallA.push(-1, 0); if (i) idx.push(s, s + i + 1, s + i); } } // aFall.x = -1 marks still, peaty water at any height
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aFall', new THREE.Float32BufferAttribute(fallA, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 1)), 3)); geo.setIndex(idx);
   const T = ctx.terrain, far = T?.farHeightTexture, u = {
@@ -158,7 +160,9 @@ export async function createWater(ctx) {
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, src);
     u.uProj.value.copy(camera.projectionMatrix); u.uNearFar.value.set(camera.near, camera.far);
   };
-  ctx.water = { group, material: refr ?? blend, flowAt: (x, z, out) => { const i = Math.min(FS - 1, Math.max(0, (x + HALF) / fc | 0)), j = Math.min(FS - 1, Math.max(0, (z + HALF) / fc | 0)), q = (j * FS + i) * 4; return out.set((flow[q] / 127.5 - 1) * 3.2, 0, (flow[q + 1] / 127.5 - 1) * 3.2); } };
+  /** Raises or lowers the fen by so many metres. Touches the mesh only when the change could be seen, so a frame costs nothing. */
+  const setTide = v => { if (Math.abs(v - tide) < 0.002) return false; tide = v; const a = geo.attributes.position; for (let i = 0; i < fenEnd; i++) if (pos[i * 3 + 2] > 110) a.setY(i, pos[i * 3 + 1] + tidal(pos[i * 3 + 2])); a.needsUpdate = true; return true; };
+  ctx.water = { group, setTide, get tide() { return tide; }, material: refr ?? blend, flowAt: (x, z, out) => { const i = Math.min(FS - 1, Math.max(0, (x + HALF) / fc | 0)), j = Math.min(FS - 1, Math.max(0, (z + HALF) / fc | 0)), q = (j * FS + i) * 4; return out.set((flow[q] / 127.5 - 1) * 3.2, 0, (flow[q + 1] / 127.5 - 1) * 3.2); } };
   return {
     mesh,
     update(dt, t) {
