@@ -53,7 +53,7 @@ vec4 ns( vec2 p ) { return texture2D( tNoise, p ); }
 vec3 painted( vec3 p, vec3 N, float dist, out vec3 d ) {
 	vec3 c = texture2D( tPeak, ( p.xz + 5120.0 ) / 10240.0 ).rgb; d = vec3( 0.0 );
 	#if TERRAIN_LAYERS > 1
-		float lod = max( 0.0, log2( max( dist, 1.0 ) / 16.0 ) / 2.3219 ), wall = smoothstep( 0.25, 0.7, length( N.xz ) ) * smoothstep( 4200.0, 1200.0, dist ); vec3 px = dFdx( p ), py = dFdy( p ); vec4 cc; vec2 nn; float rr;
+		float lod = max( 0.0, log2( max( dist, 1.0 ) / 16.0 ) / 2.3219 ), wall = smoothstep( 0.25, 0.7, length( N.xz ) ) * ( TERRAIN_LAYERS > 2 ? smoothstep( 4200.0, 1200.0, dist ) : smoothstep( 1900.0, 900.0, dist ) ); vec3 px = dFdx( p ), py = dFdy( p ); vec4 cc; vec2 nn; float rr;
 		if ( wall > 0.0 ) {
 			if ( abs( N.x ) > abs( N.z ) ) { planar( vec2( p.z, - p.y ), vec2( px.z, - px.y ), vec2( py.z, - py.y ), 4, lod, cc, nn, rr ); d = vec3( 0.0, - nn.y, nn.x ) * wall; } else { planar( vec2( p.x, - p.y ), vec2( px.x, - px.y ), vec2( py.x, - py.y ), 4, lod, cc, nn, rr ); d = vec3( nn.x, - nn.y, 0.0 ) * wall; }
 			c *= mix( vec3( 1.0 ), clamp( cc.rgb / MEAN[4], 0.35, 1.9 ), wall * 0.8 );
@@ -282,7 +282,7 @@ function createStones(ctx, shared, low) {
 
 // Woods beyond the play area: single firs on the valley floor and the foothills, too far off to be more than an outline.
 function createFarWoods(ctx, heightAt, low) {
-  const { THREE } = ctx, SIDES = low ? 5 : 7, TIERS_ = low ? 2 : 3, MAX = low ? 700 : 3400, P = [], C = [], I = [], rnd = (a, b) => { let q = Math.imul(a, 374761393) ^ Math.imul(b, 668265263); q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+  const { THREE } = ctx, SIDES = low ? 5 : 7, TIERS_ = low ? 2 : 3, MAX = low ? 400 : 3400, P = [], C = [], I = [], rnd = (a, b) => { let q = Math.imul(a, 374761393) ^ Math.imul(b, 668265263); q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
   for (let t = 0; t < TIERS_; t++) { const y0 = 0.06 + t * 0.80 / TIERS_, y1 = t === TIERS_ - 1 ? 1 : y0 + 1.15 / TIERS_, r = 0.21 * (1 - t / TIERS_ * 0.72), o = P.length / 3; P.push(0.02 * (t % 2 ? 1 : -1), y1, 0); C.push(1.25, 1.25, 1.2); for (let i = 0; i < SIDES; i++) { const a = (i + t * 0.4) / SIDES * 6.2832, q = r * (0.72 + 0.5 * rnd(i, t + 7)); P.push(Math.cos(a) * q, y0 - 0.05 * rnd(i, t + 40), Math.sin(a) * q); C.push(0.55, 0.55, 0.6); I.push(o, o + 1 + (i + 1) % SIDES, o + 1 + i); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
   const mesh = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), MAX), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(); mesh.material.name = mesh.name = 'far-woods'; let n = 0;
