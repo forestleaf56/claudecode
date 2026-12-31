@@ -224,11 +224,12 @@ void terrainSurface() {
 	alb /= sum; d /= sum; rough /= sum; hgt /= sum;
 	#endif
 	#if TERRAIN_LAYERS > 2 && ! defined( TERRAIN_FAR )
+		vec2 headW = fwidth( p.xz * 8.0 ); float headPx = max( headW.x, headW.y ); // cells of one flower head per pixel: beyond one they would beat into a grid, and their mean stands in
 		// Flowers in drifts, by the rule that strews them over the grass cards (see grass.js), so that a meadow keeps its colour far off.
-		{ float open = smoothstep( 9.0, 34.0, dist ) * rest * ( 1.0 - woods ) * ( 1.0 - mud ) * ( 1.0 - snowy ) * ( 1.0 - road ) * ( 1.0 - high ); if ( open > 0.01 ) { vec4 fl = ns( p.xz / 67.0 + 0.82 ); float fleck = 0.25 + 1.5 * smoothstep( 0.38, 0.66, gr.g * 0.5 + f.b * 0.5 );
-			vec3 bl = vec3( smoothstep( 0.52, 0.70, fl.r ), smoothstep( 0.56, 0.72, fl.g ), smoothstep( 0.55, 0.70, fl.b ) ) * vec3( 0.40, 0.24, 0.50 ) * open * fleck * mix( 1.0, 0.42, smoothstep( 70.0, 260.0, dist ) );
+		{ float open = smoothstep( 9.0, 34.0, dist ) * rest * ( 1.0 - woods ) * ( 1.0 - mud ) * ( 1.0 - snowy ) * ( 1.0 - road ) * ( 1.0 - high ); if ( open > 0.01 ) { vec4 fl = ns( p.xz / 67.0 + 0.82 ); float fleck = mix( 0.25 + 1.5 * smoothstep( 0.38, 0.66, gr.g * 0.5 + f.b * 0.5 ), 0.20 + 1.1 * smoothstep( 0.35, 0.70, ns( p.xz / 23.0 + 0.4 ).a ), smoothstep( 40.0, 110.0, dist ) ); // the scan's own spots repeat, which shows far off
+			vec3 bl = vec3( smoothstep( 0.52, 0.70, fl.r ), smoothstep( 0.56, 0.72, fl.g ), smoothstep( 0.55, 0.70, fl.b ) ) * vec3( 0.40, 0.24, 0.50 ) * open * fleck * mix( 1.0, 0.36, smoothstep( 60.0, 190.0, dist ) );
 			// Near enough to tell them apart they are single heads with green between them, not a coat of paint.
-			float apart = smoothstep( 120.0, 60.0, dist ); if ( apart > 0.0 && bl.x + bl.y + bl.z > 0.01 ) { vec2 q = p.xz * 8.0, qi = floor( q ), qr = fract( sin( vec2( dot( qi, vec2( 12.9898, 78.233 ) ), dot( qi, vec2( 39.35, 11.13 ) ) ) ) * 43758.5453 ), qf = fract( q ) - 0.5 - ( qr - 0.5 ) * 0.5; bl *= mix( 1.0, step( qr.x, 0.46 ) * smoothstep( 0.10, 0.045, dot( qf, qf ) ) * ( 1.1 + 0.9 * qr.y ), apart ); }
+			float apart = smoothstep( 0.9, 0.4, headPx ); bl *= mix( 1.0, mix( 0.24, 1.0, apart ), smoothstep( 130.0, 50.0, dist ) ); if ( apart > 0.0 && bl.x + bl.y + bl.z > 0.01 ) { vec2 q = p.xz * 8.0, qi = floor( q ), qr = fract( sin( vec2( dot( qi, vec2( 12.9898, 78.233 ) ), dot( qi, vec2( 39.35, 11.13 ) ) ) ) * 43758.5453 ), qf = fract( q ) - 0.5 - ( qr - 0.5 ) * 0.5; bl *= mix( 1.0, step( qr.x, 0.46 ) * smoothstep( 0.10, 0.045, dot( qf, qf ) ) * ( 1.1 + 0.9 * qr.y ), apart ); }
 			 alb = mix( alb, vec3( 0.42, 0.29, 0.030 ), bl.x ); alb = mix( alb, vec3( 0.40, 0.40, 0.33 ), bl.y ); alb = mix( alb, vec3( 0.42, 0.095, 0.27 ), bl.z ); } }
 	#endif
 	#if TERRAIN_LAYERS > 2
