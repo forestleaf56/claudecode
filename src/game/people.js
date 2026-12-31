@@ -1,6 +1,7 @@
 // People beyond the first seven, and everyone's own conversation: what they say when no quest wants a word.
 // `model` and `job` name what actors/npcs already has. Until it draws them, quests.js uses a plain figure built from `build`.
 import { before } from './again.js';
+import { lessons } from './tinctures.js';
 import { near } from './sites.js';
 const at = (id, dx, dz) => { const [x, z] = near(id, dx, dz); return { x, z }; };
 const look = (coat, cloak, hair, skin, height) => ({ coat, cloak, hair, skin, height });
@@ -102,3 +103,4 @@ export const trees = {
     hub: { hub: true, say: [['drey', 'We used to say a post is only stone, until you leave it.']], pick: [bye('Keep the fire in.')] } } },
 };
 for (const id in before) trees[id].nodes.before = { say: before[id], pick: [{ t: 'Perhaps.' }] };
+for (const [id, r] of lessons) trees[r.who].nodes['brew-' + id] = { say: r.say, do: g => g.S.learnBrew(id), pick: [{ t: 'I will remember that.', to: 'hub' }] };

@@ -3,7 +3,7 @@
 const KEEP = /^(hold|gate$|temper$|sticks$|rookeryTold$|met-)/;
 /** The data of a finished game, turned back to its first evening. Changes nothing in what it is given. */
 export function ringAgain(d, fresh, items) {
-  const n = { ...fresh }; for (const k of ['level', 'xp', 'points', 'coin', 'skills', 'practice', 'equip', 'tones', 'found', 'kills', 'played', 'bells', 'hunts', 'hunt', 'board', 'bestiary', 'finds', 'nine', 'runes', 'difficulty']) n[k] = d[k] ?? fresh[k];
+  const n = { ...fresh }; for (const k of ['level', 'xp', 'points', 'coin', 'skills', 'practice', 'equip', 'tones', 'found', 'kills', 'played', 'bells', 'hunts', 'hunt', 'board', 'bestiary', 'finds', 'nine', 'runes', 'difficulty', 'brews', 'mixes', 'belt', 'hand']) n[k] = d[k] ?? fresh[k];
   n.items = Object.fromEntries(Object.entries(d.items).filter(([k]) => items[k] && items[k].kind !== 'quest')); n.flags = Object.fromEntries(Object.entries(d.flags).filter(([k]) => KEEP.test(k)));
   for (const k in n.equip) if (n.equip[k] && !n.items[n.equip[k]]) n.equip = { ...n.equip, [k]: null };
   if (d.quests.hold?.done) n.quests = { hold: d.quests.hold }; n.cycle = (d.cycle ?? 0) + 1; return n;

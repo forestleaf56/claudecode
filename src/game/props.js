@@ -1,4 +1,5 @@
 // Meshes the quests need that the world does not already hold: bells, cart, lamps, waypost bells, herbs and stand-in folk.
+import { PLANTS } from './tinctures.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export function makeProps(ctx) {
   const { THREE, scene, ground } = ctx;
@@ -29,11 +30,11 @@ export function makeProps(ctx) {
     for (const [m, list] of by) root.add(new THREE.Mesh(list.length > 1 ? mergeGeometries(list) : list[0], m)); return root;
   }
   // Props and herbs lie all over the world: draw only those near the camera. Props switch camera layer 0, because quests own `visible`.
-  const placed = [], herbSets = [], seen = new THREE.Vector3(1e9, 0, 0), REACH = ctx.lite ? 90 : ctx.quality === 'low' ? 150 : 320, HERB_REACH = ctx.lite ? 32 : ctx.quality === 'low' ? 50 : 110;
+  const placed = [], herbSets = [], seen = new THREE.Vector3(1e9, 0, 0), REACH = ctx.lite ? 90 : ctx.quality === 'low' ? 150 : 320, HERB_REACH = ctx.lite ? 32 : ctx.quality === 'low' ? 50 : 110, shut = new Set(); let patch = null;
   function cull(eye) {
     if (seen.distanceToSquared(eye) < 25) return; seen.copy(eye);
     for (let i = placed.length - 1; i >= 0; i--) { const g = placed[i]; if (!g.parent) { placed.splice(i, 1); continue; } const near = Math.hypot(g.position.x - eye.x, g.position.z - eye.z) < REACH; if (g.userData.near === near) continue; g.userData.near = near; g.traverse(o => { if (near) o.layers.enable(0); else o.layers.disable(0); }); }
-    for (const [mesh, own] of herbSets) { let n = 0; for (const h of own) if (!h.gone && Math.hypot(h.x - eye.x, h.z - eye.z) < HERB_REACH) mesh.setMatrixAt(n++, h.m); mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; }
+    if (patch) return patch(eye); for (const [mesh, own, kind] of herbSets) { let n = 0; if (!shut.has(kind)) for (const h of own) if (!h.gone && Math.hypot(h.x - eye.x, h.z - eye.z) < HERB_REACH) mesh.setMatrixAt(n++, h.m); mesh.count = n; mesh.visible = n > 0; if (n) mesh.instanceMatrix.needsUpdate = true; }
   }
   const place = (g, x, z, yaw = 0, sink = 0) => { fold(g); g.position.set(x, ground.heightAt(x, z) - sink, z); g.rotation.y = yaw; g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); scene.add(g); placed.push(g); seen.x = 1e9; return g; };
   function bell(r) { // lathe profile with a sound-bow, inscription band and crown
@@ -92,29 +93,56 @@ export function makeProps(ctx) {
     for (const q of [-1, 1]) { const a = cyl(0.036 * h, 0.03 * h, 0.34 * h, coat, q * 0.14 * h, 0.63 * h, 0.03 * h, -0.25, q * 0.14); const hand = new THREE.Mesh(new THREE.SphereGeometry(0.025 * h, 10, 8), skin); hand.position.set(q * 0.155 * h, 0.46 * h, 0.08 * h); g.add(a, hand); } return fold(g);
   }
   // Herbs, one instanced mesh per kind. Leaves are bent blades merged by hand.
-  const HERB = { bogbean: { n: 9, h: 0.34, w: 0.07, c: 0x3f6b3a, tip: 0xe9e4da, blob: 0.028 }, sallowbark: { n: 12, h: 0.62, w: 0.028, c: 0x8b7a45, tip: 0xb8a868, blob: 0.014 }, kindlecap: { n: 5, h: 0.13, w: 0.05, c: 0x5a3018, tip: 0xc65a22, blob: 0.075 }, stillmoss: { n: 26, h: 0.12, w: 0.02, c: 0x5f8a72, tip: 0x9fcbb4, blob: 0.01 } };
+  const HERB = { bogbean: { n: 9, h: 0.34, w: 0.07, c: 0x3f6b3a, tip: 0xe9e4da, blob: 0.028 }, sallowbark: { n: 12, h: 0.62, w: 0.028, c: 0x8b7a45, tip: 0xb8a868, blob: 0.014 }, kindlecap: { n: 5, h: 0.13, w: 0.05, c: 0x5a3018, tip: 0xc65a22, blob: 0.075 }, stillmoss: { n: 26, h: 0.12, w: 0.02, c: 0x5f8a72, tip: 0x9fcbb4, blob: 0.01 },
+    latchbell: { n: 7, h: 0.44, w: 0.045, c: 0x4c6a44, tip: 0x6d6fb4, blob: 0.034 }, owlpenny: { n: 6, h: 0.36, w: 0.05, c: 0x3d5648, tip: 0xe8e6d6, blob: 0.05, flat: 0.28 }, mistthread: { n: 24, h: 0.17, w: 0.016, c: 0x7c867e, tip: 0xc4cac6, blob: 0.03 }, cragleek: { n: 9, h: 0.32, w: 0.055, c: 0x5f8272, tip: 0x9a6c98, blob: 0.042 },
+    saltroot: { n: 11, h: 0.17, w: 0.06, c: 0x8d9c84, tip: 0xe6decb, blob: 0.022 }, redrush: { n: 18, h: 0.74, w: 0.013, c: 0x7c2c1e, tip: 0xa9452c, blob: 0.015 }, sloeknot: { n: 10, h: 0.5, w: 0.03, c: 0x47462f, tip: 0x34365e, blob: 0.028 }, ashlily: { n: 7, h: 0.36, w: 0.06, c: 0x76847a, tip: 0xf0dcd2, blob: 0.048, flat: 0.6 } };
   function herbGeometry(k, seed) {
     const q = HERB[k], r = rnd(seed), P = [], C = [], c1 = new THREE.Color(q.c), c2 = new THREE.Color(q.tip), v = (x, y, z, c, s = 1) => { P.push(x, y, z); C.push(c.r * s, c.g * s, c.b * s); };
     for (let i = 0; i < q.n; i++) {
       const a = r() * 6.28, l = q.h * (0.6 + r() * 0.5), lean = 0.25 + r() * 0.45, cx = Math.cos(a), cz = Math.sin(a), px = -cz * q.w / 2, pz = cx * q.w / 2, pt = t => [cx * lean * l * t * t, l * t * (1 - 0.15 * t), cz * lean * l * t * t];
       for (let s = 0; s < 3; s++) { const A = pt(s / 3), B = pt((s + 1) / 3), wa = Math.sin(0.5 + s / 3 * 2.2), wb = s === 2 ? 0.05 : Math.sin(0.5 + (s + 1) / 3 * 2.2), d = 0.55 + s * 0.2; v(A[0] - px * wa, A[1], A[2] - pz * wa, c1, d); v(A[0] + px * wa, A[1], A[2] + pz * wa, c1, d); v(B[0], B[1], B[2], c1, d + 0.2); v(A[0] + px * wa, A[1], A[2] + pz * wa, c1, d); v(B[0] + px * wb, B[1], B[2] + pz * wb, c1, d + 0.2); v(B[0] - px * wb, B[1], B[2] - pz * wb, c1, d + 0.2); }
-      if (i % 2 === 0 || k === 'kindlecap') { const T = pt(1), o = new THREE.IcosahedronGeometry(q.blob, 1), g = o.attributes.position; for (let j = 0; j < g.count; j++) v(T[0] + g.getX(j), T[1] + g.getY(j) * (k === 'kindlecap' ? 0.45 : 1.2), T[2] + g.getZ(j), c2, 0.75 + g.getY(j) / q.blob * 0.3); }
+      if (i % 2 === 0 || k === 'kindlecap') { const T = pt(1), o = new THREE.IcosahedronGeometry(q.blob, ctx.lite && !(q.blob > 0.04) ? 0 : 1), g = o.attributes.position; for (let j = 0; j < g.count; j++) v(T[0] + g.getX(j), T[1] + g.getY(j) * (q.flat ?? (k === 'kindlecap' ? 0.45 : 1.2)), T[2] + g.getZ(j), c2, 0.75 + g.getY(j) / q.blob * 0.3); }
     }
+    // The sign that it can be picked: one seed-stalk above the rest, with three amber beads that hold a little light. No other flower in the Reach is that colour. A colour above one glows.
+    const top = Math.max(0.62, q.h * 1.3), a0 = r() * 6.28, glow = { r: 1.95, g: 0.95, b: 0.12 };
+    for (let s = 0; s < 3; s++) { const u = a0 + s * 2.094, w = u + 2.094, R = 0.0045; v(Math.cos(u) * R, 0, Math.sin(u) * R, c1); v(Math.cos(w) * R, 0, Math.sin(w) * R, c1); v(0.03, top, 0, c1, 1.1); const o = new THREE.IcosahedronGeometry([0.04, 0.03, 0.024][s], 0).attributes.position; for (let j = 0; j < o.count; j++) v(0.03 + Math.cos(u) * 0.026 * s + o.getX(j), top - s * 0.066 + o.getY(j) * 1.25, Math.sin(u) * 0.026 * s + o.getZ(j), glow); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
   }
+  // On phones all the plants near her are written into one mesh, whatever their kind, so that twelve kinds cost one draw where four used to cost up to four, and none when they are behind the camera.
+  // Written only when she has walked five metres. The buffers are made once.
+  function patchwork(list, shapes, mat) {
+    const MAX = 36000, P = new Float32Array(MAX * 3), N = new Float32Array(MAX * 3), C = new Float32Array(MAX * 3), g = new THREE.BufferGeometry(), at = [P, N, C].map(a => new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage)), near = [], order = (a, b) => a.d - b.d;
+    ['position', 'normal', 'color'].forEach((k, i) => g.setAttribute(k, at[i])); g.boundingSphere = new THREE.Sphere(); g.setDrawRange(0, 0); const mesh = new THREE.Mesh(g, mat); mesh.name = 'herbs'; mesh.receiveShadow = true; mesh.visible = false; scene.add(mesh); for (const h of list) h.mesh = mesh;
+    patch = eye => {
+      near.length = 0; for (const h of list) if (!h.gone && !shut.has(h.kind) && (h.d = Math.hypot(h.x - eye.x, h.z - eye.z)) < HERB_REACH) near.push(h);
+      let n = 0, far = 0; near.sort(order); const S = g.boundingSphere, c = S.center.set(0, 0, 0);
+      for (const h of near) { const q = shapes[h.kind], p = q.attributes.position.array, u = q.attributes.normal.array, k = q.attributes.color.array, e = h.m.elements, s = Math.hypot(e[0], e[2]); if (n + p.length > MAX * 3) { near.length = near.indexOf(h); break; } C.set(k, n); c.x += h.x; c.y += h.y; c.z += h.z;
+        for (let i = 0; i < p.length; i += 3, n += 3) { const x = p[i], y = p[i + 1], z = p[i + 2], a = u[i], b = u[i + 2]; P[n] = e[0] * x + e[8] * z + e[12]; P[n + 1] = e[5] * y + e[13]; P[n + 2] = e[2] * x + e[10] * z + e[14]; N[n] = (e[0] * a + e[8] * b) / s; N[n + 1] = u[i + 1]; N[n + 2] = (e[2] * a + e[10] * b) / s; } }
+      mesh.visible = n > 0; mesh.userData.plants = near.length; g.setDrawRange(0, n / 3); if (!n) return; c.divideScalar(near.length); for (const h of near) far = Math.max(far, Math.hypot(h.x - c.x, h.y - c.y, h.z - c.z)); S.radius = far + 2; for (const a of at) { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }
+    };
+  }
   function herbs() {
-    const kinds = Object.keys(HERB), list = [], per = ctx.quality === 'low' ? 60 : 90, r = rnd(99), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
+    const kinds = Object.keys(HERB), list = [], shapes = {}, one = ctx.quality === 'low', per = ctx.quality === 'low' ? 60 : 90, r = rnd(99), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
+    mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= min( vColor.rgb, vec3( 1.0 ) );').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += max( vColor.r - 1.0, 0.0 ) * vec3( 0.62, 0.20, 0.03 );'); };
     kinds.forEach((k, ki) => {
-      const mesh = new THREE.InstancedMesh(herbGeometry(k, 7 + ki), mat, per); mesh.receiveShadow = true; mesh.frustumCulled = false; let n = 0;
+      const plan = PLANTS[k], cap = plan.patches ? plan.patches * 3 : per, shape = shapes[k] = herbGeometry(k, 7 + ki), mesh = one ? null : new THREE.InstancedMesh(shape, mat, cap); let n = 0;
+      if (plan.patches) { // later kinds stand in patches of three. Each has its own dice, so that no plant in an older save ever moves
+        const d = rnd(500 + ki * 31), good = (x, z) => Math.abs(x) < 920 && Math.abs(z) < 920 && ground.waterAt(x, z) < 0.02 && plan.land(x, z, ground);
+        for (let tries = 0; n < cap && tries < 40000; tries++) {
+          const near = plan.near, cx = near ? near[0] + (d() - 0.5) * 2 * near[2] : (d() - 0.5) * 1840, cz = near ? near[1] + (d() - 0.5) * 2 * near[2] : (d() - 0.5) * 1840; if (!good(cx, cz)) continue;
+          for (let j = 0, a = d() * 6.28; j < 3; j++) { const x = cx + (j ? Math.cos(a + j * 2.4) * (0.9 + d()) : 0), z = cz + (j ? Math.sin(a + j * 2.4) * (0.9 + d()) : 0), s = 0.85 + d() * 0.5, turn = d() * 6.28; if (!good(x, z)) continue; const y = ground.heightAt(x, z); list.push({ id: `${k}${n}`, kind: k, x, y, z, mesh, i: n, m: new THREE.Matrix4().compose(pos.set(x, y - 0.02, z), q.setFromAxisAngle(up, turn), sc.setScalar(s)), gone: false }); if (++n >= cap) break; }
+        }
+      } else
       for (let tries = 0; n < per && tries < 30000; tries++) {
         const x = (r() - 0.5) * 1840, z = (r() - 0.5) * 1840, y = ground.heightAt(x, z), wet = ground.wetAt(x, z), road = ground.roadAt(x, z);
         if (y < 0.7 || ground.waterAt(x, z) > 0.02 || road > 0.2 || ground.slopeAt(x, z) > 0.55) continue;
         if (k === 'bogbean' ? wet < 0.2 || y > 22 : k === 'sallowbark' ? y > 45 || wet > 0.6 : k === 'kindlecap' ? z > 60 : y < 40 && (z < 500 || r() > 0.2)) continue;
-        pos.set(x, y - 0.02, z); const s = 0.85 + r() * 0.6; mesh.setMatrixAt(n, m4.compose(pos, q.setFromAxisAngle(up, r() * 6.28), sc.setScalar(s))); list.push({ id: `${k}${n}`, kind: k, x, y, z, mesh, i: n, m: m4.clone(), gone: false }); n++;
+        pos.set(x, y - 0.02, z); const s = 0.85 + r() * 0.6; m4.compose(pos, q.setFromAxisAngle(up, r() * 6.28), sc.setScalar(s)); list.push({ id: `${k}${n}`, kind: k, x, y, z, mesh, i: n, m: m4.clone(), gone: false }); n++;
       }
-      mesh.count = 0; scene.add(mesh); herbSets.push([mesh, list.filter(h => h.mesh === mesh)]);
+      if (mesh) { mesh.name = 'herb-' + k; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); herbSets.push([mesh, list.filter(h => h.mesh === mesh), k]); }
     });
-    return { list, show(h, on) { if (h.gone === !on) return; h.gone = !on; seen.x = 1e9; } };
+    if (one) patchwork(list, shapes, mat);
+    return { list, shut, /** Which kinds can be found now. Asked every few seconds; costs nothing unless the answer changes. */ season(open) { let moved = false; for (const k of kinds) { const s = !open(k); if (s !== shut.has(k)) { s ? shut.add(k) : shut.delete(k); moved = true; } } if (moved) seen.x = 1e9; return moved; }, show(h, on) { if (h.gone === !on) return; h.gone = !on; seen.x = 1e9; } };
   }
   return { M, bell, frame, lamp, cart, ferry, planks, board, doorframe, waypost, person, herbs, place, cull };
 }

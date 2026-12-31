@@ -1,3 +1,4 @@
+import { brews } from '../game/tinctures.js';
 // Line icons drawn for Thornwake, 32 units square, stroke follows the text colour.
 const P = {
   axe: '<path d="M9 28 20 7"/><path d="M18 5c5-2 9 1 10 5-3 0-4 2-4 6-4 0-7-2-8-5z"/>',
@@ -9,6 +10,20 @@ const P = {
   sallowbark: '<path d="M9 27c3-9 3-15 1-23M15 28c3-9 3-16 1-24M22 27c2-8 2-14 0-21"/><path d="M11 12c3-1 4-4 4-6M17 18c4-1 5-4 6-6"/>',
   kindlecap: '<path d="M4 15c2-8 22-8 24 0-6 4-18 4-24 0z"/><path d="M13 18c0 5-1 7-3 10h12c-2-3-3-5-3-10M10 11l2 1M17 9l2 2"/>',
   stillmoss: '<path d="M4 26c2-5 5-6 7-3 1-6 6-7 8-2 3-3 7-1 9 5z"/><path d="M9 20v-6M15 17V9M21 18v-7"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="7" r="1.4"/><circle cx="21" cy="9" r="1.4"/>',
+  latchbell: '<path d="M16 29c0-9 0-14-5-20M16 18c1-5 3-7 7-8"/><path d="M7 10c0-4 2-5 4-5s4 1 4 5l-2 2-2-2-2 2zM20 14c0-3 1-5 3-5s4 2 4 5l-2 1-2-1-1 1z"/>',
+  owlpenny: '<path d="M16 29V14M16 24c-4 0-6-2-7-5M16 26c4 0 6-2 7-5"/><circle cx="16" cy="9" r="6"/><circle cx="16" cy="9" r="2"/>',
+  mistthread: '<path d="M4 27h24M7 27c0-6 4-7 3-12M13 27c0-7 4-9 2-16M19 27c0-6 4-8 3-14M25 27c0-4 2-5 2-9"/>',
+  cragleek: '<path d="M16 29c-3-4-3-9-3-14M16 29c3-4 3-9 3-14M16 29c-6-3-9-8-9-14M16 29c6-3 9-8 9-14"/><circle cx="16" cy="7" r="4"/><path d="M16 11v18"/>',
+  saltroot: '<path d="M16 13c-6 0-8-3-9-8 5 0 8 2 9 8zM16 13c6 0 8-3 9-8-5 0-8 2-9 8z"/><path d="M13 14h6l-1 8-2 7-2-7zM13 19l-4 3M19 20l4 3"/>',
+  redrush: '<path d="M9 29c1-9 1-15-1-24M15 29V4M21 29c0-10 1-15 4-22"/><path d="M7 5c0-2 2-2 2 0v5M14 4c0-2 2-2 2 0v6M4 23h24"/>',
+  sloeknot: '<path d="M8 29c1-8 12-8 11-15 0-4-5-4-5 0 0 5 9 4 11-9"/><circle cx="9" cy="17" r="3"/><circle cx="24" cy="19" r="3"/>',
+  ashlily: '<path d="M16 29V17M16 25c-4 0-6-2-7-4"/><path d="M16 17c-5-1-8-5-8-10 4 0 7 2 8 6 1-4 4-6 8-6 0 5-3 9-8 10z"/><path d="M16 13V5"/>',
+  tallow: '<path d="M7 13h18v13c-6 3-12 3-18 0z"/><path d="M7 13c5-4 13-4 18 0M11 17v4c0 2 3 2 3 0v-4"/>',
+  gland: '<path d="M16 5c-2 6-9 8-9 14a7 7 0 0 0 9 7 7 7 0 0 0 9-7c0-6-7-8-9-14z"/><path d="M12 19c1 2 3 2 4 0s3-2 4 0M16 5V2"/>',
+  silk: '<path d="M10 4h12M10 28h12M12 4v24M20 4v24"/><path d="m12 9 8 3-8 3 8 3-8 3 8 3"/>',
+  eellamp: '<circle cx="16" cy="18" r="8"/><circle cx="16" cy="18" r="3"/><path d="M16 10c0-4 3-6 7-6M5 9l2 2M27 9l-2 2"/>',
+  oil: '<path d="M12 4h8v5h-8zM12 9c-5 2-6 6-6 10v9h20v-9c0-4-1-8-6-10"/><path d="M6 19h20"/>',
+  salt: '<path d="M9 28h14l3-10H6z"/><path d="M11 14l2-3M17 12l1-4M22 15l3-3M9 18l3-2 4 1 4-2 3 3"/>',
   cord: '<path d="M8 6c10 0 10 6 2 8s-6 8 4 7 12 5 4 7"/><path d="M11 6c10 1 9 8 2 10s-3 5 4 4"/>',
   tine: '<path d="M10 29c0-9 2-14 8-25M12 20c-5-1-7-5-7-9M14 14c4 1 9-1 11-6"/>',
   scrap: '<path d="m5 20 9-9 5 5-9 9zM18 8l3-4 6 5-3 4z"/><path d="M20 21h7v5h-7z"/>',
@@ -25,6 +40,8 @@ const P = {
   bell: '<path d="M16 3v3M8 23c3-3 2-11 4-14 2-4 6-4 8 0 2 3 1 11 4 14z"/><path d="M14 26c1 3 3 3 4 0"/>',
   hand: '<path d="M10 28c-4-6-6-9-5-11 2-1 4 1 6 4V7c0-3 4-3 4 0v8-10c0-3 4-3 4 0v11-8c0-3 4-3 4 0v12c0 4-2 6-3 8z"/>',
 };
-const OF = { wardenaxe: 'axe', callowaxe: 'axe', marrowaxe: 'axe', quiltcoat: 'coat', hidecoat: 'coat', scalecoat: 'coat', tallystick: 'charm', whistletooth: 'tooth', houndtooth: 'tooth', lampglass: 'glass', reedcord: 'cord', tine: 'tine', ironscrap: 'scrap', redthread: 'vial', longwind: 'vial', coldedge: 'vial', belldrops: 'vial', clapper: 'clapper', namestone: 'names', perrinnote: 'note' };
-const TINT = { redthread: '#c0573c', longwind: '#8fb09a', coldedge: '#9fb7c6', belldrops: '#d3a352', marrowaxe: '#d3a352', scalecoat: '#9fb7c6' };
+const OF = { wardenaxe: 'axe', callowaxe: 'axe', marrowaxe: 'axe', quiltcoat: 'coat', hidecoat: 'coat', scalecoat: 'coat', tallystick: 'charm', whistletooth: 'tooth', houndtooth: 'tooth', lampglass: 'glass', reedcord: 'cord', tine: 'tine', ironscrap: 'scrap', ...Object.fromEntries(Object.entries(brews).map(([id, b]) => [id, b.kind === 'oil' ? 'oil' : 'vial'])), bogtallow: 'tallow', galegland: 'gland', widowsilk: 'silk', mistsalt: 'salt', fairsalt: 'salt', clapper: 'clapper', namestone: 'names', perrinnote: 'note' };
+const TINT = { redthread: '#c0573c', longwind: '#8fb09a', coldedge: '#9fb7c6', belldrops: '#d3a352', marrowaxe: '#d3a352', scalecoat: '#9fb7c6',
+  deepthread: '#a8324a', tollwater: '#8fb7ae', coalmilk: '#e08a4a', hushwater: '#9aa6d0', eelease: '#6f9c94', owleye: '#e8d98a', hushfoot: '#8a94a8', cordial: '#b98a5a', slipwater: '#c9d2d6', honeytongue: '#e0b04a', slateblood: '#7f8c94', rootwine: '#9a6b8c', secondwick: '#f0a860', scour: '#dcd6c4', mistsalt: '#b9c2c4', fairsalt: '#8fb8dc',
+  reedpitch: '#8a7a4a', whistlegrease: '#c9c4a0', quenchoil: '#7ab0c0', bellrub: '#7fae8c', slatebite: '#a7adb2', stilloil: '#9fcbb4', silkoil: '#d8cfe0', latchbell: '#9a9ce0', owlpenny: '#ece8d2', mistthread: '#c0c8c4', cragleek: '#b48ab0', saltroot: '#dcd4bc', redrush: '#cc6648', sloeknot: '#7c80b8', ashlily: '#f0dcd0' };
 export const icon = (id, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${TINT[id] ? ` style="color:${TINT[id]}"` : ''}>${P[OF[id] ?? id] ?? P.scrap}</svg>`;

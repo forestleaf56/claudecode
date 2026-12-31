@@ -117,13 +117,13 @@ export async function createCreatures(ctx) {
     if (calm && c.state !== 'idle' && c.state !== 'patrol' && c.state !== 'stagger') set(c, 'idle');
     switch (c.state) {
       case 'idle': case 'patrol':
-        if (!calm && !ctx.inputLocked && d < K.see && (d < K.see * .45 || (dx * sin(c.yaw) + dz * cos(c.yaw)) / d > -.2)) { alert(c); break; }
+        if (!calm && !ctx.inputLocked && d < K.see * (ctx.notice ?? 1) && (d < K.see * .45 * (ctx.notice ?? 1) || (dx * sin(c.yaw) + dz * cos(c.yaw)) / d > -.2)) { alert(c); break; }
         if (c.state === 'idle') { if (c.t > 4 && !ctx.view) { const a = Math.random() * 6.28, r = 2 + Math.random() * (c.K.big ? 12 : 7); c.goal = { x: c.home.x + sin(a) * r, z: c.home.z + cos(a) * r }; set(c, 'patrol'); } }
         else { const gx = c.goal.x - pos.x, gz = c.goal.z - pos.z, g = hypot(gx, gz); if (g < .7 || c.t > 12) { set(c, 'idle'); c.t = -Math.random() * 5; } else { wx = gx / g * K.walk; wz = gz / g * K.walk; face = atan2(gx, gz); } }
         break;
       case 'alert': face = atan2(dx, dz); if (c.t > (K.big ? 1.3 : .55)) set(c, 'chase'); break;
       case 'chase': {
-        face = atan2(dx, dz); if (hypot(pos.x - c.home.x, pos.z - c.home.z) > 70 || d > K.see * 2.2) { c.goal = c.home; set(c, 'patrol'); break; }
+        face = atan2(dx, dz); if (hypot(pos.x - c.home.x, pos.z - c.home.z) > 70 || d > K.see * 2.2 || ctx.notice === 0) { c.goal = c.home; set(c, 'patrol'); break; }
         const near = K.reach * .82 + (K.big ? .3 : 0); // only two press at a time; the rest circle and wait their turn
         if (attackers >= 2 && d < near + 3.2 && !K.big) { const s = c.circ, r = near + 2.4, pull = clamp((d - r) * .8, -1, 1); wx = (dz / d * s * .8 + dx / d * pull) * K.speed * .42; wz = (-dx / d * s * .8 + dz / d * pull) * K.speed * .42; if (c.t > 4) { c.circ *= -1; c.t = 0; } break; }
         if (d > near) { const v = c.kind === 'husk' || K.man ? K.speed * (d < 6 ? 1 : .8) : d < 5 ? K.speed * .75 : K.speed; wx = dx / d * v; wz = dz / d * v; } else if (abs(wrap(face - c.yaw)) < .6) { set(c, 'attack'); c.struck = false; c.an.start('attack', K.wind / .58 ); ctx.events.emit('creature:attack', { creature: c }); voice(c, 'attack'); }

@@ -49,7 +49,7 @@ export async function createPlayer(ctx) {
     const heading = mag > .05 ? cam.yaw - atan2(mx, my) : player.yaw, depth = waterDepth(), swimming = depth > 1.22;
     if (!still && I.held('sprint') && mag > .6 && !player.blocking && !swimming && grounded) sprinting = ctx.combat?.spendStamina && !ctx.combat.act ? (action ? sprinting : drain(dt)) : true; else sprinting = !!demo?.sprint;
     const busy = action && action.t < action.dur * .82 && action.name !== 'drink', root = action && LUNGE[action.name];
-    let target = mag < .05 ? 0 : sprinting ? SPRINT : mag < .55 ? WALK * (.5 + mag) : WALK + (RUN - WALK) * sm((mag - .5) / .45); if (lock && !sprinting) target = min(target, 3.1); if (player.blocking) target = min(target, 1.5); if (swimming) target = min(target, 1.9); else if (depth > .25) target *= 1 - .5 * clamp((depth - .25) / .9);
+    let target = mag < .05 ? 0 : sprinting ? SPRINT : mag < .55 ? WALK * (.5 + mag) : WALK + (RUN - WALK) * sm((mag - .5) / .45); if (lock && !sprinting) target = min(target, 3.1); if (player.blocking) target = min(target, 1.5); if (swimming) target = min(target, ctx.game?.buffs.eelease ? 3.2 : 1.9); else if (depth > .25 && !ctx.game?.buffs.eelease) target *= 1 - .5 * clamp((depth - .25) / .9);
     if (action?.name === 'drink') target = min(target, WALK); const slope = phys.ground.slopeAt(pos.x, pos.z); if (slope > .55 && grounded) { phys.ground.normalAt(pos.x, pos.z, w); const up = -(sin(heading) * w.x + cos(heading) * w.z) / max(w.y, .2); if (up > .2) target *= clamp(1.35 - up * .75, .12, 1); }
     let ax = sin(heading) * target, az = cos(heading) * target, rate = grounded ? (target > hypot(vel.x, vel.z) ? 13 : 17) : 3.2;
     if (busy || player.dead) { ax = az = 0; rate = 16; }
@@ -76,7 +76,7 @@ export async function createPlayer(ctx) {
   const real = new THREE.Vector3(); let nearC = null;
   const near = () => { let b = 9, r = null; for (const c of ctx.creatures ?? []) { if (c.health <= 0) continue; const d = hypot(c.position.x - pos.x, c.position.z - pos.z); if (d < b) { b = d; r = c; } } return r; };
   const waterDepth = () => phys.depth(pos.x, pos.z, pos.y);
-  const drain = dt => { if (player.stamina < 2) return false; player.stamina = max(0, player.stamina - 11 * dt); if ((drain.t = (drain.t ?? 0) + dt) > .3) { drain.t = 0; return ctx.combat.spendStamina(.5); } return true; };
+  const drain = dt => { if (ctx.game?.buffs.cordial && !ctx.combat.engaged) return true; if (player.stamina < 2) return false; player.stamina = max(0, player.stamina - 11 * dt); if ((drain.t = (drain.t ?? 0) + dt) > .3) { drain.t = 0; return ctx.combat.spendStamina(.5); } return true; };
 
   function animate(dt, lock) {
     motion.root.copy(pos); motion.yaw = player.yaw; const sp = hypot(real.x, real.z), dodge = action?.name === 'dodge', eff0 = dodge ? min(sp, 3.6) : sp; player.speed = sp; const c = cos(-player.yaw), s = sin(-player.yaw), lx = sp > .05 ? (real.x * c + real.z * s) / sp : 0, lz = sp > .05 ? (-real.x * s + real.z * c) / sp : 1;
@@ -121,7 +121,7 @@ export async function createPlayer(ctx) {
     update(dt) {
       const lock = dt > 0 || !ctx.view ? control(dt) : null; animate(max(dt, 1e-5), lock); if (group.visible) sway.update(dt, player.speed); camera(ctx.rawDt ?? max(dt, 1 / 240), lock);
       const depth = waterDepth(), wh = phys.water(pos.x, pos.z), lvl = wh !== null && depth > .02 ? wh - pos.y : -10; for (const u of mats) { if (u.uFlash) u.uFlash.value *= exp(-dt * 7); if (u.uWet) u.uWet.value = max(lvl, u.uWet.value - dt * .04 - (u.uWet.value < 0 ? 10 : 0)); }
-      const h = ctx.under ? 0 : ctx.time.hour, night = sm((h - 17) / 2.5) + sm((7.5 - h) / 2), fl = .92 + .06 * sin(motion.t * 9.1) + .04 * sin(motion.t * 23); lamp.intensity = lampOn ? (.05 + 4.2 * min(1, night)) * fl : 0; M.outfit.material.userData.u.uGlowPower.value = lampOn ? (.55 + 3.4 * min(1, night)) * fl : .05;
+      const h = ctx.under ? 0 : ctx.time.hour, night = sm((h - 17) / 2.5) + sm((7.5 - h) / 2), fl = .92 + .06 * sin(motion.t * 9.1) + .04 * sin(motion.t * 23); const owl = ctx.game?.buffs.owleye ? 1 : 0; lamp.distance = 9 + 11 * owl; lamp.intensity = lampOn ? (.05 + 4.2 * min(1, night)) * fl * (1 + 2.2 * owl) : 0; M.outfit.material.userData.u.uGlowPower.value = lampOn ? (.55 + 3.4 * min(1, night)) * fl : .05;
       player.state = player.dead ? 'dead' : action ? action.name : !grounded ? (vy > 0 ? 'jump' : 'fall') : player.swimming ? 'swim' : player.blocking ? 'block' : player.speed > 5.2 ? 'sprint' : player.speed > 2.4 ? 'run' : player.speed > .15 ? 'walk' : 'idle';
     },
   };

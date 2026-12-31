@@ -1,11 +1,11 @@
 // Keyboard, mouse, gamepad and touch behind one action map: ctx.input.
 // move is camera-relative (y = +1 forward); look is the rotation in radians to apply this frame.
-const GAME = ['attack', 'heavy', 'block', 'dodge', 'jump', 'sprint', 'interact', 'cast', 'toneNext', 'tonePrev', 'tone1', 'tone2', 'tone3', 'heal', 'lantern', 'lockon', 'zoom'];
+const GAME = ['attack', 'heavy', 'block', 'dodge', 'jump', 'sprint', 'interact', 'cast', 'toneNext', 'tonePrev', 'tone1', 'tone2', 'tone3', 'heal', 'quick', 'quickNext', 'quickPrev', 'lantern', 'lockon', 'zoom'];
 const MENU = ['pause', 'inventory', 'map', 'journal', 'uiUp', 'uiDown', 'uiLeft', 'uiRight', 'uiAccept', 'uiBack', 'uiPrev', 'uiNext', 'uiAlt'];
 const KEYS = {
   Mouse0: ['attack'], Mouse2: ['block'], Mouse1: ['lockon'], KeyF: ['heavy'], AltLeft: ['dodge'], ControlLeft: ['dodge'], Space: ['jump', 'uiAccept'],
   ShiftLeft: ['sprint'], ShiftRight: ['sprint'], KeyE: ['interact', 'uiNext'], KeyQ: ['cast', 'uiPrev'], KeyR: ['heal', 'uiAlt'], KeyL: ['lantern'],
-  KeyX: ['toneNext'], KeyZ: ['tonePrev'], Digit1: ['tone1'], Digit2: ['tone2'], Digit3: ['tone3'], Tab: ['lockon', 'uiNext'], KeyC: ['zoom'],
+  KeyX: ['toneNext'], KeyZ: ['tonePrev'], Digit1: ['tone1'], Digit2: ['tone2'], Digit3: ['tone3'], Tab: ['lockon', 'uiNext'], KeyC: ['zoom'], KeyG: ['quick'], KeyT: ['quickNext'],
   Escape: ['pause', 'uiBack'], KeyP: ['pause'], KeyI: ['inventory'], KeyM: ['map'], KeyJ: ['journal'], Enter: ['uiAccept'], Backspace: ['uiBack'],
   ArrowUp: ['uiUp'], ArrowDown: ['uiDown'], ArrowLeft: ['uiLeft'], ArrowRight: ['uiRight'], KeyW: ['uiUp'], KeyS: ['uiDown'], KeyA: ['uiLeft'], KeyD: ['uiRight'],
 };
@@ -15,8 +15,8 @@ const PAD = {
   8: ['map'], 9: ['pause'], 10: ['sprint'], 11: ['lockon'], 12: ['lantern', 'uiUp'], 13: ['journal', 'uiDown'], 14: ['tonePrev', 'uiLeft'], 15: ['toneNext', 'uiRight'],
 };
 const LABELS = {
-  keyboard: { attack: 'LMB', heavy: 'F', block: 'RMB', dodge: 'Alt', jump: 'Space', sprint: 'Shift', interact: 'E', cast: 'Q', toneNext: 'X', tonePrev: 'Z', tone1: '1', tone2: '2', tone3: '3', heal: 'R', lantern: 'L', lockon: 'Tab', zoom: 'C', pause: 'Esc', inventory: 'I', map: 'M', journal: 'J', uiAccept: 'Enter', uiBack: 'Esc', uiPrev: 'Q', uiNext: 'E', uiAlt: 'R', uiUp: 'Up', uiDown: 'Down', uiLeft: 'Left', uiRight: 'Right' },
-  gamepad: { attack: 'RB', heavy: 'RT', block: 'LT', dodge: 'B', jump: 'A', sprint: 'LS', interact: 'X', cast: 'LB', toneNext: 'D-pad Right', tonePrev: 'D-pad Left', tone1: '', tone2: '', tone3: '', heal: 'Y', lantern: 'D-pad Up', lockon: 'RS', zoom: '', pause: 'Menu', inventory: '', map: 'View', journal: 'D-pad Down', uiAccept: 'A', uiBack: 'B', uiPrev: 'LB', uiNext: 'RB', uiAlt: 'X', uiUp: 'D-pad Up', uiDown: 'D-pad Down', uiLeft: 'D-pad Left', uiRight: 'D-pad Right' },
+  keyboard: { attack: 'LMB', heavy: 'F', block: 'RMB', dodge: 'Alt', jump: 'Space', sprint: 'Shift', interact: 'E', cast: 'Q', toneNext: 'X', tonePrev: 'Z', tone1: '1', tone2: '2', tone3: '3', heal: 'R', quick: 'G', quickNext: 'T', lantern: 'L', lockon: 'Tab', zoom: 'C', pause: 'Esc', inventory: 'I', map: 'M', journal: 'J', uiAccept: 'Enter', uiBack: 'Esc', uiPrev: 'Q', uiNext: 'E', uiAlt: 'R', uiUp: 'Up', uiDown: 'Down', uiLeft: 'Left', uiRight: 'Right' },
+  gamepad: { attack: 'RB', heavy: 'RT', block: 'LT', dodge: 'B', jump: 'A', sprint: 'LS', interact: 'X', cast: 'LB', toneNext: 'D-pad Right', tonePrev: 'D-pad Left', tone1: '', tone2: '', tone3: '', heal: 'Y', quick: 'hold Y', quickNext: 'Y + D-pad', lantern: 'D-pad Up', lockon: 'RS', zoom: '', pause: 'Menu', inventory: '', map: 'View', journal: 'D-pad Down', uiAccept: 'A', uiBack: 'B', uiPrev: 'LB', uiNext: 'RB', uiAlt: 'X', uiUp: 'D-pad Up', uiDown: 'D-pad Down', uiLeft: 'D-pad Left', uiRight: 'D-pad Right' },
 };
 const REPEAT = new Set(['uiUp', 'uiDown', 'uiLeft', 'uiRight']);
 const DEAD_IN = 0.16, DEAD_OUT = 0.94, PAD_YAW = 3.1, PAD_PITCH = 2.1, MOUSE = 0.0021, TOUCH_LOOK = 4.2, STICK_RADIUS = 58;
@@ -115,7 +115,13 @@ export async function createInput(ctx) {
     const m = Math.min(1, (l - DEAD_IN) / (DEAD_OUT - DEAD_IN)) ** power; out.x = x / l * m; out.y = y / l * m; return m;
   };
   const busy = g => { for (const b of g.buttons) if (b.pressed) return true; return Math.hypot(g.axes[0] ?? 0, g.axes[1] ?? 0) > 0.5; };
-  function pollPad() {
+  // Y does two things. Let go at once, it is Redthread. Held, it reaches for the other flask: the D-pad chooses, and letting go drinks. B lets it be.
+  const sip = { t: -1, step: false };
+  function flask(dt) {
+    if (pad.delete('heal')) { if (sip.t < 0) { sip.t = 0; sip.step = false; sip.off = false; } sip.t += dt; const s = pad.delete('toneNext') ? 'quickNext' : pad.delete('tonePrev') ? 'quickPrev' : ''; if (s) { pad.add(s); sip.step = true; } if (pad.has('dodge')) sip.off = true; input.reaching = sip.t > 0.28 || sip.step; return; }
+    if (sip.t >= 0 && !sip.off) edge(input.reaching ? 'quick' : 'heal'); sip.t = -1; input.reaching = false;
+  }
+  function pollPad(dt) {
     L.x = L.y = R.x = R.y = 0; pad.clear();
     const list = navigator.getGamepads?.(); if (!list) return;
     let g = list[padIndex]; if (!g?.connected) { padIndex = -1; g = null; }
@@ -128,12 +134,13 @@ export async function createInput(ctx) {
       const b = g.buttons[i]; if (!PAD[i] || !(b.pressed || ((i === 6 || i === 7) && b.value > 0.35))) continue;
       used = true; for (const a of PAD[i]) pad.add(a);
     }
+    if (!inUi()) flask(dt); else sip.t = -1;
     if (used) setDevice('gamepad');
   }
   function update(dt) {
     const ui = inUi(), changed = ui !== wasUi;
     if (ui !== wasUi) { wasUi = ui; const p = pending.has('pause'); releaseAll(); if (p && !ui) pending.add('pause'); if (ui && document.pointerLockElement) document.exitPointerLock(); }
-    pollPad();
+    pollPad(dt);
     // A button still down across a menu change belongs to the old screen until it is let go.
     if (changed) for (const a of pad) muted.add(a); else for (const a of muted) if (!pad.has(a)) muted.delete(a);
     for (const a of muted) pad.delete(a);

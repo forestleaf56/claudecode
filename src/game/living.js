@@ -4,6 +4,7 @@ import { named, slip, rng } from './hunts.js';
 import { events as happenings } from './events.js';
 import { finds, pages, setDone } from './finds.js';
 import { traits } from './foes.js';
+import { written, brewing } from './tinctures.js';
 import { items, tones, REP } from './data.js';
 import { near as from } from './sites.js';
 const WEATHER = [['clear', 0.46], ['overcast', 0.26], ['mist', 0.14], ['storm', 0.14]];
@@ -58,9 +59,9 @@ export function makeLiving(ctx, o) {
   }
   // What people wrote down. A whole place read through is worth something; everything read is worth more.
   function read(f) {
-    S.data.finds.push(f.id); S.xp(12); o.focus(f.pos); const whole = setDone(f.place, S.data.finds), all = S.data.finds.length >= pages.length, say = [['', f.text]];
+    S.data.finds.push(f.id); S.xp(12); o.focus(f.pos); const whole = setDone(f.place, S.data.finds), all = S.data.finds.length >= pages.length, say = [['', f.text]], brew = written(f.id), fresh = brew && !S.data.brews[brew]; if (brew) say.push(['', brewing[brew].say]);
     if (whole) say.push(['', `That is the last of it here. You put it in your book under "${finds[f.place][0]}".`]); if (all) say.push(['', 'And that is the last page of the book. You had thought that it would be heavier.']);
-    E.tell('page', { start: () => 'a', nodes: { a: { say, do() { if (whole) { S.xp(60); S.give('belldrops', 2); } if (all) S.give('daybook'); } } } });
+    E.tell('page', { start: () => 'a', nodes: { a: { say, do() { if (fresh) { S.data.brews[brew] = 1; events.emit('notice', { text: `You know how to make ${items[brew].name}.`, kind: 'item' }); } if (whole) { S.xp(60); S.give('belldrops', 2); } if (all) S.give('daybook'); } } } });
   }
   const quiet = (x, z) => list.some(w => stateOf(w) === 'mended' && Math.hypot(w.x - x, w.z - z) < w.calm);
   // ---- hunts

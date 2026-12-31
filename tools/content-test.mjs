@@ -23,7 +23,7 @@ function checkTree(where, person, tree, extraStarts = []) {
     for (const p of n.pick ?? []) { words += p.t.split(/\s+/).length; if (p.t.length > 90) bad(`${where}.${id}: choice too long to read on a phone, "${p.t}"`); } if (n.pick && !n.pick.some(p => !p.if)) bad(`${where}.${id}: every choice is conditional`); if (n.pick && n.to) bad(`${where}.${id}: has both pick and to`);
   }
 }
-for (const [id, tree] of Object.entries(trees)) { if (!isPerson(id)) bad(`tree for unknown person ${id}`); checkTree(`people.${id}`, id, tree, tree.nodes.before ? ['before'] : []); }
+for (const [id, tree] of Object.entries(trees)) { if (!isPerson(id)) bad(`tree for unknown person ${id}`); checkTree(`people.${id}`, id, tree, Object.keys(tree.nodes).filter(n => n === 'before' || n.startsWith('brew-'))); }
 for (const q of Object.values(quests)) {
   const w = q.id; if (!q.stages[q.first]) bad(`${w}: no first stage`); if (!q.title || !q.outcomes) bad(`${w}: needs a title and outcomes`); if (q.giver && !isPerson(q.giver)) bad(`${w}: no giver ${q.giver}`);
   for (const [k, s] of Object.entries(q.stages)) {
@@ -45,7 +45,7 @@ const bases = ['content-extra.mjs'].filter(f => fs.existsSync(new URL(f, import.
 console.log(`${Object.keys(quests).length} quests, ${nodesN} conversation nodes, ${lines} lines, ${words} words`);
 // ---- 2. every branch. A state is the save plus where the conversation stands; each is visited once.
 const save = () => JSON.stringify([S.data, E.freeze()]), back = t => { const [d, f] = JSON.parse(t); S.data = d; E.thaw(f); }, act = f => { try { f(); return true; } catch (e) { bad(e.message + ' ' + (e.stack?.split('\n')[1] ?? '').trim()); return false; } };
-const strip = t => { const [d, f] = JSON.parse(t); for (const k of ['xp', 'level', 'points', 'coin', 'tracked', 'kills', 'played']) delete d[k]; if (d.items) d.items = Object.keys(d.items).sort(); for (const k in d.quests) delete d.quests[k].past; return JSON.stringify([d, f]); };
+const strip = t => { const [d, f] = JSON.parse(t); for (const k of ['xp', 'level', 'points', 'coin', 'tracked', 'kills', 'played', 'brews']) delete d[k]; if (d.items) d.items = Object.keys(d.items).sort(); for (const k in d.quests) delete d.quests[k].past; return JSON.stringify([d, f]); };
 /** Does what a player would do next for one quest. Returns the list of states that can follow. */
 function moves(id) {
   if (E.T.open) { if (!E.T.picks) return [() => E.T.next()]; return E.T.picks.map((_, i) => () => E.T.choose(i)); }

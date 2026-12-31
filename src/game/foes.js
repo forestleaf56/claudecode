@@ -1,15 +1,15 @@
 // What makes one beast unlike another: level, difficulty and traits. Every trait has an answer the player can find by looking or by trying.
 import { foes } from './data.js';
 export const DIFFICULTY = [
-  { name: 'Gentle', text: 'For the story and the walking.', hp: 0.75, hurt: 0.55, drink: 0.8, charge: 0.28 }, { name: 'Even', text: 'As it was meant.', hp: 1, hurt: 1, drink: 1.5, charge: 0.5 },
-  { name: 'Hard', text: 'Mistakes are paid for.', hp: 1.25, hurt: 1.4, drink: 1.6, charge: 0.6 }, { name: 'Unforgiving', text: 'Two mistakes are paid for.', hp: 1.5, hurt: 1.9, drink: 1.7, charge: 0.72 }];
+  { name: 'Gentle', text: 'For the story and the walking.', hp: 0.75, hurt: 0.55, drink: 0.8, charge: 0.28, dregs: 0.6 }, { name: 'Even', text: 'As it was meant.', hp: 1, hurt: 1, drink: 1.5, charge: 0.5, dregs: 1 },
+  { name: 'Hard', text: 'Mistakes are paid for.', hp: 1.25, hurt: 1.4, drink: 1.6, charge: 0.6, dregs: 1.2 }, { name: 'Unforgiving', text: 'Two mistakes are paid for.', hp: 1.5, hurt: 1.9, drink: 1.7, charge: 0.72, dregs: 1.4 }];
 // tell: shown the first time it matters. clue: what tracks say. weak: written in the bestiary once known.
 // struck(c, o) gives a damage factor; o = { source, heavy, stagger, field, day }. tick(c, dt, api) runs while it lives.
 export const traits = {
   plated: { name: 'Plated', tell: 'The axe skids off. Break its stance first.', clue: 'Bark is scraped off to the height of a gate, and there are flakes of slate in the scrape.', weak: 'Turns the axe until a parry or a heavy swing breaks its stance.',
-    struck(c, o) { if (o.stagger || o.source === 'parry') { c.foe.open = 3.5; return 1; } return o.source === 'axe' && !(c.foe.open > 0) ? 0.35 : 1; }, tick(c, dt) { if (c.foe.open > 0) c.foe.open -= dt; } },
+    struck(c, o) { if (o.stagger || o.source === 'parry') { c.foe.open = 3.5; return 1; } if (o.through) return 1; return o.source === 'axe' && !(c.foe.open > 0) ? 0.35 : 1; }, tick(c, dt) { if (c.foe.open > 0) c.foe.open -= dt; } },
   mender: { name: 'Mender', tell: 'The wound closes as you watch. Fire would keep it open.', clue: 'Blood in the grass, and then clean grass, and the same stride going on.', weak: 'Heals steadily unless it is burning.',
-    tick(c, dt, api) { if (!api.burning(c) && c.health < c.maxHealth) c.health = Math.min(c.maxHealth, c.health + c.maxHealth * 0.018 * dt); } },
+    tick(c, dt, api) { if (!api.burning(c) && !(c.foe.tarred > 0) && c.health < c.maxHealth) c.health = Math.min(c.maxHealth, c.health + c.maxHealth * 0.018 * dt); } },
   shrouded: { name: 'Shrouded', tell: 'You strike mist. Stillness might make it settle.', clue: 'The dew is undisturbed. Whatever stood here did not altogether arrive.', weak: 'Half here. Only Stillness holds it fast enough to strike.',
     struck: (c, o) => o.field ? 1.35 : o.source === 'axe' ? 0.3 : 0.7 },
   hollow: { name: 'Hollow', tell: 'It rings when it is hit. Toll would shake it to pieces.', clue: 'Something has been knocking its head on the stones, and listening.', weak: 'Empty as a bell. Toll does it treble harm.', struck: (c, o) => o.source === 'toll' ? 3 : 0.8 },
@@ -53,8 +53,10 @@ export function makeFoes(ctx, S) {
     struck(c, n, o) { if (!c.foe) return n; o.day = day(); for (const t of c.foe.traits) { const m = traits[t].struck?.(c, o, api) ?? 1; if (m < 0.6 || c.foe.bite) know(c, t); n *= m; } return n; },
     /** Seconds a drink takes, and so how much room it needs. */
     get drink() { return (DIFFICULTY[S.data.difficulty] ?? DIFFICULTY[1]).drink; },
+    /** How much a dose leaves behind. */
+    get dregs() { return (DIFFICULTY[S.data.difficulty] ?? DIFFICULTY[1]).dregs; },
     blow(c, n) { if (!c?.foe) return n; if (c.foe.charging === 2) { c.foe.charging = 3; return (DIFFICULTY[S.data.difficulty] ?? DIFFICULTY[1]).charge * S.stats.maxHealth / Math.max(0.2, 1 - S.stats.armour); } for (const t of c.foe.traits) { const m = traits[t].blow?.(c, day()) ?? 1; if (m > 1.2) know(c, t); n *= m; } return n * c.foe.hurt; },
-    tick(c, dt) { if (!c.foe) return; if (c.kind === 'stag' && c.K && dt) charge(c, dt); for (const t of c.foe.traits) { const h = c.health; traits[t].tick?.(c, dt, api); if (c.health > h && c.state !== 'idle') { c.foe.healed = (c.foe.healed ?? 0) + c.health - h; if (c.foe.healed > c.maxHealth * 0.06) know(c, t); } } },
+    tick(c, dt) { if (!c.foe) return; if (c.foe.tarred > 0) c.foe.tarred -= dt; if (c.foe.mired > 0) c.foe.mired -= dt; if (c.kind === 'stag' && c.K && dt) charge(c, dt); for (const t of c.foe.traits) { const h = c.health; traits[t].tick?.(c, dt, api); if (c.health > h && c.state !== 'idle') { c.foe.healed = (c.foe.healed ?? 0) + c.health - h; if (c.foe.healed > c.maxHealth * 0.06) know(c, t); } } },
     know: id => { S.data.bestiary[`trait:${id}`] = 1; }, known: id => !!S.data.bestiary[`trait:${id}`], xp: c => (foes[c.kind] ?? foes.husk).xp * (c.foe?.xp ?? 1),
   };
   return F;

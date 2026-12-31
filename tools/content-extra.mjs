@@ -29,6 +29,7 @@ export default async function ({ load, bad, D, placeOk, count, world, makeEngine
   }
   console.log(`${bells.length} bells, ${named.length} named hunts, ${seen.size} of 3000 slips distinct, ${events.length} road events`);
   await sticks({ load, bad, isPerson }); await runeTest(bad, bells);
+  await (await import('./content-brews.mjs')).default({ load, bad, D, count, world, makeEngine, isPerson: known });
   { // the Second Ringing: what is hers stays, what is theirs goes, and what is handed in is left alone
     const { ringAgain } = await load('again.js'), { items } = await load('data.js'), old = { v: 2, level: 31, xp: 5, points: 2, coin: 400, skills: ['e1'], practice: { e5: 2 }, items: { redthread: 3, antlerbit: 1, seal: 1, gone: 1 }, equip: { axe: 'antlerbit', coat: 'gone', charm: 'seal' }, tones: ['toll', 'ember'], quests: { main: { stage: 'after', done: true }, hold: { stage: 'open', done: true } }, flags: { 'hold-forge': true, gate: 'open', temper: 3, told: true, perrin: 'told', sticks: true, metMaud: true }, found: ['harrowmere'], bells: { gable: 'mended' }, board: { seed: 4, at: 9, done: 9 }, ending: 'ring', finale: 'peal', rep: { harrowmere: 50 }, played: 9 }, was = JSON.stringify(old);
     const n = ringAgain(old, { quests: {}, flags: {}, rep: { harrowmere: 0 }, ending: null, finale: null, kills: {}, taken: {}, cycle: 0, nine: {}, runes: {}, finds: [] }, items), want = (ok, what) => { if (!ok) bad(`second ringing: ${what}`); };

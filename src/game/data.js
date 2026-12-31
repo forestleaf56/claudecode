@@ -1,4 +1,5 @@
 // Items, recipes, wares, skills and tones. Numbers only; behaviour lives in state.js and combat.js.
+import { brews, wares, recipeList } from './tinctures.js';
 export const items = {
   // herbs
   bogbean: { name: 'Bogbean', kind: 'herb', value: 3, note: 'White fringes on black water. Settles the blood.' },
@@ -10,11 +11,8 @@ export const items = {
   houndtooth: { name: 'Gale-hound tooth', kind: 'spoil', value: 9, note: 'Hollow. It whistles if you hold it to the wind.' },
   tine: { name: 'Mire-stag tine', kind: 'spoil', value: 60, note: 'Black as bog oak and heavier.' },
   ironscrap: { name: 'Iron scrap', kind: 'spoil', value: 5, note: 'Hinges, nails, half a ladle.' },
-  // tinctures
-  redthread: { name: 'Redthread', kind: 'tincture', value: 16, use: 'heal', amount: 55, note: 'Restores 55 health. Tastes of pennies.' },
-  longwind: { name: 'Longwind', kind: 'tincture', value: 14, use: 'wind', time: 40, note: 'Stamina returns twice as fast for 40 seconds.' },
-  coldedge: { name: 'Coldedge', kind: 'tincture', value: 18, use: 'edge', time: 60, note: 'The axe bites 30% deeper for a minute.' },
-  belldrops: { name: 'Bellmetal drops', kind: 'tincture', value: 24, use: 'tones', note: 'All three tones are ready again at once.' },
+  // more herbs and remains, tinctures and oils: tinctures.js
+  ...wares, ...Object.fromEntries(Object.entries(brews).map(([id, b]) => [id, { ...b, note: `${b.short}. ${b.note}` }])),
   // gear
   wardenaxe: { name: "Warden's axe", kind: 'axe', value: 40, damage: 18, note: 'Bearded, plain, reground many times.' },
   callowaxe: { name: 'Callow bit', kind: 'axe', value: 130, damage: 24, note: "Joss Callow's work. No maker's mark; he says you would know." },
@@ -61,19 +59,16 @@ export const items = {
   perrinnote: { name: 'Note under the tailboard', kind: 'quest', value: 0, note: '"Sold the salt. Kept the mule. Tell her the hounds had me. P."' },
 };
 export const recipes = [
-  { id: 'redthread', needs: { bogbean: 2, sallowbark: 1 } },
-  { id: 'longwind', needs: { sallowbark: 2, bogbean: 1 } },
-  { id: 'coldedge', needs: { kindlecap: 1, reedcord: 1, sallowbark: 1 } },
-  { id: 'belldrops', needs: { stillmoss: 2, kindlecap: 1 } },
+  ...recipeList,
   { id: 'whistletooth', needs: { houndtooth: 3, reedcord: 2 }, smith: true },
   { id: 'hidecoat', needs: { houndtooth: 4, reedcord: 4, ironscrap: 2 }, smith: true },
   { id: 'marrowaxe', needs: { tine: 1, ironscrap: 4 }, smith: true },
 ];
 export const shops = {
-  maud: { title: 'Maud Ferrow, herbs and sundries', people: 'harrowmere', sells: ['bogbean', 'sallowbark', 'kindlecap', 'stillmoss', 'redthread', 'longwind', 'lampglass'], markup: 1.4 },
-  joss: { title: 'Joss Callow, smith', people: 'harrowmere', sells: ['ironscrap', 'callowaxe', 'scalecoat', 'coldedge'], markup: 1.2, smith: true },
-  ines: { title: 'Ines Marl, healer', people: 'unlisted', sells: ['bogbean', 'sallowbark', 'stillmoss', 'redthread', 'longwind'], markup: 1.25 },
-  gudra: { title: 'Gudra Sedge, eels and tackle', people: 'harrowmere', sells: ['reedcord', 'bogbean', 'longwind', 'whistletooth'], markup: 1.3 },
+  maud: { title: 'Maud Ferrow, herbs and sundries', people: 'harrowmere', sells: ['bogbean', 'sallowbark', 'kindlecap', 'stillmoss', 'latchbell', 'sloeknot', 'redthread', 'longwind', 'cordial', 'lampglass'], markup: 1.4 },
+  joss: { title: 'Joss Callow, smith', people: 'harrowmere', sells: ['ironscrap', 'callowaxe', 'scalecoat', 'coldedge', 'slatebite'], markup: 1.2, smith: true },
+  ines: { title: 'Ines Marl, healer', people: 'unlisted', sells: ['bogbean', 'sallowbark', 'stillmoss', 'ashlily', 'redthread', 'longwind', 'scour'], markup: 1.25 },
+  gudra: { title: 'Gudra Sedge, eels and tackle', people: 'harrowmere', sells: ['reedcord', 'bogbean', 'longwind', 'eelease', 'bogtallow', 'whistletooth'], markup: 1.3 },
 };
 // Each branch: a root, a fork (choose one, the other closes), a third step, and a final fork.
 export const branches = [
@@ -109,12 +104,12 @@ export const tones = {
   stillness: { name: 'Stillness', cooldown: 18, text: 'A held note. Inside it, everything but you is slow.' },
 };
 export const foes = {
-  husk: { name: 'Husk', text: 'What the flood kept of somebody. It walks where they walked, and it is slow until it is close. Its long rake can be parried. Ember dries it out.', xp: 22, loot: [['reedcord', 0.7], ['bogbean', 0.35], ['ironscrap', 0.3]], coin: [2, 6] },
-  hound: { name: 'Gale-hound', text: 'It hunts by the sound the wind makes in it. It circles, then comes in a straight line. Stillness takes the wind away.', xp: 28, loot: [['houndtooth', 0.8], ['reedcord', 0.2]], coin: [0, 0] },
-  widow: { name: 'Reed-widow', text: 'She weaves. What she weaves is generally the shape of somebody. Fire undoes it.', xp: 60, loot: [['reedcord', 1], ['stillmoss', 0.5]], coin: [0, 0] },
-  wight: { name: 'Kiln-wight', text: 'A cold fire in the shape of a guest. It mends itself in ash. Stillness starves it.', xp: 70, loot: [['kindlecap', 0.9], ['ironscrap', 0.6]], coin: [0, 0] },
+  husk: { name: 'Husk', text: 'What the flood kept of somebody. It walks where they walked, and it is slow until it is close. Its long rake can be parried. Ember dries it out.', xp: 22, loot: [['reedcord', 0.7], ['bogbean', 0.35], ['ironscrap', 0.3], ['bogtallow', 0.3]], coin: [2, 6] },
+  hound: { name: 'Gale-hound', text: 'It hunts by the sound the wind makes in it. It circles, then comes in a straight line. Stillness takes the wind away.', xp: 28, loot: [['houndtooth', 0.8], ['reedcord', 0.2], ['galegland', 0.25]], coin: [0, 0] },
+  widow: { name: 'Reed-widow', text: 'She weaves. What she weaves is generally the shape of somebody. Fire undoes it.', xp: 60, loot: [['reedcord', 1], ['stillmoss', 0.5], ['widowsilk', 0.8]], coin: [0, 0] },
+  wight: { name: 'Kiln-wight', text: 'A cold fire in the shape of a guest. It mends itself in ash. Stillness starves it.', xp: 70, loot: [['kindlecap', 0.9], ['ironscrap', 0.6], ['bogtallow', 0.4]], coin: [0, 0] },
   ram: { name: 'Slate-ram', text: 'Grown in rings, like the hill. Blades skid off it until something heavy breaks its stance.', xp: 90, loot: [['ironscrap', 1]], coin: [0, 0] },
-  eel: { name: 'Lantern-eel', text: 'It carries a light the way a thief does. Do not follow it.', xp: 55, loot: [['belldrops', 0.3], ['reedcord', 0.4]], coin: [0, 0] },
+  eel: { name: 'Lantern-eel', text: 'It carries a light the way a thief does. Do not follow it.', xp: 55, loot: [['belldrops', 0.3], ['reedcord', 0.4], ['eellamp', 0.6]], coin: [0, 0] },
   unrung: { name: 'The Unrung', text: 'Wardens who were never relieved. They keep a drill, and it can be learned. Toll shakes the coat empty.', xp: 85, loot: [['ironscrap', 0.8], ['redthread', 0.3]], coin: [3, 9] },
   tarn: { name: 'The Tarn Mother', text: 'She was given something to mind, and she minded it.', xp: 900, loot: [['belldrops', 1]], coin: [0, 0] },
   ringer: { name: 'The Fourth Ringer', text: 'Orla Venn, warden. She did not leave her post.', xp: 1500, loot: [], coin: [0, 0] },
