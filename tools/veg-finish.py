@@ -12,6 +12,9 @@ for _ in range(9): soft = k(soft)
 soft = .45 * cov + .55 * soft
 for i in info.values():
     b = np.s_[2 * i['y']:2 * i['y'] + 4 * i['fh'], 2 * i['x']:2 * i['x'] + 1356]; f = (cov[b] > .4).mean(); q = np.linspace(.6, 1.8, 121); soft[b] = np.clip(soft[b] * q[np.argmin([abs((soft[b] * g > .4).mean() - f) for g in q])], 0, 1)
+# Trunks and limbs are too thin for a soft edge: they would vanish and leave the leaves hanging in the air.
+wood = (rgb[..., 1] < rgb[..., 0] * 1.02) * 1.; soft = np.maximum(soft, np.clip(cov * wood * 1.25, 0, 1))
 hard, cov = cov, soft
 A.save('imp_d', rgb, cov, 80, 60); A.mipchain('imp_d', rgb, cov, [(i['x'], i['y'], 678, 2 * i['fh']) for i in info.values()], .4); m = (hard > 0) * 1.
-ao = A.dilate(n[..., 3:].repeat(3, 2), m)[..., 0]; A.save('imp_n', A.dilate(n[..., :3], m), ao, 60, 70)
+ao = np.maximum(A.dilate(n[..., 3:].repeat(3, 2), m)[..., 0], .62 * wood * m); # a trunk inside the crown is dim, not black
+A.save('imp_n', A.dilate(n[..., :3], m), ao, 60, 70)

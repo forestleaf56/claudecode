@@ -106,31 +106,41 @@ def trunklods(p, r, sides=(12, 8, 5), cap=0):
     o = [L.tube(p, r, sides[0], max(1, round(r[2] * 6.283 * .9)), .5, rng.random())]
     for s, k in ((sides[1], 2), (sides[2], 4)): ix = np.unique(np.r_[0, 1, 2, np.arange(2 + k, len(p), k), len(p) - 1]); o.append(L.tube(p[ix], r[ix], s, max(1, round(r[2] * 6.283 * .9)), .5, 0))
     return o
-def limb(p, r0, r1=.006, reach=1.):
+def limb(p, r0, r1=.006, reach=1., thin=1.):
     """A limb for each LOD. reach < 1 ends the simple ones inside the foliage, where a straight stick would stand clear of the needles."""
-    a, b = (len(p) - 1, len(p) - 1) if reach >= 1 else (max(2, round((len(p) - 1) * .7)), max(1, round((len(p) - 1) * reach)))
-    return [L.tube(p, np.linspace(r0, r1, len(p)), 5, .25, .5), L.tube(p[[0, a // 2, a]], np.array([r0, (r0 + r1) / 2, r1 * .5]), 4, .25, .5), L.tube(p[[0, b]], np.array([r0, r1 * .5]), 3, .25, .5)]
+    a, b = (len(p) - 1, len(p) - 1) if reach >= 1 else (max(2, round((len(p) - 1) * .5)), max(1, round((len(p) - 1) * reach * .7)))
+    return [L.tube(p, np.linspace(r0, r1, len(p)), 5, .25, .5), L.tube(p[[0, max(1, a // 2), a]], np.array([r0, (r0 + r1) / 2, r1 * .5]) * thin, 4, .25, .5), L.tube(p[[0, b]], np.array([r0, r1 * .5]) * thin, 3, .25, .5)]
 def seedname(n): global rng; rng = np.random.default_rng(sum(map(ord, n)) * 7)
 
-def spruce(name, H, R, base, gap, per, r0, stubs=0, lean=.02, thin=0., cut=None, dying=0., shape=.8, far=1.):
+def spruce(name, H, R, base, gap, per, r0, stubs=0, lean=.02, thin=0., cut=None, dying=0., shape=.8, far=1., lop=0., fork=None):
     """Whorls of sagging boughs whose tips turn up. base: height of the lowest living whorl. gap, per: spacing of whorls and boughs in each."""
     seedname(name); tp, tr = stem(H, lean, r0, .02 + .02 * thin, top=.02 if not cut else .45); S, W = [[], [], []], [[], [], []]; zt = lambda z: at(tp, min(.999, (z + .35) / (H + .35)))[0]; side = rng.random() * 6.28
+    def leader(top, k=1.):
+        for li, n in enumerate((6, 4, 3)):
+            for i in range(n): yw = i * 6.283 / n + .4; S[li].append(boughcard(top - np.array([0, 0, .10 + .035 * H * k]), [math.cos(yw) * .05, math.sin(yw) * .05, 1], [math.cos(yw), math.sin(yw), 0], (.35 + .055 * H) * k, (.24 + .028 * H) * k, 0, 0, 1))
+    if fork: # a second leader that took over when the first was hurt
+        fz, fl = fork; f = bend(zt(fz), [math.cos(side) * .75, math.sin(side) * .75, 1], fl, 8, -.22, .03); [W[li].append(w) for li, w in enumerate(limb(f, r0 * .42, .02))]; leader(f[-1], .8)
+        for i in range(int(fl / gap * 3.6)):
+            v = .22 + .74 * i / (fl / gap * 3.6); a, _ = at(f, v); yw = i * 2.4; ln = R * .52 * (1.1 - v) * rng.uniform(.7, 1.2); d = np.array([math.cos(yw), math.sin(yw), .30 + .5 * v])
+            for li, k in enumerate((1., 1.05, 1.15)):
+                if li < 2 or i % 2: S[li].append(boughcard(a, d, [0, 0, 1], ln * k + .12, ln * .7 * k + .1, 0, .14, 2 if not li else 1))
+                if not li: S[0].append(boughcard(a, d + np.array([-d[1], d[0], 0]) * .7, [0, 0, 1], ln * .7 + .1, ln * .5 + .1, 0, .14, 1))
     z = base; wi = 0
     while z < H - (.35 if not cut else .1):
         u = (z - base) / (H - base); prof = max(.05, (1 - u) ** shape * (.62 + .38 * min(1, u / .12))); n = max(3, per + int(rng.integers(-1, 2)) - (u > .8)); wm = rng.uniform(.82, 1.1)
         for i in range(n):
-            yw = wi * 1.1 + i * 6.283 / n + rng.normal() * .22; ln = R * prof * wm * rng.uniform(.72, 1.14) * (1.35 if rng.random() < .05 else 1)
+            yw = wi * 1.1 + i * 6.283 / n + rng.normal() * .22; ln = R * prof * wm * rng.uniform(.72, 1.14) * (1.35 if rng.random() < .05 else 1) * (1 + lop * math.cos(yw - side - 3.14))
             if thin and (rng.random() < thin or math.cos(yw - side) > .1 and rng.random() < thin * 1.3): continue
             el = np.interp(u, [0, .5, .85, 1], [-.12, .16, .55, .95]) + rng.normal() * .08; a = zt(z + rng.normal() * gap * .22); d = np.array([math.cos(yw) * math.cos(el), math.sin(yw) * math.cos(el), math.sin(el)]); sag = np.interp(u, [0, .6, 1], [.34, .22, .02])
             q = [a]; dd = d.copy() # sag first, then lift the tip
             for g in range(6): dd = L.norm(dd + [0, 0, -sag if g < 3 else sag * .8]); q.append(q[-1] + dd * ln / 6)
             p = np.array(q); dead = rng.random() < dying; cl = 3 if dead else 0
-            for li, w in enumerate(limb(p, .012 + .013 * ln, .004, .5)):
+            for li, w in enumerate(limb(p, .010 + .010 * ln, .004, .5, .55)):
                 if li < 2 or ln > R * .8: W[li].append(w)
             up = np.array([0, 0, 1.]); sdv = np.cross(d, up); roll = lambda m: L.norm(up + sdv * rng.uniform(-m, m)); mk = lambda li, t, l, w, a2, dr, sg: (lambda pt: S[li].append(boughcard(pt[0], L.norm(pt[1] * math.cos(a2) + np.cross(up, pt[1]) * math.sin(a2)), roll(.5), l, w, cl, dr, sg)))(at(p, t))
             # near: many small boughs; middle: three; far: one bough and one row of tassels per limb
-            m = max(3, int(ln * 4.2))
-            for g in range(m): t = .16 + .74 * (g + rng.random() * .6) / m; mk(0, t, ln * (.62 - .30 * t) * rng.uniform(.85, 1.15) + .16, ln * (.44 - .20 * t) + .14, (1 if g % 2 else -1) * rng.uniform(.45, .85), rng.uniform(.06, .26), 2)
+            m = max(3, int(ln * 5.6))
+            for g in range(m): t = .16 + .74 * (g + rng.random() * .6) / m; mk(0, t, ln * (.52 - .24 * t) * rng.uniform(.85, 1.15) + .14, ln * (.38 - .16 * t) + .12, (1 if g % 2 else -1) * rng.uniform(.45, .85), rng.uniform(.06, .26), 2)
             mk(0, .52, ln * .54 + .1, ln * .40 + .1, 0, .12, 2)
             for t, a2, k in ((.12, .5, .60), (.30, -.55, .56), (.46, .08, .60)): mk(1, t, ln * k + .12, ln * .50 + .12, a2 + rng.normal() * .15, .14, 1)
             mk(2, .06, ln * .98 + .1, ln * .80 + .12, rng.normal() * .1, .10, 1)
@@ -140,12 +150,10 @@ def spruce(name, H, R, base, gap, per, r0, stubs=0, lean=.02, thin=0., cut=None,
                 S[1].append(fringecard(p, .05, .98, dr, False, 2, rng.normal() * .2)); S[2].append(fringecard(p, .06, .98, dr * 1.12 * far, False, 1, rng.normal() * .22))
         z += gap * rng.uniform(.8, 1.2) * (1 - .35 * u); wi += 1
     if not cut: # the leader and its last twigs
-        top = at(tp, .985)[0]
-        for li, n in enumerate((6, 4, 3)):
-            for i in range(n): yw = i * 6.283 / n + .4; S[li].append(boughcard(top - np.array([0, 0, .10 + .035 * H]), [math.cos(yw) * .05, math.sin(yw) * .05, 1], [math.cos(yw), math.sin(yw), 0], .35 + .055 * H, .20 + .022 * H, 0, 0, 1))
+        leader(at(tp, .985)[0])
     for i in range(stubs): # dead lower branches
         zz = base * (.28 + .70 * (i + rng.random()) / stubs); yw = i * 2.4; a = zt(zz); l = rng.uniform(.25, .9) * R * .55; p = bend(a, [math.cos(yw), math.sin(yw), rng.uniform(-.35, .1)], l, 4, .15, .10)
-        for li, w in enumerate(limb(p, .013, .005)):
+        for li, w in enumerate(limb(p, .011, .004, 1., .7)):
             if li < 2: W[li].append(w)
         if i % 3 == 0:
             for li in (0, 1): S[li].append(boughcard(p[1], p[3] - p[0], [0, 0, 1], l * 1.1, l * .7, 3, .2, 1))
@@ -229,10 +237,10 @@ if __name__ == '__main__':
     birch('birchC', 13.5, .06, 2.3, 28, [B0(2300, 560, 9000), B1(2100, 240, 1300), B2(980)], stems=2, r0=.15)
     birch('birchS', 5.2, .06, 1.15, 17, [B0(620, 200, 3000), B1(340, 90, 400), B2(240)], r0=.10)
     sallow('sallowA', 2.6, 13, [B0(286, 90, 1000), B1(260, 40, 300), B2(130)]); sallow('sallowB', 1.7, 9, [B0(198, 90, 700), B1(180, 40, 200), B2(100)])
-    birch('birchD', 15.0, .03, 1.75, 34, [B0(1300, 260, 6000), B1(818, 110, 800), B2(560)], r0=.11)
-    spruce('firA', 18.5, 2.75, 1.5, .62, 5, .25, stubs=6)
-    spruce('firB', 16.5, 2.0, 6.8, .50, 5, .21, stubs=22, lean=.03, shape=.62)
-    pine('firC', 14.5, 3.0, 7.8, 17, .27)
+    birch('birchD', 13.5, .02, 2.15, 44, [B0(1700, 260, 6000), B1(1000, 110, 800), B2(600)], r0=.14)
+    spruce('firA', 17.5, 3.0, 1.5, .62, 5, .25, stubs=6, shape=.66, lop=.10)
+    spruce('firB', 15.5, 2.3, 6.4, .50, 5, .21, stubs=22, lean=.05, shape=.48, lop=.34, fork=(11.2, 3.6))
+    pine('firC', 14.5, 3.3, 7.4, 18, .27)
     spruce('firD', 11.0, 2.7, 2.6, .58, 5, .28, stubs=9, lean=.10, thin=.42, cut=True, dying=.45, shape=.30)
     deadwood('snag', 9.0, .25)
     spruce('sapA', 6.4, 1.55, .35, .40, 5, .075, shape=.92, lean=.03)

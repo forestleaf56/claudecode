@@ -124,7 +124,7 @@ vec3 impQuad( vec3 dir ) {
 	#endif
 	vec2 h = normalize( dir.xz ); vec3 r = vec3( h.y, 0.0, - h.x ), u = vec3( - h.x * sin( ea ), cos( ea ), - h.y * sin( ea ) ); float s = iA.w;
 	vec3 p = ( r * q.x * iD.w * mix( 0.74, 1.30, fract( iB.w * 7.31 ) ) + u * q.y * iD.y ) * s; float y = max( 0.0, p.y + iD.z * s ); vec2 g = vegGust( iA.xz ); p.xz += uWind.xy * ( 0.25 + g.x ) * uWind.z * 0.0011 * y * y + vegLean( iB.w ) * y;
-	vLeaf = q * vec2( iD.w, iD.y ) * s + iB.zw * 13.0 + iA.xz * 0.37; vI = vec4( iB.z, iB.w, y / ( iD.z * s * 2.0 ), 0.0 ); return p + vec3( iA.x, iA.y + iD.z * s, iA.z );
+	vLeaf = q * vec2( iD.w, iD.y ) * s + iB.zw * 13.0 + iA.xz * 0.37; if ( iD.x < 2.5 || abs( iD.x - 5.0 ) < 0.5 || abs( iD.x - 64.5 ) < 0.9 ) vLeaf *= vec2( 0.9, 2.3 ); /* needles lie in thin level sprays */ vI = vec4( iB.z, iB.w, y / ( iD.z * s * 2.0 ), 0.0 ); return p + vec3( iA.x, iA.y + iD.z * s, iA.z );
 }
 `;
 export function impostorMaterial({ map, nrm, fade, low }) {
@@ -134,8 +134,8 @@ export function impostorMaterial({ map, nrm, fade, low }) {
     s.vertexShader = once(once(once(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vRotY;' + IMPV), '#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );'), '#include <begin_vertex>', `vec3 transformed; { vRotY = iB.xy; float d = distance( uEye.xz, iA.xz ); vFade = vec2( 1.0, smoothstep( uFade.x, uFade.y, d ) ); if ( d < uFade.x ) transformed = vec3( 0.0, -1e5, 0.0 ); else transformed = impQuad( normalize( uEye - iA.xyz - vec3( 0.0, iD.z * iA.w, 0.0 ) ) ); }`);
     let f = once(s.fragmentShader, '#include <common>', `#include <common>\n${FADE_F} varying vec4 vUv2, vI; varying float vW; varying vec2 vRotY; uniform sampler2D tN, tLeaf; varying vec2 vLeaf; vec3 vegAlb; vec4 vegN; ${TONE}`);
     f = once(f, '#include <map_fragment>', `vegFade(); vec4 tx = ${low ? 'texture2D( map, vUv2.xy )' : 'mix( texture2D( map, vUv2.xy ), texture2D( map, vUv2.zw ), vW )'}; 
-      float lfN = smoothstep( 330.0, 110.0, length( vViewPosition ) ); vec4 lf = texture2D( tLeaf, vLeaf * 0.55, -0.6 ), lf2 = texture2D( tLeaf, vLeaf.yx * 0.21 + 0.3 ); float leafy = lf.r * 0.68 + lf2.r * 0.32;
-      float solid = smoothstep( 0.05, 0.0, tx.g - tx.r * 0.92 ); tx.a += smoothstep( 0.03, 0.30, tx.a ) * ( leafy - 0.5 ) * 1.45 * ( 1.0 - solid * 0.8 ) * mix( 0.45, 1.0, lfN ); tx.rgb *= mix( 1.0, mix( 0.36, 1.62, lf.g ), 1.0 - solid );
+      float lfN = smoothstep( 330.0, 110.0, length( vViewPosition ) ); vec4 lf = texture2D( tLeaf, vLeaf * 0.55, -0.6 ), lf2 = texture2D( tLeaf, vLeaf.yx * 0.93 + 0.3, -0.6 ); float leafy = lf.r * 0.68 + lf2.r * 0.32;
+      float solid = smoothstep( 0.05, 0.0, tx.g - tx.r * 0.92 ); tx.a += smoothstep( 0.03, 0.30, tx.a ) * ( leafy - 0.5 ) * 1.45 * ( 1.0 - solid * 0.8 ) * mix( 0.45, 1.0, lfN ); tx.rgb *= mix( ( 0.36 + 1.75 * lf.g ) * smoothstep( -0.05, 0.42, leafy ), 1.0, solid );
       vegN = texture2D( tN, ${low ? 'vUv2.xy' : 'vW > 0.5 ? vUv2.zw : vUv2.xy'} ); vegN.a = saturate( ( vegN.a - 0.4 ) / 0.6 ); vegAlb = tx.rgb; float fol = smoothstep( 0.0, 0.05, tx.g - tx.r * 0.92 ); vegAlb = vegTone( vegAlb, vI.xy, fol * mix( 0.3, 0.9, smoothstep( 0.07, 0.12, tx.g ) ) ) * mix( vec3( 1.0 ), vec3( 0.77, 0.81, 0.81 ), fol * smoothstep( 0.06, 0.11, tx.g ) ); diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vegN.a ), tx.a );`);
     f = once(f, '#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 on = normalize( vegN.xyz * 2.0 - 1.0 ) + vec3( 0.0, 0.30, 0.0 ); on = vec3( on.x * vRotY.x + on.z * vRotY.y, on.y, on.z * vRotY.x - on.x * vRotY.y ); vec3 normal = normalize( ( viewMatrix * vec4( on, 0.0 ) ).xyz ), nonPerturbedNormal = normal;'); f = once(f, '#include <normal_fragment_maps>', '');
     f = once(once(f, '#include <lights_physical_pars_fragment>', TRANS), '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.50, 0.6, 0.26 ) * fol * mix( 0.2, 1.0, vegN.a ) * 0.42;');

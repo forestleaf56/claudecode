@@ -56,28 +56,29 @@ def spray(seed, kind):
     def leaves(pts, n, size, a0=.08, hang=.25):
         T = np.linspace(a0, 1, n)
         for i, t in enumerate(T):
+            sh = .70 + .42 * t
             q = t * (len(pts) - 1); k = min(int(q), len(pts) - 2); at = pts[k] + (pts[k + 1] - pts[k]) * (q - k); ax = L.norm(pts[k + 1] - pts[k]); sd = np.cross(ax, [0, 0, 1.]) * (1 if i % 2 else -1)
             last = i == n - 1; d = ax * (1 if last else r.uniform(.25, .8)) + sd * (0 if last else r.uniform(.5, 1.1)) + np.array([0, -hang, r.normal() * .35])
             src = (SALLOW if kind == 'sallow' else (BIRCH if r.random() < .6 else BIRCH2))[r.integers(4 if kind == 'sallow' else 6)]
             z = size * r.uniform(.68, 1.1) * (1 - .25 * t); st = at + L.norm(d) * z * .18; s.stem(np.stack([at, (at + st) / 2, st]), .0013, .0009) if kind != 'sallow' else 0
-            s.leaf(src, at + L.norm(d) * z * (.12 if kind != 'sallow' else 0), d, z, r.uniform(0, .45), tint())
+            s.leaf(src, at + L.norm(d) * z * (.12 if kind != 'sallow' else 0), d, z, r.uniform(0, .45), (lambda q: (q[0], q[1], q[2] * sh))(tint()))
     if kind == 'weep': # birch: a few long thin shoots that hang almost straight down, with air between them
-        n = 10; xs = (np.arange(n) - (n - 1) / 2) * .086 + r.normal(size=n) * .022; r.shuffle(xs)
+        n = 8; xs = (np.arange(n) - (n - 1) / 2) * .108 + r.normal(size=n) * .022; r.shuffle(xs)
         s.stem(np.array([[xs.min() * .5, .455, 0], [0, .487, 0], [xs.max() * .5, .455, 0]]), .003, .003)
         for i, x in enumerate(xs):
             a = np.array([x * .45, .47, 0]); ln = r.uniform(.30, .84) if i else .9; k = np.linspace(0, 1, 16)[:, None]; bow = np.minimum(1, k * 3.2) ** .6; wob = np.cumsum(r.normal(0, .0045, (16, 3)), 0)
-            c = np.concatenate([a[0] + (x - a[0]) * bow + r.normal() * .05 * k * k, a[1] - ln * k, r.normal() * .05 * k], 1) + wob * k; c[:, 0] = np.clip(c[:, 0], -.44, .44); s.stem(c, .0030, .0013); leaves(c, int(ln * 62), .050, .05, .7)
-            for j in range(int(ln * 9)): # short side shoots, so a hanging strand never thins to a row of separate leaves
-                q = r.uniform(.08, .85) * 15; m = c[int(q)]; e = m + np.array([r.choice([-1, 1]) * r.uniform(.02, .05), -r.uniform(.05, .13), r.normal() * .02]); w = curve(r, m, e, 0, 6, .006); s.stem(w, .0018, .0010); leaves(w, 6, .040, .2, .6)
+            c = np.concatenate([a[0] + (x - a[0]) * bow + r.normal() * .05 * k * k, a[1] - ln * k, r.normal() * .05 * k], 1) + wob * k; c[:, 0] = np.clip(c[:, 0], -.44, .44); s.stem(c, .0030, .0013); leaves(c, int(ln * 34), .074, .05, .7)
+            for j in range(int(ln * 5)): # short side shoots, so a hanging strand never thins to a row of separate leaves
+                q = r.uniform(.08, .85) * 15; m = c[int(q)]; e = m + np.array([r.choice([-1, 1]) * r.uniform(.02, .05), -r.uniform(.05, .13), r.normal() * .02]); w = curve(r, m, e, 0, 6, .006); s.stem(w, .0018, .0010); leaves(w, 3, .066, .2, .6)
         return s
     # Unit cell: x in -.5..5, y from .5 (attachment) down to -.5 (tip).
     main = curve(r, (0, .485, 0), (r.normal() * .06, -.36, 0), r.normal() * .05); s.stem(main, .0048, .0013)
-    size = .058 if kind == 'birch' else .13; leaves(main, 30 if kind == 'birch' else 24, size)
-    ns = {'birch': 13, 'sallow': 9}[kind]
+    size = .088 if kind == 'birch' else .13; leaves(main, 17 if kind == 'birch' else 24, size)
+    ns = {'birch': 11, 'sallow': 9}[kind]
     for i in range(ns):
         t = .06 + .72 * i / ns; k = int(t * 13); a = main[k]; sg = 1 if i % 2 else -1; ln = (.44 - .2 * t) * r.uniform(.6, 1.15); an = r.uniform(.35, .95)
         b = a + np.array([sg * math.sin(an) * ln, -math.cos(an) * ln, r.normal() * .05]); b[0] = np.clip(b[0], -.41, .41); b[1] = max(b[1], -.42)
-        c = curve(r, a, b, -sg * .03); c[0] = a; s.stem(c, .0023, .0009); leaves(c, int(5 + ln * (42 if kind == 'birch' else 24)), size * .95, .12)
+        c = curve(r, a, b, -sg * .03); c[0] = a; s.stem(c, .0023, .0009); leaves(c, int(3 + ln * (22 if kind == 'birch' else 24)), size * .95, .12)
     return s
 
 class Needles:
@@ -91,32 +92,31 @@ class Needles:
         for i in range(n - 1):
             for j in (0, 1): a = i * 3 + j; F.append((a, a + 1, a + 4, a + 3))
         s.add(V, F, C, N)
-    def needles(s, p, ln, step, tone, spread=.95, brush=0., wid=.0021):
-        L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; k = max(2, int(L_[-1] / step)); r = s.r
+    def needles(s, p, ln, step, tone, spread=.95, brush=0., wid=.00115):
+        L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; k = max(3, int(L_[-1] / step * 3.4)); r = s.r
         for i in range(k):
             for sg in (-1, 1):
                 q = (i + r.random()) / k * L_[-1]; j = min(np.searchsorted(L_, q, 'right') - 1, len(p) - 2); u = (q - L_[j]) / max(1e-9, L_[j + 1] - L_[j]); a = p[j] + (p[j + 1] - p[j]) * u; ax = L.norm(p[j + 1] - p[j]); sd = np.array([-ax[1], ax[0], 0]) * sg
-                g = spread * r.uniform(.75, 1.2); up = r.normal() * .45 + .1 + brush * r.normal(); d = L.norm(ax * math.cos(g) + sd * math.sin(g) + [0, 0, up]); z = ln * r.uniform(.7, 1.12) * (1 - .35 * (q / L_[-1]) ** 3); w = L.norm(np.array([-d[1], d[0], 0])) * wid * r.uniform(.8, 1.2)
-                z0 = np.array([0, 0, .004 + up * .01]); n = L.norm(sd * .55 + [0, 0, 1.]); t = tone * r.uniform(.72, 1.25); young = np.clip((q / L_[-1] - .55) * 2, 0, 1) * r.random(); c = (np.array([.215, .315, .135]) * (1 - young) + np.array([.40, .50, .21]) * young) * t
-                if r.random() < .025: c = np.array([.42, .31, .16]) * t
+                g = spread * r.uniform(.45, 1.25); up = r.normal() * .75 + .1 + brush * r.normal(); d = L.norm(ax * math.cos(g) + sd * math.sin(g) + [0, 0, up]); z = ln * r.uniform(.7, 1.12) * (1 - .35 * (q / L_[-1]) ** 3); w = L.norm(np.array([-d[1], d[0], 0])) * wid * r.uniform(.8, 1.2)
+                z0 = np.array([0, 0, .004 + up * .004]); n = L.norm(sd * .55 + [0, 0, 1.]); t = tone * r.uniform(.55, 1.30) * (1 + .22 * np.clip(up, -1, 1)); young = np.clip((q / L_[-1] - .55) * 2, 0, 1) * r.random(); c = (np.array([.215, .315, .135]) * (1 - young) + np.array([.40, .50, .21]) * young) * t
                 s.add([a - w * .8 + z0, a + w * .8 + z0, a + d * z * .6 + w + z0, a + d * z + z0, a + d * z * .6 - w + z0], [(0, 1, 2, 3, 4)], [c * .82, c * .82, c, c * 1.12, c], [n] * 5)
 
 def conifer_cell(seed, kind):
     s = Needles(seed); r = s.r
     def twig(a, b, sag, ln, step, r0, tone=1., n=8): c = curve(r, a, b, sag, n, .012); c[0] = a; s.stem(c, r0, r0 * .45); s.needles(c, ln, step, tone); return c
     if kind == 'bough': # a flat branch from above: a main stem, side branches and their twigs, open between them
-        m = twig((0, .49, 0), (r.normal() * .03, -.47, 0), r.normal() * .03, .026, .0065, .0056, 1., 20)
+        m = twig((0, .49, 0), (r.normal() * .03, -.47, 0), r.normal() * .03, .021, .0065, .0046, 1., 20)
         for i in range(25):
-            t = .05 + .87 * i / 25; a = m[min(18, int(t * 19))]; sg = 1 if i % 2 else -1; w = .47 * (1 - t) ** .75 * r.uniform(.62, 1.08) + .03; an = r.uniform(.72, 1.0); b = a + np.array([sg * math.sin(an) * w, -math.cos(an) * w, 0]); b[0] = np.clip(b[0], -.47, .47); c = twig(a, b, -sg * .015, .026, .0065, .0034, r.uniform(.8, 1.1))
+            t = .05 + .87 * i / 25; a = m[min(18, int(t * 19))]; sg = 1 if i % 2 else -1; w = .47 * (1 - t) ** .75 * r.uniform(.62, 1.08) + .03; an = r.uniform(.72, 1.0); b = a + np.array([sg * math.sin(an) * w, -math.cos(an) * w, 0]); b[0] = np.clip(b[0], -.47, .47); c = twig(a, b, -sg * .015, .020, .0065, .0028, r.uniform(.8, 1.1))
             for j in range(int(w * 17)):
-                u = .22 + .72 * (j + r.random() * .5) / max(1, int(w * 17)); a2 = c[min(6, int(u * 7))]; ax = L.norm(b - a); s2 = 1 if j % 2 else -1; an2 = r.uniform(.6, .95) * s2; d = np.array([ax[0] * math.cos(an2) - ax[1] * math.sin(an2), ax[0] * math.sin(an2) + ax[1] * math.cos(an2), 0]); l2 = w * (.40 - .22 * u) * r.uniform(.7, 1.2) + .018; twig(a2, a2 + d * l2, 0, .023, .0065, .0024, r.uniform(.75, 1.2), 5)
+                u = .22 + .72 * (j + r.random() * .5) / max(1, int(w * 17)); a2 = c[min(6, int(u * 7))]; ax = L.norm(b - a); s2 = 1 if j % 2 else -1; an2 = r.uniform(.6, .95) * s2; d = np.array([ax[0] * math.cos(an2) - ax[1] * math.sin(an2), ax[0] * math.sin(an2) + ax[1] * math.cos(an2), 0]); l2 = w * (.40 - .22 * u) * r.uniform(.7, 1.2) + .018; twig(a2, a2 + d * l2, 0, .018, .0065, .0019, r.uniform(.75, 1.2), 5)
     elif kind == 'fringe': # a branch from the side: twigs hang from it in tassels of uneven length
-        m = np.c_[np.linspace(-.495, .47, 24), .40 + .055 * np.sin(np.linspace(0, 2.6, 24)) - .10 * np.linspace(0, 1, 24) ** 2, np.zeros(24)]; s.stem(m, .0085, .003); s.needles(m, .024, .008, 1.)
+        m = np.c_[np.linspace(-.495, .47, 24), .40 + .055 * np.sin(np.linspace(0, 2.6, 24)) - .10 * np.linspace(0, 1, 24) ** 2, np.zeros(24)]; s.stem(m, .0085, .003); s.needles(m, .019, .008, 1.)
         n = 44
         for i in range(n):
-            t = (i + r.random()) / n; a = m[min(22, int(t * 23))]; env = .30 + .55 * math.sin(math.pi * min(1, t * .9 + .12)) ** 1.2; l = env * r.choice([.35, .55, .8, 1.]) * r.uniform(.75, 1.05); b = a + np.array([r.normal() * .03 + .05, -l, 0]); b[0] = np.clip(b[0], -.48, .48); b[1] = max(b[1], -.48); c = twig(a, b, r.normal() * .012, .023, .0066, .0026, r.uniform(.72, 1.15), 9)
-            for j in range(int(l * 15)): u = r.uniform(.05, .85); a2 = c[int(u * 8)]; twig(a2, a2 + [r.choice([-1, 1]) * r.uniform(.015, .055), -r.uniform(.03, .09), 0], 0, .021, .0066, .002, r.uniform(.72, 1.2), 4)
-        for i in range(9): a = m[2 + i * 2]; twig(a, a + [r.uniform(.03, .09), r.uniform(.02, .07), 0], 0, .022, .0066, .002, 1.1, 4)
+            t = (i + r.random()) / n; a = m[min(22, int(t * 23))]; env = .30 + .55 * math.sin(math.pi * min(1, t * .9 + .12)) ** 1.2; l = env * r.choice([.35, .55, .8, 1.]) * r.uniform(.75, 1.05); b = a + np.array([r.normal() * .03 + .05, -l, 0]); b[0] = np.clip(b[0], -.48, .48); b[1] = max(b[1], -.48); c = twig(a, b, r.normal() * .012, .018, .0066, .0021, r.uniform(.72, 1.15), 9)
+            for j in range(int(l * 15)): u = r.uniform(.05, .85); a2 = c[int(u * 8)]; twig(a2, a2 + [r.choice([-1, 1]) * r.uniform(.015, .055), -r.uniform(.03, .09), 0], 0, .017, .0066, .0016, r.uniform(.72, 1.2), 4)
+        for i in range(9): a = m[2 + i * 2]; twig(a, a + [r.uniform(.03, .09), r.uniform(.02, .07), 0], 0, .017, .0066, .0016, 1.1, 4)
     elif kind == 'pad': # an old pine: forked twigs that end in round brushes of long needles
         tips = []
         for i in range(17):

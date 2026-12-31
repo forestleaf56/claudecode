@@ -18,13 +18,17 @@ export function createBiome(ground) {
   const moistAt = (x, z) => { const u = Math.min(MN - 1.001, Math.max(0, (x + 1024) / 8)), v = Math.min(MN - 1.001, Math.max(0, (z + 1024) / 8)), i = u | 0, j = v | 0, p = j * MN + i, a = u - i, b = v - j; return (moist[p] * (1 - a) + moist[p + 1] * a) * (1 - b) + (moist[p + MN] * (1 - a) + moist[p + MN + 1] * a) * b; };
   // Slopes that face away from the sun stay cool and dark: 1 there, 0 on southern faces.
   const shadeAt = (x, z) => ss(-.35, .45, (heightAt(x, z + 6) - heightAt(x, z - 6)) / 12);
+  // Where a line of sight keeps every tall tree out there is no wood, so the ground there is turf and not forest floor. 8 m grid, filled on first use.
+  let glades = null; const gladeAt = (x, z) => {
+    if (!glades) { glades = new Float32Array(MN * MN); const w = new Float32Array(MN * MN); for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) { const X = i * 8 - 1024, Z = j * 8 - 1024, h = heightAt(X, Z); w[j * MN + i] = h > .5 && !sight(X, Z, h, 11) ? 1 : 0; } for (let j = 1; j < MN - 1; j++) for (let i = 1; i < MN - 1; i++) { const p = j * MN + i; glades[p] = w[p] * .4 + (w[p - 1] + w[p + 1] + w[p - MN] + w[p + MN]) * .15; } }
+    const u = Math.min(MN - 1.001, Math.max(0, (x + 1024) / 8)), v = Math.min(MN - 1.001, Math.max(0, (z + 1024) / 8)), i = u | 0, j = v | 0, p = j * MN + i, a = u - i, b = v - j; return (glades[p] * (1 - a) + glades[p + 1] * a) * (1 - b) + (glades[p + MN] * (1 - a) + glades[p + MN + 1] * a) * b; };
   // Forest cover 0..1, the density trees are planted at (the terrain paints its forest floor from it): clumps with clearings, thinner in the fen, none above the treeline.
   function forest(x, z, h = heightAt(x, z)) {
     const north = ss(140, -260, z), m = moistAt(x, z), n = fbm(x / 170 + 5, z / 170) + (m - .5) * .55 + (shadeAt(x, z) - .5) * .22, gap = fbm(x / 46 + 31, z / 46 - 12); let f = ss(-.10, .20, n + north * .30 - .10 + gap * .30);
     const hill = ss(6, 26, h); f = Math.max(f * (.55 + .45 * north), hill * ss(-.32, .1, n + gap * .55 + .12)); const gx = x - 214, gz = z + 262; f = Math.max(f, ss(118, 84, Math.hypot(gx, gz * .85)) * (.88 + .2 * gap)); f *= 1 - ss(treeline(x, z) - 34, treeline(x, z) + 14, h); f *= ss(.55, 1.15, h) * (1 - ss(.9, 1.35, slopeAt(x, z)));
     // Trees stand in groups of a dozen or so with gaps between, closing up where it is damp.
     if (f > 0) f *= .10 + .90 * ss(-.26, .16, noise(x / 21 + 8, z / 21 - 21) * .62 + noise(x / 47 - 3, z / 47 + 61) * .5 + (f - .62) * .55 + (m - .5) * .5);
-    return f * (1 - ss(.05, .5, villageAt(x, z))) * (1 - ss(.02, .4, waterAt(x, z)));
+    if (f > 0) f *= 1 - .85 * ss(.35, .9, gladeAt(x, z)); return f * (1 - ss(.05, .5, villageAt(x, z))) * (1 - ss(.02, .4, waterAt(x, z)));
   }
   // Tall things keep out of the lines of sight that the named views need.
   function sight(x, z, y, top) {
@@ -46,15 +50,15 @@ export function placeAll(ground, B) {
     const f = B.forest(x, z, h), r = hash(i, j, 3), wet = wetAt(x, z), sl = slopeAt(x, z); let near = 0; for (let k = 0; k < 4; k++) near = Math.max(near, roadAt(x + [2.6, -2.6, 0, 0][k], z + [0, 0, 2.6, -2.6][k]));
     if (near > .1) continue;
     const north = ss(120, -240, z), birchy = ss(.08, -.08, B.noise(x / 62 + 3, z / 62) + (north - .5) * .45 + (B.shadeAt(x, z) - .5) * .5 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
-    let t = null, s = 1, top = 17, young = false;
+    const edgeW = 1 - ss(.40, .85, f); let t = null, s = 1, top = 17, young = false;
     // Young growth comes up in thickets a few strides across, tallest in the middle, with open turf between them.
-    const grp = ss(.02, .40, B.noise(x / 13 - 31, z / 13 + 7) * .68 + B.noise(x / 5.3 + 3, z / 5.3) * .36), thick = 1.75 * grp, rise = .34 + .95 * hash(i, j, 10) ** 1.5 * (.45 + .55 * grp);
+    const grp = ss(.02, .40, B.noise(x / 13 - 31, z / 13 + 7) * .68 + B.noise(x / 5.3 + 3, z / 5.3) * .36), thick = .42 * ss(.30, .85, grp), rise = .40 + .60 * hash(i, j, 10) ** 1.4;
     // Conifers sort themselves: old pines on dry knolls, spruce with boughs down to the ground at edges and in the open, bare-legged spruce inside.
-    const dry = ss(.12, .38, B.noise(x / 58 + 17, z / 58 - 23) * .8 + (1 - B.moistAt(x, z)) * .35 - .12), dying = ss(.30, .55, B.noise(x / 24 - 60, z / 24 + 44)), openly = ss(.95, .55, f);
-    const size = Math.min(1.6, Math.max(.5, (.46 + 1.2 * hash(i, j, 10) ** 1.7) * (.80 + .34 * f))); if (r < f * .80) {
-      if (q < .06 + birchy * .74) { t = g < .28 ? 'birchA' : g < .52 ? 'birchB' : g < .74 ? 'birchC' : 'birchD'; s = size; top = 14; }
-      else { t = g > .93 ? 'sapB' : g > .86 ? 'sapA' : g > .86 - .05 - .12 * dying ? 'firD' : g < .74 * dry + .05 ? 'firC' : hash(i, j, 14) < .22 + .62 * openly ? 'firA' : 'firB'; s = t[0] === 's' ? .7 + .8 * hash(i, j, 10) : size; top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
-      if (hash(i, j, 11) < .025 + .16 * dying) { t = 'snag'; s = Math.min(s, 1.15); }
+    const dry = ss(-.10, .22, B.noise(x / 58 + 17, z / 58 - 23) * .8 + (1 - B.moistAt(x, z)) * .35 - .12), dying = ss(.30, .55, B.noise(x / 24 - 60, z / 24 + 44)), openly = ss(.95, .55, f);
+    const size = (.55 + .80 * hash(i, j, 10) ** 1.15) * (.86 + .22 * f) * (1 + .22 * B.noise(x / 43 - 9, z / 43 + 14)); if (r < f * .80) {
+      if (q < .14 + birchy * .68) { t = g < .28 ? 'birchA' : g < .52 ? 'birchB' : g < .74 ? 'birchC' : 'birchD'; s = size; top = 14; }
+      else { t = g > .975 ? 'sapB' : g > .945 ? 'sapA' : g > .945 - .06 - .16 * dying ? 'firD' : g < .08 + .54 * dry ? 'firC' : hash(i, j, 14) < .24 + .38 * openly ? 'firA' : 'firB'; s = t[0] === 's' ? .7 + .8 * hash(i, j, 10) : size; top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
+      if (hash(i, j, 11) < .04 + .12 * dying + .03 * edgeW) { t = 'snag'; s = Math.min(1.3, .75 * s + .35); }
     } else if (r < f * .80 + ss(.03, .4, f) * (1 - .55 * f) * .30 * thick) { // understorey and forest edge
       t = q < birchy * .75 ? (g < .5 ? 'birchS' : g < .78 ? 'sallowA' : 'sallowB') : g < .55 ? 'sapB' : 'sapA'; s = rise; young = true; top = 5;
     } else if (h < 24 && v < .3 && r > .987 - .30 * wet * ss(.7, 1.3, h) * ss(-.12, .4, B.noise(x / 27 + 50, z / 27))) { t = g < .6 ? 'sallowA' : 'sallowB'; s = .8 + .55 * hash(i, j, 10); top = 2.8; }
@@ -63,7 +67,8 @@ export function placeAll(ground, B) {
     else if (r > .9955 && v < .2 && h < 130) { t = g < .55 ? 'birchB' : g < .8 ? 'birchA' : 'firB'; s = .8 + .4 * hash(i, j, 10); top = 14; } // lone trees
     if (!t || (v > .12 && (t[0] === 'f' || hash(i, j, 12) > .35)) || v > .42) continue; if (!B.sight(x, z, h, top * s) || B.open(x, z, top > 6 ? 1.6 : .6)) continue;
     const k = key(x, z); if (occupied.has(k)) continue; occupied.set(k, 1); put(trees, t, x, z, s, i, j, .06 + sl * .22);
-    if (young && hash(i, j, 15) < .55) for (let k = 0; k < 2; k++) { const a = hash(i, j, 16 + k) * 6.283, q = .9 + 1.3 * hash(i, j, 18 + k), X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (roadAt(X, Z) < .02 && waterAt(X, Z) < .05) put(trees, t, X, Z, s * (.35 + .5 * hash(i, j, 20 + k)), i * 3 + k + 1, j * 5 + 2, .05); }
+    if (young) { const c = 4 + Math.floor(8 * hash(i, j, 15) ** 1.3), wide = 1.2 + .32 * c; // a thicket: one tall one with 4 to 11 smaller round it, all sizes, lower towards the rim
+      for (let k = 0; k < c; k++) { const a = hash(i, j, 40 + k) * 6.283, q = .15 + .85 * Math.sqrt(hash(i, j, 60 + k)), X = x + Math.cos(a) * q * wide, Z = z + Math.sin(a) * q * wide, S = s * (1.05 - .62 * q) * (.35 + .75 * hash(i, j, 80 + k)), h2 = heightAt(X, Z); if (roadAt(X, Z) < .02 && waterAt(X, Z) < .05 && B.sight(X, Z, h2, top * S) && !B.open(X, Z, .6)) put(trees, hash(i, j, 100 + k) < .72 ? t : t === 'sapB' ? 'sapA' : t === 'sapA' ? 'sapB' : t === 'birchS' ? 'sallowB' : 'birchS', X, Z, Math.max(.12, S), i * 3 + k + 1, j * 5 + 2 + k * 7, .05); } }
   }
   // Rocks: strewn on slopes, crags and stream banks; clustered by noise.
   const RC = 7.3, rn = Math.floor(2 * H / RC);
