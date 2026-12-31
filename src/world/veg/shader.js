@@ -72,7 +72,7 @@ const LEAF_UV = /* glsl */`
 		tx.a *= 1.0 + tl * VEG_COVER;
 	#endif
 	#ifdef VEG_DITHER
-		tx.a += ( vegIgn( gl_FragCoord.xy + 17.0 ) - 0.5 ) * 0.14 * smoothstep( 1.5, 4.0, tl );
+		tx.a += ( vegIgn( gl_FragCoord.xy + 17.0 ) - 0.5 ) * 0.06 * smoothstep( 1.5, 4.0, tl );
 	#endif
 `;
 // Every tree its own tone: most mid green, some deep and bluish, a few turning.
@@ -83,7 +83,7 @@ export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade
   m.shadowSide = leaf ? THREE.DoubleSide : THREE.FrontSide; const own = { uFade: { value: fade ?? new THREE.Vector4(-2, -1, 1e6, 1e6) }, uAmp: { value: new THREE.Vector3(...amp) }, tBark: { value: bark ?? null }, tBarkN: { value: barkN ?? null } }; m.userData.u = own; if (shrink) m.defines.VEG_SHRINK = '';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own); s.vertexShader = once(once(once(s.vertexShader, '#include <common>', '#include <common>\n' + VPARS(kind)), '#include <beginnormal_vertex>', `vec3 objectNormal = vegRot( normal );${kind === 'rock' ? ' objectNormal = vegTilt( objectNormal );' : ''}`), '#include <begin_vertex>', VMAIN(kind));
-    let f = once(s.fragmentShader, '#include <common>', `#include <common>\n${cover ? `#define VEG_COVER ${cover.toFixed(3)}` : ''}\n${kind === 'leaf' ? '#define LEAF_BIAS -0.8' + (opts.taa ? '\n#define VEG_DITHER' : '') : '#define LEAF_BIAS -0.5'}\n${FADE_F} varying vec4 vC, vI; varying vec3 vObj; uniform sampler2D tBark, tBarkN; vec3 vegAlb; vec4 vegN; ${TONE}`);
+    let f = once(s.fragmentShader, '#include <common>', `#include <common>\n${cover ? `#define VEG_COVER ${cover.toFixed(3)}` : ''}\n${kind === 'leaf' ? (opts.taa ? '#define LEAF_BIAS -1.3\n#define VEG_DITHER' : '#define LEAF_BIAS -0.8') : '#define LEAF_BIAS -0.5'}\n${FADE_F} varying vec4 vC, vI; varying vec3 vObj; uniform sampler2D tBark, tBarkN; vec3 vegAlb; vec4 vegN; ${TONE}`);
     f = once(f, '#include <map_fragment>', leaf ? `vegFade(); ${LEAF_UV} vegN = texture2D( normalMap, vMapUv ); vegAlb = tx.rgb * vec3( ${tint.map(x => x.toFixed(3)).join()} );
       ${kind === 'leaf' ? `${sat < 1 ? `vegAlb = mix( vec3( dot( vegAlb, vec3( 0.30, 0.60, 0.10 ) ) ), vegAlb, ${sat.toFixed(2)} ); ` : ''}vegAlb *= mix( 0.84, 1.14, vC.a ); vegAlb = vegTone( vegAlb, vI.xy, ${autumn.toFixed(2)} );` : 'vegAlb *= mix( vec3( 0.82, 0.9, 0.8 ), vec3( 1.16, 1.08, 0.9 ), vI.x );'}
       diffuseColor = vec4( vegAlb * mix( 0.74, 1.0, vC.r ), tx.a );` : kind === 'wood' ? `vegFade(); ${bark ? 'vec2 wu = vMapUv * vec2( 2.0, 1.7 );' : 'vec2 wu = vMapUv;'} vec4 tx = texture2D( map, wu ); vegN = texture2D( normalMap, wu );

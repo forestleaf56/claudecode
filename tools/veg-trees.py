@@ -117,7 +117,7 @@ def spruce(name, H, R, base, gap, per, r0, stubs=0, lean=.02, thin=0., cut=None,
     seedname(name); tp, tr = stem(H, lean, r0, .02 + .02 * thin, top=.02 if not cut else .45); S, W = [[], [], []], [[], [], []]; zt = lambda z: at(tp, min(.999, (z + .35) / (H + .35)))[0]; side = rng.random() * 6.28
     def leader(top, k=1.):
         for li, n in enumerate((6, 4, 3)):
-            for i in range(n): yw = i * 6.283 / n + .4; S[li].append(boughcard(top - np.array([0, 0, .10 + .035 * H * k]), [math.cos(yw) * .05, math.sin(yw) * .05, 1], [math.cos(yw), math.sin(yw), 0], (.35 + .055 * H) * k, (.24 + .028 * H) * k, 0, 0, 1))
+            for i in range(n): yw = i * 6.283 / n + .4; S[li].append(boughcard(top - np.array([0, 0, .10 + .035 * H * k]), [math.cos(yw) * .05, math.sin(yw) * .05, 1], [math.cos(yw), math.sin(yw), 0], (.32 + .048 * H) * k, (.12 + .016 * H) * k, 0, 0, 1))
     if fork: # a second leader that took over when the first was hurt
         fz, fl = fork; f = bend(zt(fz), [math.cos(side) * .75, math.sin(side) * .75, 1], fl, 8, -.22, .03); [W[li].append(w) for li, w in enumerate(limb(f, r0 * .42, .02))]; leader(f[-1], .8)
         for i in range(int(fl / gap * 3.6)):

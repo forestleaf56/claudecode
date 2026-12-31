@@ -83,7 +83,7 @@ const VM = /* glsl */`
 export function createGrass(ctx, tex, Q, clears) {
   const group = new THREE.Group(), rings = [], cards = grassCards();
   for (const [i, c0] of Q.grass.entries()) {
-    const c = i ? c0 : { ...c0, density: 18.5 }; // the clumps are wider than they were, so fewer of them fill the same ground at the same cost
+    const c = i ? c0 : { ...c0, density: 19.25 }; // a few clumps less than before, each one wider
     const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (c.r0 ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tClear: { value: clears.tex }, tCard: { value: cards }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!c.r0) own.uRing.value.y = -99;
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VP).replace('#include <beginnormal_vertex>', VM).replace('#include <begin_vertex>', '');

@@ -14,7 +14,7 @@ export async function createTrees(ctx, parts, tex, list, Q) {
   const [firD, firN, leafD, leafN, birchD, birchN, barkD, barkN, impD, impN] = await Promise.all([tex('fir_d', 1), tex('fir_n'), tex('leaf_d', 1), tex('leaf_n'), tex('birch_d', 1, 1), tex('birch_n', 0, 1), tex('bark_d', 1, 1), tex('bark_n', 0, 1), tex('imp_d', 1), tex('imp_n')]);
   const cache = new Map(), mat = (m, lod, sh) => { const k = m + lod + !!sh; if (cache.has(k)) return cache.get(k); const fade = sh ? V4(0, 0, 0, 0) : pre[lod].fade; let r;
     if (m === 'fir') r = vegMaterial('leaf', { map: firD, nrm: firN, fade, amp: [.0011, .13, .004], trans: [.58, .70, .25], tint: [.92, 1, .92], cover: 0, normalScale: .7, autumn: .3 });
-    else if (m === 'leaf') r = vegMaterial('leaf', { map: leafD, nrm: leafN, fade, amp: [.0015, .24, .009], trans: [.86, 1.0, .30], tint: [.66, .64, .54], sat: .72, cover: 0, normalScale: .8 });
+    else if (m === 'leaf') r = vegMaterial('leaf', { map: leafD, nrm: leafN, fade, amp: [.0015, low ? .24 : .11, low ? .009 : .004], trans: [.86, 1.0, .30], tint: [.70, .72, .54], sat: .82, cover: 0, normalScale: .8 });
     else if (m === 'birch') r = vegMaterial('wood', { map: birchD, nrm: birchN, limb: 1, fade, amp: [.0015, .24, 0], normalScale: .9 }); else if (m === 'bark') r = vegMaterial('wood', { map: barkD, nrm: barkN, fade, amp: [.0015, .24, 0] });
     else r = vegMaterial('wood', { map: barkD, nrm: barkN, bark: barkD, barkN, fade, amp: [.0011, .13, 0], normalScale: 1.4, tint: [1.45, 1.36, 1.25] }); cache.set(k, r); return r; };
   // Uniform buffers differ per LOD, so each LOD needs its own material instance; programs are shared.
