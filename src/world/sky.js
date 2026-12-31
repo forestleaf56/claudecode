@@ -64,7 +64,7 @@ export async function createSky(ctx) {
   let dirty = true, row = 0, lastHour = NaN, tFar = 0, tEnv = 1e9, envKey = NaN, first = true, flash = 0, nextFlash = 6, stillKey = '';
   const active = [true, false];
   const halves = [table.subarray(0, SKY_W * SKY_H * 4), table.subarray(SKY_W * SKY_H * 4)];
-  const rowInto = r => { const m = r >= SKY_H ? 1 : 0; if (active[m]) skyRow(halves[m], r % SKY_H, Math.asin((m ? moonDir : sunDir).y), m ? MOON_E : SUN_E * twilight()); };
+  const rowInto = r => { const m = r >= SKY_H ? 1 : 0; if (active[m]) skyRow(halves[m], r % SKY_H, Math.asin((m ? moonDir : sunDir).y), m ? MOON_E : SUN_E * twilight(), ctx.lite ? 2 : 1); };
   // The eye adapts through civil twilight; a camera with limited latitude needs the glow lifted instead
   const twilight = () => 1 + 7 * smooth(.02, -.13, sunDir.y);
   // The aureole of a low sun is hundreds of times the sky around it. Roll it off per texel, keeping its hue.

@@ -55,7 +55,8 @@ export function scatter(mu, ms, cs, o, N = 20) {
 // Sky-view table. Columns: azimuth from the light, squared so the aureole is dense. Rows: elevation, squared about the horizon.
 export const rowElev = v => { const s = v * 1.5 - .5; return s < 0 ? -((s / .5) ** 2) * Math.PI / 2 : s * s * Math.PI / 2; };
 const o1 = [0, 0, 0];
-export function skyRow(out, j, sunEl, E) {
-  const el = rowElev(j / (SKY_H - 1)), mu = Math.sin(el), ce = Math.cos(el), ms = Math.sin(sunEl), cs0 = Math.cos(sunEl);
-  for (let i = 0; i < SKY_W; i++) { const u = i / (SKY_W - 1), az = u * u * Math.PI; scatter(Math.abs(mu) < 1e-4 ? 1e-4 : mu, ms, clamp(mu * ms + ce * cs0 * Math.cos(az), -1, 1), o1); const p = (j * SKY_W + i) * 4; out[p] = o1[0] * E; out[p + 1] = o1[1] * E; out[p + 2] = o1[2] * E; out[p + 3] = 1; }
+export function skyRow(out, j, sunEl, E, step = 1) { // step 2 works out every other column and fills in between
+  const el = rowElev(j / (SKY_H - 1)), mu = Math.sin(el), ce = Math.cos(el), ms = Math.sin(sunEl), cs0 = Math.cos(sunEl), last = SKY_W - 1;
+  for (let i = 0; i < SKY_W; i = i === last ? SKY_W : Math.min(last, i + step)) { const u = i / last, az = u * u * Math.PI; scatter(Math.abs(mu) < 1e-4 ? 1e-4 : mu, ms, clamp(mu * ms + ce * cs0 * Math.cos(az), -1, 1), o1); const p = (j * SKY_W + i) * 4; out[p] = o1[0] * E; out[p + 1] = o1[1] * E; out[p + 2] = o1[2] * E; out[p + 3] = 1; }
+  if (step === 2) for (let i = 1; i < last - 1; i += 2) { const p = (j * SKY_W + i) * 4; for (let c = 0; c < 3; c++) out[p + c] = (out[p + c - 4] + out[p + c + 4]) / 2; out[p + 3] = 1; }
 }
