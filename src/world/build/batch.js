@@ -21,6 +21,7 @@ async function loadPiece(n, low) {
 // Metres within which the low tier keeps a landmark's middle detail level, so it never turns to boxes where people stand.
 const HERO = [[/^tower/, 110], [/^(nave|windgate|adit|undercroft|mootbell|lamphouse)/, 62], [/^hold_/, 40], [/^hold/, 26], [/^sallow/, 24]], hero = k => HERO.find(h => h[0].test(k))?.[1] ?? 0;
 const p = new THREE.Vector3(), last = new THREE.Vector3();
+export { hero };
 export class Site {
   constructor(ctx, kit, mats, sway) { Object.assign(this, { ctx, kit, mats, sway, items: [], batches: new Map(), last: new THREE.Vector3(1e9, 0, 0), group: new THREE.Group() }); }
   add(kind, matrix) { if (!this.kit[kind]) throw new Error('kit ' + kind); this.items.push({ kind, matrix: matrix.clone(), pos: new THREE.Vector3().setFromMatrixPosition(matrix), lod: -1, ids: [] }); return this; }

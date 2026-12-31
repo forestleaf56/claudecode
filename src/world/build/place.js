@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { WATER_LEVEL } from '../heightfield.js';
 import { loadKit, Site } from './batch.js';
+import { LiteSite } from '../smooth/site.js';
 import { createRoofGrass, createSmoke, createDirt, createFires } from './effects.js';
 import { createProps } from './props.js';
 const SWAY = { bell_s: 'bell', windbell: 'bell', bell_t: 'heavy', eels: 'cloth', net: 'cloth', cloth: 'cloth', strand: 'cloth', bunting: 'cloth' };
@@ -102,12 +103,13 @@ export class Place {
   async load() {
     if (this.state !== 'idle') return this.pending; this.state = 'loading'; this.drawn = JSON.stringify(this.rooms);
     return this.pending = (async () => {
-      const { ctx, mats } = this, pick = k => this[k].filter(e => this.shown(e)), items = pick('items'), roofs = pick('roofs'), smoke = pick('smoke'), props = pick('props'), kit = await loadKit([...new Set(items.map(i => i[0]))], this.low), site = new Site(ctx, kit, mats, SWAY); for (const [k, m] of items) site.add(k, m); if (!ctx.headless) await frame();
+      const { ctx, mats } = this, pick = k => this[k].filter(e => this.shown(e)), items = pick('items'), roofs = pick('roofs'), smoke = pick('smoke'), props = pick('props'), kit = await loadKit([...new Set(items.map(i => i[0]))], this.low), site = new (ctx.lite ? LiteSite : Site)(ctx, kit, mats, SWAY); for (const [k, m] of items) site.add(k, m); if (!ctx.headless) await frame();
       site.build(); const parts = [site, createDirt(ctx, mats, pick('dirt'))]; if (!ctx.headless) await frame();
       if (roofs.length) parts.push(createRoofGrass(ctx, kit, roofs)); if (smoke.length) parts.push(createSmoke(ctx, smoke)); const fires = props.filter(q => q.name === 'stone_fire_pit').map(q => { const e = q.matrix.elements; return [e[12], e[13], e[14], Math.hypot(e[0], e[1], e[2])]; }); if (fires.length) parts.push(createFires(ctx, fires)); if (!ctx.headless) await frame();
       parts.push(await createProps(ctx, this.low ? props.filter(p => !/nettle/.test(p.name)) : props)); this.parts = parts; this.state = 'live'; for (const p of parts) p.update?.(ctx.camera.position);
     })().catch(e => { console.error(`[place ${this.id}]`, e); this.state = 'failed'; });
   }
   unload() { if (this.state !== 'live') return; this.parts.forEach(p => p.dispose()); this.parts = null; this.state = 'idle'; }
+  cull() { if (this.state === 'live') for (const p of this.parts) p.cull?.(); }
   update(cam) { if (this.state === 'live') for (const p of this.parts) p.update?.(cam); }
 }

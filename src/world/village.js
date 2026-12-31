@@ -22,6 +22,7 @@ export async function createVillage(ctx) {
   const settle = async (v = cam) => { for (const [d, p] of near(v)) if (d < p.range) await p.load(); };
   ctx.village = { doors: get('doors'), npcSpots: places.harrowmere?.spots ?? [], lights: lm.lights.map(o => o.l), lamps, moot: places.harrowmere?.moot, decks: get('decks'), places, settle, async restore(id, room, on = true) { const p = places[id]; if (!p) throw new Error(`no place ${id}`); const done = p.restore(room, on); lm.refresh(); await done; } };
   await settle(ctx.view ? { x: ctx.view.pos[0], z: ctx.view.pos[2] } : ctx.ground.layout.spawn);
+  if (ctx.lite) { const before = ctx.scene.onBeforeRender; ctx.scene.onBeforeRender = function (...a) { before.apply(this, a); for (const p of all) p.cull(); }; }   // what is in sight is settled once she and the camera have moved
   return { places, update(dt_, t) {
     uniforms.uTime.value = t; uniforms.uWind.value.set(ctx.wind.dir.x, ctx.wind.strength, ctx.wind.dir.y); const h = ctx.time.hour; uniforms.uGlow.value = Math.max(THREE.MathUtils.smoothstep(h, 16.6, 18.4), 1 - THREE.MathUtils.smoothstep(h, 6.2, 7.6));
     { const day = THREE.MathUtils.smoothstep(h, 5.8, 8) * (1 - THREE.MathUtils.smoothstep(h, 17.6, 19.4)); uniforms.uBounce.value.copy(ctx.sun?.color ?? WARM).multiplyScalar(Math.min(4, ctx.sun?.intensity ?? 3) * .3 * day).multiply(EARTH); }   // sunlit ground lights the walls that face away from the sun
