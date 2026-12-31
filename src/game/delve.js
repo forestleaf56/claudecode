@@ -114,7 +114,8 @@ export function createDelve(ctx, { E, S, fade, sfx, spot, clear, beats }) {
       place([x, z]) { return { x, y: oy + plan.floorAt(X(x), Z(z)) + 0.4, z }; },
       /** Talk cameras stay on this side of the wall. */
       frame(a, b, p) { w.set(p.x, p.y + 1.5, p.z); fwd.copy(a).sub(w); const l = fwd.length(); if (l < 0.01) return; fwd.divideScalar(l); const free = Math.max(0.5, phys.clear(w, fwd, l, 0.2)); a.copy(w).addScaledVector(fwd, free); },
-      nearest(p) { const x = X(p.x); if (x < 3.2) { v.set(ox + 1, p.y + 1, oz); return { d: Math.max(0.1, x), label: 'Go up', pos: v, act: () => fade(() => leave()) }; } return null; },
+      nearest(p) { const x = X(p.x); if (x < 3.2) { v.set(ox + 1, p.y + 1, oz); return { d: Math.max(0.1, x), label: 'Go up', pos: v, act: () => fade(() => leave()) }; }
+        for (const f of E.quests.undercroft.extras) { if (d.step < f.from || d.found?.includes(f.id)) continue; const q = dist(f.x, f.z); if (q > 2.1) continue; v.set(ox + f.x, p.y + 0.5, oz + f.z); return { d: q, label: f.label, pos: v, act() { E.tell('undercroft', { start: () => 'a', nodes: { a: { say: f.say, do() { (d.found ??= []).push(f.id); S.give(...f.give); S.xp(35); if (d.found.length === E.quests.undercroft.extras.length) { S.give('belldrops', 2); say('Nothing that he left down here has gone unread.'); } events.emit('autosave', { reason: 'delve' }); } } } }); } }; } return null; },
       target() {
         const s = d.step, at = (x, z) => ({ x: ox + x, z: oz + z }), [x, z] = local();
         if (s === 0) return at(18.6, -2.4); if (s === 1) return at(36, -14); if (s === 2) { if (G.cell.want) return at(36, -31.5); const l = BOWL.filter(k => !d.lit.includes(k)).map(k => plan.lamps.find(o => o.key === k)).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0]; return l ? at(l.x, l.z) : at(36, -23); }

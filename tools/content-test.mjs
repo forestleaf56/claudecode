@@ -32,6 +32,7 @@ for (const q of Object.values(quests)) {
     for (const t of [s.touch, ...(s.touches ?? [])].filter(Boolean)) { if (!q.talk?.[t.talk]) bad(`${where}: no conversation ${t.talk}`); if (t.at) placeOk(t.at, where); if (!t.label) bad(`${where}: nothing to press`); }
     if ((s.reach || s.tones || s.then) && !q.stages[s.then]) bad(`${where}: then leads nowhere`); for (const n of s.tones ?? []) if (!D.tones[n]) bad(`${where}: no tone ${n}`);
   }
+  for (const x of q.extras ?? []) { checkTree(`${w}.${x.id}`, x.id, { start: () => 'a', nodes: { a: { say: x.say } } }); if (!D.items[x.give[0]]) bad(`${w}.${x.id}: no item ${x.give[0]}`); if (!x.label) bad(`${w}.${x.id}: nothing to press`); }
   for (const [id, tree] of Object.entries(q.talk ?? {})) checkTree(`${w}.talk.${id}`, id, tree, (tree.topics ?? []).map(t => t.to).filter(Boolean));
 }
 for (const r of D.recipes) for (const k of [r.id, ...Object.keys(r.needs)]) if (!D.items[k]) bad(`recipe ${r.id}: no item ${k}`);
