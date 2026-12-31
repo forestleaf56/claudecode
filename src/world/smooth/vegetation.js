@@ -20,7 +20,7 @@ const G = (tile, r0, r1, fade, density, segs, w, len, grow) => ({ tile, r0, r1, 
 // Clump cards: the short filler under the blades, and the whole meadow further out.
 const K = (...a) => ({ ...G(...a), card: true });
 const TIERS = {
-  smooth: { low: true, lods: [5, 12], geo: [2, 2], caps: [30, 90], band: 2, shadowR: 14, rock: [6, 110, 34], plantR: 12, plantL: 0, aniso: 1, grass: [K(4, 0, 9, 3, 20, 1, .17, .84, .02), K(8, 9, 28, 9, 4, 1, .26, .95, .018), K(16, 28, 70, 28, .4, 1, .62, 1.0, .010)] },
+  smooth: { low: true, lods: [12], geo: [2], caps: [120], band: 2, shadowR: 14, rock: [6, 110, 34], plantR: 12, plantL: 0, aniso: 1, grass: [K(4, 0, 9, 3, 20, 1, .17, .84, .02), K(8, 9, 28, 9, 4, 1, .26, .95, .018), K(16, 28, 70, 28, .4, 1, .62, 1.0, .010)] },
 };
 const GUST = { storm: 2, overcast: 1.3, mist: .5 };
 export async function createVegetation(ctx) {
