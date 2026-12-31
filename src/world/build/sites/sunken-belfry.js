@@ -28,5 +28,16 @@ export default function (P) {
     P.put('bell_f', -253.6, 437.3, .3, .8, -.05, -.02, .03); P.collide({ x: -253.6, z: 437.3, r: .7 }); P.set('cart', -262.2, 430.6, 2.6, { worn: false }); P.set('logpile', -256.6, 434.9, 2.2, { worn: false });
     P.litter([['wooden_crate_01', -254.9, 435.9, .3, 1.2], ['wicker_basket_01', -252.9, 435.7, 1, 1.2], ['rusted_spade_01', -252.2, 436.9, 1, 1.2], ['wine_barrel_01', -262.8, 435.3, .3, 1], ['wine_barrel_01', -262, 434.6, 1.4, .95], ['wooden_crate_01', -263.6, 431.9, .5, 1.2], ['wicker_basket_02', -263.6, 432.9, .4, 1.2], ['wooden_bucket_02', -260.8, 436.4, 0, 1.2], ['wooden_crate_01', -254.8, 406.4, .9, 1.2], ['wooden_bucket_01', -250.3, 412.2, 0, 1.2], ['tree_stump_01', -261.4, 438, 0, .85]]);
   }
+  if (!P.ctx.lite) { // The founders' way down to the water: boards laid over the soft places, a lamp to come home by, and the yard they worked in.
+    const board = (px, pz, dx, dz, l = .8, w = .74) => { const yw = Math.atan2(-dz, dx), h = Math.hypot(dx, dz), a = Y(px - dx / h * 1.2, pz - dz / h * 1.2), b = Y(px + dx / h * 1.2, pz + dz / h * 1.2); P.add('walk_a', mat(px, (a + b) / 2 - .37, pz, yw + rnd(-.07, .07), [l, 1, w], rnd(-.02, .02), Math.atan2(b - a, 2.4))); P.clear(px, pz, .9); };
+    for (const [px, pz] of [[-246.6, 437.6], [-249.1, 436.7], [-253.1, 435.3]]) board(px, pz, -12.5, -4); for (const [px, pz] of [[-242.1, 434.3], [-243.5, 430.9]]) board(px, pz, -5.4, -12.4);
+    const post = (px, pz, yw) => { const q = P.put('streetlamp', px, pz, yw, .86, -.1, .03, .02), h = local(q, meta.streetlamp.hook); P.lantern(new h.constructor(h.x, h.y - .36, h.z), yw); P.collide({ x: px, z: pz, r: .18 }); };
+    post(-245.2, 433.5, .4); if (P.ctx.quality !== 'low') post(-254.4, 421.6, 1.9);
+    if (P.ctx.quality !== 'low') {
+    P.set('logpile', -241.8, 425.9, 2.2, { s: .9, worn: false }); P.put('bell_f', -243.9, 426.9, 1.1, .46, -.03, .05, .03); P.collide({ x: -243.9, z: 426.9, r: .45 }); P.put('bell_f', -243.2, 428, 2.4, .34, .1, 1.35, .2);
+    P.litter([['wooden_crate_01', -245.4, 427.9, .5, 1.25], ['wooden_crate_01', -245.1, 429, 1.2, 1.05], ['wicker_basket_02', -244.4, 429.6, .3, 1.15], ['wooden_bucket_02', -246.2, 428.8, 1, 1.15], ['wine_barrel_01', -241.2, 428.2, .7, 1], ['wine_barrel_01', -240.5, 427.4, 2.1, .95], ['rusted_spade_01', -244.7, 427.6, 2, 1.2], ['wooden_bucket_01', -252.2, 433.6, .4, 1.15], ['tree_stump_01', -248.6, 433.2, .8, .8], ['wooden_axe_03', -248.6, 433.2, 1.2, 1]]);
+    P.worn(-243.6, 428.6, 4.2, 3.4, .5, .95); for (const [px, pz, k] of [[-238.4, 432.6, .8], [-247.9, 439.9, .55], [-240.6, 424.2, 1], [-246.4, 441.6, .7]]) P.prop('rock_moss_set_02', px, pz, px * 3, k, -.12, 1, 3);
+    }
+  }
   for (const [k, m] of P.items) if (/chime|stand/.test(k)) P.clear(m.elements[12], m.elements[14], 2);
 }
