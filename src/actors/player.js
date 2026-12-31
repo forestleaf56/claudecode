@@ -18,7 +18,7 @@ export async function createPlayer(ctx) {
   M.skin.material = skinMaterial(A, skin, skinN, ctx.lite ? { tint: 0x8c8b84, scatter: .10, oil: .7 } : { tint: 0x918f88, scatter: .42, oil: .28, level: rig.meta.eye }); M.eyes.material = eyeMaterial(A, eye, { level: rig.meta.eye, iris: 0x43291a }); M.hair.material = hairMaterial(A, { tint: 0xc8ccd0, gloss: .6, blend: low && !ctx.lite }); M.hair.customDepthMaterial = hairDepth(A);
   M.outfit.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.15, ...(!M.cloak && { mark: [.90, .20] }) }); if (M.gear) M.gear.material = outfitMaterial(A, { mud: 0 }); if (M.cloak) M.cloak.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.5, mark: [.90, .20] }); M.eyes.castShadow = false;
   const mats = [M.skin, M.hair, M.outfit, M.gear, M.cloak].filter(Boolean).map(m => m.material.userData.u);
-  const group = new THREE.Group(); group.name = 'isaura'; group.add(rig.root); ctx.scene.add(group);
+  const group = new THREE.Group(); group.name = 'isaura'; group.add(rig.root); ctx.scene.add(group); if (ctx.lite) rig.root.traverse(o => { o.renderOrder = -10; }); // nearest of all, so first
   // The rune-lantern: a small warm pool that breathes, and a steady hue once the sun is low.
   const lamp = new THREE.PointLight(0xffa552, 0, 9, 1.7); rig.bones.lantern.add(lamp); lamp.position.set(-.05, -.12, .08);
   // The shield hand closes on its grip and the axe is carried further out. Smooth keeps its earlier hold and its earlier model.
