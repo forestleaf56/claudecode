@@ -45,17 +45,34 @@ function patch(m, assets, uniforms, fn, key) {
 }
 const swap = (s, chunk, code) => { s.fragmentShader = s.fragmentShader.replace(`#include <${chunk}>`, code); };
 
+// Drape by place on the body, not by the unwrap: long hanging folds below the belt, short slack creases above it and round the sleeves. foldH is the relief in metres.
+const FOLK = /* glsl */`float foldH = 0.0; { float soft = isSoft * uDye2.w * step(layer, 15.5), under = clamp(1.0 - abs(vMat.w * 2.0 - 1.0), 0.0, 1.0), y = vRest.y, a = atan(vRest.x, vRest.z + 0.02), hang = smoothstep(1.04, 0.74, y) * (1.0 - under), arm = smoothstep(0.17, 0.25, abs(vRest.x)) * smoothstep(0.9, 1.0, y);
+        float f1 = 1.0 - abs(2.0 * clothN(vec2(a * 3.6 + 9.0, y * 0.75 + 2.0)) - 1.0), f2 = clothN(vec2(a * 9.0 + 31.0, y * 1.9)), c1 = 1.0 - abs(2.0 * clothN(vec2((vRest.x + y * 0.7) * 8.0 + 5.0, (y - abs(vRest.x) * 0.8) * 15.0)) - 1.0), c2 = clothN(vec2(vRest.z * 13.0 + y * 6.0, y * 24.0 + abs(vRest.x) * 14.0));
+        float f = mix(c1 * 0.6 + c2 * 0.4, f1 * 0.7 + f2 * 0.3, hang); foldH = soft * f * mix(mix(0.011, 0.015, arm), 0.034, hang); base *= mix(1.0, mix(0.50, 1.20, smoothstep(0.22, 0.86, f)), soft * mix(0.62, 0.85, hang));
+        // A cloth of many wools, let down and mended: slubs along the weave, fades, and the odd patch of something else.
+        vec3 slub = texture(uSrf, vec3(vU * vec2(0.23, 0.31), layer)).xyz; base *= mix(1.0, mix(0.70, 1.30, smoothstep(0.55, 0.85, slub.g)), soft * 0.7); float fade = clothN(vRest.xy * vec2(5.0, 3.4) + vRest.z * 3.0 + 17.0); base = mix(base, vec3(dot(base, vec3(0.33, 0.5, 0.17))) * vec3(1.18, 1.10, 0.96), soft * 0.38 * smoothstep(0.52, 0.86, fade));
+        vec2 pc = vec2(a * 1.7, y * 4.6) + 0.13, pi_ = floor(pc), pf = abs(fract(pc) - 0.5); float ph = fract(sin(dot(pi_, vec2(41.3, 289.1))) * 4375.85), pm = step(ph, 0.16) * soft * (1.0 - arm), pe = max(pf.x * 1.25 + 0.04 * sin(pc.y * 21.0), pf.y + 0.03 * sin(pc.x * 17.0)), patchIn = pm * step(pe, 0.36); base = mix(base, mix(uDye2.rgb * vec3(0.10, 0.085, 0.065), vec3(0.15, 0.125, 0.09), step(0.08, ph)) * lum, patchIn * 0.72); base *= 1.0 - pm * 0.6 * smoothstep(0.035, 0.0, abs(pe - 0.36)); foldH += patchIn * 0.002;
+        float damp = smoothstep(0.62, 0.12, y + (fade - 0.5) * 0.45) * soft; base *= mix(vec3(1.0), vec3(0.50, 0.44, 0.38), damp * 0.75); }`;
+// Coarse coats laid on along the body: guard hairs in locks, a dark back and a few dark patches, sharp at arm's length.
+const PELT = /* glsl */`{ float hair = 1.0 - step(12.5, layer) * step(layer, 13.5); vec2 q = vec2(vRest.z + 0.35 * abs(vRest.x), vRest.y + abs(vRest.x) * 0.5); float w = fwidth(q.x) + fwidth(q.y);
+        float lock = clothN(vec2(q.x * 26.0 + q.y * 9.0, q.y * 9.0)), strand = clothN(vec2(q.x * 150.0 + q.y * 60.0 + lock * 5.0, q.y * 24.0)); strand = mix(strand, 0.5, clamp(w * 170.0 - 0.3, 0.0, 1.0)); lock = mix(lock, 0.5, clamp(w * 26.0 - 0.3, 0.0, 1.0));
+        float pied = smoothstep(0.50, 0.60, clothN(q * vec2(3.1, 4.3) + 7.0) + (lock - 0.5) * 0.16), back = smoothstep(0.16, 0.02, abs(vRest.x)) * smoothstep(0.62, 0.80, vRest.y); base = mix(base, vTint * lum, 0.5 * hair);
+        base *= mix(vec3(1.0), mix(vec3(0.42, 0.38, 0.34), vec3(1.38, 1.34, 1.26), smoothstep(0.12, 0.88, lock * 0.5 + strand * 0.5)), hair); base *= mix(vec3(1.0), vec3(0.30, 0.25, 0.21), hair * max(pied * 0.85, back * 0.6)); }`;
 /** Cloth, leather, metal, wood. glow drives emissive parts (lantern core). */
-export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow = 0xff9a3c, power = 3.2, slick = 0, dye = null, mark = [0, 0] } = {}) {
-  const u = { uMud: { value: mud }, uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: power }, uDye: { value: new THREE.Vector4(...(dye ?? [1, 1, 1]), dye ? .82 : 0) }, uSlick: { value: slick }, uWet: { value: -10 }, uFlash: { value: 0 }, uMark: { value: new THREE.Vector3(0, ...mark) } }, m = new THREE.MeshStandardMaterial({ side, metalness: 0, roughness: 1 });
+export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow = 0xff9a3c, power = 3.2, slick = 0, dye = null, dye2 = dye, folk = false, pelt = false, mark = [0, 0] } = {}) { // folk: villagers' clothes, with drape, patches and wear painted in by place on the body
+  const u = { uMud: { value: mud }, uGlow: { value: new THREE.Color(glow) }, uGlowPower: { value: power }, uDye: { value: new THREE.Vector4(...(dye ?? [1, 1, 1]), dye ? .84 : 0) }, uDye2: { value: new THREE.Vector4(...(dye2 ?? [1, 1, 1]), folk ? 1 : 0) }, uSlick: { value: slick }, uWet: { value: -10 }, uFlash: { value: 0 }, uMark: { value: new THREE.Vector3(0, ...mark) } }, m = new THREE.MeshStandardMaterial({ side, metalness: 0, roughness: 1 });
   m.userData.u = u;
   return patch(m, assets, u, s => {
     // Trousers under a coat (extra = 0.5) are drawn a hand's width further back, so a raised knee never cuts through the skirt.
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n { float under = _mat.x > 11.5 && _mat.x < 14.5 ? 0.0 : clamp(1.0 - abs(_mat.w / 255.0 * 2.0 - 1.0), 0.0, 1.0); if (under > 0.0) { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + 0.18 * under / max(0.3, -mvPosition.z)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; } }`);
     // Dyed wool: the cloth keeps its own light and dark and takes the dye's hue; linen takes a little, leather, wood and metal none.
-    s.vertexShader = 'uniform vec4 uDye;\n' + s.vertexShader.replace('vRest = position;', 'vRest = position; { float l = _mat.x, k = uDye.w * (l < 0.5 ? 0.35 : (l < 2.5 || (l > 4.5 && l < 5.5) || (l > 10.5 && l < 12.5) || (l > 14.5 && l < 15.5)) ? 1.0 : 0.0); vTint = mix(vTint, uDye.rgb * (dot(vTint, vec3(0.3, 0.59, 0.11)) + 0.012), k); }');
+    // Each garment has its own: the coat the first dye, hood, waistcoat and shawl the second, trousers next to none. Shoulders bleach in the sun, and a skirt hangs in light and dark folds.
+    s.vertexShader = 'uniform vec4 uDye, uDye2;\n' + s.vertexShader.replace('vRest = position;', `vRest = position; { float l = _mat.x, under = clamp(1.0 - abs(_mat.w / 255.0 * 2.0 - 1.0), 0.0, 1.0), cloth = l < 2.5 || (l > 4.5 && l < 5.5) || (l > 10.5 && l < 12.5) || (l > 14.5 && l < 15.5) ? 1.0 : 0.0, k = uDye.w * cloth * (l < 0.5 ? 0.42 : 1.0) * (1.0 - 0.75 * under);
+      vec3 dy = (l > 1.5 && l < 12.5) ? uDye2.rgb : uDye.rgb; vTint = mix(vTint, dy * (dot(vTint, vec3(0.3, 0.59, 0.11)) + 0.012), k);
+      float wear = uDye2.w * cloth, sun = smoothstep(1.02, 1.48, position.y); vTint = mix(vTint, mix(vec3(dot(vTint, vec3(0.34, 0.52, 0.14))), vTint, 0.84) * 1.18, sun * wear * 0.7);
+      ${assets.lite ? 'float a = atan(position.x, position.z), hang = smoothstep(1.0, 0.55, position.y); vTint *= 1.0 + wear * (hang * 0.30 * sin(a * 7.0 + position.y * 2.0 + sin(a * 3.0) * 1.5) + 0.10 * sin(position.y * 31.0 + position.x * 17.0) - 0.10 - 0.18 * smoothstep(0.75, 0.2, position.y));' : ''} }`);
     if (!assets.lite) s.vertexShader = 'varying vec3 vRestN;\n' + s.vertexShader.replace('vRest = position;', 'vRest = position; vRestN = normal;');
-    s.fragmentShader = `${assets.lite ? '' : 'varying vec3 vRestN; '}uniform float uMud, uGlowPower, uWet, uFlash, uSlick; uniform vec3 uMark; uniform vec3 uGlow;\n` + s.fragmentShader;
+    s.fragmentShader = `${assets.lite ? '' : 'varying vec3 vRestN; '}uniform float uMud, uGlowPower, uWet, uFlash, uSlick; uniform vec3 uMark; uniform vec3 uGlow;\n${(folk || pelt) && !assets.lite ? `uniform vec4 uDye2; float clothN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)), dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 4375.85); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }\n` : ''}` + s.fragmentShader;
     swap(s, 'map_fragment', /* glsl */`
       float layer = floor(vMat.x + 0.5); vec3 nTex = texture(uNor, vec3(vU, layer)).xyz, sTex = texture(uSrf, vec3(vU, layer)).xyz, big = texture(uSrf, vec3(vU * 0.13 + 0.37, 12.0)).xyz;
       ${assets.lite ? '' : `// Slick hide is laid on by place in the body, not by the seamed unwrap: no patches, no streaks.
@@ -77,6 +94,7 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
       float mudLine = smoothstep(0.78, 0.06, vRest.y + (grime - 1.0) * ${assets.lite ? '0.38' : '1.05'}) * uMud; mudLine = saturate(mudLine * (0.55 + 0.9 * (1.0 - sTex.g)) + vMat.z * (1.0 - isMetal) * 0.45 * smoothstep(0.7, 1.4, grime));
       base = mix(base, vec3(0.088, 0.066, 0.045) * mix(0.7, 1.2, sTex.g)${assets.lite ? '' : ' * mix(0.42, 1.0, smoothstep(0.02, 0.42, vRest.y + (texture(uSrf, vec3(vU * 0.6 + 0.4, 12.0)).g - 0.73) * 2.2))'}, mudLine * ${assets.lite ? '0.8' : '0.9'});
       float wet = smoothstep(0.10, -0.03, vRest.y - uWet - (grime - 1.0) * 0.1); base *= mix(1.0, 0.45, wet * (1.0 - isMetal));
+      ${folk && !assets.lite ? FOLK : pelt && !assets.lite ? PELT : ''}
       float isWax = step(11.5, layer) * step(layer, 12.5); vec3 worn = texture(uSrf, vec3(vU * 0.41 + 0.13, 12.0)).xyz; float crease = smoothstep(0.55, 0.85, worn.g) * isWax, stain = smoothstep(0.52, 0.25, big.g) * isWax;
       base = mix(base, base * 1.3 + vec3(0.008, 0.007, 0.005), crease * 0.25); base *= 1.0 - stain * 0.28;
       if (layer > 15.5${assets.lite ? '' : ' && layer < 16.5'}) { base = pow(sTex, vec3(2.2)); metalMask = 0.9 * (1.0 - smoothstep(-0.03, 0.02, base.g - base.r)); base *= 1.0 + 0.7 * metalMask; mudLine = 0.0; }
@@ -87,14 +105,15 @@ export function outfitMaterial(assets, { side = THREE.FrontSide, mud = 0.5, glow
     swap(s, 'roughnessmap_fragment', /* glsl */`float roughnessFactor = mix(layer > 15.5${assets.lite ? '' : ' && layer < 16.5'} ? mix(0.80, ${assets.lite ? '0.33' : 'mix(0.44, 0.19, smoothstep(0.06, 0.34, base.r))'}, metalMask) + (nTex.b < 0.6 ? 0.1 : 0.0) : clamp(sTex.r, 0.18, 1.0), 0.88, max(mudLine * 0.8, rusty)); roughnessFactor = mix(roughnessFactor, mix(0.42, 0.9, saturate(crease + mudLine + worn.r * 0.35)), isWax * 0.85); roughnessFactor = mix(roughnessFactor, 0.28, wet * 0.8);${assets.lite ? '' : ' if (uSlick > 0.0) roughnessFactor = mix(roughnessFactor, mix(0.27, 0.66, smoothstep(0.69, 0.79, 0.82 * slime.g + 0.18 * sTex.g)), slimy * (1.0 - 0.6 * mudLine));'}`);
     swap(s, 'metalnessmap_fragment', 'float metalnessFactor = metalMask;');
     swap(s, 'normal_fragment_maps', /* glsl */`{ vec2 xy = nTex.xy * 2.0 - 1.0;  float z = sqrt(max(0.0, 1.0 - dot(xy, xy))); normal = normalize(actorFrame(-vViewPosition, normal, vU) * vec3(xy, z)); }
+      ${folk && !assets.lite ? '{ vec3 X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition), a = cross(Y, normal), b = cross(normal, X); float d = dot(X, a), hx = dFdx(foldH), hy = dFdy(foldH); vec3 g = (hx * a + hy * b) * sign(d) / max(abs(d), 1e-9); normal = normalize(normal - g * min(1.0, 0.95 / max(length(g), 1e-4))); }' : ''}
       ${assets.lite ? '' : 'if (slimy > 0.0) { vec3 a = dFdx(vRest), b = dFdy(vRest); float aa = dot(a, a), bb = dot(b, b), ab = dot(a, b), da = dot(slimeD, a), db = dot(slimeD, b), dt = max(aa * bb - ab * ab, 1e-18); vec3 v = (dFdx(-vViewPosition) * (da * bb - db * ab) + dFdy(-vViewPosition) * (db * aa - da * ab)) / dt; normal = normalize(normal + v * min(1.0, 0.9 / max(length(v), 1e-4))); }'}
       { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0); diffuseColor.rgb *= 1.0 + rim * 1.1 * isSoft * (1.0 - wet); }`);
     swap(s, 'emissivemap_fragment', `totalEmissiveRadiance += uGlow * uGlowPower * glowPart * (0.75 + 0.5 * sTex.g) + vec3(1.0, 0.55, 0.3) * uFlash * 0.35; diffuseColor.rgb *= 1.0 - glowPart * 0.8;`);
     swap(s, 'aomap_fragment', AO);
-  }, 'actor-outfit');
+  }, assets.lite ? 'actor-outfit' : folk ? 'actor-outfit-folk' : pelt ? 'actor-outfit-pelt' : 'actor-outfit');
 }
 /** Skin: wrapped, red-shifted diffusion, two specular lobes and tiling pores over the scanned-tone map. */
-/** The Smooth level keeps this simpler skin; its look is settled, so leave it alone. */
+/** The Smooth level keeps this simpler skin. */
 function skinPlain(assets, map, normalMap, { tint = 0xffffff, scatter = 1, oil = 1 } = {}) {
   const u = { uScatter: { value: scatter }, uOil: { value: oil }, uSkinN: { value: normalMap }, uFlash: { value: 0 }, uWet: { value: -10 } }, m = new THREE.MeshStandardMaterial({ map, color: tint, metalness: 0, roughness: 0.5 }); m.userData.u = u;
   return patch(m, assets, u, s => {
@@ -104,12 +123,12 @@ function skinPlain(assets, map, normalMap, { tint = 0xffffff, scatter = 1, oil =
     swap(s, 'roughnessmap_fragment', `float blotch = texture(uSrf, vec3(vU * 3.0, 12.0)).g; float roughnessFactor = mix(0.60, 0.44, uOil * 0.5) + (blotch - 0.6) * 0.42 + scalp * 0.25 + (1.0 - pore.b) * 0.3; float wet = smoothstep(0.04, -0.03, vRest.y - uWet); roughnessFactor = mix(roughnessFactor, 0.2, wet); diffuseColor.rgb *= 1.0 - wet * 0.25;`);
     swap(s, 'normal_fragment_maps', /* glsl */`vec3 smoothN = normal; { mat3 F = actorFrame(-vViewPosition, normal, vU); vec2 a = (texture2D(uSkinN, vU).xy * 2.0 - 1.0) * 1.0 + (pore.xy * 2.0 - 1.0) * 0.8; normal = normalize(F * vec3(a, 1.0)); }`);
     swap(s, 'lights_physical_pars_fragment', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', /* glsl */`
-      float w = dot(geometryNormal, directLight.direction); vec3 wrap = vec3(0.42, 0.16, 0.08) * uScatter; vec3 sss = saturate((w + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
+      float w = dot(geometryNormal, directLight.direction); vec3 wrap = vec3(0.34, 0.20, 0.14) * uScatter; vec3 sss = saturate((w + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
       float back = pow(saturate(dot(geometryViewDir, -normalize(directLight.direction + geometryNormal * 0.35))), 4.0) * 0.18 * uScatter;
       vec3 lobe = BRDF_GGX(directLight.direction, geometryViewDir, geometryNormal, material) * 0.0;
       reflectedLight.directDiffuse += directLight.color * diffuseBRDF * (sss * (1.0 - F) + back * vec3(1.0, 0.28, 0.12));`));
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.5, 0.3) * uFlash * 0.3;');
-    swap(s, 'aomap_fragment', AO.replace('reflectedLight.indirectDiffuse *= actorAO', 'reflectedLight.indirectDiffuse *= mix(vec3(actorAO), vec3(1.0), vec3(0.28, 0.08, 0.04))'));
+    swap(s, 'aomap_fragment', AO.replace('reflectedLight.indirectDiffuse *= actorAO', 'reflectedLight.indirectDiffuse *= mix(vec3(actorAO), vec3(1.0), vec3(0.16, 0.08, 0.06)) * vec3(0.90, 1.0, 1.05)'));
   }, 'actor-skin-plain');
 }
 export function skinMaterial(assets, ...rest) { return (assets.lite ? skinPlain : skinRich)(assets, ...rest); }

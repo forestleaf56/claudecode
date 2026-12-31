@@ -8,7 +8,7 @@ const GAIT = { goat: { scale: .72, walk: 1.0, trot: 2.4, run: 5, stride: [.55, .
 const HERD = [['goat', 121.5, 247.5, 1.2, .98], ['goat', 124, 245.2, -2.2, .84], ['goat', 146.5, 187.5, 2.6, 1], ['goat', 135.5, 197.5, 1.1, .9], ['dog', 133.6, 250.6, -2.4, 1]];
 const HERONS = [[38.5, 281, .6], [92, 232, -1.9]];
 export async function createWildlife(ctx, A, phys) {
-  const low = ctx.quality === 'low', group = new THREE.Group(), animals = [], birds = [], cam = new THREE.Vector3(), tmp = new THREE.Vector3(), mat = outfitMaterial(A, { side: THREE.DoubleSide, mud: .3 }), hair = hairMaterial(A, { gloss: .5 }), hairD = hairDepth(A), src = {}; group.name = 'wildlife'; ctx.scene.add(group);
+  const low = ctx.quality === 'low', group = new THREE.Group(), animals = [], birds = [], cam = new THREE.Vector3(), tmp = new THREE.Vector3(), mat = outfitMaterial(A, { side: THREE.DoubleSide, mud: .3, pelt: true }), hair = hairMaterial(A, { gloss: .5 }), hairD = hairDepth(A), src = {}; group.name = 'wildlife'; ctx.scene.add(group);
   await Promise.all(['goat', 'dog', 'crow', 'heron'].map(async k => { const [n, f] = await Promise.all([low ? null : loadActor('beast_' + k), loadActor(`beast_${k}_far`)]); src[k] = { n, f }; }));
   const rigged = kind => { const s = src[kind], rig = new Rig(s.n ?? s.f), M = s.n ? rig.meshes : null, F = s.n ? rig.addLevel(s.f) : rig.meshes; for (const L of [M, F]) if (L) { L.outfit.material = mat; if (L.hair) { L.hair.material = hair; L.hair.customDepthMaterial = hairD; L.hair.castShadow = false; } } return { kind, rig, M, F, lod: -2 }; };
   const free = (x, z, r) => { tmp.set(x, 0, z); tmp.y = phys.height(x, z); phys.collide(tmp, r, tmp.y); return tmp; };
