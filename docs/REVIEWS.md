@@ -78,3 +78,10 @@ A change to Smooth needs medians of three alternating old and new runs of `tools
   "No plants" being slower is noise or heat, so this test says nothing about plants. "No drawing" is held at 11.1 by the display.
 - Resolution control simulated with these numbers: it reaches the lowest size as it should and gives about 27 standing, 24 walking, 22 in busy places. So it is not the fault: the frame itself is too dear, and walking has no reserve.
 - Order of work: 1. fewer and cheaper draw calls (people, buildings), 2. the ground's shader, 3. the rest per pixel. Aim: script under 8 ms, whole frame under 26 ms at lowest sharpness while standing, so that walking stays under 33.
+
+## Smooth at half the work (31 December)
+- Live first as 1d0a28c, then a74a19c. Measured here against 24cd149, 21 rounds, both orders: 1d0a28c takes 50 to 56% less time per frame in village, square, street, meadow and belfry. Draw calls in the village 197 to 85, square 157 to 74.
+- a74a19c takes another 1 to 5% off: coarser ground mesh, half the sky table per frame, Isaura drawn first. It also has the better phone test. High and Low forest are the same pixel for pixel.
+- These are figures from a software renderer. The phone's own number is still to come, and it alone decides whether 30 is reached.
+- Checked by the lead only: the builders and the independent tester stopped at a usage limit before reporting. Still to do: independent look at flicker and level-of-detail changes while walking.
+- The road event test failed about one time in four because wild hounds could reach the carter first, which blocks talking until they are dead. That is how the game is meant to work; the test now deals with them.
