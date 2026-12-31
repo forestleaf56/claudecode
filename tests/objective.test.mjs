@@ -33,6 +33,7 @@ test('morning and evening have a next step too', async () => {
 test('a quest about bakes first asks for a bake on the menu', async () => {
   const { dayStep } = await import('../src/game/objective.js'), { QUESTS } = await import('../src/data/quests.js'), { RECIPES } = await import('../src/data/recipes.js'), items = [{ uid: 'r', type: 'register', x: 3, z: 4 }], quest = { id: 'm07', quest: QUESTS.m07, goals: [{ done: false }] }, bake = Object.values(RECIPES).find((r) => r.cat === 'bakery').id;
   assert.equal(dayStep('prep', 3, quest, items, { [bake]: { known: true, onMenu: false } }).kind, 'menu'); assert.equal(dayStep('prep', 3, quest, items, { [bake]: { known: true, onMenu: true } }).kind, 'open'); assert.equal(dayStep('prep', 3, quest, items, {}).kind, 'open');
+  assert.equal(dayStep('prep', 3, quest, items, { oatCookie: { known: true, onMenu: false }, morningScone: { known: true, onMenu: false } }).recipe, 'morningScone', 'the newest bake is suggested');
 });
 test('floating words stay on the screen and beside the panels', async () => {
   const { keepIn } = await import('../src/ui/hud.js'), o = { w: 390, h: 780, rects: [{ left: 5, right: 175, top: 155, bottom: 237 }] };

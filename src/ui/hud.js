@@ -111,8 +111,9 @@ export function createHud(U) {
   }
   let aimT = 0, target = {}, lit = null;
   /** the card and the arrow are also the shortest way to do what they say, wherever the target hides */
+  let went = null, echo = null; // the ring moves on at once, so the second half of a double tap would land on the bare station: for a moment that spot is deaf
   function go(arrow) {
-    const n = live(); if (n && n.kind !== 'wait') { if (n.kind === 'open' || n.kind === 'sleep') doSign(); else if (n.kind === 'stock' || n.kind === 'menu') U.book.open(); else if (n.kind === 'clear') U.do('interact', { kind: 'dish', id: n.seat, x: n.target.x, z: n.target.z }); else U.do('interact', { kind: n.id ? 'customer' : 'item', id: n.id || n.uid, uid: n.uid, x: n.target.x, z: n.target.z }); return true; }
+    const n = live(); if (n && n.kind !== 'wait') { if (n.kind === 'open' || n.kind === 'sleep') doSign(); else if (n.kind === 'stock' || n.kind === 'menu') U.book.open(); else if (n.kind === 'clear') went = U.do('interact', { kind: 'dish', id: n.seat, x: n.target.x, z: n.target.z }); else went = U.do('interact', { kind: n.id ? 'customer' : 'item', id: n.id || n.uid, uid: n.uid, x: n.target.x, z: n.target.z }); return true; }
     if (!arrow || target.x === undefined) return false; const p = U.project(target.x, target.y, target.z); if (p) tapWorld({ x: p.x, y: p.y, touch: true }); return true;
   }
   /** someone who needs something must not stay behind the buttons or past the edge: the view slides over a little while the player stands still */
@@ -180,8 +181,9 @@ export function createHud(U) {
     for (const tap of input.taps.splice(0)) tapWorld(tap); void hold; void dt;
   }
   function tapWorld(tap) {
+    if (echo && t < echo.t && Math.hypot(echo.x - tap.x, echo.y - tap.y) < 40) return;
     // a tap inside the ring means the ringed thing, whoever sits in front of it or happens to be nearest
-    const step = ring.hidden ? null : live(), at = step && step.kind !== 'wait' && step.target.x !== undefined && U.project(step.target.x, step.target.y, step.target.z); if (at && Math.hypot(at.x - tap.x, at.y - tap.y) < 28) { go(); mark(step.target.x, step.target.z, true); return; }
+    const step = ring.hidden ? null : live(), at = step && step.kind !== 'wait' && step.target.x !== undefined && U.project(step.target.x, step.target.y, step.target.z); if (at && Math.hypot(at.x - tap.x, at.y - tap.y) < 28) { went = null; go(); if (went?.ok) echo = { x: at.x, y: at.y, t: t + 0.5 }; mark(step.target.x, step.target.z, true); return; }
     const G = U.game; let best = null, bd = tap.touch ? 52 : 40; const cand = [], held = G.entities?.hero?.held || [], idle = (e) => e.state === 'waiting' && !(e.wants || []).some((q) => !q.got && held.some((k) => k.recipe === q.recipe)); // only a hello to be had: whoever needs something goes first
     for (const e of G.entities?.customers || []) if (e.state !== 'leaving') cand.push({ kind: 'customer', id: e.id, x: e.x, z: e.z, y: 0.9, w: idle(e) ? 1.3 : e.bubble ? 0.8 : 1.1 }, ...(e.bubble ? [{ kind: 'customer', id: e.id, x: e.x, z: e.z, y: 2.1, w: idle(e) ? 1.2 : 0.85 }] : []));
     for (const e of [...(G.entities?.staff || []), ...(G.entities?.guests || [])]) cand.push({ kind: e.regular ? 'regular' : 'staff', id: e.regular || e.id, x: e.x, z: e.z, y: 0.9, w: 1.1 }); for (const e of G.entities?.pets || []) cand.push({ kind: 'pet', id: e.id, x: e.x, z: e.z, y: 0.25, w: 1.1 });
@@ -198,7 +200,7 @@ export function createHud(U) {
     el, input: gameInput, float, medal: md, doSign, step: live,
     show(v) { if (vis === v) return; vis = v; el.classList.toggle('off', !v); world.style.opacity = v || U.layers?.at(-1)?.hud ? 1 : 0; if (!v) { U.act.moveInput?.(0, 0); if (action.classList.contains('down')) press(false); } },
     saved(ok) { if (!ok) { U.toast('The café could not be saved on this device.', 'save', 'bad'); return; } saver.classList.add('on'); clearTimeout(saver._t); saver._t = setTimeout(() => saver.classList.remove('on'), 1900); },
-    rebuild() { S = U.s; starK = goalK = dateK = signK = ''; heldK = null; wasNear = '?'; gemN = null; owed.money = owed.gems = 0; thanks = null; if (S) { money.set(S.money, true); slow = 0; } },
+    rebuild() { S = U.s; echo = null; starK = goalK = dateK = signK = ''; heldK = null; wasNear = '?'; gemN = null; owed.money = owed.gems = 0; thanks = null; if (S) { money.set(S.money, true); slow = 0; } },
     update(dt) {
       t += dt; S = U.s; const j = input.joy; joy.classList.toggle('on', !!j && vis); if (j) { joy.style.left = j.x + 'px'; joy.style.top = j.y + 'px'; joy.querySelector('.kn').setAttribute('transform', `translate(${((j.dx || 0) * 0.85).toFixed(1)} ${((j.dy || 0) * 0.85).toFixed(1)})`); } else { const f = input.device === 'touch' && vis && t < 14; joy.classList.toggle('hint', f); if (f) { joy.style.left = (input.leftHanded ? innerWidth - 100 : 96) + 'px'; joy.style.top = innerHeight - 96 + 'px'; } }
       if (!S || !U.ctx.playing) { if (bubs.size || jobs.size) { world.textContent = ''; bubs.clear(); jobs.clear(); } return; } if (!vis && !U.layers.at(-1)?.hud) return;

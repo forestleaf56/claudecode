@@ -17,7 +17,7 @@ export function studio() {
 const POSE = { neutral: [0.2, 0.03, 1], happy: [0.24, 0.075, 0.98], joy: [0.16, -0.09, 0.95], love: [0.26, 0.1, 0.95], sad: [0.34, 0.09, 1], angry: [0.06, -0.03, 0.94], surprised: [0.1, -0.05, 0.93], think: [0.4, 0.08, 1], sleepy: [0.3, 0.12, 1] };
 
 export function createPortraits({ engine }) {
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 40), cache = new Map(), queue = [], targets = new Map(), old = new THREE.Color(); let live = null, wait = 0, job = null; const kinds = new Map();
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 40), cache = new Map(), queue = [], later = [], targets = new Map(), old = new THREE.Color(); let live = null, wait = 0, job = null; const kinds = new Map();
   const target = (w, h) => { const k = w + 'x' + h; let t = targets.get(k); if (!t) { const mk = () => new THREE.WebGLRenderTarget(w, h, { samples: 4, type: THREE.HalfFloatType }); targets.set(k, (t = { a: mk(), b: mk(), out: new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }), im: new ImageData(w, h) })); } return t; };
   // ink writes alpha 0 for the main pipeline, so coverage comes from the difference between a black and a white backdrop. The card works it out, so one small picture is read back
   const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), print = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, uniforms: { uB: { value: null }, uW: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = vec2(uv.x, 1. - uv.y); gl_Position = vec4(position.xy, 0., 1.); }',
@@ -42,9 +42,9 @@ export function createPortraits({ engine }) {
   }
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   /** -> a fresh canvas for this look and expression. It fills in within a few frames the first time, at once after that. */
-  function portrait(look, face = 'neutral', wide = false, px = 0) { // wide keeps both shoulders whole, for busts that stand free; px: the width on screen in device pixels
+  function portrait(look, face = 'neutral', wide = false, px = 0, wait = false) { // wide keeps both shoulders whole, for busts that stand free; px: the width on screen in device pixels; wait: may come after everything that is on screen now
     const L = normalizeLook(look || {}), base = wide ? WIDE : W, z = SIZES.find((q) => q * base >= px * 0.95) || SIZES.at(-1), w = Math.round(base * z), hh = Math.round(H * z), key = JSON.stringify(L) + face + w, c = canvas(w, hh); let e = cache.get(key);
-    if (e) { cache.delete(key); cache.set(key, e); } else { e = { L, w, h: hh, face, img: null, to: [] }; cache.set(key, e); queue.push(key); let sum = 0; for (const v of cache.values()) sum += v.w * v.h; for (const [k, v] of cache) { if (sum <= ROOM) break; if (v.img) { cache.delete(k); sum -= v.w * v.h; } } }
+    if (e) { cache.delete(key); cache.set(key, e); if (!wait && !e.img && job?.e !== e && !queue.includes(key)) queue.push(key); } else { e = { L, w, h: hh, face, img: null, to: [] }; cache.set(key, e); (wait ? later : queue).push(key); let sum = 0; for (const v of cache.values()) sum += v.w * v.h; for (const [k, v] of cache) { if (sum <= ROOM) break; if (v.img) { cache.delete(k); sum -= v.w * v.h; } } }
     if (e.img) c.getContext('2d').drawImage(e.img, 0, 0); else e.to.push(c); return c;
   }
   /** live full-length model of the creator's look; null ends it */
@@ -58,9 +58,9 @@ export function createPortraits({ engine }) {
   }
   function update(dt) {
     if (!set) setUp();
-    if (live && (wait += dt) > 1 / 25) { draw(wait); wait = 0; } if (!job && !queue.length) return;
+    if (live && (wait += dt) > 1 / 25) { draw(wait); wait = 0; } if (!job && !queue.length && !later.length) return;
     // two frames a picture: the sitter takes the pose and is measured, then photographed
-    if (!job) { const e = cache.get(queue.shift()); if (!e) return; const [yaw, roll, near] = POSE[e.face] || POSE.neutral, a = createCharacter(e.L), o = { y: a.height * 0.835, span: a.height * 0.47, yaw, roll }; job = { e, a, o };
+    if (!job) { let e = null; while (!e && (queue.length || later.length)) { e = cache.get(queue.length ? queue.shift() : later.shift()); if (e?.img) e = null; } if (!e) return; const [yaw, roll, near] = POSE[e.face] || POSE.neutral, a = createCharacter(e.L), o = { y: a.height * 0.835, span: a.height * 0.47, yaw, roll }; job = { e, a, o };
       try { a.setAnim('idle', { variant: 0 }); a.setFace(e.face); a.root.rotation.y = yaw; /* hair hangs in world space, so turn first */ for (let i = 0; i < 8; i++) a.update(0.1); /* a fresh model never blinks in its first second, one from the pool may be mid-blink */ shoot(a, SV, SV, { ...o, crop: [0, 0, 1, 1], raw: true }); o.crop = fit(e.w / e.h, near); } catch (err) { console.warn('[view] portrait', err); }
       return; }
     const { e, a, o } = job; job = null; e.img = canvas(e.w, e.h); try { a.update(0); if (o.crop) e.img.getContext('2d').putImageData(shoot(a, e.w, e.h, o), 0, 0); } catch (err) { console.warn('[view] portrait', err); }

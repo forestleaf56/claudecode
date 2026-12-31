@@ -16,8 +16,8 @@ export const dayStep = (phase, level, quest, items = [], recipes = {}, canServe 
   // a dish on the menu that the pantry cannot make sends its guests home: shop before the doors open, whatever the level or the goal, the goal's own dishes first
   const out = phase === 'prep' && goal !== 'buyIngredient' ? Object.keys(recipes).filter((id) => recipes[id].onMenu && RECIPES[id] && !canServe(id)).sort((a, b) => (RECIPES[b].cat === g?.cat) - (RECIPES[a].cat === g?.cat)) : [], shop = out.length ? { kind: 'stock', recipe: out[0], label: out.length > 1 ? `Restock: ${out.length} dishes cannot be made` : `Buy what ${RECIPES[out[0]].name} needs`, target: { ui: 'pantry' } } : null;
   if (level > GUIDED) return shop;
-  // a quest about bakes goes nowhere while no bake is on the menu, and nothing else in the café says so
-  if (phase === 'prep' && goal === 'serve' && (g.cat || g.recipe)) { const fits = Object.keys(recipes).filter((id) => recipes[id].known !== false && RECIPES[id] && (g.recipe ? id === g.recipe : RECIPES[id].cat === g.cat)); if (fits.length && !fits.some((id) => recipes[id].onMenu)) return { kind: 'menu', recipe: fits[0], label: `Put ${RECIPES[fits[0]].name} on the menu`, target: { ui: 'recipes' } }; }
+  // a quest about bakes goes nowhere while no bake is on the menu, and nothing else in the café says so; the one learned last is suggested
+  if (phase === 'prep' && goal === 'serve' && (g.cat || g.recipe)) { const fits = Object.keys(recipes).filter((id) => recipes[id].known !== false && RECIPES[id] && (g.recipe ? id === g.recipe : RECIPES[id].cat === g.cat)); if (fits.length && !fits.some((id) => recipes[id].onMenu)) return { kind: 'menu', recipe: fits.at(-1), label: `Put ${RECIPES[fits.at(-1)].name} on the menu`, target: { ui: 'recipes' } }; }
   if (shop) return shop;
   if (goal && !NEEDS_GUESTS.includes(goal)) return null; const till = items.find((i) => ITEMS[i.type]?.station === 'register');
   return phase === 'prep' && till ? { kind: 'open', label: 'Open the café', target: spot(till, 1.2) } : phase === 'evening' ? { kind: 'sleep', label: 'End the day', target: { ui: 'sign' } } : null;
