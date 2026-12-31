@@ -6,7 +6,7 @@ import { GRID, HALF, WATER_LEVEL } from './heightfield.js';
 import { turfMap } from './veg/meadow.js';
 import { groundShader, packScans } from './smooth/ground.js';
 const FAR = 5120, FN = 1281, ROOT = 2048, LAYERS = ['grass', 'forest', 'mud', 'road', 'cliff', 'scree', 'snow', 'bed'];
-const TIERS = { smooth: { cells: 32, k: 0.9, kf: 1.4, tex: 512, layers: 1 }, low: { cells: 32, k: 1.2, kf: 1.6, tex: 512, layers: 2 }, medium: { cells: 64, k: 1.25, kf: 1.5, tex: 1024, layers: 3 }, high: { cells: 64, k: 1.35, kf: 2.2, tex: 1024, layers: 3 }, ultra: { cells: 64, k: 2.4, kf: 3.2, tex: 1024, layers: 3 } };
+const TIERS = { smooth: { cells: 32, k: 0.6, kf: 0.95, tex: 512, layers: 1 }, low: { cells: 32, k: 1.2, kf: 1.6, tex: 512, layers: 2 }, medium: { cells: 64, k: 1.25, kf: 1.5, tex: 1024, layers: 3 }, high: { cells: 64, k: 1.35, kf: 2.2, tex: 1024, layers: 3 }, ultra: { cells: 64, k: 2.4, kf: 3.2, tex: 1024, layers: 3 } };
 const base = './assets/terrain/';
 const bitmap = async f => { const r = await fetch(base + f); if (!r.ok) throw new Error(`terrain ${f}: ${r.status}`); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
 async function pixels(f, size) { const b = await bitmap(f), c = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), { width: size, height: size }) : new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data; }
