@@ -91,3 +91,8 @@ A change to Smooth needs medians of three alternating old and new runs of `tools
 - Rows, ms with the normal turn beside it: no final pass 25.2 (23.9); no shadows 32.9 (27.0); no plants 16.2 (33.0); no buildings 19.5 (32.3); no people 24.1 (23.2); no ground 18.0 (21.0); no water 20.6 (20.4); no sky 20.4 (19.7); no display 21.9 (19.9); no drawing 11.1 (19.6).
 - The normal turns swing between 19.6 and 33.0 in one test, so single rows are rough. Plants look like the dearest part now, buildings next (drawing script 6.9 to 4.3 without them). Ground is about 3 ms, was about 9.
 - Fit: about 16.6 ms fixed plus 14.3 for a full-size picture.
+
+## Player note, 31 December (after the speed work)
+- "FPS is too low on A15, but it doesn't matter, it is NOT first priority." Speed stops being the main job. Rule that stays: Smooth may not get slower.
+- Glaring x-shaped pixels on Isaura at dusk: lone lit pixels on surfaces turned edge-on, drawn into crosses by the edge filter. Fixed in 921cc9b. It was already there before the speed work; day pictures did not show it. Every release needs a picture of Isaura from behind at dusk at 585 by 270 (.5625 of 1040 by 480), lantern lit.
+- Most named villagers were invisible on Smooth after a normal start, live from 1d0a28c until 973cad4. Playtests passed because they read game data and take over the page's clock. Every release needs a run with the page's own loop from the title to the square, checked for WebGL warnings and by eye.
