@@ -24,7 +24,7 @@ export function packScans(C, N, S, layers) {
 
 const V = 'varying highp vec3 vWP; varying mediump vec4 g1; varying mediump vec4 g2; varying mediump vec4 g3; varying mediump vec4 g4; varying mediump vec4 g5; varying mediump vec4 g6; varying mediump vec4 g7;';
 // g1: normal xz, sky light, forest | g2: road, water bed, village, wet | g3: across the road, distance to it, height over water, woods seen from afar
-// g4: 41 m noise | g5: turf colour, broad tone | g6: hue of patches, rock hue | g7: scree, snow, height for rock, bare spots
+// g4: 41 m noise | g5: turf colour, broad tone | g6: hue of patches, rock hue | g7: scree, snow, bare spots, breaks in the grass between the wheel tracks
 const VERT = half => /* glsl */`
 ${V}
 uniform sampler2D tSurf, tMask, tAux, tNoise, tWoods; uniform vec2 uSurf; uniform float uFine;
@@ -47,7 +47,7 @@ void groundCorner( vec3 p, float cell ) {
 	g1 = vec4( nxz, g0.z, cover ); g2 = mask; g3 = vec4( ( ax.r - 0.50196 ) * 16.0, ax.g * 16.0, p.y - WLEVEL, high ); g4 = a;
 	g5 = vec4( vec3( 0.0660, 0.0930, 0.0235 ) * mix( vec3( 0.80, 0.94, 0.76 ), vec3( 1.24, 1.07, 0.94 ), straw ) * ( 0.72 + 0.56 * n2 ) * mix( vec3( 0.74, 0.88, 0.80 ), vec3( 1.20, 1.09, 0.92 ), smoothstep( 0.36, 0.64, a.g ) ) * tb, n2 );
 	g6 = vec4( tb, smoothstep( 0.35, 0.65, c.g * 0.4 + b.a * 0.6 ) );
-	g7 = vec4( clamp( smoothstep( 0.44, 0.78, tn + ( n2 - 0.5 ) * 0.3 ) * smoothstep( 40.0, 130.0, p.y ) * ( 0.35 + scr ) + high * 0.75 + flow * 0.6 * smoothstep( 0.18, 0.5, tn ), 0.0, 1.0 ), smoothstep( 0.0, 95.0, p.y - 395.0 + ( n2 - 0.5 ) * 210.0 + ny * 60.0 ), ( b.r - 0.5 ) * 0.3, 0.0 );
+	g7 = vec4( clamp( smoothstep( 0.44, 0.78, tn + ( n2 - 0.5 ) * 0.3 ) * smoothstep( 40.0, 130.0, p.y ) * ( 0.35 + scr ) + high * 0.75 + flow * 0.6 * smoothstep( 0.18, 0.5, tn ), 0.0, 1.0 ), smoothstep( 0.0, 95.0, p.y - 395.0 + ( n2 - 0.5 ) * 210.0 + ny * 60.0 ), ( b.r - 0.5 ) * 0.3, b.a );
 }
 `;
 const FRAG = /* glsl */`
@@ -93,9 +93,9 @@ void main() {
 		mud = max( mud, smoothstep( 0.26, 0.50, tn + ( n1 - 0.5 ) * 0.25 ) * smoothstep( 3.4, 1.6, rise + ( n1 - 0.5 ) * 1.2 ) ); // raw earth where the bank has been cut
 		mud = max( mud, 0.24 * smoothstep( 0.56, 0.76, g4.b * 0.6 + f.a * 0.4 + g7.z ) * ( 1.0 - woods ) * ( 1.0 - mud ) * smoothstep( 1.0, 0.5, tn ) ); // worn spots, by the rule that thins the grass
 		mediump float bed = g2.y > 0.0 ? g2.y * max( smoothstep( 60.0, -160.0, p.z ), 0.35 * smoothstep( 0.4, 0.7, n1 ) ) : 0.0, road = g2.x * ( 1.0 - bed ), rut = 0.0, keep;
-		if ( road > 0.004 ) { // two worn wheel tracks with a grassy crown between them, broken up along the way
-			mediump float wob = abs( g3.x + ( g4.a - 0.5 ) * 0.7 ), edge = max( smoothstep( 3.0, 1.5, g3.y + ( n1 - 0.5 ) * 2.6 ), smoothstep( 4.0, 5.5, g3.y ) * smoothstep( 0.05, 0.5, g2.x + ( n1 - 0.5 ) * 0.7 ) ), q = ( wob - 0.80 ) / 0.26;
-			road = min( 1.0, road * 2.0 ) * edge; rut = exp( - q * q ) * road * ( 0.25 + 0.4 * smoothstep( 0.3, 0.6, g4.g ) ); road *= 1.0 - 0.85 * smoothstep( 0.5, 0.15, wob ) * smoothstep( 0.42, 0.62, n2 * 0.4 + g4.b * 0.6 ) * ( 1.0 - g2.z * 0.8 );
+		if ( road > 0.004 ) { // two worn wheel tracks with a grassy crown between them, broken up along the way: too fine for the corners, so read here
+			mediump vec4 a = texture2D( tNoise, p.xz / 41.0 ); mediump float wob = abs( g3.x + ( a.a - 0.5 ) * 0.7 ), edge = max( smoothstep( 3.0, 1.5, g3.y + ( n1 - 0.5 ) * 2.6 ), smoothstep( 4.0, 5.5, g3.y ) * smoothstep( 0.05, 0.5, g2.x + ( n1 - 0.5 ) * 0.7 ) ), q = ( wob - 0.80 ) / 0.26;
+			road = min( 1.0, road * 2.0 ) * edge; rut = exp( - q * q ) * road * ( 0.25 + 0.4 * smoothstep( 0.3, 0.6, a.g ) ); road *= 1.0 - 0.85 * smoothstep( 0.5, 0.15, wob ) * smoothstep( 0.42, 0.62, g7.w * 0.4 + a.b * 0.6 ) * ( 1.0 - g2.z * 0.8 );
 		}
 		keep = ( 1.0 - bed ) * ( 1.0 - road ) * ( 1.0 - snowy ); mediump float rest = ( 1.0 - wC ) * ( 1.0 - wS ) * keep, muddy = clamp( rut * 0.8 + wet * 0.5, 0.0, 0.85 ), dry = 1.0 - snowy;
 		mediump float w0 = rest * ( 1.0 - mud ) * ( 1.0 - woods ), w1 = rest * ( 1.0 - mud ) * woods, w2 = rest * mud + road * muddy * dry, w3 = road * ( 1.0 - muddy ) * dry, w7 = bed * ( 1.0 - road ) * dry; w4 = wC * keep; w5 = wS * keep; w6 = snowy;
