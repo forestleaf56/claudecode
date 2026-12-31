@@ -8,7 +8,7 @@
 ## Vegetation and rocks (public/assets/veg)
 - Poly Haven (polyhaven.com), CC0. Meshes reduced to game LODs and textures repacked: fir_tree_01, fir_sapling_medium, grass_medium_01, grass_medium_02, fern_02, nettle_plant, dandelion_01, celandine_01, flower_heliophila, weed_plant_02, shrub_01, shrub_02, shrub_03, shrub_04, rock_moss_set_01, rock_moss_set_02, boulder_01, rock_face_01, rock_face_02, dead_tree_trunk, dead_tree_trunk_02, tree_stump_01, tree_stump_02, dry_branches_medium_01. The bark texture of japanese_sycamore is used on the birches.
 - ambientCG (ambientcg.com), CC0: LeafSet013, LeafSet014, LeafSet024, FlowerSet001, Foliage001. Leaves are rearranged into birch and sallow sprays; flowers, reeds and fallen leaves.
-- Birches, sallows, reeds, meadow grass and the distant-tree atlas (imp_*, rendered from the trees above): made for Thornwake in tools/veg-*.
+- Birches, alders, sallows, conifer bark, reeds, meadow grass and the distant-tree atlas (imp_*, rendered from the trees above): made for Thornwake in tools/veg-*.
 
 ## Settlement kit (public/assets/build)
 Houses, landmarks and yard pieces: authored here with Blender (tools/build-lib.py, build-houses.py, build-landmarks.py).

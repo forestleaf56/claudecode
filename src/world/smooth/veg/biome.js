@@ -6,7 +6,7 @@ export const hash = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) ^ Mat
 export const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function noise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1; }
 const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 7.3, y * 2.1 + 1.7) * .28 + noise(x * 4.3 + 3.1, y * 4.3 + 9.2) * .17;
-const lines = Object.entries(views).map(([k, v]) => { const dx = v.look[0] - v.pos[0], dz = v.look[2] - v.pos[2], L = Math.hypot(dx, dz); return { k, x: v.pos[0], z: v.pos[2], h: v.pos[1], dx: dx / L, dz: dz / L, L, look: v.look, open: { forest: [2.2, .035, 26], hero: [3, .5, 26], square: [5, .5, 80], village: [5, .34, 95], vista: [8, .36, 300], river: [6, .40, 170], belfry: [6, .42, 90], crag: [9, .55, 500] }[k] ?? [5, .3, 80] }; });
+const lines = Object.entries(views).map(([k, v]) => { const dx = v.look[0] - v.pos[0], dz = v.look[2] - v.pos[2], L = Math.hypot(dx, dz); return { k, x: v.pos[0], z: v.pos[2], h: v.pos[1], dx: dx / L, dz: dz / L, L, look: v.look, open: { forest: [2.2, .035, 26], hero: [3, .5, 26], square: [5, .5, 80], village: [5, .34, 95], vista: [11, .36, 300], river: [6, .40, 170], belfry: [6, .42, 90], crag: [9, .55, 500] }[k] ?? [5, .3, 80] }; });
 // Quest spots and the core of every site stay open: an uneven treeline around each, 1 inside and 0 in the woods. reach widens it for tall crowns.
 const clearings = [...(Array.isArray(story.clearings) ? story.clearings : []), ...(layout.sites ?? []).map(s => [s.x, s.z, s.radius * .5])];
 function openAt(x, z, reach = 0) { for (const [cx, cz, r] of clearings) { const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz, m = r * 1.45 + reach + 3; if (d2 > m * m) continue; const d = Math.sqrt(d2), k = Math.max(d, 1e-3), e = r + reach + r * (.22 + .24 * noise(dx / k * 1.7 + cx, dz / k * 1.7 + cz)) + 1.5 * noise(x / 3.1, z / 3.1); if (d < Math.max(r + reach, e)) return true; } return false; }
@@ -50,13 +50,15 @@ export function placeAll(ground, B) {
     const f = B.forest(x, z, h), r = hash(i, j, 3), wet = wetAt(x, z), sl = slopeAt(x, z); let near = 0; for (let k = 0; k < 4; k++) near = Math.max(near, roadAt(x + [2.6, -2.6, 0, 0][k], z + [0, 0, 2.6, -2.6][k]));
     if (near > .1) continue;
     const north = ss(120, -240, z), birchy = ss(.08, -.08, B.noise(x / 62 + 3, z / 62) + (north - .5) * .45 + (B.shadeAt(x, z) - .5) * .5 + ss(20, 80, h) * .4 - (1 - f) * .3 - wet * .25), q = hash(i, j, 8), g = hash(i, j, 9);
+    // Kinds and ages keep company: a grove is mostly one birch, damp ground belongs to the alder, and a young stand stops at an old one.
+    const kin = .5 + .62 * B.noise(x / 18 + 90, z / 18 - 33) + (g - .5) * .5, damp = B.moistAt(x, z) + .30 * B.noise(x / 23 - 14, z / 23 + 71) + (g - .5) * .16;
     const edgeW = 1 - ss(.40, .85, f); let t = null, s = 1, top = 17, young = false;
     // Young growth comes up in thickets a few strides across, tallest in the middle, with open turf between them.
     const grp = ss(.02, .40, B.noise(x / 13 - 31, z / 13 + 7) * .68 + B.noise(x / 5.3 + 3, z / 5.3) * .36), thick = .42 * ss(.30, .85, grp), rise = .40 + .60 * hash(i, j, 10) ** 1.4;
     // Conifers sort themselves: old pines on dry knolls, spruce with boughs down to the ground at edges and in the open, bare-legged spruce inside.
     const dry = ss(-.10, .22, B.noise(x / 58 + 17, z / 58 - 23) * .8 + (1 - B.moistAt(x, z)) * .35 - .12), dying = ss(.30, .55, B.noise(x / 24 - 60, z / 24 + 44)), openly = ss(.95, .55, f);
-    const size = (.55 + .80 * hash(i, j, 10) ** 1.15) * (.86 + .22 * f) * (1 + .22 * B.noise(x / 43 - 9, z / 43 + 14)); if (r < f * .80) {
-      if (q < .14 + birchy * .68) { t = g < .28 ? 'birchA' : g < .52 ? 'birchB' : g < .74 ? 'birchC' : 'birchD'; s = size; top = 14; }
+    const size = (.55 + .80 * hash(i, j, 10) ** 1.15) * (.86 + .22 * f) * (1 + .40 * B.noise(x / 37 - 9, z / 37 + 14) + .20 * B.noise(x / 13 + 2, z / 13)); if (r < f * .80) {
+      if (q < .14 + birchy * .68) { t = damp > .60 ? 'alder' : kin < .36 ? 'birchB' : kin < .66 ? 'birchA' : 'birchD'; s = size; top = 14; }
       else { t = g > .975 ? 'sapB' : g > .945 ? 'sapA' : g > .945 - .06 - .16 * dying ? 'firD' : g < .08 + .54 * dry ? 'firC' : hash(i, j, 14) < .24 + .38 * openly ? 'firA' : 'firB'; s = t[0] === 's' ? .7 + .8 * hash(i, j, 10) : size; top = t === 'sapA' ? 8 : 18; if (h > B.treeline(x, z) - 45) { t = g < .5 ? 'sapA' : 'sapB'; s = .5 + .5 * hash(i, j, 10); top = 6; } }
       if (hash(i, j, 11) < .04 + .12 * dying + .03 * edgeW) { t = 'snag'; s = Math.min(1.3, .75 * s + .35); }
     } else if (r < f * .80 + ss(.03, .4, f) * (1 - .55 * f) * .30 * thick) { // understorey and forest edge
@@ -64,7 +66,7 @@ export function placeAll(ground, B) {
     } else if (h < 24 && v < .3 && r > .987 - .30 * wet * ss(.7, 1.3, h) * ss(-.12, .4, B.noise(x / 27 + 50, z / 27))) { t = g < .6 ? 'sallowA' : 'sallowB'; s = .8 + .55 * hash(i, j, 10); top = 2.8; }
     else if (h < 140 && v < .2 && r < .42 && r < .24 * thick * ss(.08, .5, Math.max(B.forest(x + 8, z), B.forest(x - 8, z), B.forest(x, z + 8), B.forest(x, z - 8)))) { // scrub in front of the treeline
       t = g < .3 ? 'sallowB' : g < .5 ? 'sallowA' : g < .74 ? 'birchS' : 'sapB'; s = rise; young = true; top = 4; }
-    else if (r > .9955 && v < .2 && h < 130) { t = g < .55 ? 'birchB' : g < .8 ? 'birchA' : 'firB'; s = .8 + .4 * hash(i, j, 10); top = 14; } // lone trees
+    else if (r > .9955 && v < .2 && h < 130) { t = g < .30 ? 'birchB' : g < .75 ? 'alder' : g < .85 ? 'birchA' : 'firB'; s = .8 + .4 * hash(i, j, 10); top = 14; } // lone trees
     if (!t || (v > .12 && (t[0] === 'f' || hash(i, j, 12) > .35)) || v > .42) continue; if (!B.sight(x, z, h, top * s) || B.open(x, z, top > 6 ? 1.6 : .6)) continue;
     const k = key(x, z); if (occupied.has(k)) continue; occupied.set(k, 1); put(trees, t, x, z, s, i, j, .06 + sl * .22);
     if (young) { const c = 4 + Math.floor(8 * hash(i, j, 15) ** 1.3), wide = 1.2 + .32 * c; // a thicket: one tall one with 4 to 11 smaller round it, all sizes, lower towards the rim

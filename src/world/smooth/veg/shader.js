@@ -10,7 +10,7 @@ export function windTexture() {
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 // Tileable mask of small overlapping leaves. r: distance into the nearest leaf (even histogram), g: that leaf's tone.
-function leafMask() {
+function leafMask(crisp) {
   const n = 256, d = new Uint8Array(n * n * 4), v = new Float32Array(n * n).fill(-1), g = new Float32Array(n * n); let q = 77; const r = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; };
   // Sprigs a hand or two wide: leaves fan out to both sides of a short twig, the outer and upper ones catch the light, and dark shows between sprigs.
   for (let k = 0; k < 150; k++) { const x0 = r() * n, y0 = r() * n, a0 = r() * 6.283, tone = r(), h = .35 + .65 * r(), m = 7 + Math.floor(5 * r());
@@ -18,7 +18,11 @@ function leafMask() {
       for (let j = -17; j <= 17; j++) for (let i = -17; i <= 17; i++) { const u = (i * ca + j * sa) / L, w = (j * ca - i * sa) / W, z = 1 - Math.sqrt(u * u + w * w); if (z <= 0) continue; const p = ((Math.round(cy) + j + 2 * n) % n) * n + (Math.round(cx) + i + 2 * n) % n, y = h * Math.min(1, .45 + z * 2); if (y > v[p]) { v[p] = y; g[p] = Math.min(1, lit + (w > 0 ? .10 : -.04)); } } } }
   const s = Float32Array.from(v).sort(), rank = x => { let a = 0, b = s.length; while (a < b) { const m = (a + b) >> 1; if (s[m] < x) a = m + 1; else b = m; } return a / s.length; };
   for (let p = 0; p < n * n; p++) { d[p * 4] = 255 * rank(v[p]); d[p * 4 + 1] = 255 * (v[p] < 0 ? .04 : g[p]); d[p * 4 + 3] = 255; }
-  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = !crisp;
+  // Averaged mipmaps turn the mask grey, and trees twenty strides away into smooth paper shapes. These keep their gaps until a sprig is smaller than a pixel.
+  if (crisp) { t.mipmaps = [{ data: d, width: n, height: n }]; let a = Float32Array.from(d), dev = 0; const spread = (f, c) => { let m = 0, q = 0; const N = f.length / 4; for (let i = c; i < f.length; i += 4) { m += f[i]; q += f[i] * f[i]; } m /= N; return [m, Math.sqrt(Math.max(1e-6, q / N - m * m))]; }; dev = spread(a, 1)[1];
+    for (let w = n >> 1, l = 0; w >= 1; w >>= 1, l++) { const f = new Float32Array(w * w * 4), k = [1, 1, .9, .7, .45, .2][l] ?? 0, W = w * 2; for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 4; c++) f[(j * w + i) * 4 + c] = (a[(j * 2 * W + i * 2) * 4 + c] + a[(j * 2 * W + i * 2 + 1) * 4 + c] + a[((j * 2 + 1) * W + i * 2) * 4 + c] + a[((j * 2 + 1) * W + i * 2 + 1) * 4 + c]) / 4;
+      const o = new Uint8Array(f), ix = Uint32Array.from({ length: w * w }, (_, i) => i).sort((x, y) => f[x * 4] - f[y * 4]), [m, s] = spread(f, 1), up = 1 + (dev / s - 1) * k; ix.forEach((p, r) => { o[p * 4] = f[p * 4] * (1 - k) + 255 * (r + .5) / ix.length * k; }); for (let p = 0; p < w * w; p++) o[p * 4 + 1] = Math.max(0, Math.min(255, m + (f[p * 4 + 1] - m) * up)); t.mipmaps.push({ data: o, width: w, height: w }); a = f; } } t.needsUpdate = true; return t;
 }
 export const WIND = /* glsl */`
 uniform float uTime; uniform vec4 uWind, uPlayer; uniform sampler2D tWind; uniform vec3 uEye;
@@ -77,7 +81,7 @@ const LEAF_UV = /* glsl */`
 	#endif
 `;
 // Every tree its own tone: most mid green, some deep and bluish, a few turning.
-const TONE = 'vec3 vegTone( vec3 c, vec2 v, float k ) { c *= mix( vec3( 1.0 ), mix( vec3( 0.56, 0.76, 0.74 ), vec3( 1.0 ), smoothstep( 0.0, 0.6, v.x ) ), k ); c *= mix( vec3( 1.0 ), vec3( 1.26, 0.98, 0.52 ), k * smoothstep( 0.84, 1.0, v.x ) ); return c * mix( 0.72, 1.14, v.y ); }';
+const TONE = 'vec3 vegTone( vec3 c, vec2 v, float k ) { c *= mix( vec3( 1.0 ), mix( vec3( 0.56, 0.76, 0.74 ), vec3( 1.0 ), smoothstep( 0.0, 0.6, v.x ) ), k ); c *= mix( vec3( 1.0 ), vec3( 1.08, 0.96, 0.70 ), k * smoothstep( 0.84, 1.0, v.x ) ); return c * mix( 0.72, 1.14, v.y ); }';
 /* kind: 'leaf' (tree foliage), 'plant', 'wood', 'rock' */
 export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade, cover = .22, tint = [1, 1, 1], trans = [0, 0, 0], shadowOnly, moss, low, limb = 0, normalScale = 1, sat = 1, shrink, autumn = .9 }) {
   const leaf = kind === 'leaf' || kind === 'plant', m = new THREE.MeshStandardMaterial({ map, normalMap: nrm, roughness: .82, side: leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaf ? .42 : 0 });
@@ -88,7 +92,7 @@ export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade
     f = once(f, '#include <map_fragment>', leaf ? `vegFade(); ${LEAF_UV} vegN = texture2D( normalMap, vMapUv ); vegAlb = tx.rgb * vec3( ${tint.map(x => x.toFixed(3)).join()} );
       ${kind === 'leaf' ? `vegAlb *= mix( 0.84, 1.14, vC.a ); vegAlb = vegTone( vegAlb, vI.xy, ${autumn.toFixed(2)} );` : 'vegAlb *= mix( vec3( 0.82, 0.9, 0.8 ), vec3( 1.16, 1.08, 0.9 ), vI.x );'}
       diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vC.r ), tx.a );` : kind === 'wood' ? `vegFade(); ${bark ? 'vec2 wu = vMapUv * vec2( 2.0, 1.7 );' : 'vec2 wu = vMapUv;'} vec4 tx = texture2D( map, wu ); vegN = texture2D( normalMap, wu );
-      ${bark ? 'vec3 an = abs( normalize( cross( dFdx( vObj ), dFdy( vObj ) ) ) ); vec2 bu = an.x > an.z ? vec2( vObj.z * 0.9, vObj.y * 0.5 ) : vec2( vObj.x * 0.9, vObj.y * 0.5 ); float bk = smoothstep( 0.3, 0.7, vC.a ); vec2 bx = dFdx( vObj.xy + vObj.z ) * 0.7, by = dFdy( vObj.xy + vObj.z ) * 0.7; tx.rgb *= clamp( pow( dot( tx.rgb, vec3( 0.33 ) ) / 0.062, 1.3 ), 0.30, 2.1 ) * mix( 0.72, 1.25, texture2D( map, vMapUv * 0.37 ).g * 9.0 ); tx = mix( tx, textureGrad( tBark, bu, bx, by ) * 1.25, bk ); vegN = mix( vegN, textureGrad( tBarkN, bu, bx, by ), bk );' : ''}
+      ${bark ? 'vec3 an = abs( normalize( cross( dFdx( vObj ), dFdy( vObj ) ) ) ); vec2 bu = an.x > an.z ? vec2( vObj.z * 0.9, vObj.y * 0.5 ) : vec2( vObj.x * 0.9, vObj.y * 0.5 ); float bk = smoothstep( 0.3, 0.7, vC.a ); vec2 bx = dFdx( vObj.xy + vObj.z ) * 0.7, by = dFdy( vObj.xy + vObj.z ) * 0.7; tx.rgb *= clamp( pow( dot( tx.rgb, vec3( 0.33 ) ) / 0.062, 0.45 ), 0.40, 1.7 ) * mix( 0.72, 1.25, texture2D( map, vMapUv * 0.37 ).g * 9.0 ); tx = mix( tx, textureGrad( tBark, bu, bx, by ) * 1.25, bk ); vegN = mix( vegN, textureGrad( tBarkN, bu, bx, by ), bk );' : ''}
       vegAlb = tx.rgb * vec3( ${tint.map(x => x.toFixed(3)).join()} ) * mix( 0.85, 1.12, vI.y )${limb ? ' * mix( vec3( 1.0 ), vec3( 0.32, 0.25, 0.20 ), smoothstep( 0.3, 0.7, vC.a ) )' : ''}; vegAlb = mix( vegAlb, vec3( 0.055, 0.075, 0.022 ) * ( 0.6 + 1.6 * tx.g ), smoothstep( 1.3, 0.0, vObj.y + tx.r * 1.2 - vI.x * 0.7 ) * 0.75 );
       diffuseColor = vec4( vegAlb * mix( 0.6, 1.0, vC.r ), 1.0 );` : /* rock */`vegFade(); vec4 tx = texture2D( map, vMapUv ); vegN = texture2D( normalMap, vMapUv ); float lu = dot( tx.rgb, vec3( 0.3, 0.6, 0.1 ) );
       vegAlb = mix( vec3( lu ), tx.rgb, ${sat.toFixed(2)} ) * vec3( ${tint.map(x => x.toFixed(3)).join()} ) * mix( 0.8, 1.15, vI.y );
@@ -114,12 +118,18 @@ export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade
 const IMPV = /* glsl */`
 ${WIND}
 attribute vec4 iA, iB, iD; uniform vec4 uFade; uniform vec3 uSunDir; varying vec4 vUv2; varying vec4 vI; varying vec2 vFade; varying float vW; varying vec2 vLeaf; // iD: atlas block, half height, centre height, half width
+#ifdef IMP_ONE
+// Phones: 3 azimuths, one elevation, frames twice as wide and high.
+vec2 impUv( float a, vec2 q ) { float k = iD.x, lo = step( 63.5, k ), H = 512.0 - 256.0 * lo; k -= 64.0 * lo; float by = floor( k * 0.25 + 0.01 ), bx = k - by * 4.0; vec2 f = clamp( vec2( q.x + 1.0, 1.0 - q.y ) * 0.5, vec2( 0.004, 0.002 ), vec2( 0.996, 0.998 ) ); return vec2( bx * 678.0 + ( a + f.x ) * 226.0, by * 128.0 + f.y * H ) / 2048.0; }
+#else
 vec2 impUv( float a, float e, vec2 q ) { float k = iD.x, lo = step( 63.5, k ), H = 256.0 - 128.0 * lo; k -= 64.0 * lo; float by = floor( k * 0.25 + 0.01 ), bx = k - by * 4.0; vec2 f = clamp( vec2( q.x + 1.0, 1.0 - q.y ) * 0.5, vec2( 0.008, 0.004 ), vec2( 0.992, 0.996 ) ); return vec2( bx * 678.0 + ( a + f.x ) * 113.0, by * 128.0 + ( e + f.y ) * H ) / 2048.0; }
+#endif
 vec3 impQuad( vec3 dir ) {
-	float az = atan( dir.x * iB.x - dir.z * iB.y, dir.z * iB.x + dir.x * iB.y ) * 0.9549297; az = mod( az + 6.0, 6.0 ); float e = step( 0.36, dir.y ), ea = mix( 0.10472, 0.66323, e ); vec2 q = position.xy;
+	float az = atan( dir.x * iB.x - dir.z * iB.y, dir.z * iB.x + dir.x * iB.y ) * 0.9549297; vec2 q = position.xy;
 	#ifdef IMP_ONE
-		vUv2 = impUv( mod( floor( az + 0.5 ), 6.0 ), e, q ).xyxy; vW = 0.0;
+		float ea = 0.10472; vUv2 = impUv( mod( floor( az * 0.5 + 3.5 ), 3.0 ), q ).xyxy; vW = 0.0;
 	#else
+		az = mod( az + 6.0, 6.0 ); float e = step( 0.36, dir.y ), ea = mix( 0.10472, 0.66323, e );
 		float a0 = floor( az ); vW = smoothstep( 0.35, 0.65, az - a0 ); vUv2 = vec4( impUv( a0, e, q ), impUv( mod( a0 + 1.0, 6.0 ), e, q ) );
 	#endif
 	vec2 h = normalize( dir.xz ); vec3 r = vec3( h.y, 0.0, - h.x ), u = vec3( - h.x * sin( ea ), cos( ea ), - h.y * sin( ea ) ); float s = iA.w;
@@ -128,22 +138,22 @@ vec3 impQuad( vec3 dir ) {
 }
 `;
 export function impostorMaterial({ map, nrm, fade, low }) {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: .9, alphaTest: .4, side: THREE.DoubleSide }); if (low) m.defines.IMP_ONE = ''; const own = { uFade: { value: fade }, tN: { value: nrm }, tLeaf: { value: leafMask() } }; m.userData.u = own;
+  const m = new THREE.MeshStandardMaterial({ map, roughness: .9, alphaTest: .4, side: THREE.DoubleSide }); if (low) m.defines.IMP_ONE = ''; const own = { uFade: { value: fade }, tN: { value: nrm }, tLeaf: { value: leafMask(low) } }; m.userData.u = own;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own);
     s.vertexShader = once(once(once(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vRotY;' + IMPV), '#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );'), '#include <begin_vertex>', `vec3 transformed; { vRotY = iB.xy; float d = distance( uEye.xz, iA.xz ); vFade = vec2( 1.0, smoothstep( uFade.x, uFade.y, d ) ); if ( d < uFade.x ) transformed = vec3( 0.0, -1e5, 0.0 ); else transformed = impQuad( normalize( uEye - iA.xyz - vec3( 0.0, iD.z * iA.w, 0.0 ) ) ); }`);
     let f = once(s.fragmentShader, '#include <common>', `#include <common>\n${FADE_F} varying vec4 vUv2, vI; varying float vW; varying vec2 vRotY; uniform sampler2D tN, tLeaf; varying vec2 vLeaf; vec3 vegAlb; vec4 vegN; ${TONE}`);
     f = once(f, '#include <map_fragment>', `vegFade(); vec4 tx = ${low ? 'texture2D( map, vUv2.xy )' : 'mix( texture2D( map, vUv2.xy ), texture2D( map, vUv2.zw ), vW )'}; 
-      float lfN = smoothstep( 330.0, 110.0, length( vViewPosition ) ); vec4 lf = texture2D( tLeaf, vLeaf * 0.55, -0.6 ), lf2 = texture2D( tLeaf, vLeaf.yx * 0.93 + 0.3, -0.6 ); float leafy = lf.r * 0.68 + lf2.r * 0.32;
-      float solid = smoothstep( 0.05, 0.0, tx.g - tx.r * 0.92 ); tx.a += smoothstep( 0.03, 0.30, tx.a ) * ( leafy - 0.5 ) * 1.45 * ( 1.0 - solid * 0.8 ) * mix( 0.45, 1.0, lfN ); tx.rgb *= mix( ( 0.36 + 1.75 * lf.g ) * smoothstep( -0.05, 0.42, leafy ), 1.0, solid );
-      vegN = texture2D( tN, ${low ? 'vUv2.xy' : 'vW > 0.5 ? vUv2.zw : vUv2.xy'} ); vegN.a = saturate( ( vegN.a - 0.4 ) / 0.6 ); vegAlb = tx.rgb; float fol = smoothstep( 0.0, 0.05, tx.g - tx.r * 0.92 ); vegAlb = vegTone( vegAlb, vI.xy, fol * mix( 0.3, 0.9, smoothstep( 0.07, 0.12, tx.g ) ) ) * mix( vec3( 1.0 ), vec3( 0.77, 0.81, 0.81 ), fol * smoothstep( 0.06, 0.11, tx.g ) ); diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vegN.a ), tx.a );`);
+      float lfN = smoothstep( 330.0, 110.0, length( vViewPosition ) ); vec4 lf = texture2D( tLeaf, vLeaf * ${low ? '0.85' : '0.55'}, -0.6 ), lf2 = texture2D( tLeaf, vLeaf.yx * ${low ? '1.31' : '0.93'} + 0.3, -0.6 ); float leafy = lf.r * 0.68 + lf2.r * 0.32;
+      float solid = smoothstep( 0.004, -0.004, tx.g - tx.r ); tx.a = tx.a * ${low ? 'mix( 0.86, 1.0, solid )' : '1.0'} + smoothstep( 0.03, 0.30, tx.a ) * ( leafy - 0.5 ) * ${low ? '1.60' : '1.45'} * ( 1.0 - solid * 0.8 ) * mix( 0.45, 1.0, lfN ); tx.rgb *= mix( ( 0.36 + 1.75 * lf.g ) * smoothstep( -0.05, 0.42, leafy ), 1.0, solid );
+      vegN = texture2D( tN, ${low ? 'vUv2.xy' : 'vW > 0.5 ? vUv2.zw : vUv2.xy'} ); vegN.a = saturate( ( vegN.a - 0.4 ) / 0.6 ); vegAlb = tx.rgb; float fol = 1.0 - solid; vegAlb = vegTone( vegAlb, vI.xy, fol * mix( 0.3, 0.9, smoothstep( 0.07, 0.12, tx.g ) ) ) * mix( vec3( 1.0 ), vec3( 0.77, 0.81, 0.81 ), fol * smoothstep( 0.06, 0.11, tx.g ) ); diffuseColor = vec4( vegAlb * mix( 0.62, 1.0, vegN.a ), tx.a );`);
     f = once(f, '#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 on = normalize( vegN.xyz * 2.0 - 1.0 ) + vec3( 0.0, 0.30, 0.0 ); on = vec3( on.x * vRotY.x + on.z * vRotY.y, on.y, on.z * vRotY.x - on.x * vRotY.y ); vec3 normal = normalize( ( viewMatrix * vec4( on, 0.0 ) ).xyz ), nonPerturbedNormal = normal;'); f = once(f, '#include <normal_fragment_maps>', '');
-    f = once(once(f, '#include <lights_physical_pars_fragment>', TRANS), '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.50, 0.6, 0.26 ) * fol * mix( 0.2, 1.0, vegN.a ) * 0.42;');
+    f = once(once(f, '#include <lights_physical_pars_fragment>', TRANS), '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.44, 0.50, 0.26 ) * fol * mix( 0.2, 1.0, vegN.a ) * 0.42;');
     // Beyond the shadow cascades the canopy still shades its own lower half.
     f = once(f, '#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n { float sh = mix( 0.45, 1.0, vegN.a ); reflectedLight.directDiffuse *= sh; }');
     s.fragmentShader = once(f, '#include <aomap_fragment>', FACING + 'reflectedLight.indirectDiffuse *= vegN.a; reflectedLight.indirectSpecular *= vegN.a * vegNv * 0.4; reflectedLight.directSpecular *= vegNv * 0.25;');
   }; m.customProgramCacheKey = () => 'vegimp' + !!low;
-  const d = m.userData.depth = new THREE.MeshDepthMaterial({ map, alphaTest: .4, side: THREE.DoubleSide });
+  const d = m.userData.depth = new THREE.MeshDepthMaterial({ map, alphaTest: .4, side: THREE.DoubleSide }); if (low) d.defines = { ...d.defines, IMP_ONE: '' };
   d.onBeforeCompile = s => { Object.assign(s.uniforms, U, own); s.vertexShader = once(once(s.vertexShader, '#include <common>', '#include <common>\n' + IMPV), '#include <begin_vertex>', 'vec3 transformed = impQuad( normalize( uSunDir ) );'); s.fragmentShader = once(once(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec4 vUv2;'), '#include <map_fragment>', 'vec4 tx = texture2D( map, vUv2.xy ); diffuseColor.a = tx.a * 1.15;'); };
-  d.customProgramCacheKey = () => 'vegimpd'; return m;
+  d.customProgramCacheKey = () => 'vegimpd' + !!low; return m;
 }

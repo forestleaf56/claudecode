@@ -20,7 +20,7 @@ const K = (...a) => ({ ...G(...a), card: true });
 const TIERS = {
   low: { low: true, lods: [9, 21], geo: [1, 2], caps: [60, 260], band: 3, shadowR: 20, rock: [9, 260, 60], plantR: 20, plantL: 0, aniso: 2, grass: [K(4, 0, 11, 4, 40, 2, .12, .84, .02), K(8, 11, 38, 10, 7.5, 1, .19, .95, .018), K(16, 38, 120, 45, .55, 1, .55, 1.0, .010)] },
   medium: { lods: [9, 24, 48], geo: [0, 1, 2], caps: [60, 200, 600], band: 4, shadowR: 26, rock: [16, 600, 110], plantR: 30, plantL: 5, aniso: 4, grass: [G(3, 0, 8, 4, 170, 3, .0052, 1.05, .05), K(4, 0, 20, 8, 20, 2, .15, .74, .02), K(8, 20, 85, 16, 4.5, 1, .25, 1.0, .016)] },
-  high: { lods: [11, 28, 72], geo: [0, 1, 2], caps: [100, 300, 900], band: 5, shadowR: 26, rock: [15, 1000, 170], plantR: 38, plantL: 5, plantShadow: true, aniso: 8, grass: [G(3, 0, 12, 6, 300, 3, .0042, 1.08, .055), K(4, 0, 26, 9, 42, 2, .14, .74, .014), K(12, 26, 115, 22, 6, 1, .24, 1.0, .015)] },
+  high: { lods: [10, 26, 56], geo: [0, 1, 2], caps: [100, 300, 900], band: 5, shadowR: 26, rock: [15, 1000, 170], plantR: 38, plantL: 5, plantShadow: true, aniso: 8, grass: [G(3, 0, 12, 6, 300, 3, .0042, 1.08, .055), K(4, 0, 26, 9, 42, 2, .14, .74, .014), K(12, 26, 115, 22, 6, 1, .24, 1.0, .015)] },
 };
 const GUST = { storm: 2, overcast: 1.3, mist: .5 };
 TIERS.ultra = { ...TIERS.high, lods: [20, 50, 100], caps: [200, 600, 1800] };
