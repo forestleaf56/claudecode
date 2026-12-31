@@ -62,7 +62,7 @@ export async function createCrowd(ctx, A) {
     hair: joined(hairMaterial(A, { gloss: .8 }), f => must(must(f, 'uniform float uGloss, uFlash', 'uniform float uFlash'), 'uGloss', 'vWho.y')),
   };
   const group = new THREE.Group(), pools = Object.fromEntries(KINDS.map(k => [k, new Pool(mats[k], 'crowd-' + k)])), bodies = [], rows = Array.from({ length: ROWS }, (_, i) => i), frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), M = new THREE.Matrix4(), sphere = new THREE.Sphere(); group.name = 'crowd'; group.matrixAutoUpdate = false; for (const k of KINDS) group.add(pools[k].mesh); ctx.scene.add(group);
-  let changed = true, dirty = false, sent = false; ctx.renderer.domElement.addEventListener('webglcontextrestored', () => { sent = false; dirty = true; tex.image.height = ROWS; }); // the first upload makes room for every row, later ones carry only the rows in use
+  let changed = true, dirty = false, sent = false; tex.onUpdate = () => { sent = true; }; ctx.renderer.domElement.addEventListener('webglcontextrestored', () => { sent = false; dirty = true; tex.image.height = ROWS; }); // the first upload makes room for every row, later ones carry only the rows in use. It happens when someone is first drawn, which may be long after they are switched on
   const param = (row, at, { dye, dye2, color = 1.45, mud = .8, skin = 0, gloss = .8, folk = true }) => { const c = Array.isArray(color) ? color : [color, color, color]; data.set([...(dye ?? [1, 1, 1]), dye ? .84 : 0, ...(dye2 ?? dye ?? [1, 1, 1]), folk ? 1 : 0, ...c, mud, skin, gloss, 0, 0], (row * W + at) * 4); };
   function enter(b) { // copies its meshes in
     const row = rows.shift(); if (row === undefined) return false; b.row = row; b.bones = []; b.rigid = []; const joint = new Map(), parts = { outfit: [], skin: [], hair: [] };
@@ -89,7 +89,7 @@ export async function createCrowd(ctx, A) {
     cull() {
       const c = ctx.camera; frustum.setFromProjectionMatrix(pv.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); let top = -1; for (const b of bodies) { if (!b.on) { if (b.row >= 0 && ++b.far > 600) leave(b); continue; } b.far = 0; if (b.row < 0) continue; if (b.fresh) crowd.pose(b); const s = inView(b); if (s !== b.seen) { b.seen = s; changed = true; } if (b.row > top) top = b.row; }
       if (changed) { changed = false; for (const k of KINDS) { const p = pools[k]; p.mesh.visible = p.P.runs(e => e.body.on && e.body.seen) > 0; if (p.mesh.visible) p.mesh.userData.first(); } }
-      if (dirty && top >= 0) { dirty = false; if (sent) tex.image.height = Math.max(top + 1, 1); sent = true; tex.needsUpdate = true; }
+      if (dirty && top >= 0) { dirty = false; if (sent) tex.image.height = Math.max(top + 1, 1); tex.needsUpdate = true; }
     },
     bodies, group,
   };
