@@ -139,9 +139,9 @@ const paint = beds => each((k, x, z, i, j) => { // beds: contrast of the thin co
   const bare = sat(sm(out(x, z) < 60 ? 0.44 : 0.66, out(x, z) < 60 ? 0.64 : 0.90, sl + 0.30 * n1 + 0.10 * alp + 0.25 * sm(205, 330, y) + 0.3 * wall) * sm(18, 70, y) + 0.95 * sm(330, 460, y + 130 * n1)), rubble = bare * sm(0.25, 0.8, fl) * sm(1.3, 0.9, sl), gr = 0.8 + 0.5 * sat(0.5 + n1); put(rk[0] * m, rk[1] * m, rk[2] * m, bare); put(0.112 * gr, 0.108 * gr, 0.100 * gr, 0.7 * rubble);
   // Forest climbs the ribs and leaves gullies and rockfalls open
   const w = wood[k] * (1 - 0.85 * bare * sm(200, 300, y)) * (1 - 0.7 * rubble); const cr = (0.7 + 0.6 * hash(i, j) * (0.6 + 0.8 * sat(0.5 + n1))) * (1 + 0.45 * g); put(0.016 * cr, 0.028 * cr, 0.014 * cr, w);
-  const snow = sm(0.3, 0.7, snowS[k]); put(0.60, 0.645, 0.71, snow);
+  const snow = sm(0.3, 0.7, snowS[k]); put(0.47, 0.515, 0.58, snow);
   // Form shading: hollows and valley sides sink, crests catch light. Snow shade is blue.
-  const lift = 1 + 0.28 * sat(-big / 90) + 0.16 * sat(g) * (1 - snow), s = mix(1, aoPic[k], mix(0.95, 0.80, snow)) * lift, p = (j * W + i) * 3; for (let e = 0; e < 3; e++) col[p + e] = enc(sat(c[e] * Math.pow(s, snow > 0.5 ? [1.25, 1.0, 0.62][e] : [1.08, 1.0, 0.86][e])));
+  const lift = 1 + 0.28 * sat(-big / 90) + 0.16 * sat(g), s = mix(1, aoPic[k], mix(0.95, 0.92, snow)) * lift, p = (j * W + i) * 3; for (let e = 0; e < 3; e++) col[p + e] = enc(sat(c[e] * Math.pow(s, snow > 0.5 ? [1.25, 1.0, 0.62][e] : [1.08, 1.0, 0.86][e])));
 }); log('painted');
 const img = () => sharp(col, { raw: { width: W, height: W, channels: 3 } });
 paint(0.50); await img().resize(1792, 1792, { kernel: 'lanczos3' }).sharpen({ sigma: 1.1, m1: 0.8, m2: 1.3 }).webp({ quality: 72, smartSubsample: true, effort: 6 }).toFile(F('peaks-low.webp'));

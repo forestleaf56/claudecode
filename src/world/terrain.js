@@ -59,10 +59,10 @@ vec3 painted( vec3 p, vec3 N, float dist, out vec3 d ) {
 			c *= mix( vec3( 1.0 ), clamp( cc.rgb / MEAN[4], 0.35, 1.9 ), wall * 0.8 );
 		}
 	#endif
-	#if TERRAIN_LAYERS > 1
+	#if TERRAIN_LAYERS > 2
 		const vec2 GRAIN = vec2( 0.48, 1.04 );
 	#else
-		const vec2 GRAIN = vec2( 0.88, 0.24 ); // Smooth reads the coarse mips, where strong grain turns to stripes
+		const vec2 GRAIN = vec2( 0.88, 0.24 ); // Smooth and Low read the coarse mips, where strong grain turns to stripes
 	#endif
 	c *= mix( 1.0, GRAIN.x + GRAIN.y * ns( vec2( ( p.x + p.z ) / 71.0, ( p.y + p.x * 0.3 ) / 43.0 ) ).r, 0.85 * smoothstep( 0.92, 0.62, N.y ) ); // thin beds and joints on the walls
 	return c;
