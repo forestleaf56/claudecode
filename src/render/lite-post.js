@@ -14,7 +14,8 @@ mediump float Y( mediump vec3 c ) { return sqrt( dot( c, LUM ) ); }
 void main() {
 	vec2 e = 1.0 / uRes, h = 0.5 * e; mediump vec3 c, m = S( uv ), a = S( uv + vec2( - h.x, h.y ) ), b = S( uv + h ), d = S( uv - h ), f = S( uv + vec2( h.x, - h.y ) ), sum = a + b + d + f;
 	mediump float ym = Y( m ), ya = Y( a ), yb = Y( b ), yd = Y( d ), yf = Y( f ), lo = min( ym, min( min( ya, yb ), min( yd, yf ) ) ), hi = max( ym, max( max( ya, yb ), max( yd, yf ) ) ); c = m;
-	if ( hi - lo >= max( 0.02, hi * 0.09 ) ) { vec2 dir = vec2( ( yd + yf ) - ( ya + yb ), ( ya + yd ) - ( yb + yf ) ); float rr = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( ya + yb + yd + yf ) * 0.03, 0.0078 ) ); dir = clamp( dir * rr, -6.0, 6.0 ) * e;
+	// A lone bright dot has no edge to smooth: the filter would only draw it out into a cross.
+	if ( hi - lo >= max( 0.02, hi * 0.09 ) && ym < 0.38 * ( ya + yb + yd + yf ) ) { vec2 dir = vec2( ( yd + yf ) - ( ya + yb ), ( ya + yd ) - ( yb + yf ) ); float rr = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( ya + yb + yd + yf ) * 0.03, 0.0078 ) ); dir = clamp( dir * rr, -6.0, 6.0 ) * e;
 		mediump vec3 r1 = 0.5 * ( S( uv - dir / 6.0 ) + S( uv + dir / 6.0 ) ), r2 = r1 * 0.5 + 0.25 * ( S( uv - dir * 0.5 ) + S( uv + dir * 0.5 ) ); mediump float y = Y( r2 ); c = y < lo || y > hi ? r1 : r2; }
 	// The frame is small and gets stretched: put back the contrast that stretching takes, from the texels already read. Strong contours
 	// get less, and the result stays near the range of its neighbours, so roofs and posts gain no halo.

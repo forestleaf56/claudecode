@@ -40,6 +40,7 @@ const AO = /* glsl */`
    reflectedLight.indirectSpecular *= saturate(pow(dv + actorAO, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + actorAO); }
 `;
 function patch(m, assets, uniforms, fn, key) {
+  if (assets.lite) m.defines = { ...m.defines, TW_ACTOR: 1 };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNor: assets.nor, uSrf: assets.srf }, uniforms); s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V); s.fragmentShader = HEAD_F + s.fragmentShader; fn(s); };
   m.customProgramCacheKey = () => key; return m;
 }
