@@ -48,3 +48,14 @@ A change to Smooth needs medians of three alternating old and new runs of `tools
   blob tree crowns; separate grass tufts on bare soil; hero's stiff stance and board-like scarf; upright villagers; dim phone start with quest text over the hero.
 - The keyboard prompts in the phone fight frames come from the test script pressing keys, not from what a phone player sees.
 - The desktop score did not move in this round. The first three defects decided the lost pairs, so they come first.
+
+## Round 5 (three fresh critics, live build 9704ddf; two judged the same four shuffled pairs apart, one judged 13 open frames)
+- Pairs: first critic 2 won (village, forest, both slightly), 2 lost (vista, belfry, both clearly); second critic 1 won (forest, slightly),
+  3 lost (village slightly, vista and belfry clearly). Together 3 of 8, against 1 of 4 in round 4. Not truly blind: both critics recognised the reference game in every pair.
+- Open frames: desktop 6.4 (6.3 last round). Phone 4.5, all of it Smooth. Round 4 gave phone 5.3, but that included Low frames; its two Smooth frames averaged 5.0, so Smooth did not improve in the critic's eyes.
+- Desktop: hero 6, square 7, crag 6, village 7, vista 6, forest 6, belfry 7. Smooth: village 5, vista 4, forest 4, square 5, hero 5, start 4.
+- Originality: no blocker.
+- Worst defects: Smooth tree crowns as big hard-edged cutouts; Smooth grass as bright tufts on brown ground with a visible end line; doll-like villagers in plain cloth;
+  the empty flat meadow in the vista (both pair critics); even rows of trees seen from the crag; dark forest floor without litter; murky, over-sharpened phone start with quest text over the arch;
+  a boulder that seems to float in the Smooth hero view; the prop with a tilted plank, pillow-like turf roofs and plain timber at the belfry (both pair critics).
+- Protect: mountains and haze, low sun and smoke, near grass on desktop, the wet track and boardwalk, the bell and curved-rib architecture.
