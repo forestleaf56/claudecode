@@ -85,3 +85,9 @@ A change to Smooth needs medians of three alternating old and new runs of `tools
 - These are figures from a software renderer. The phone's own number is still to come, and it alone decides whether 30 is reached.
 - Checked by the lead only: the builders and the independent tester stopped at a usage limit before reporting. Still to do: independent look at flicker and level-of-detail changes while walking.
 - The road event test failed about one time in four because wild hounds could reach the carter first, which blocks talking until they are dead. That is how the game is meant to work; the test now deals with them.
+
+## Phone result after the speed work (Galaxy A15, live a74a19c, 31 December)
+- Lowest sharpness (585 by 270): 21.1 ms, was 32.7. Full sharpness (1040 by 480): 30.9, was 63.3. Tiny picture 16.0, was 18.2. Drawing script 6.9, was 14.8; the game's own script 3.8; 89 draw calls.
+- Rows, ms with the normal turn beside it: no final pass 25.2 (23.9); no shadows 32.9 (27.0); no plants 16.2 (33.0); no buildings 19.5 (32.3); no people 24.1 (23.2); no ground 18.0 (21.0); no water 20.6 (20.4); no sky 20.4 (19.7); no display 21.9 (19.9); no drawing 11.1 (19.6).
+- The normal turns swing between 19.6 and 33.0 in one test, so single rows are rough. Plants look like the dearest part now, buildings next (drawing script 6.9 to 4.3 without them). Ground is about 3 ms, was about 9.
+- Fit: about 16.6 ms fixed plus 14.3 for a full-size picture.
