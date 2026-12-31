@@ -40,7 +40,7 @@ export function makeMenus(ctx, root, api) {
   async function speedTest() {
     const { runBench } = await import('../core/bench.js'); while (stack.length) close(); S.lock('bench', true);
     const note = el('benchnote'); note.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);padding:.5em 1em;background:#120e0acc;color:#efe4cb;border-radius:4px'; root.append(note); let text;
-    try { ({ text } = await runBench(ctx, (label, i) => { note.textContent = `Testing ${i + 1} of 12: ${label.toLowerCase()}`; })); } catch (e) { text = `The test stopped: ${e.message}`; } finally { note.remove(); S.lock('bench', false); }
+    try { ({ text } = await runBench(ctx, (label, i, n) => { note.textContent = `Testing ${i + 1} of ${n}: ${label.toLowerCase()}`; })); } catch (e) { text = `The test stopped: ${e.message}`; } finally { note.remove(); S.lock('bench', false); }
     const l = open('speed', el('pause', `<h2>Speed test</h2><p class="hint" style="white-space:pre-line;text-align:left;font-size:13px;line-height:1.3;user-select:text;-webkit-user-select:text;columns:2;max-width:46em">${text}</p><div class="menu">${btn('Copy the result', 'copy', '')}${btn('Close', 'back', '')}</div>`), { act: { copy(_, f) { const no = () => { f.textContent = 'Take a screenshot instead'; }; navigator.clipboard?.writeText(text).then(() => { f.textContent = 'Copied'; }, no) ?? no(); } } }); ctx.benchResult = text; return l;
   }
   // ---- title and pause
