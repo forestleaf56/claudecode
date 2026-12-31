@@ -195,7 +195,7 @@ export async function createPost(ctx) {
   const post = ctx.post = { scale: 1, exposure: 1, bias: 1, motionBlur: false, grain: M.out.uniforms.uGrain.value, frameMs: 0, dynamic: !still, reset() { frames = 0; } };
   let W = 0, H = 0, frames = 0, histI = 0, expI = 0, tick = 0, lost = false, time = 0, resizeAt = 0, pending = false;
   // Smooth holds a quicker pace than Low. Its floor is 0.7 of a page pixel.
-  const target = ctx.lite ? 28 : ctx.platform?.touch ? 1000 / 30 : 1000 / 60, minScale = ctx.lite ? .5625 : ctx.platform?.touch ? .5 : .6;
+  const target = ctx.lite ? 23 : ctx.platform?.touch ? 1000 / 30 : 1000 / 60, minScale = ctx.lite ? .5625 : ctx.platform?.touch ? .5 : .6;
   function allocate() {
     const w = canvas.width, h = canvas.height; W = Math.max(8, Math.round(w * post.scale)); H = Math.max(8, Math.round(h * post.scale)); res.value.set(W, H); R.scene.setSize(W, H);
     if (!cheap) { R.comp.setSize(W, H); R.hist.forEach(r => r.setSize(W, H)); if (useAO) { aoRes.value.set(Math.ceil(W * tier.ao), Math.ceil(H * tier.ao)); R.ao.forEach(r => r.setSize(aoRes.value.x, aoRes.value.y)); } if (useShaft) R.shaft.setSize(Math.ceil(W / 2), Math.ceil(H / 2)); }
@@ -203,7 +203,8 @@ export async function createPost(ctx) {
   }
   // A phone rotating or a browser bar sliding fires many resize events: only the last one reallocates
   ctx.events.on('resize', () => { pending = true; resizeAt = performance.now() + (still || !W ? 0 : 140); });
-  const dyn = createDynamicScale({ target, min: minScale }); post.dyn = dyn; post.setScale = s => { post.scale = s; allocate(); };
+  // Smooth keeps speed in reserve for walking and crowds.
+  const dyn = createDynamicScale({ target, min: minScale, ...(ctx.lite ? { max: .75, step: .88, proof: .08 } : {}) }); post.dyn = dyn; if (!still) post.scale = dyn.scale; post.setScale = s => { post.scale = s; allocate(); };
   function dynamic(now) { if (!post.dynamic || document.hidden) return dyn.skip(); if (dyn.frame(now)) { post.scale = dyn.scale; allocate(); } post.frameMs = dyn.ms; }
   const onLost = () => { lost = true; }, onRestored = () => { lost = false; sky?.restore(); lite?.reset(); W = 0; frames = 0; dyn.skip(); };
   canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onRestored);
