@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { InstanceSet } from './scatter.js';
 import { vegMaterial } from './shader.js';
 import { hash, ss } from './biome.js';
+import { hollowAt, trackAt } from './meadow.js';
 const sphere = new THREE.Sphere(), CS = 8;
 export async function createPlants(ctx, parts, tex, B, Q, clears) {
   const [map, nrm] = await Promise.all([tex('plants_d', 1), tex('plants_n')]), group = new THREE.Group(), R = Q.plantR, D0 = Q.plantL, V4 = (...a) => new THREE.Vector4(...a), o = { map, nrm, trans: [.75, .8, .32], cover: .3, normalScale: .6 };
@@ -14,9 +15,9 @@ export async function createPlants(ctx, parts, tex, B, Q, clears) {
   function cell(ci, cj) {
     const k = ci * 4096 + cj; let c = cache.get(k); if (c) return c; c = []; const N = 92; let y0 = 1e9, y1 = -1e9;
     for (let n = 0; n < N; n++) {
-      const x = (ci + hash(ci * 131 + n, cj, 81)) * CS, z = (cj + hash(ci, cj * 131 + n, 82)) * CS, h = B.heightAt(x, z), r = hash(ci * 97 + n, cj, 83), g = hash(ci, cj * 89 + n, 84), road = B.roadAt(x, z), wat = B.waterAt(x, z), v = B.villageAt(x, z); if (road > .12 || h > 215) continue; const wet = B.wetAt(x, z), sl = B.slopeAt(x, z); if (sl > 1 || clears.at(x, z) > .3) continue;
+      const x = (ci + hash(ci * 131 + n, cj, 81)) * CS, z = (cj + hash(ci, cj * 131 + n, 82)) * CS, h = B.heightAt(x, z), r = hash(ci * 97 + n, cj, 83), g = hash(ci, cj * 89 + n, 84), road = B.roadAt(x, z), wat = B.waterAt(x, z), v = B.villageAt(x, z); if (road > .12 || h > 215) continue; const wet = B.wetAt(x, z), sl = B.slopeAt(x, z); if (sl > 1 || clears.at(x, z) > .3 || (!Q.low && trackAt(x, z) > .2)) continue;
       let t = null, s = .75 + .55 * hash(n, ci, cj);
-      const shore = Math.max(ss(1.5, .75, h) * ss(-.85, .15, h), wat > .12 && wat < .8 ? ss(1.1, .2, h - (h - .4)) * .0 + (wat > .2 ? .55 : .3) : 0);
+      const wetland = Q.low ? 0 : hollowAt(x, z), shore = Math.max(wetland > .3 ? .16 + .5 * ss(.45, .75, wetland) * (1 - ss(.86, .98, wetland)) : 0, ss(1.5, .75, h) * ss(-.85, .15, h), wat > .12 && wat < .8 ? ss(1.1, .2, h - (h - .4)) * .0 + (wat > .2 ? .55 : .3) : 0);
       if (shore > .02 && r < shore * 1.5 * ss(-.4, .1, B.noise(x / 13, z / 13))) { t = 'reed'; s = .75 + .55 * g; }
       else if (h < .55 || wat > .3) continue;
       else {
@@ -33,7 +34,7 @@ export async function createPlants(ctx, parts, tex, B, Q, clears) {
   }
   return { group, recleared() { cache.clear(); }, refresh(eye, fr) {
     for (const t of T) for (const s of sets[t]) if (s) s.n = 0; const n = Math.ceil(reedR / CS), ei = Math.floor(eye.x / CS), ej = Math.floor(eye.z / CS);
-    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const X = (ei + i + .5) * CS, Z = (ej + j + .5) * CS, D = Math.hypot(X - eye.x, Z - eye.z) - CS * .71; if (D > reedR || Math.abs(X) > 1016 || Math.abs(Z) > 1016) continue; const far = D > R; if (far && B.heightAt(X, Z) > 5 && B.waterAt(X, Z) < .05) continue;
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const X = (ei + i + .5) * CS, Z = (ej + j + .5) * CS, D = Math.hypot(X - eye.x, Z - eye.z) - CS * .71; if (D > reedR || Math.abs(X) > 1016 || Math.abs(Z) > 1016) continue; const far = D > R; if (far && B.heightAt(X, Z) > 5 && B.waterAt(X, Z) < .05 && (Q.low || !hollowAt(X, Z))) continue;
       sphere.center.set(X, B.heightAt(X, Z) + .5, Z); sphere.radius = CS * .72 + 4; if (D > 3 && !fr.intersectsSphere(sphere)) continue;
       for (const p of cell(ei + i, ej + j)) { const q = Math.hypot(p.x - eye.x, p.z - eye.z), s = sets[p.t], lim = (p.t === 'reed' ? reedR : R) * (.6 + .4 * p.seed); if (q > lim) continue; if (s[0] && q < D0 + 1) s[0].push(p); if (!s[0] || q > D0 - 4) s[1].push(p); } }
     for (const t of T) for (const s of sets[t]) if (s) s.flush();

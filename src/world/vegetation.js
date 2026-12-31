@@ -13,6 +13,7 @@ import { createPlants } from './veg/plants.js';
 import { createClears } from './veg/clears.js';
 import { createGround, settle } from './veg/ground.js';
 import { createGrass, groundTextures } from './veg/grass.js';
+import { dress } from './veg/meadow.js';
 // lods: mesh LOD end distances; geo: which baked LOD each uses. rock: LOD0 end, range, range per metre of radius.
 const G = (tile, r0, r1, fade, density, segs, w, len, grow) => ({ tile, r0, r1, fade, density, segs, w, len, grow });
 // Clump cards: the short filler under the blades, and the whole meadow further out.
@@ -27,7 +28,7 @@ TIERS.ultra = { ...TIERS.high, lods: [20, 50, 100], caps: [200, 600, 1800] };
 export async function createVegetation(ctx) {
   if (ctx.lite) return (await import('./smooth/vegetation.js')).createVegetation(ctx); // frozen, see there
   const { scene, camera, ground } = ctx, Q = { ...(TIERS[ctx.tier ?? ctx.quality] ?? TIERS.high) }, B = createBiome(ground), tex = textures(Q.low, Q.aniso), clears = createClears();
-  U.tWind.value = windTexture(); opts.taa = !Q.low; const { trees, rocks } = placeAll(ground, B); decorate(trees, ground); decorate(rocks, ground);
+  U.tWind.value = windTexture(); opts.taa = !Q.low; const { trees, rocks } = placeAll(ground, B); dress(ground, B, trees, rocks); decorate(trees, ground); decorate(rocks, ground);
   const [tp, pp] = await Promise.all([loadParts('trees'), loadParts('props')]), group = new THREE.Group(); group.name = 'vegetation'; settle(rocks, Object.fromEntries(['logA', 'logB', 'stumpA', 'stumpB'].map(t => [t, pp[`${t}_1`][0].geo])), ground);
   // Contact shade under everything heavy enough to sit in the turf.
   const marks = []; for (const o of rocks) { const b = pp[`${o.t}_1`][0].geo.boundingBox, hx = (b.max.x - b.min.x) * .5 * o.s, hz = (b.max.z - b.min.z) * .5 * o.s; if (Math.max(hx, hz) < .28 || o.ux * o.ux + o.uz * o.uz > .5) continue; const cx = (b.max.x + b.min.x) * .5 * o.s, cz = (b.max.z + b.min.z) * .5 * o.s; marks.push({ x: o.x + cx * o.cos + cz * o.sin, z: o.z + cz * o.cos - cx * o.sin, y: o.y, hx: hx * 1.12 + .22, hz: hz * 1.12 + .22, cos: o.cos, sin: o.sin, of: o }); }

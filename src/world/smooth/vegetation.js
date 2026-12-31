@@ -14,6 +14,7 @@ import { createRocks } from './veg/rocks.js';
 import { createPlants } from './veg/plants.js';
 import { createClears } from './veg/clears.js';
 import { createGrass, groundTextures } from './veg/grass.js';
+import { dress } from '../veg/meadow.js';
 // lods: mesh LOD end distances; geo: which baked LOD each uses. rock: LOD0 end, range, range per metre of radius.
 const G = (tile, r0, r1, fade, density, segs, w, len, grow) => ({ tile, r0, r1, fade, density, segs, w, len, grow });
 // Clump cards: the short filler under the blades, and the whole meadow further out.
@@ -24,7 +25,7 @@ const TIERS = {
 const GUST = { storm: 2, overcast: 1.3, mist: .5 };
 export async function createVegetation(ctx) {
   const { scene, camera, ground } = ctx, Q = { ...TIERS.smooth }, B = createBiome(ground), tex = textures(Q.low, Q.aniso), clears = createClears();
-  U.tWind.value = windTexture(); opts.taa = !Q.low; const { trees, rocks } = placeAll(ground, B); decorate(trees, ground); decorate(rocks, ground);
+  U.tWind.value = windTexture(); opts.taa = !Q.low; const { trees, rocks } = placeAll(ground, B); dress(ground, B, trees, rocks, false); decorate(trees, ground); decorate(rocks, ground);
   const [tp, pp] = await Promise.all([loadParts('trees'), loadParts('props')]), group = new THREE.Group(); group.name = 'vegetation';
   const parts = await Promise.all([createTrees(ctx, tp, tex, trees, Q), createRocks(ctx, pp, tex, rocks, Q), createPlants(ctx, pp, tex, B, Q, clears)]); parts.push(createGrass(ctx, groundTextures(ground, B), Q, clears));
   for (const p of parts) group.add(p.group); group.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(group);

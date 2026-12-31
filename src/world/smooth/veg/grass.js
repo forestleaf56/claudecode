@@ -48,7 +48,7 @@ const VM = /* glsl */`
 		float mat0 = 0.0, cz = 1.0; float low = step( 0.52, fract( r2 * 5.3 ) ); float L = cv.b * mix( 0.62, 1.22, ck ) * mix( mix( 0.72, 1.15, r2 ), mix( 0.30, 0.55, r2 ), low ) * mix( 0.72, 1.22, n1 ) * mix( 0.22, 1.0, road ) * ( 1.0 - 0.78 * clr ) * uBlade.y; float tall = step( 0.955, fract( r2 * 17.0 ) ); L *= ( 1.0 + tall * 0.55 ) * mix( 1.0, 0.62, vS.x ) * mix( 1.0, 1.38, vS.y * step( 0.35, r2 ) ) * mix( 0.80, 1.18, smoothstep( 0.3, 0.7, sp.g ) );
 		#ifdef GRASS_CARD
 			// A card is a whole clump; short filler creeps out over path edges where single blades give up.
-			L = cv.b * uBlade.y * mix( 0.78, 1.25, r2 ) * mix( 0.8, 1.2, n1 ) * mix( 0.30, 1.0, road ) * ( 1.0 - 0.7 * clr ) * mix( 1.0, 0.74, vS.x ) * mix( 1.0, mix( 0.7, 1.45, fract( r2 * 47.0 ) ), vS.y ) * mix( 1.0, 1.25, vS.z ); mat0 = step( fract( r2 * 61.0 ), MATS + SPARE * smoothstep( 0.55, 0.25, dens ) ) * step( mk.r, 0.12 ) * ( 1.0 - step( 26.0, dist ) ); cz = mix( 1.14, 1.75, smoothstep( 0.42, 0.60, n2 * 0.6 + n1 * 0.4 ) * ( 0.4 + 0.6 * ck ) ); L *= mix( 0.84, 1.30, smoothstep( 0.7, 1.6, cz ) ); float cell = vS.z > 0.5 ? 3.0 : vS.x > 0.5 ? 0.0 : vS.y > 0.5 && fract( r2 * 23.0 ) < 0.38 ? 2.0 : fract( r2 * 9.7 ) < 0.72 ? 1.0 : fract( r2 * 31.0 ) < 0.8 ? 0.0 : 2.0;
+			L = cv.b * uBlade.y * mix( 0.78, 1.25, r2 ) * mix( 0.8, 1.2, n1 ) * mix( 0.30, 1.0, road ) * ( 1.0 - 0.7 * clr ) * mix( 1.0, 0.74, vS.x ) * mix( 1.0, mix( 0.7, 1.45, fract( r2 * 47.0 ) ), vS.y ) * mix( 1.0, 1.25, vS.z ); mat0 = step( fract( r2 * 61.0 ), MATS + SPARE * smoothstep( 0.55, 0.25, dens ) ) * step( mk.r, 0.12 ) * ( 1.0 - step( 26.0, dist ) ); cz = mix( 1.14, 1.75, smoothstep( 0.42, 0.60, n2 * 0.6 + n1 * 0.4 ) * ( 0.4 + 0.6 * ck ) ); L *= mix( 0.84, 1.30, smoothstep( 0.7, 1.6, cz ) ) * mix( 1.0, 0.22, step( 60.0, uRing.z ) * smoothstep( uRing.z - uRing.w - 12.0, uRing.z - 4.0, dist ) ); /* the outermost clumps sink into the turf painted under them, so the meadow has no rim */ float cell = vS.z > 0.5 ? 3.0 : vS.x > 0.5 ? 0.0 : vS.y > 0.5 && fract( r2 * 23.0 ) < 0.38 ? 2.0 : fract( r2 * 9.7 ) < 0.72 ? 1.0 : fract( r2 * 31.0 ) < 0.8 ? 0.0 : 2.0;
 			float pick = fract( r2 * 9.7 ); if ( mat0 > 0.5 ) cell = pick < mix( 0.50, 0.08, max( cv.g, smoothstep( 0.66, 0.50, dens ) ) ) ? 0.0 : pick < 0.60 ? 1.0 : pick < 0.86 ? 2.0 : 3.0;
 			vU = vec2( ( cell + 0.5 + 0.49 * position.x * ( r1 * 71.0 - floor( r1 * 71.0 ) > 0.5 ? 1.0 : -1.0 ) ) * 0.25, ( position.y * 0.97 + mat0 + 0.008 ) * 0.5 );
 		#endif
@@ -74,16 +74,16 @@ const VM = /* glsl */`
 			p.y += dot( g.yz, mat0 > 0.5 ? p.xz : sd * side * wi ) / CELLM; if ( mat0 > 0.5 ) t = 0.10 + 0.30 * fract( r1 * 131.0 );
 		#endif
 		 vec3 nn = normalize( cross( vec3( sd.x, 0.0, sd.y ), tan3 ) ); if ( dot( nn, view ) < 0.0 ) nn = - nn; vUp = normalize( vec3( - g.y, 2.0, - g.z ) );
-		objectNormal = normalize( mix( nn + vec3( sd.x, 0.0, sd.y ) * side * 0.45, vUp, 0.45 + 0.4 * smoothstep( 8.0, 45.0, dist ) ) ); if ( mat0 > 0.5 ) objectNormal = vUp; transformed = vec3( w.x, g.x - 0.02, w.y ) + p;
+		objectNormal = normalize( mix( nn + vec3( sd.x, 0.0, sd.y ) * side * 0.45, vUp, 0.62 + 0.32 * smoothstep( 6.0, 34.0, dist ) ) ); if ( mat0 > 0.5 ) objectNormal = vUp; transformed = vec3( w.x, g.x - 0.02, w.y ) + p;
 		vG = vec4( t, side, ck, r2 ); // The same macro colour the terrain paints, so meadow and ground agree at every distance.
-		vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ), gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vB = vec4( vec3( 0.0445, 0.0660, 0.0170 ) * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), gs ) * ( 0.72 + 0.56 * gn ), max( smoothstep( 12.0, 75.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) ); if ( mat0 > 0.5 ) vB = vec4( mix( vec3( dot( vB.rgb, vec3( 0.34, 0.58, 0.08 ) ) ), vB.rgb, 0.66 ), 0.5 );
-		vH = vec4( cv.a * 0.45 + gs * 0.30 - 0.12 + ( n1 - 0.5 ) * 0.6, cv.g, gu.x * wd, tall );
+		vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ), gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vec4 bm = gc.brga; vB = vec4( vec3( 0.0610, 0.0860, 0.0217 ) * mix( vec3( 0.80, 0.94, 0.76 ), vec3( 1.24, 1.07, 0.94 ), gs ) * ( 0.72 + 0.56 * gn ) * mix( vec3( 0.74, 0.88, 0.80 ), vec3( 1.20, 1.09, 0.92 ), smoothstep( 0.36, 0.64, ga.g ) ), max( smoothstep( 8.0, 58.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) ); if ( mat0 > 0.5 ) vB = vec4( mix( vec3( dot( vB.rgb, vec3( 0.34, 0.58, 0.08 ) ) ), vB.rgb, 0.66 ), 0.5 );
+		vB.rgb *= mix( vec3( 1.0 ), mix( vec3( 1.12, 0.96, 0.76 ), vec3( 0.62, 0.74, 0.62 ), smoothstep( 0.42, 0.58, bm.r ) ), smoothstep( 0.12, 0.34, abs( bm.r - 0.5 ) ) ) * ( 0.78 + 0.44 * bm.b ); vH = vec4( cv.a * 0.45 + gs * 0.30 - 0.12 + ( n1 - 0.5 ) * 0.6, cv.g, gu.x * wd, tall );
 	} }
 `;
 export function createGrass(ctx, tex, Q, clears) {
   const group = new THREE.Group(), rings = [], cards = grassCards();
   for (const [i, c0] of Q.grass.entries()) {
-    const c = i ? c0 : { ...c0, density: 19.25 }; // a few clumps less than before, each one wider
+    const c = { ...c0, density: i ? c0.density * .94 : 18.2 }; // the turf painted on the ground closes the gaps, so fewer clumps do
     const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (c.r0 ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tClear: { value: clears.tex }, tCard: { value: cards }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!c.r0) own.uRing.value.y = -99;
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VP).replace('#include <beginnormal_vertex>', VM).replace('#include <begin_vertex>', '');
@@ -103,7 +103,11 @@ export function createGrass(ctx, tex, Q, clears) {
 		float rib = abs( vG.y );
 	#endif
 	 vegAlb *= mix( 1.16, 0.94, smoothstep( 0.0, 0.35, rib ) ) * mix( 0.86, 1.12, vG.z );
-	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.85, 0.6, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 ); vegAo = mix( mix( 0.46, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
+	vegAlb = mix( vegAlb, vB.rgb * mix( 0.95, 1.62, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.85, 0.6, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 ); 
+		#ifdef TW_UBO
+			vegAlb *= 1.0 - 0.34 * twAmb.a; // as dark in the rain as the ground
+		#endif
+		vegAo = mix( mix( 0.70, 1.0, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.82, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')
         .replace('#include <aomap_fragment>', FACING + 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * vegNv * GLOSS * 0.35; reflectedLight.directSpecular *= vegAo * vegNv * GLOSS * 0.5;');
     }; mat.defines.GLOSS = Q.low ? '0.35' : '1.0'; mat.defines.TONEK = Q.low ? '0.90' : '1.0'; mat.defines.MATS = '0.03'; mat.defines.SPARE = '0.16'; mat.defines.CELLM = CELL.toFixed(1); mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;

@@ -31,7 +31,7 @@ function tileGeometry(blades, segs, seed, card) {
 }
 const VP = /* glsl */`
 ${WIND}
-attribute vec4 aB; attribute vec3 iT; uniform vec4 uRing, uBlade; uniform highp sampler2D tH; uniform sampler2D tM, tC, tGN, tClear, tWood; varying vec4 vB; varying vec3 vS; varying vec2 vU; varying vec4 vG; varying vec4 vH; varying vec3 vUp;
+attribute vec4 aB; attribute vec3 iT; uniform vec4 uRing, uBlade; uniform highp sampler2D tH; uniform sampler2D tM, tC, tGN, tClear, tWood, tTurf; varying vec4 vB; varying vec3 vS; varying vec2 vU; varying vec4 vG; varying vec4 vH; varying vec3 vUp;
 float h1( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 vec2 h2( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.xx + q.yz ) * q.zy ); }
 float gH( ivec2 p ) { return texelFetch( tH, clamp( p, ivec2( 0 ), ivec2( ${GRID - 1} ) ), 0 ).r; }
@@ -48,11 +48,19 @@ const VM = /* glsl */`
 	float road = smoothstep( 0.72, 0.22, mk.r + ( r2 - 0.5 ) * 0.25 + ( n2 - 0.5 ) * 0.3 ), dens = cv.r * ROADK * smoothstep( 0.62, 1.05, g.x + r2 * 0.25 ) * ( 1.0 - smoothstep( 0.18, 0.42, mk.g ) ) * ( 1.0 - smoothstep( 0.62, 1.05, slope + ( n2 - 0.5 ) * 0.5 ) );
 	float clr = textureLod( tClear, ( w + ${HALF}.0 ) / ${HALF * 2}.0, 0.0 ).r; dens *= 1.0 - smoothstep( 0.45, 0.95, clr + ( r2 - 0.5 ) * 0.3 );
 	// Worn soil, by the rule the ground shader paints it with.
-	vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ); float gf = mix( textureLod( tGN, w / 7.3, 0.0 ).a, 0.5, smoothstep( 50.0, 160.0, dist ) ), bare = smoothstep( 0.56, 0.76, ga.b * 0.6 + gf * 0.4 + ( gb.r - 0.5 ) * 0.3 ) * ( 1.0 - 0.9 * textureLod( tWood, ( ( w + ${HALF}.0 ) / 4.0 + 0.5 ) / 513.0, 0.0 ).r ); dens *= 1.0 - WORN * bare;
+	vec4 ga = textureLod( tGN, w / 41.0, 0.0 ), gb = textureLod( tGN, w / 233.0 + 0.31, 0.0 ); float gf = mix( textureLod( tGN, w / 7.3, 0.0 ).a, 0.5, smoothstep( 50.0, 160.0, dist ) ), bare = smoothstep( 0.56, 0.76, ga.b * 0.6 + gf * 0.4 + ( gb.r - 0.5 ) * 0.3 ) * ( 1.0 - 0.9 * textureLod( tWood, ( ( w + ${HALF}.0 ) / 4.0 + 0.5 ) / 513.0, 0.0 ).r ); vec4 td = vec4( 0.0 );
+	#ifndef GREENER
+		td = textureLod( tTurf, ( w + 1024.0 ) / 2048.0, 0.0 ); td.ba *= 1.0 - td.r;
+	#endif
+	 dens *= ( 1.0 - WORN * bare * ( 1.0 - td.b ) ) * ( 1.0 - 0.94 * smoothstep( 0.25, 0.65, td.g + ( r2 - 0.5 ) * 0.4 ) );
 	dens *= mix( 1.0, smoothstep( 0.2, 0.5, n2 * 0.6 + ck * 0.5 ), 0.22 ); float edge = smoothstep( uRing.y, uRing.y + uRing.w, dist ) * ( 1.0 - smoothstep( uRing.z - uRing.w, uRing.z, dist ) );
 	if ( r1 < dens * edge ) {
 		// Species drift in and out in patches: x is fine blue-green fescue, y is tall bent with straw heads; the rest is broad meadow grass.
-		vec4 sp = textureLod( tGN, w / 31.0 + 0.17, 0.0 ); vS = vec3( smoothstep( 0.50, 0.64, sp.r + ( ck - 0.5 ) * 0.4 ), smoothstep( 0.54, 0.68, sp.b + ( ck - 0.5 ) * 0.4 ), smoothstep( 0.35, 0.75, mk.a + ( sp.g - 0.5 ) * 0.5 ) ); vS.y *= 1.0 - vS.x; vS.xy *= 1.0 - vS.z;
+		vec4 sp = textureLod( tGN, w / 31.0 + 0.17, 0.0 ); 
+		#ifndef GREENER
+			td.a = smoothstep( 0.30, 0.62, td.a + ( ga.g - 0.5 ) * 0.5 );
+		#endif
+		vS = vec3( smoothstep( 0.50, 0.64, sp.r + ( ck - 0.5 ) * 0.4 ), smoothstep( 0.54, 0.68, sp.b + ( ck - 0.5 ) * 0.4 ), smoothstep( 0.35, 0.75, mk.a + ( sp.g - 0.5 ) * 0.5 ) ); vS.y = max( vS.y, 0.85 * td.a ); vS.z = max( vS.z, smoothstep( 0.35, 0.7, td.b ) ); vS.x *= 1.0 - 0.8 * td.a; vS.y *= 1.0 - vS.x; vS.xy *= 1.0 - vS.z;
 		float mat0 = 0.0, cz = 1.0; float low = step( 0.52, fract( r2 * 5.3 ) ); float L = cv.b * mix( 0.62, 1.22, ck ) * mix( mix( 0.72, 1.15, r2 ), mix( 0.30, 0.55, r2 ), low ) * mix( 0.72, 1.22, n1 ) * mix( 0.22, 1.0, road ) * ( 1.0 - 0.78 * clr ) * uBlade.y; float tall = step( 0.955, fract( r2 * 17.0 ) ) * ( 1.0 - smoothstep( 5.0, 10.0, dist ) ); L *= ( 1.0 + tall * 0.55 ) * mix( 1.0, 0.62, vS.x ) * mix( 1.0, 1.38, vS.y * step( 0.35, r2 ) ) * mix( 0.80, 1.18, smoothstep( 0.3, 0.7, sp.g ) );
 		#ifdef GRASS_CARD
 			// A card is a whole clump; short filler creeps out over path edges where single blades give up.
@@ -60,7 +68,7 @@ const VM = /* glsl */`
 			float pick = fract( r2 * 9.7 ); if ( mat0 > 0.5 ) cell = pick < mix( 0.50, 0.08, max( cv.g, smoothstep( 0.66, 0.50, dens ) ) ) ? 0.0 : pick < 0.60 ? 1.0 : pick < 0.86 ? 2.0 : 3.0;
 			vU = vec2( ( cell + 0.5 + 0.49 * position.x * ( r1 * 71.0 - floor( r1 * 71.0 ) > 0.5 ? 1.0 : -1.0 ) ) * 0.25, ( position.y * 0.97 + mat0 + 0.008 ) * 0.5 );
 		#endif
-		L *= ( 1.0 - 0.4 * bare ) * mix( 1.0, STAND, smoothstep( 0.55, 0.88, cv.b ) * ( 1.0 - 0.4 * cv.g ) ); float t = position.y, side = position.x; float lean = 0.30 + 0.55 * fract( r1 * 91.7 / max( dens, 0.05 ) ) + 0.25 * ck; vec2 out2 = w - cc; float ang = r2 * 6.2832; vec2 face = normalize( vec2( cos( ang ), sin( ang ) ) * 0.75 + normalize( out2 + 1e-4 ) * 0.8 + ( ch - 0.5 ) * 0.9 );
+		L *= ( 1.0 - 0.4 * bare ) * ( 1.0 - 0.6 * td.g ) * MEADOWL * mix( 1.0, STAND, smoothstep( 0.55, 0.88, cv.b ) * ( 1.0 - 0.4 * cv.g ) ); float t = position.y, side = position.x; float lean = 0.30 + 0.55 * fract( r1 * 91.7 / max( dens, 0.05 ) ) + 0.25 * ck; vec2 out2 = w - cc; float ang = r2 * 6.2832; vec2 face = normalize( vec2( cos( ang ), sin( ang ) ) * 0.75 + normalize( out2 + 1e-4 ) * 0.8 + ( ch - 0.5 ) * 0.9 );
 		// No stalk stands across the view right before the eye, and none grows past the hip.
 		L = min( L, 1.05 + 0.25 * r2 ) * mix( 0.45, 1.0, smoothstep( 0.6, 2.6, dist ) );
 		vec2 gu = vegGust( w ); float wd = uWind.z, push = ( 0.12 + 0.95 * gu.x ) * wd + 0.10 * wd * sin( uTime * ( 2.6 + r2 ) + r1 * 60.0 + dot( w, uWind.xy ) * 1.4 );
@@ -85,16 +93,23 @@ const VM = /* glsl */`
 		#endif
 		 vec3 nn = normalize( cross( vec3( sd.x, 0.0, sd.y ), tan3 ) ); if ( dot( nn, view ) < 0.0 ) nn = - nn; vUp = normalize( vec3( - g.y, 2.0, - g.z ) );
 		objectNormal = normalize( mix( nn + vec3( sd.x, 0.0, sd.y ) * side * 0.45, vUp, 0.45 + 0.4 * smoothstep( 8.0, 45.0, dist ) ) ); if ( mat0 > 0.5 ) objectNormal = vUp; transformed = vec3( w.x, g.x - 0.02, w.y ) + p;
-		vG = vec4( t, side, ck, r2 ); // The same macro colour the terrain paints, so meadow and ground agree at every distance.
+		vG = vec4( t, side, ck, r2 );
+			#if defined( GRASS_CARD ) && defined( BLOOM )
+				vG.y = 0.0; if ( mat0 < 0.5 && dist > 6.0 ) { vec4 fl = textureLod( tGN, w / 67.0 + 0.43, 0.0 ); float q = fract( r2 * 83.0 ); vG.y = q < 0.75 * smoothstep( 0.50, 0.66, fl.r + td.b * 0.12 ) ? 1.0 : q < 0.7 * smoothstep( 0.52, 0.66, fl.g ) ? 2.0 : q < 0.7 * smoothstep( 0.55, 0.68, fl.b + td.a * 0.08 ) ? 3.0 : 0.0; }
+			#endif // The same macro colour the terrain paints, so meadow and ground agree at every distance.
 		vec4 gc = textureLod( tGN, w / 1370.0 + 0.7, 0.0 ); float gs = smoothstep( 0.35, 0.72, gc.r * 0.5 + gb.b * 0.5 ), gn = gb.g * 0.7 + ga.g * 0.3; vB = vec4( vec3( 0.0445, 0.0660, 0.0170 ) * mix( vec3( 0.82, 0.92, 0.74 ), vec3( 1.42, 1.13, 1.05 ), gs ) * ( 0.72 + 0.56 * gn ), max( smoothstep( 12.0, 75.0, dist ), 0.6 * ( 1.0 - smoothstep( 0.10, 0.38, L ) ) ) ); if ( mat0 > 0.5 ) vB = vec4( mix( vec3( dot( vB.rgb, vec3( 0.34, 0.58, 0.08 ) ) ), vB.rgb, 0.66 ), 0.5 );
-		vB.rgb *= mix( 0.86, 1.16, smoothstep( 0.25, 0.8, cv.b ) ); vH = vec4( cv.a * 0.45 + gs * 0.30 - 0.12 + ( n1 - 0.5 ) * 0.6, cv.g, gu.x * wd, tall );
+		vB.rgb *= mix( 0.86, 1.16, smoothstep( 0.25, 0.8, cv.b ) ) * mix( vec3( 1.0 ), vec3( 1.92, 1.36, 0.86 ), td.a ) * mix( vec3( 1.0 ), vec3( 0.58, 0.80, 0.62 ), td.b ); 
+			#ifdef GREENER
+				vB.rgb *= vec3( 1.02, 1.26, 0.90 );
+			#endif
+			vH = vec4( td.a * 0.45 - td.b * 0.2 + cv.a * 0.45 + gs * 0.30 - 0.12 + ( n1 - 0.5 ) * 0.6, cv.g, gu.x * wd, tall );
 	} }
 `;
 export function createGrass(ctx, tex, Q, clears) {
   const group = new THREE.Group(), rings = [], cards = grassCards();
   for (const [i, c0] of Q.grass.entries()) {
     const c = Q.low && !i ? { ...c0, density: c0.density * .92 } : c0; // wider clumps on the small tiers: fewer of them fill the same ground
-    const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (c.r0 ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tWood: { value: tex.w }, tClear: { value: clears.tex }, tCard: { value: cards }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!c.r0) own.uRing.value.y = -99;
+    const mat = new THREE.MeshStandardMaterial({ roughness: .68, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), own = { uRing: { value: new THREE.Vector4(c.tile, c.r0 - (c.r0 ? c.fade : 9), c.r1, c.fade) }, uBlade: { value: new THREE.Vector4(c.w, c.len, c.grow, 1) }, tH: { value: tex.h }, tM: { value: tex.m }, tC: { value: tex.c }, tWood: { value: tex.w }, tTurf: { value: ctx.terrain?.turf ?? U.tWind.value }, tClear: { value: clears.tex }, tCard: { value: cards }, tGN: { value: ctx.terrain?.noise ?? U.tWind.value } }; if (!c.r0) own.uRing.value.y = -99;
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VP).replace('#include <beginnormal_vertex>', VM).replace('#include <begin_vertex>', '');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vG, vH, vB; varying vec3 vS; varying vec2 vU; uniform sampler2D tCard; varying vec3 vUp; vec3 vegAlb; float vegAo;').replace('#include <map_fragment>', /* glsl */`
@@ -113,10 +128,14 @@ export function createGrass(ctx, tex, Q, clears) {
 		float rib = abs( vG.y );
 	#endif
 	 vegAlb *= mix( 1.16, 0.94, smoothstep( 0.0, 0.35, rib ) ) * mix( 0.86, 1.12, vG.z );
-	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.74, 0.5, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 ); vegAo = mix( mix( 0.58, 1.05, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
+	vegAlb = mix( vegAlb, vB.rgb * mix( 1.0, 2.1, t ) * mix( 0.85, 1.15, vG.z ), vB.w * mix( 0.70, 0.45, max( vS.x, max( vS.y, vS.z ) ) ) ); vegAlb = mix( vB.rgb, vegAlb, smoothstep( 0.0, ROOT, t ) * 0.75 + 0.25 );
+	#if defined( GRASS_CARD ) && defined( BLOOM )
+		if ( vG.y > 0.5 && t > 0.5 ) { vec2 fc = vU * vec2( 60.0, 34.0 ), fi = floor( fc ); fc = fract( fc ) - 0.5; float fk = fract( sin( dot( fi, vec2( 12.7, 78.2 ) ) + vG.w * 91.0 ) * 43758.5 ); if ( fk > mix( 0.66, 0.22, vB.w ) && dot( fc, fc ) < 0.17 ) vegAlb = ( vG.y < 1.5 ? vec3( 0.80, 0.58, 0.035 ) : vG.y < 2.5 ? vec3( 0.80, 0.80, 0.72 ) : vec3( 0.42, 0.20, 0.55 ) ) * ( 0.7 + 0.4 * fk ); }
+	#endif
+ vegAo = mix( mix( 0.66, 1.08, smoothstep( 0.0, 0.7, t ) ), 1.0, vB.w * 0.6 ); diffuseColor.rgb = vegAlb * mix( mix( 0.62, 1.0, smoothstep( 0.0, 0.5, t ) ), 1.0, vB.w * 0.6 ); }`)
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('*= faceDirection', '*= 1.0')).replace('#include <lights_physical_pars_fragment>', TRANS).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n vegTrans = vegAlb * vec3( 0.95, 1.0, 0.45 ) * mix( 0.05, 1.0, vG.x ) * mix( 1.0, 0.35, vB.w );')
         .replace('#include <aomap_fragment>', FACING + 'reflectedLight.indirectDiffuse *= vegAo; reflectedLight.indirectSpecular *= vegAo * vegNv * GLOSS * 0.35; reflectedLight.directSpecular *= vegAo * vegNv * GLOSS * 0.5;');
-    }; mat.defines.WORN = c.card ? '0.75' : '0.60'; mat.defines.STAND = Q.low ? '1.25' : '1.55'; mat.defines.GLOSS = Q.low ? '0.35' : '1.0'; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CLUMP0 = Q.low ? '1.05' : '0.92'; mat.defines.CLUMP = Q.low ? '1.70' : '1.90'; mat.defines.MATS = '0.03'; mat.defines.SPARE = '0.16'; mat.defines.CELLM = CELL.toFixed(1); mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
+    }; mat.defines.WORN = c.card ? '0.75' : '0.60'; mat.defines.STAND = Q.low ? '1.25' : '1.55'; mat.defines.GLOSS = Q.low ? '0.35' : '1.0'; mat.defines.TONEK = Q.low ? '0.80' : '1.0'; mat.defines.CLUMP0 = Q.low ? '1.05' : '0.92'; mat.defines.CLUMP = Q.low ? '1.70' : '1.90'; mat.defines.MATS = '0.03'; mat.defines.SPARE = '0.16'; mat.defines.CELLM = CELL.toFixed(1); mat.defines.ROOT = Q.low ? '0.75' : '0.45'; mat.defines.ROADK = c.card ? 'smoothstep( 0.92, 0.42, mk.r + ( r2 - 0.5 ) * 0.4 )' : 'road'; if (c.card) mat.defines.GRASS_CARD = ''; mat.defines.MEADOWL = Q.low ? '1.0' : 'mix( mix( 0.82, 1.55, td.a ), 1.55, td.b )'; if (!Q.low) mat.defines.BLOOM = ''; else mat.defines.GREENER = ''; mat.customProgramCacheKey = () => 'veggrass' + !!c.card;
     const blades = Math.round(c.tile * c.tile * c.density), base = tileGeometry(blades, c.segs, 77 + i, c.card), per = (c.segs * 2 - (c.card ? 0 : 1)) * 3, cap = Math.ceil((2 * c.r1 / c.tile + 3) ** 2 * .8);
     const parts = Q.low || c.card ? [.5, 1] : [.25, .5, .68, .84, 1]; for (const [pi, part] of parts.entries()) { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.setDrawRange(0, Math.ceil(blades * part) * per); const it = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', it); g.instanceCount = 0;
       const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; if (Q.low) m.renderOrder = i - 3; /* grass goes before the ground, nearest first, and spares it its shading underneath */ group.add(m); rings.push({ c, part, prev: parts[pi - 1] ?? .015, g, it, cap, m }); }
