@@ -117,8 +117,13 @@ vec3 agx( vec3 c ) {
 	c = clamp( ( log2( max( A * c, 1e-10 ) ) + 12.47393 ) / 16.5, 0.0, 1.0 ); vec3 x2 = c * c, x4 = x2 * x2;
 	c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
 	// Look: contrast, density and a restrained saturation lift, then a split tone led by the hour
-	c = pow( max( c, 0.0 ), vec3( 1.29 ) ) * 1.05; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = l + ( c - l ) * mix( 1.30, 1.06, uNight );
-	c += mix( vec3( -0.008, 0.0, 0.010 ) * ( 1.0 + 1.6 * uGold ), vec3( 0.010, 0.003, -0.008 ), smoothstep( 0.05, 0.62, l ) ) * smoothstep( 0.0, 0.1, l );
+	#ifdef CHEAP
+		c = pow( max( c, 0.0 ), vec3( LOOKP ) ) * LOOKG;
+	#else
+		c = pow( max( c, 0.0 ), mix( vec3( LOOKP - 0.13 ), vec3( LOOKP ), smoothstep( 0.04, 0.42, c ) ) ) * LOOKG;
+	#endif
+	 float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = l + ( c - l ) * mix( 1.30, 1.06, uNight );
+	c += mix( vec3( -0.005, 0.001, 0.006 ) * ( 1.0 + 1.6 * uGold ), vec3( 0.010, 0.003, -0.008 ), smoothstep( 0.05, 0.62, l ) ) * smoothstep( 0.0, 0.1, l );
 	c = B * max( c, 0.0 ); return pow( max( c, 0.0 ), vec3( 2.2 ) );
 }
 float h12( vec2 p ) { vec3 q = fract( p.xyx * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
@@ -153,7 +158,7 @@ void main() {
 	#else
 	vec3 bl = textureLod( tB0, uv, 0.0 ).rgb * E;
 	#endif
-	c += bl * uBloom; { float l = max( c.r, max( c.g, c.b ) ), q = max( 0.0, l - 1.4 ); c *= ( min( l, 1.4 ) + q / ( 1.0 + q * 0.22 ) ) / max( l, 1e-4 ); } vec2 q = uv - 0.5; c *= 1.0 - 0.42 * smoothstep( 0.12, 0.62, dot( q, q ) * 1.15 );
+	c += bl * uBloom; { float l = max( c.r, max( c.g, c.b ) ), q = max( 0.0, l - 1.4 ); c *= ( min( l, 1.4 ) + q / ( 1.0 + q * 0.22 ) ) / max( l, 1e-4 ); } vec2 q = uv - 0.5; c *= 1.0 - VIGN * smoothstep( 0.12, 0.62, dot( q, q ) * 1.15 );
 	c = agx( c ); c = mix( 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, 12.92 * c, step( c, vec3( 0.0031308 ) ) );
 	float g = h12( gl_FragCoord.xy + fract( uTime ) * 311.0 ) + h12( gl_FragCoord.xy * 1.31 + fract( uTime * 1.7 ) * 173.0 ) - 1.0, l = dot( c, vec3( 0.3, 0.59, 0.11 ) ); c += g * ( uGrain * ( 1.0 - 0.7 * l ) + 0.5 / 255.0 );
 	o = vec4( saturate( c ), 1.0 );
@@ -172,7 +177,7 @@ export async function createPost(ctx) {
   const D = { tDepth: V(depthTexture), uProj: V(new THREE.Vector4()), uNF: V2() }, res = V2(), aoRes = V2(), rep = V(new THREE.Matrix4()), enc = hdr ? {} : { ENCODE: 1 };
   const M = {
     down: pass(DOWN, { t: V(null), tExp: V(null), uPx: V2(), uFirst: V(0), uExpCpu: V(0) }, { defines: { ...enc, BMAX: cheap ? '14.0' : '60.0', ...(cheap ? { CHEAP: 1 } : {}) } }), expo: pass(EXPO, { t: V(null), tPrev: V(null), uK: V(1), uBias: V(1) }, { defines: enc }),
-    out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(cheap ? .9 : .11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, ...(cheap ? { CHEAP: 1, FXAA: 1, ...(ctx.lite ? { SHARP: 1 } : {}) } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
+    out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(cheap ? .38 : .11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, LOOKP: ctx.lite ? '1.23' : '1.29', LOOKG: ctx.lite ? '1.05' : '1.05', VIGN: ctx.lite ? '0.26' : '0.42', ...(cheap ? { CHEAP: 1, FXAA: 1, ...(ctx.lite ? { SHARP: 1 } : {}) } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
   };
   if (!cheap) {
     M.up = pass(UP, { t: V(null), tBase: V(null), uPx: V2(), uW: V(.6) });

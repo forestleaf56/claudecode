@@ -65,7 +65,7 @@ float cloudDensity( vec3 p, float h, bool fine ) {
 		float core = smoothstep( 0.0, 0.72, d ), shred = smoothstep( 0.0, 0.35, rim ) * ( 1.0 - core ) * smoothstep( 0.46, 0.80, 1.0 - e0 ); d = d * mix( 0.07, 1.0, core * core ) + shred * 0.045;
 #else
 		e = mix( 1.0 - e, e, saturate( f * 6.0 ) ); // Small clouds are mostly edge: they erode harder and stay thin
-		e = saturate( ( 1.0 - e ) * 1.55 - 0.17 ) * mix( 1.0, 0.86, c ); d *= mix( 0.62, 1.0, c ); d = saturate( ( d - e ) / ( 1.0 - e ) ); d *= mix( 0.35, 1.0, smoothstep( 0.0, 0.5, d ) );
+		e = saturate( ( 1.0 - e ) * 1.55 - 0.17 ) * mix( 1.0, 0.86, c ); d *= mix( 0.62, 1.0, c ); d = saturate( ( d - e ) / ( 1.0 - e ) ); float core = smoothstep( 0.0, 0.65, d ); d *= mix( 0.12, 1.0, core * core ); // a veil at the rim
 #endif
 	}
 	return d * uCloud.y * mix( 0.45, 1.0, saturate( f * 2.5 ) );
@@ -103,7 +103,7 @@ void main() {
 				// Volume: crevices and bases lose the sky, crowns keep it
 				S *= 1.10 - 0.16 * exp( - od * 0.6 ) * saturate( 1.0 - h * 2.2 ); S += mix( uAmbBot, uAmbTop, saturate( h * 1.5 ) ) * ( 0.26 + 0.82 * saturate( h * 1.5 ) ) * exp( - d * 26.0 );
 #else
-				S += mix( uAmbBot, uAmbTop, saturate( h * 1.5 ) ) * ( 0.42 + 0.58 * saturate( h * 1.6 ) ) * exp( - d * 14.0 );
+				S *= mix( 0.42, 1.0, smoothstep( 0.02, 0.42, h ) ); S += mix( uAmbBot, uAmbTop, saturate( h * 1.5 ) ) * ( 0.42 + 0.58 * saturate( h * 1.6 ) ) * exp( - d * 14.0 );
 #endif
 				S += vec3( 0.75, 0.82, 1.0 ) * uFlash * exp( - od * 0.2 );
 				float a_ = 1.0 - exp( - d * st ); L += S * a_ * T; tw += t * a_ * T; ts += a_ * T; T *= 1.0 - a_;
