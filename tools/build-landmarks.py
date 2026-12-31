@@ -62,6 +62,26 @@ def make(name):
         if name == 'bellpost': post(k); meta = dict(hook=[0, 2.92, .62])
         elif name == 'bell_s': bell(k, .17, 22, -.05); k.tube([(0, .02, 0), (0, -.06, 0)], .014, 'rope'); gd = None
         elif name == 'bell_t': bell(k, 1.25, 40, -.3); k.beam([(-1., 0, 0), (0, .03, 0), (1., 0, 0)], UP, .34, .36, 'pale', c=.04); [k.beam([(x, .2, 0), (x, -.32, 0)], V(0, 0, 1), .08, .42, 'iron', c=.01) for x in (-.18, .18)]; gd = None
+        elif name == 'bell_f':   # a cracked casting set down mouth first on two sleepers, its headstock laid by
+            s, top = 1.05, 1.98; n = {0: 44, 1: 20, 2: 12}[d]; pr = smooth(np.c_[BELL, BELL[:, 0] * 0], {0: 46, 1: 18, 2: 9}[d], 0)[:, :2]; y = pr[:, 1]
+            if d < 2:
+                for c, a in ((-.3, .022), (-.37, .022), (-.62, .016), (-1.04, .026), (-1.12, .026), (-1.2, .018), (-1.46, .024)): pr[:, 0] += a * np.exp(-((y - c) / .017) ** 2)
+            gap = lambda a, c, w: np.exp(-((((a - c + pi) % (2 * pi)) - pi) / w) ** 2)
+            def dent(r, yy, a): return r * (1 - .035 * np.sin(a * 2 + .7) * np.clip(-yy / s / 1.5, 0, 1) - .05 * gap(a, 2.2, .35) * np.exp(-((yy / s + .95) / .3) ** 2))
+            pr = pr * s; b0 = len(k.m.get('bronze', [])); k.lathe(pr, 'bronze', n, (0, top, 0), warp=dent, edge=np.interp(pr[:, 1] / s, [-1.6, -1.45, -1.2, -.1, 0], [1, .5, .68, .5, .8]), damp=lambda P: np.clip(.62 + .5 * (P[..., 1] / s + .7) * -.5, .25, 1), rnd=.4)
+            P_ = k.m['bronze'][b0][0]; ang = np.arctan2(P_[:, 2], P_[:, 0]); lip = -.2 * gap(ang, .75, .14) + -.09 * gap(ang, 3.9, .3) - .05 * gap(ang, 5.2, .15); P_[:, 1] = np.maximum(P_[:, 1], top - s * 1.6 - lip * s * (1 + .25 * np.sin(ang * 41) + .2 * np.sin(ang * 17)))   # a piece gone from the lip
+            k.lathe(INN * s, 'bronze', n, (0, top, 0), inner=True, damp=.6)
+            if d < 2:
+                for q in range(3):
+                    a = q * pi / 3 + .3; k.tube([(np.cos(a) * np.cos(t) * .2 * s, top + np.sin(t) * .25 * s - .02, np.sin(a) * np.cos(t) * .2 * s) for t in np.linspace(0, pi, 9 if d == 0 else 5)], .042 * s, 'bronze', 8, damp=.4)
+                yy = np.linspace(-1.36, -.42, 14 if d == 0 else 6); a = .75 + .09 * np.sin(yy * 9) + .05 * np.sin(yy * 23); r = np.interp(-yy * s, -pr[:, 1], pr[:, 0]) + .004; k.tube(np.stack([np.cos(a) * r, top + yy * s, np.sin(a) * r], 1), np.interp(yy, [-1.36, -.42], [.03, .006]), 'dark', 5)   # the crack that spoiled it
+            for z in (-.52, .5): k.beam([(-1.25, .13, z), (0, .12, z + .03), (1.2, .14, z - .02)], UP, .3, .26, 'wood', c=.03, damp=.75, rnd=R(.2, .7))
+            if d < 2:
+                for x, z, w in ((-.86, .52, .2), (.84, -.5, -.3)): k.beam([(x, .33, z - .16), (x + w * .2, .3, z + .18)], UP, .14, .12, 'pale', c=.012, damp=.4, rnd=R())
+            k.beam([(1.28, .14, 1.05), (.3, .19, 1.32), (-.75, .15, 1.5)], UP, .32, .3, 'pale', c=.04, damp=.6, rnd=.35)
+            if d < 2:
+                for t in (.36, .6): c = V(1.28 - 2.03 * t, .17, 1.05 + .45 * t); k.beam([c + V(-.06, .0, -.18), c + V(-.06, .17, -.17), c + V(0, .17, .17), c + V(0, 0, .19)], V(1, 0, .25), .07, .02, 'iron', c=.004)
+                k.coil((-.95, .06, 1.0), V(.05, 1, 0), .3, 4, .022)
         elif name == 'mootbell':
             for i, (r0, y, n, hh) in enumerate(((2.75, .1, 15, .5), (2.1, .38, 11, .42))):
                 for j in range(n): a = j / n * 2 * pi + i * .2; k.stone((np.cos(a) * (r0 - .35), y - .12, np.sin(a) * (r0 - .35)), (2 * pi * r0 / n * .93, hh + .2, 1.), 'stone', -a + pi / 2, k=6, n=8, rough=.06, damp=.55)
@@ -233,23 +253,32 @@ def make(name):
             holes = {0: [(-1.25, 1.25, 1.6, 5.6)], 1: [(-.28, .28, 8, 10.)], 2: [(-.28, .28, 6.5, 8.5)], 3: [(-.28, .28, 9, 11)]}
             for s_ in range(4): holes[s_].append((-1.3, 1.3, 14.2, 18.3))
             def inhole(s_, u, y, m=0):
+                return any(a < u < b for a, b in cuts(s_, y))
+            def cuts(s_, y):
+                o = []
                 for a, b, y0, y1 in holes[s_]:
-                    sp = y1 - (b - a) * .85
-                    if y0 < y < y1 + m and a - m < u < b + m:
-                        if y < sp: return True
-                        r = (b - a) * .97; q = abs(u - (a + b) / 2) + (r - (b - a) / 2)
-                        if np.hypot(q, (y - sp) * .98) < r + m: return True
-                return False
+                    sp = y1 - (b - a) * .85; r = (b - a) * .97
+                    if not y0 < y < sp + r: continue
+                    h = (b - a) / 2 if y < sp else np.sqrt(max(0, r * r - ((y - sp) * .98) ** 2)) - (r - (b - a) / 2)
+                    if h > .04: o.append(((a + b) / 2 - h - .03, (a + b) / 2 + h + .03))
+                return o
             y, ci = -2.5, 0
             while y < HT + .5:
-                h = ([.62, .34, .42, .27, .55, .38, .3][ci % 7] * R(.92, 1.1)) if d == 0 else .85 if d == 1 else 1.7; yc = y + h / 2; led = min(abs(yc - q) for q in (6.3, 13.2, 19.2)) < h * .5; S = side(yc) + (.17 if led else 0)
+                h = ([.52, .43, .56, .4, .48, .58, .44][ci % 7] * R(.95, 1.06)) if d == 0 else .85 if d == 1 else 1.7; yc = y + h / 2; led = min(abs(yc - q) for q in (6.3, 13.2, 19.2)) < h * .5; S = side(yc) + (.17 if led else 0)
                 for s_ in range(4):
-                    k.push(tr(yaw=s_ * pi / 2)); u = -S + (.0 if (ci + s_) % 2 else .95); e = S - (.95 if (ci + s_) % 2 else 0)
-                    while u < e - .05:
-                        l = min({0: R(.55, 1.05), 1: 1.5, 2: 2.6}[d], e - u); l = e - u if e - u - l < .3 else l; uc = u + l / 2; wx = k.T[-1][:3, :3] @ V(uc, 0, S)
-                        if not inhole(s_, uc, yc) and yc < top(wx[0], wx[2]):
-                            j = 0 if d == 2 else R(-.05, .05) + (R(.05, .13) if R() > .88 else -R(.08, .3) if R() > .93 else 0); k.beam([(u + .012, y, S - .45 + j), (uc, y + R(-.01, .01), S - .45 + j + .01), (u + l - .012, y, S - .45 + j)] if d == 0 else [(u, y, S - .45 + j), (u + l, y, S - .45 + j)], UP, .92, h - .02 if d < 2 else h, 'stone', c=.035, damp=lambda P: np.clip(1.05 - (P[:, 1] - 1.4) * .2, .32, 1) + (.35 if led else 0), rnd=R(), twist=R(-.02, .02) if d == 0 else 0)
-                        u += l
+                    k.push(tr(yaw=s_ * pi / 2)); u0, e0 = -S + (.0 if (ci + s_) % 2 else .95), S - (.95 if (ci + s_) % 2 else 0); parts = [(u0, e0)]; laid = []
+                    for a, b in cuts(s_, yc): parts = [c for p, q in parts for c in ((p, min(q, a)), (max(p, b), q)) if c[1] - c[0] > .12]   # courses end cleanly at every opening
+                    for u, e in parts:
+                        while u < e - .05:
+                            l = min({0: R(.62, 1.2), 1: 1.5, 2: 2.6}[d], e - u); l = e - u if e - u - l < .32 else l; uc = u + l / 2; wx = k.T[-1][:3, :3] @ V(uc, 0, S); t_ = top(wx[0], wx[2])
+                            if yc < t_:
+                                j = 0 if d == 2 else R(-.028, .028) + (R(.04, .1) if R() > .95 else -R(.06, .18) if R() > .95 else 0); loose = t_ - yc < h * 1.2; g = .008 if d == 0 else 0; k.beam([(u + g, y, S - .45 + j), (uc, y + R(-.006, .006), S - .45 + j + .01), (u + l - g, y, S - .45 + j)] if d == 0 else [(u, y, S - .45 + j), (u + l, y, S - .45 + j)], UP, .92, (h - .012 if d < 2 else h) * (R(.6, 1.) if loose and d == 0 else 1), 'stone', c=.03, damp=lambda P: np.clip(1.05 - (P[:, 1] - 1.4) * .2, .32, 1) + (.35 if led else 0), rnd=R(), twist=R(-.012, .012) if d == 0 else 0)
+                                if laid and abs(laid[-1][1] - u) < .02: laid[-1][1] = u + l
+                                else: laid.append([u, u + l])
+                            u += l
+                    if d < 2:   # packed core behind the facing: no light between the courses
+                        for u, e in laid:
+                            for w, f in ((S - .1, 1), (S - .8, -1)): k.grid([[(u + .03, y - h / 2 - .02, w), (u + .03, y + h / 2 + .02, w)], [(e - .03, y - h / 2 - .02, w), (e - .03, y + h / 2 + .02, w)]], 'stone', flip=V(0, 0, f), damp=.75, rnd=.22)
                     k.pop()
                 y += h; ci += 1
             for s_ in range(4):   # voussoirs
@@ -266,9 +295,9 @@ def make(name):
                         for i in range(int((sp - y0) / .5)): k.beam([(sg * ((b - a) / 2 + .2), y0 + i * .5 + .01, S - .42), (sg * ((b - a) / 2 + .2), y0 + i * .5 + .48, S - .42)], V(0, 0, 1), .46, 1.02, 'stone', c=.035, damp=.6, rnd=R())
                 k.pop()
             for q in range(4):   # curved stone ribs clasp the corners
-                a = q * pi / 2 + pi / 4; o = V(np.cos(a), 0, np.sin(a)); ht = [15.5, 18.5, 9.5, 17][q]; n = int(ht / .55) if d < 2 else 7
+                a = q * pi / 2 + pi / 4; o = V(np.cos(a), 0, np.sin(a)); ht = [18.6, 19.6, 13.4, 19.][q]; n = int(ht / .8) if d < 2 else 7
                 yy = np.linspace(-2.5, ht, n + 1); rr = np.array([side(max(v, 0)) * 1.414 - .25 + 1.75 * np.exp(-max(v, 0) / 5.) for v in yy]); P = o * rr[:, None] + UP * yy[:, None]
-                for i in range(n): g = (P[i + 1] - P[i]) * .012; w = np.interp(yy[i], [0, 18], [1.05, .62]); k.beam([P[i] + g, P[i + 1] - g], o, w, w * 1.05, 'stone', c=.05, damp=float(np.clip(1. - yy[i] * .1, .35, 1)), rnd=R())
+                for i in range(n): g = (P[i + 1] - P[i]) * .005; w = np.interp(yy[i], [0, 18], [1.05, .62]); k.beam([P[i] + g, P[i + 1] - g], o, w, w * 1.05, 'stone', c=.05, damp=float(np.clip(1. - yy[i] * .1, .35, 1)), rnd=R())
             S = side(13) - .8; k.grid([[(-S, 13.4, -S), (-S, 13.4, S)], [(S, 13.4, -S), (S, 13.4, S)]], 'tar', rnd=.2); k.grid([[(-S, .6, -S), (-S, .6, S)], [(S, .6, -S), (S, .6, S)]], 'dark')
             for sx, sz in ((1, 0), (-1, 0), (0, 1), (0, -1)): c = V(sx, 0, sz) * (side(3) - 1.1); u = V(sz, 0, sx) * 2.6; k.grid([[c - u - UP * 2, c - u + UP * 13], [c + u - UP * 2, c + u + UP * 13]], 'dark', flip=V(sx, 0, sz))
             k.beam([(-3.4, 18.35, 0), (0, 18.2, 0), (3.4, 18.35, 0)], UP, .45, .5, 'pale', c=.05, damp=.4)
@@ -280,6 +309,6 @@ def make(name):
             k.beam([(0, 25.9, -3.2), (0, 25.95, -1.), (.1, 25.5, .7)], UP, .24, .26, 'pale', c=.04, damp=.3); meta = dict(bell=[0, 17.9, 0], h=HT); ds = 2.6; gd = None
         lods.append(k)
     B.dump(name, lods, H.OUT, meta, ground=gd, dist=ds)
-ALL = 'tower mootbell stand0 stand1 stand2 stand3 gate bellpost bell_s bell_t walk_a walk_b walk_c eelrack eels peat floodpost netframe net fence logpile bench cloth clothline punt ferry winch altar strand windbell chime rubble cause_a cause_b'.split()
+ALL = 'tower mootbell stand0 stand1 stand2 stand3 gate bellpost bell_s bell_t bell_f walk_a walk_b walk_c eelrack eels peat floodpost netframe net fence logpile bench cloth clothline punt ferry winch altar strand windbell chime rubble cause_a cause_b'.split()
 if __name__ == '__main__':
     with Pool(3) as p: p.map(make, sys.argv[1:] or ALL, chunksize=1)

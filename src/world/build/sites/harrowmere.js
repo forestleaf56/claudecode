@@ -68,6 +68,7 @@ export default function (P) {
   { const { x, z, yaw } = gate, c = Math.cos(yaw), s = Math.sin(yaw), m = mat(x, Y(x, z), z, yaw); P.add('gate', m); for (const h of meta.gate.hooks) { const q = local(m, h); P.add('bell_s', mat(q.x, q.y, q.z, yaw + rnd(0, 3), 1.7)); } for (const u of [-3.1, 3.1]) P.collide({ x: x + u * c, z: z - u * s, hx: .4, hz: 1.2, yaw }); }
   for (const w of walks) P.walk(w); for (const line of fences) P.run('fence', line, 2.6);
   for (const [n, x, z, yaw, s, lift] of props) if (n === 'wooden_axe_03') P.props.push({ name: n, matrix: mat(x, Y(x, z) + lift, z, yaw, s, 0, 2.5) }); else P.litter([[n, x, z, yaw, s, lift]]);
+  P.lamp({ x: 150.6, y: Y(150.6, 191.4) + .35, z: 191.4 });   // the cooking fire lights the people round it
   P.boulders(banks); P.people(npcSpots);
   // Ferry landing: find where the bank meets the water along the landing line.
   { let t = 0; const ax = 84, az = 234.4, dx = -.985, dz = -.17; while (t < 30 && Y(ax + dx * t, az + dz * t) > WATER_LEVEL - .75) t += .5;

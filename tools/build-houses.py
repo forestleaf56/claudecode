@@ -126,8 +126,8 @@ def growth(k, b, xs, top, und, sg, L2):
     """What lives on a turf roof: shaggy ridge, seeded clumps, leafy plants, and roots, bark and moss hanging at the drip edge."""
     hi = k.d == 0; at = lambda x, j: np.stack([np.interp(x, xs, top[:, j, i]) for i in range(3)], -1)
     n = int(b.L * (5 if hi else 2.6) * b.shag); x = R(-L2 + .2, L2 - .2, n); C = at(x, -2) + np.c_[x * 0, R(-.04, .02, n), R(0, .25, n) * sg]; g = .5 + .9 * np.clip(fbm(np.stack([x * .8, x * 0 + b.L, x * 0], -1), 2) + .35, 0, 1); blades(k, C, .4 * g + .08, 7 if hi else 5, .13)
-    n = int(b.L * (6 if hi else 2.8) * b.shag); x = R(-L2 + .05, L2 - .05, n); C = at(x, 0) + V(0, -.03, 0); g = np.clip(fbm(np.stack([x * 1.1, x * 0 + sg, x * 0 + b.L], -1), 2) + .6, .2, 1.3); blades(k, C, .36 * g, 7 if hi else 5, .13, droop=V(0, 0, sg))
-    n = int(b.L * (2.2 if hi else 1.2) * b.shag); x = R(-L2 + .3, L2 - .3, n); j = rngint(1, top.shape[1] - 3, n); C = np.array([[np.interp(x_, xs, top[:, j_, i]) for i in range(3)] for x_, j_ in zip(x, j)]).reshape(-1, 3); blades(k, C - V(0, .03, 0), R(.22, .55, n), 9 if hi else 5, .16)
+    n = int(b.L * (6.4 if hi else 2.9) * b.shag); x = R(-L2 + .05, L2 - .05, n); C = at(x, 0) + V(0, -.03, 0); g = np.clip(fbm(np.stack([x * 1.1, x * 0 + sg, x * 0 + b.L], -1), 2) + .6, .15, 1.6); blades(k, C, .4 * g, 7 if hi else 5, .13, droop=V(0, 0, sg))
+    n = int(b.L * (4.5 if hi else 1.5) * b.shag); x = R(-L2 + .3, L2 - .3, n); j = rngint(1, top.shape[1] - 3, n); C = np.array([[np.interp(x_, xs, top[:, j_, i]) for i in range(3)] for x_, j_ in zip(x, j)]).reshape(-1, 3); blades(k, C - V(0, .03, 0), R(.14, .5, n), 9 if hi else 5, .17)
     for x_ in R(-L2 + .5, L2 - .5, int(b.L * .55 * b.shag) if hi else 0):   # low leafy plants: docks and stonecrop
         c = at(x_, int(rngint(1, top.shape[1] - 2, 1)[0])); s_ = R(.12, .26); a0 = R(0, 6)
         for i in range(7): a = a0 + i * .9 + R(-.2, .2); d = V(np.cos(a), 0, np.sin(a)); t = V(-d[2], 0, d[0]); l = s_ * R(.7, 1.2); k.grid([[c + d * .02, c + d * l * .5 + t * l * .22 + UP_ * l * .5, c + d * l + UP_ * l * .32], [c + d * .021, c + d * l * .5 - t * l * .22 + UP_ * l * .5, c + d * l * 1.01 + UP_ * l * .32]], 'turf', damp=.8, flip=UP_, edge=.95)
@@ -146,21 +146,22 @@ def body(k, b, meta):
     # three rows a course near, two farther off: lap, body and the step down onto the course below
     row = np.array([.04, .5, .97] if lod == 0 else [.05, .95]); xs = np.linspace(-L2, L2, nx); ts = np.linspace(0, 1, nt) if lod == 2 else np.r_[((np.arange(nc)[:, None] + row) / nc).ravel(), 1.]; ts[0] = 0; X, T = np.meshgrid(xs, ts, indexing='ij'); W2 = L2 - b.over; F = b.F
     n = max(2, int(round((b.L - .5) / b.rib)) + 1); rx = np.linspace(-L2 + .12, L2 - .12, n)
-    def lump(x, y, z, a=.11): return a * fbm(np.stack([x * .55 + b.L, y * .55, z * .55], -1), 3) + a * .4 * fbm(np.stack([x * 2.3, y * 2.3 + b.L, z * 2.3], -1), 2)
+    def lump(x, y, z, a=.11): return a * fbm(np.stack([x * .55 + b.L, y * .55, z * .55], -1), 3) + a * .75 * fbm(np.stack([x * 2.3, y * 2.3 + b.L, z * 2.3], -1), 2)
     def spots(L, x, t, sg): return sum((np.exp(-(((x - x0) / w) ** 2 + ((t - t0) / h) ** 2) ** 2) for x0, t0, w, h, s_ in L if s_ == sg), x * 0.)
     def sods(x, t, sg):
-        """Relief of a roof laid in cut sods: courses with broken joints, each piece settled a little differently, bulging where no rib holds it down."""
-        q = t * nc; c = np.minimum(np.floor(q), nc - 1); f = q - c; p = x * 1.5 + .5 * (c % 2); i = np.floor(p); r = _hash(i, c, sg * 3 + int(b.L * 10)); fx = np.minimum(p - i, 1 - p + i) * .667
+        """Relief of an old turf roof: it has sagged between the ribs and grown together, so a course shows only here and there and never as an even band."""
+        P3 = lambda a_, b_, s_: np.stack([x * a_ + b_, t * s_, x * 0 + sg * 3.7 + b_ * .31], -1); q = np.clip(t * nc + .85 * fbm(P3(.75, b.L, 2.2), 3) * np.clip(np.minimum(t, 1 - t) * 8, 0, 1), 0, nc - .001); c = np.minimum(np.floor(q), nc - 1); f = q - c; p = x * 1.5 + .5 * (c % 2); i = np.floor(p); r = _hash(i, c, sg * 3 + int(b.L * 10)); fx = np.minimum(p - i, 1 - p + i) * .667
         tie = np.min(np.abs(x[..., None] - rx - .1 * sg), -1); hold = np.clip(tie / .5, 0, 1); wear = np.clip(spots(b.worn, x, t, sg), 0, 1); gr = np.exp(-(fx / .07) ** 2) if lod == 0 else 0; heavy = .8 + .4 * _hash(c, c * 0, sg + b.L)
-        slip = (r > .92) * hold; lap = (1 - f) * .2 * heavy * (.45 + .55 * hold) * (1 - .6 * wear)   # each course lies thick over the head of the one below
-        o = lap - .06 + .07 * hold + (r - .5) * .13 * (.3 + .7 * hold) - gr * .07 * (.5 + r) - .13 * wear - .08 * slip + .07 * np.clip(spots(b.fresh, x, t, sg), 0, 1)
-        return o, np.clip(wear + .7 * slip + .35 * gr + .75 * np.clip(f * 1.6 - .75, 0, 1), 0, 1), r
+        show = np.clip(fbm(P3(.55, b.L + 40, 3.), 3) * 2.6 + .3, 0, 1); slip = (r > .95) * hold; lap = (1 - f) * .13 * heavy * show * (1 - .6 * wear)   # where a course still shows, it lies thick over the head of the one below
+        belly = hold * hold * np.sin(np.pi * np.clip(t * 1.15, 0, 1)) * (.09 + .07 * np.sin(x * 1.7 + sg + b.L))
+        o = lap + .03 - belly * .8 + (r - .5) * .06 * (.3 + .7 * hold) - gr * .05 * (.5 + r) * show - .11 * wear - .07 * slip + .07 * np.clip(spots(b.fresh, x, t, sg), 0, 1)
+        return np.maximum(o, -.17), np.clip(wear + .7 * slip + .25 * gr * show + .5 * show * np.clip(f * 1.6 - .75, 0, 1), 0, 1), .5 + (r - .5) * (.35 + .65 * show)
     for sg in (1, -1):
         z, y = b.prof(X, T)
         if lod < 2: so, wear, rr = sods(X, T, sg)
         else: so, wear, rr = 0., np.clip(spots(b.worn, X, T, sg), 0, 1), X * 0 + .5
-        o = lump(X, y, z * sg, .11 if lod == 2 else .07) * np.minimum(1, 6 * (1 - T) + .4) + so
-        if lod < 2: o = o * np.minimum(1, 9 * (1 - T) + .3); rag = np.exp(-T * 20) * (.26 * fbm(np.stack([X * 1.9, X * 0 + sg, X * 0], -1), 3) + .2 * (rr - .5) - .05)   # the drip edge is never cut straight
+        o = lump(X, y, z * sg, .11 if lod == 2 else .15) * np.minimum(1, 6 * (1 - T) + .4) + so
+        if lod < 2: o = o * np.minimum(1, 9 * (1 - T) + .3); rag = np.exp(-T * 17) * (.42 * fbm(np.stack([X * 1.15, X * 0 + sg, X * 0 + b.L], -1), 2) + .26 * fbm(np.stack([X * 5.3, X * 0 + sg, X * 0], -1), 2) - .05)   # the drip edge is never cut straight
         else: rag = 0.
         z, y = b.prof(X, T, o + .02); y = y + rag * 1.3; z = z - rag * .5
         top = np.stack([X, y, z * sg], -1); nrmref = np.stack([X * 0, np.full_like(X, .5), np.full_like(X, sg)], -1); eu = np.clip(1 - np.minimum(np.minimum(T * 4, 1), (L2 - np.abs(X)) * 1.8), 0, 1); new = np.clip(spots(b.fresh, X, T, sg), 0, 1)
@@ -320,8 +321,8 @@ def bellhouse(k, r, F, E, H, meta, ops):
     lod = k.d; A = {0: 72, 1: 30, 2: 14}[lod]; nc = 10; nt = {0: 31, 1: 21, 2: 6}[lod]; row = np.array([.04, .5, .97] if lod == 0 else [.05, .95]); t = np.linspace(0, 1, nt) if lod == 2 else np.r_[((np.arange(nc)[:, None] + row) / nc).ravel(), 1.]; t[0] = 0
     def pr(t, off=0):
         t = np.asarray(t, float); y = F + E - .3 + (H - E + .3) * np.interp(t, [0, .12, .3, .55, .78, .92, 1], [0, .06, .22, .55, .84, .965, 1.]); q = np.interp(t, [0, .12, .3, .55, .78, .92, 1], [r + .95, r + .45, r * .84, r * .62, r * .47, r * .28, .12]); dy, dq = np.gradient(y), np.gradient(q); n = np.hypot(dy, dq) + 1e-9; return q + dy / n * off, y - dq / n * off
-    def surf(off, nz=0): f = t * nc - np.floor(t * nc); q, y = pr(t, off + ((1 - f) * .19 - .05 if nz and lod < 2 else 0) * np.minimum(1, 5 * (1 - t))); a = np.linspace(0, 2 * np.pi, A + 1); W = 0 if not nz else nz * fbm(np.stack([np.cos(a)[None] * 2.2 + q[:, None] * 0, y[:, None] * .9 + a[None] * 0, np.sin(a)[None] * 2.2 + q[:, None] * 0], -1), 3); W = W if not nz else W * np.minimum(1, 6 * (1 - t))[:, None]; W = np.concatenate([W[:, :-1], W[:, :1]], 1) if nz else 0; qq = q[:, None] + W; return np.stack([qq * np.cos(a), np.repeat(y[:, None], A + 1, 1) + W * .3, qq * np.sin(a)], -1)
-    top = surf(.04, .16); out = top * V(1, 0, 1) + V(0, 1.5, 0); ja = np.linspace(0, 1, A + 1)[None]; hc = np.floor(t * nc)[:, None]; sod = _hash(np.floor(ja * 27 * (1 - .5 * t[:, None])), hc, r); head = np.clip((t * nc - np.floor(t * nc)) * 1.6 - .75, 0, 1)[:, None] * (lod < 2); k.grid(top, 'turf', uv=np.stack([np.repeat(ja * 9, nt, 0), np.repeat(t[:, None] * nc / 4, A + 1, 1)], -1), damp=.6, flip=out, edge=np.clip(np.clip(1 - t * 4, 0, 1)[:, None] * .3 * (lod < 2) + .5 + (sod - .5) * .5 * (lod < 2) - head * .4, 0, 1), closed=True); und = surf(-.26); k.grid(und, 'tar', flip=-out, rnd=.3, closed=True)
+    def surf(off, nz=0): f = t * nc - np.floor(t * nc); q, y = pr(t, off + ((1 - f) * .05 if nz and lod < 2 else 0) * np.minimum(1, 5 * (1 - t))); a = np.linspace(0, 2 * np.pi, A + 1); W = 0 if not nz else nz * fbm(np.stack([np.cos(a)[None] * 2.2 + q[:, None] * 0, y[:, None] * .9 + a[None] * 0, np.sin(a)[None] * 2.2 + q[:, None] * 0], -1), 3); W = W if not nz else W * np.minimum(1, 6 * (1 - t))[:, None]; W = np.concatenate([W[:, :-1], W[:, :1]], 1) if nz else 0; qq = q[:, None] + W; rg = np.exp(-t * 16)[:, None] * (.3 * np.sin(a * 5 + 1.3) * np.sin(a * 3) + .14 * np.sin(a * 23) * np.sin(a * 13 + 2))[None] * .55 if nz and lod < 2 else 0; return np.stack([qq * np.cos(a), np.repeat(y[:, None], A + 1, 1) + W * .3 + rg, qq * np.sin(a)], -1)
+    top = surf(.06, .26); out = top * V(1, 0, 1) + V(0, 1.5, 0); ja = np.linspace(0, 1, A + 1)[None]; hc = np.floor(t * nc)[:, None]; sod = _hash(np.floor(ja * 27 * (1 - .5 * t[:, None])), hc, r); head = np.clip((t * nc - np.floor(t * nc)) * 1.6 - .75, 0, 1)[:, None] * (lod < 2); k.grid(top, 'turf', uv=np.stack([np.repeat(ja * 9, nt, 0), np.repeat(t[:, None] * nc / 4, A + 1, 1)], -1), damp=.6, flip=out, edge=np.clip(np.clip(1 - t * 4, 0, 1)[:, None] * .3 * (lod < 2) + .5 + (sod - .5) * .5 * (lod < 2) - head * .15, 0, 1), closed=True); und = surf(-.26); k.grid(und, 'tar', flip=-out, rnd=.3, closed=True)
     k.grid(np.stack([top[0], (top[0] + und[0]) / 2 + V(0, -.06, 0), und[0]], 0), 'soil', damp=.35, flip=(top[0] * V(1, 0, 1))[None], closed=True)
     nr = 9
     for i in range(nr):

@@ -32,7 +32,7 @@ export class Place {
   collide(c) { this.colliders.push(c); }
   clear(x, z, r) { this.clears.push([x, z, r]); }
   prop(name, x, z, yaw = 0, s = 1, lift = 0, part, big) { this.props.push({ name, part, big, matrix: mat(x, this.Y(x, z) + lift, z, yaw, s) }); }
-  lamp(v, size = 1.1) { this.lamps.push({ x: v.x, y: v.y, z: v.z, size }); }
+  lamp(v, size = 1.1, out) { this.lamps.push({ x: v.x, y: v.y, z: v.z, size, out }); }
   lantern(v, yaw = 0, s = 1.05) { this.props.push({ name: 'wooden_lantern_01', matrix: mat(v.x, v.y, v.z, yaw, s) }); this.lamp({ x: v.x, y: v.y + .16, z: v.z }); }
   worn(x, z, rx, rz = rx, yaw = 0, k = 1) { if (rx * rz < 15 && this.yard(x, z, .5)) return this.clear(x, z, Math.min(rx, rz) * .62); this.dirt.push({ x, z, rx, rz, yaw, k }); }
   // Damp, shaded ground round the foot of a building.
@@ -57,13 +57,13 @@ export class Place {
     if (!raised) for (const [bx, bz, hx, hz] of box) this.foot(x + bx * c + bz * s, z - bx * s + bz * c, hx, hz, yaw);
     if (o.dead) return m;
     for (const p of M.smoke ?? []) this.smoke.push(local(m, p).toArray());
-    for (const p of M.wins ?? []) this.lamp(local(m, [p[0] + Math.sin(p[3]) * .35, p[1] + .35, p[2] + Math.cos(p[3]) * .35]), .75);
+    for (const p of M.wins ?? []) this.lamp(local(m, [p[0] + Math.sin(p[3]) * .35, p[1] + .35, p[2] + Math.cos(p[3]) * .35]), .75, [Math.sin(yaw + p[3]) * 1.1, Math.cos(yaw + p[3]) * 1.1]);   // the light itself hangs well clear of the wall, which it would bleach
     (M.doors ?? []).forEach((p, i) => {
       const a = yaw + p[3], dx = Math.sin(a), dz = Math.cos(a), sx = dz, sz = -dx, q = local(m, p), out = M.out ?? (raised ? 5.2 : kind === 'hall' ? 3.2 : 2);
       if (kind !== 'byre' && !(kind === 'boat' && i === 0)) {
         this.doors.push({ x: q.x + dx * (out - .6), y: q.y, z: q.z + dz * (out - .6), yaw: a, house: kind, label: o.label ?? (kind === 'hall' ? 'Moot Hall' : null), site: this.id });
         if (o.bell !== false) this.bellpost(q.x + dx * (out + .1) + sx * 1.75, q.z + dz * (out + .1) + sz * 1.75, a);
-        if (o.lamp !== false) { const l = local(m, [p[0] + Math.cos(p[3]) * -.85 + Math.sin(p[3]) * .22, p[1] + 1.55, p[2] + Math.sin(p[3]) * .85 + Math.cos(p[3]) * .22]); this.props.push({ name: 'wooden_lantern_01', matrix: mat(l.x, l.y, l.z, a, 1.05) }); this.lamp({ x: l.x + dx * .15, y: l.y + .16, z: l.z + dz * .15 }); }
+        if (o.lamp !== false) { const l = local(m, [p[0] + Math.cos(p[3]) * -.85 + Math.sin(p[3]) * .22, p[1] + 1.55, p[2] + Math.sin(p[3]) * .85 + Math.cos(p[3]) * .22]); this.props.push({ name: 'wooden_lantern_01', matrix: mat(l.x, l.y, l.z, a, 1.05) }); this.lamp({ x: l.x + dx * .15, y: l.y + .16, z: l.z + dz * .15 }, 1.1, [dx * .75, dz * .75]); }
         if (!raised && o.clutter !== false) for (const [n, of, f, sc] of [['wine_barrel_01', -1.6, .5, .95], ['wooden_bucket_02', -2.1, .75, 1.1], ['wicker_basket_02', 1.35, .42, 1.1], ['wooden_crate_01', 2., .5, 1.1]]) if (rnd() > .3 && kind !== 'hall') { let u = of; if (kind !== 'ell') for (const r of M.ribs ?? []) { const g = p[0] + u - r; if (Math.abs(g) < .5) u += (g < 0 ? -.5 : .5) - g; } this.prop(n, q.x + sx * u + dx * f, q.z + sz * u + dz * f, rnd(0, 6), sc); }
       }
       this.worn(q.x + dx * (out + .6), q.z + dz * (out + .6), 3.4, 3.9, a); if (o.path !== false) this.footpath(q.x + dx * (out + 1), q.z + dz * (out + 1));
