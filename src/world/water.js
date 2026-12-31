@@ -130,7 +130,7 @@ export async function createWater(ctx) {
   if (!T) throw new Error('water needs terrain');
   const build = grab => {
     const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.09, metalness: 0, ior: 1.333, transparent: !grab, depthWrite: true, side: THREE.DoubleSide }); m.name = 'water';
-    m.defines = { ...m.defines, WATER_MARCH: low ? 6 : 13, WATER_STEP: low ? '2.5' : '1.62', WATER_SSR: ctx.quality === 'medium' ? 18 : 28, ...(grab ? { WATER_GRAB: 1 } : {}) };
+    m.defines = { ...m.defines, WATER_MARCH: low ? 6 : 13, WATER_STEP: low ? '2.5' : '1.62', WATER_SSR: ctx.quality === 'medium' ? 18 : 28, ...(grab ? { WATER_GRAB: 1 } : {}), ...(ctx.lite ? { TW_FOG_PIXEL: 1 } : {}) };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${VERT_HEAD}`).replace('#include <begin_vertex>', 'vec3 transformed = position; vWP = position; vFall = aFall;');
