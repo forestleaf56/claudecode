@@ -16,7 +16,8 @@ const DRIFTS = [[147, -64, 17, 5, .35], [122, -146, 30, 9, -.25], [166, -152, 17
 // younger ones, saplings and willow outside, so that each closes with a soft edge.
 const GROVES = [[103, -112, 9, 11, 1.25], [76, -150, 13, 15, 1.3], [118, -176, 6, 8, 1.05], [160, -128, 5, 7, 1.0], [92, -226, 14, 17, 1.2], [140, -222, 8, 11, 1.1], [168, -188, 11, 13, 1.2], [58, -204, 10, 13, 1.25], [122, -262, 13, 18, 1.15]];
 // Young growth creeping out into the grass nearer the village: x, z, plants, how wide, height of the tallest in units of a grown tree.
-const COPSES = [[159.5, -73, 9, 4.6, .42], [123.4, -80.5, 11, 5.5, .50], [147, -99, 8, 4.6, .34], [127.4, -60, 8, 4.2, .36], [129.5, -113, 10, 6, .46], [165, -101, 9, 5.5, .50], [147.5, -129, 9, 6, .42], [112, -97, 9, 5, .40]];
+const COPSES = [[159.5, -73, 9, 4.6, .42], [123.4, -80.5, 11, 5.5, .50], [147, -99, 8, 4.6, .34], [127.4, -60, 8, 4.2, .36], [129.5, -113, 10, 6, .46], [165, -101, 9, 5.5, .50], [147.5, -129, 9, 6, .42], [112, -97, 9, 5, .40],
+  [137.6, -54.6, 11, 3.6, .24], [156.2, -58.6, 10, 3.2, .22], [131, -57, 8, 3.4, .34], [144.6, -66.8, 7, 2.6, .20]];
 const segs = TRACKS.flatMap(([w, p]) => Array.from({ length: p.length / 2 - 1 }, (_, i) => [w, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]]));
 const patches = (list, x, z) => { let m = 0; for (const [cx, cz, a, b, t] of list) { const dx = x - cx, dz = z - cz; if (dx * dx + dz * dz > a * a * 2) continue; const c = Math.cos(t), s = Math.sin(t), d = Math.hypot((dx * c + dz * s) / a, (dz * c - dx * s) / b); m = Math.max(m, ss(1.12, .55, d + .22 * noise(x / 4.3, z / 4.3))); } return m; };
 export const hollowAt = (x, z) => patches(HOLLOWS, x, z);

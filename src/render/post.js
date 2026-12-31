@@ -124,6 +124,10 @@ vec3 agx( vec3 c ) {
 		c = pow( max( c, 0.0 ), mix( vec3( LOOKP - 0.13 ), vec3( LOOKP ), smoothstep( 0.04, 0.42, c ) ) ) * LOOKG;
 	#endif
 	 float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = l + ( c - l ) * mix( 1.30, 1.06, uNight );
+	#ifdef LEAF
+	// By day sunlit leaves and turf lean to lime: take some of the yellow out of them, and out of nothing else
+	c -= vec3( 0.28, 0.17, -0.06 ) * smoothstep( 0.0, 0.10, c.g - c.r ) * max( c.r - c.b, 0.0 ) * ( 1.0 - uGold ) * ( 1.0 - uNight );
+	#endif
 	c += mix( vec3( -0.005, 0.001, 0.006 ) * ( 1.0 + 1.6 * uGold ), vec3( 0.010, 0.003, -0.008 ), smoothstep( 0.05, 0.62, l ) ) * smoothstep( 0.0, 0.1, l );
 	c = B * max( c, 0.0 ); return pow( max( c, 0.0 ), vec3( 2.2 ) );
 }
@@ -179,7 +183,7 @@ export async function createPost(ctx) {
   const D = { tDepth: V(depthTexture), uProj: V(new THREE.Vector4()), uNF: V2() }, res = V2(), aoRes = V2(), rep = V(new THREE.Matrix4()), enc = hdr ? {} : { ENCODE: 1 };
   const M = {
     down: pass(DOWN, { t: V(null), tExp: V(null), uPx: V2(), uFirst: V(0), uExpCpu: V(0) }, { defines: { ...enc, BMAX: cheap ? '14.0' : '60.0', ...(cheap ? { CHEAP: 1 } : {}) } }), expo: pass(EXPO, { t: V(null), tPrev: V(null), uK: V(1), uBias: V(1) }, { defines: enc }),
-    out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(cheap ? .38 : .11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, LOOKP: ctx.lite ? '1.23' : '1.29', LOOKG: ctx.lite ? '1.05' : '1.05', VIGN: ctx.lite ? '0.26' : '0.42', ...(cheap ? { CHEAP: 1, FXAA: 1, ...(ctx.lite ? { SHARP: 1 } : {}) } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
+    out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(cheap ? .38 : .11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, LOOKP: ctx.lite ? '1.23' : '1.29', LOOKG: ctx.lite ? '1.05' : '1.05', VIGN: ctx.lite ? '0.26' : '0.42', ...(ctx.lite ? {} : { LEAF: 1 }), ...(cheap ? { CHEAP: 1, FXAA: 1, ...(ctx.lite ? { SHARP: 1 } : {}) } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
   };
   // Smooth: the same last pass with its curves in a table. A phone draws in tiles: what a pass will cover completely, or nobody reads again, need not
   // travel between the tiles and memory.

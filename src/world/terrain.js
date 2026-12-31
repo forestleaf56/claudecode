@@ -228,7 +228,7 @@ void terrainSurface() {
 		{ float open = smoothstep( 9.0, 34.0, dist ) * rest * ( 1.0 - woods ) * ( 1.0 - mud ) * ( 1.0 - snowy ) * ( 1.0 - road ) * ( 1.0 - high ); if ( open > 0.01 ) { vec4 fl = ns( p.xz / 67.0 + 0.82 ); float fleck = 0.25 + 1.5 * smoothstep( 0.38, 0.66, gr.g * 0.5 + f.b * 0.5 );
 			vec3 bl = vec3( smoothstep( 0.52, 0.70, fl.r ), smoothstep( 0.56, 0.72, fl.g ), smoothstep( 0.55, 0.70, fl.b ) ) * vec3( 0.40, 0.24, 0.50 ) * open * fleck * mix( 1.0, 0.42, smoothstep( 70.0, 260.0, dist ) );
 			// Near enough to tell them apart they are single heads with green between them, not a coat of paint.
-			float apart = smoothstep( 46.0, 14.0, dist ); if ( apart > 0.0 && bl.x + bl.y + bl.z > 0.01 ) { vec2 q = p.xz * 8.0, qi = floor( q ), qr = fract( sin( vec2( dot( qi, vec2( 12.9898, 78.233 ) ), dot( qi, vec2( 39.35, 11.13 ) ) ) ) * 43758.5453 ), qf = fract( q ) - 0.5 - ( qr - 0.5 ) * 0.5; bl *= mix( 1.0, step( qr.x, 0.60 ) * smoothstep( 0.10, 0.045, dot( qf, qf ) ) * ( 1.1 + 0.9 * qr.y ), apart ); }
+			float apart = smoothstep( 120.0, 60.0, dist ); if ( apart > 0.0 && bl.x + bl.y + bl.z > 0.01 ) { vec2 q = p.xz * 8.0, qi = floor( q ), qr = fract( sin( vec2( dot( qi, vec2( 12.9898, 78.233 ) ), dot( qi, vec2( 39.35, 11.13 ) ) ) ) * 43758.5453 ), qf = fract( q ) - 0.5 - ( qr - 0.5 ) * 0.5; bl *= mix( 1.0, step( qr.x, 0.46 ) * smoothstep( 0.10, 0.045, dot( qf, qf ) ) * ( 1.1 + 0.9 * qr.y ), apart ); }
 			 alb = mix( alb, vec3( 0.42, 0.29, 0.030 ), bl.x ); alb = mix( alb, vec3( 0.40, 0.40, 0.33 ), bl.y ); alb = mix( alb, vec3( 0.42, 0.095, 0.27 ), bl.z ); } }
 	#endif
 	#if TERRAIN_LAYERS > 2
@@ -315,14 +315,16 @@ function createStones(ctx, shared, low) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; ' + (shared.tG ? 'uniform sampler2DArray tG; uniform mediump vec4 uBase[ 8 ], uAxis[ 8 ];' : 'uniform sampler2DArray tC;') + ' varying vec3 vSP; varying vec3 vSN; varying float vTone; varying float vWetS;')
       .replace('#include <map_fragment>', shared.tG ? 'float st = texture( tG, vec3( vSP.xz * 0.9 + vSP.y, 4.0 ) ).r; diffuseColor.rgb = vec3( 0.1326, 0.1290, 0.1195 ) * ( uBase[ 4 ].rgb + uAxis[ 4 ].rgb * st ) * mix( vec3( 0.62, 0.60, 0.56 ), vec3( 1.25, 1.18, 1.05 ), vTone ) * mix( 1.0, 0.42, vWetS );' : 'vec3 sb = pow( abs( normalize( vSN ) ), vec3( 4.0 ) ); sb /= sb.x + sb.y + sb.z; vec3 st = texture( tC, vec3( vSP.xz * 0.9, 4.0 ) ).rgb * sb.y + texture( tC, vec3( vSP.zy * 0.9, 4.0 ) ).rgb * sb.x + texture( tC, vec3( vSP.xy * 0.9, 4.0 ) ).rgb * sb.z; diffuseColor.rgb = st * mix( vec3( 0.62, 0.60, 0.56 ), vec3( 1.25, 1.18, 1.05 ), vTone ) * mix( 1.0, 0.42, vWetS );').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( 0.92, 0.38, vWetS );'); };
   const mesh = new THREE.InstancedMesh(g, m, CAP), wet = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1); g.setAttribute('aWet', wet); mesh.name = 'stones'; mesh.count = 0; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = !low; mesh.userData.shadowCascades = 2; ctx.scene.add(mesh);
-  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(); let ci = NaN, cj = NaN;
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(); let ci = NaN, cj = NaN, close = 0;
+  // Row by row; with shadows, the tiles round the camera first, so that the nearest cascade draws only those.
+  const tiles = []; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) tiles.push([i, j, (Math.max(Math.abs(i), Math.abs(j)) - 1) * C < 12]); if (!low) { tiles.sort((a, b) => b[2] - a[2]); let all = 0; mesh.onBeforeShadow = (r, o, c, sc) => { all = mesh.count; if (sc.right < 20) mesh.count = close; }; mesh.onAfterShadow = () => { mesh.count = all; }; }
   const nd = shared.tNoise.value.image.data, tap = (x, z, c) => nd[(((z * 256) & 255) * 256 + ((x * 256) & 255)) * 4 + c] / 255, bareAt = (x, z) => tap(x / 41, z / 41, 2) * 0.6 + tap(x / 7.3, z / 7.3, 3) * 0.4 + (tap(x / 233 + 0.31, z / 233 + 0.31, 0) - 0.5) * 0.3; // the shader's bare-patch rule
   return (cx, cz) => {
-    const i0 = Math.floor(cx / C), j0 = Math.floor(cz / C); if (i0 === ci && j0 === cj) return; ci = i0; cj = j0; let n = 0;
-    for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) for (let k = 0; k < PER && n < CAP; k++) {
+    const i0 = Math.floor(cx / C), j0 = Math.floor(cz / C); if (i0 === ci && j0 === cj) return; ci = i0; cj = j0; close = 0; let n = 0;
+    for (const [dx, dz, inner] of tiles) for (let k = 0, i = i0 + dx, j = j0 + dz; k < PER && n < CAP; k++) {
       const x = (i + rnd(i, j, k * 5)) * C, z = (j + rnd(i, j, k * 5 + 1)) * C, r = rnd(i, j, k * 5 + 2), y = ground.heightAt(x, z), road = ground.roadAt(x, z), lvl = ctx.waterHeightAt?.(x, z) ?? null, near = lvl ?? (ground.wetAt(x, z) > 0.5 && y < WATER_LEVEL + 0.7 ? WATER_LEVEL : null); let s = 0;
       if (road > 0.08 && (lvl === null || (!low && y > lvl + 0.12))) s = r < (road < 0.8 ? 0.75 : 0.22) ? 0.022 + 0.085 * rnd(i, j, k * 5 + 3) ** 3 : 0; else if (near !== null && Math.abs(y - near) < 0.6 && r < 0.85) s = 0.06 + 0.52 * rnd(i, j, k * 5 + 3) ** 4; else if (near === null && y < 170 && r < (ctx.lite ? 0.5 : 0.7) && bareAt(x, z) > (ctx.lite ? 0.63 : 0.60)) s = (ctx.lite ? 0.025 : 0.05) + (ctx.lite ? 0.16 : 0.34) * rnd(i, j, k * 5 + 3) ** 3; /* Smooth keeps the small stones the player prefers */ if (!s) continue;
-      q.setFromEuler(e.set(0.35 * (r - 0.5), r * 40, 0.3 * (rnd(i, j, k + 900) - 0.5))); mesh.setMatrixAt(n, M.compose(v.set(x, y + s * 0.12, z), q, sc.set(s * (0.8 + 0.6 * rnd(i, j, k + 700)), s, s))); wet.array[n++] = near ?? -99; }
+      q.setFromEuler(e.set(0.35 * (r - 0.5), r * 40, 0.3 * (rnd(i, j, k + 900) - 0.5))); mesh.setMatrixAt(n, M.compose(v.set(x, y + s * 0.12, z), q, sc.set(s * (0.8 + 0.6 * rnd(i, j, k + 700)), s, s))); wet.array[n++] = near ?? -99; if (inner) close = n; }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = wet.needsUpdate = true;
   };
 }
@@ -418,7 +420,7 @@ export async function createTerrain(ctx) {
     const dx = Math.max(x - cx, 0, cx - x - s), dz = Math.max(z - cz, 0, cz - z - s), d = Math.hypot(dx, dz), k = kind === 'near' ? tier.k : tier.kf;
     if (d > keep && !frustum.intersectsBox(bound(x, z, s))) return;
     if (d < k * s && s / n > (kind === 'near' ? 2 : 8)) { const h = s / 2, a = cx > x + h ? 1 : 0, b = cz > z + h ? 1 : 0; for (let q = 0; q < 4; q++) visit(x + ((q & 1) ^ a ? h : 0), z + ((q >> 1) ^ b ? h : 0), h, kind, cx, cz); return; }
-    if (count[kind] < MAX) data[kind].array.set([x, z, s / n, 2 * k * s], count[kind]++ * 4); if (kind === 'near') { if (d < 110) casters[0] = count.near; if (d < 260) casters[1] = count.near; } // farther hills shade through the far shadow map
+    if (count[kind] < MAX) data[kind].array.set([x, z, s / n, 2 * k * s], count[kind]++ * 4); if (kind === 'near') { if (d < 60) casters[0] = count.near; if (d < 160) casters[1] = count.near; } // farther hills shade through the far shadow map
   }
   const roots = []; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) roots.push([i * ROOT - HALF, j * ROOT - HALF, i || j ? 'far' : 'near']);
   const sample = (x, z) => { const fx = Math.min(FN - 1.001, Math.max(0, (x + FAR) / 8)), fz = Math.min(FN - 1.001, Math.max(0, (z + FAR) / 8)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, p = j * FN + i; return (farH[p] * (1 - u) + farH[p + 1] * u) * (1 - v) + (farH[p + FN] * (1 - u) + farH[p + FN + 1] * u) * v; };

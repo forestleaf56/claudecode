@@ -74,4 +74,9 @@ export default function (P) {
   { let t = 0; const ax = 84, az = 234.4, dx = -.985, dz = -.17; while (t < 30 && Y(ax + dx * t, az + dz * t) > WATER_LEVEL - .75) t += .5;
     const x = ax + dx * (t + 3.6), z = az + dz * (t + 3.6), yaw = Math.atan2(-dz, dx); P.add('ferry', mat(x, WATER_LEVEL + .22, z, yaw)); P.add('punt', mat(x + 1, WATER_LEVEL + .08, z + 6, 1.3)); P.add('punt', mat(83.5, Y(83.5, 226.5) + .2, 226.5, .5, 1, 0, .05)); if (t > 1) P.walk({ pts: [[ax, az], [ax + dx * t, az + dz * t]], rail: true });
     P.clear(x + 4, z, 9); P.clear(84, 236, 7); P.clear(86, 223, 8); const l = local(mat(82.6, Y(82.6, 237.4), 237.4, 1.6), [0, 1.35, .55]); P.lamps.push({ x: l.x, y: l.y + .2, z: l.z, size: 1.1 }); P.props.push({ name: 'wooden_lantern_01', matrix: mat(l.x, l.y, l.z, 1.6) }); }
+  if (!P.ctx.lite) { // The hay meadow on the way north: ricks and a loaded cart inside a gappy fence, and a cairn with a bell where the trodden line turns for the hills.
+    for (const [x, z, yaw, s] of [[152.4, -80.6, .4, .92], [158.8, -89.4, 1.3, .8], [138.8, -104.5, .9, .86]]) P.set('haymow', x, z, yaw, { s, worn: false });
+    P.set('cart_hay', 145.6, -91.6, 2.5, { worn: false }); const c = P.set('cairn', 127.4, -92.4, 2.6, { s: 1.15, worn: false }); P.hang(c, [.74, 2.74, 0], 'bell_s', 1.5); P.chime(159.6, -79.2, 1.1);
+    for (const line of [[[167.5, -69], [156.5, -73.6], [147.5, -73]], [[139.4, -71.6], [131, -66.4], [126.5, -58]], [[134, -106], [122, -113], [111, -124]]]) P.run(() => 'fence', line, 2.6);
+  }
 }
