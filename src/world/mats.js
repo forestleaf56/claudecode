@@ -6,7 +6,13 @@ import { rng } from '../core/rng.js';
 export const live = {}; // materials/uniforms the environment animates
 /** Boards: broad honey to umber drift, trodden paler lane from the door, painted contact shade along walls, posts, hearth and low walls. */
 const FLOOR = /* glsl */`
-{ vec2 p = vWPos.xz; vec4 q1 = texture2D(tPaint, p * .07 + .2), q2 = texture2D(tPaint, p * .31); float n = q2.g - .5;
+{ vec2 p = vWPos.xz; vec4 q1 = texture2D(tPaint, p * .07 + .2);
+  #ifdef SMOOTH
+    vec4 q2 = q1;
+  #else
+    vec4 q2 = texture2D(tPaint, p * .31);
+  #endif
+  float n = q2.g - .5;
   diffuseColor.rgb *= mix(vec3(.66, .62, .66), vec3(1.0, .95, .86), smoothstep(.32, .68, q1.g * .65 + q2.b * .35));
   float lane = smoothstep(1.7, .3, abs(p.x - 6. + (p.y - 5.) * .12) + n * .9) * smoothstep(1.5, 4., p.y); diffuseColor.rgb *= 1. + .13 * lane;
   float dw = max(min(p.x - .04, p.y - .04) + n * .12, 0.), dl = max(min(12. - p.x, 9. - p.y) + n * .1, 0.), dp = 9.; vec2 a;
@@ -17,7 +23,13 @@ const FLOOR = /* glsl */`
 const TILE = WORLD_FRAG + 'diffuseColor.rgb *= mix(vec3(1.), vec3(.68, .7, .76), min(1., uGlowK * 1.33));';
 /** Sun patches: slivers whose neighbourhood is mostly shade are faded out; north windows lay a pale sky pane on the boards. */
 const FLOOR_LIGHT = [
-  ['gobo = hall; veil = rf.y * inHall;', `if (rf.y > .01) { float pm = length(vec3(uSunMat[0][0], uSunMat[1][0], uSunMat[2][0])), s = 0.; for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472 + .4; s += sunShadow(vec2(cos(an), sin(an)) * (k < 3 ? .2 : .13) * pm, wN); } float keep = smoothstep(.34, .56, s / 6.) * smoothstep(.79, .86, length(uSunDir.xz) / max(uSunDir.y, .05)); /* high sun leaves only a sliver under the sill: let it go */ hall = mix(min(hall, rf.x), hall, keep); rf.y *= keep; }
+  ['gobo = hall; veil = rf.y * inHall;', `
+#ifdef SMOOTH
+#define SHN 3
+#else
+#define SHN 6
+#endif
+if (rf.y > .01) { float pm = length(vec3(uSunMat[0][0], uSunMat[1][0], uSunMat[2][0])), s = 0.; for (int k = 0; k < SHN; k++) { float an = float(k) * (6.2832 / float(SHN)) + .4; s += sunShadow(vec2(cos(an), sin(an)) * (k < 3 ? .2 : .13) * pm, wN); } float keep = smoothstep(.34, .56, s / float(SHN)) * smoothstep(.79, .86, length(uSunDir.xz) / max(uSunDir.y, .05)); /* high sun leaves only a sliver under the sill: let it go */ hall = mix(min(hall, rf.x), hall, keep); rf.y *= keep; }
     gobo = hall; veil = rf.y * inHall;`],
   ['col += alb * uSun * vec3(.2, .05, -.01) * edge * gobo;', `col += alb * uSun * vec3(.2, .05, -.01) * edge * gobo;
 { vec2 p = wP.xz; float u = min(abs(p.x - 5. - p.y * .12), abs(p.x - 9. - p.y * .12)), v = p.y; float pane = smoothstep(.72, .6, u + br.b * .1) * smoothstep(.35, .55, v + br.a * .12) * smoothstep(2.25, 1.9, v + br.a * .2 + u * u * .5); pane *= 1. - .55 * smoothstep(.05, .02, abs(u - .25)); pane *= 1. - .55 * smoothstep(.055, .025, abs(fract(v * 1.75 + .1) - .5) / 1.75); col += alb * uSkyCol * vec3(1.15, 1., .8) * pane * .62 * (1. + 1.5 * uNoon) * (1. - .5 * smoothstep(1., 2.2, v)) * (1. - uWet * .5); }

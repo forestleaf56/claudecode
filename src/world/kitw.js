@@ -32,6 +32,11 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
 float ringAt(vec2 p, float cell, float T) { vec2 q = p / cell, g = floor(q); float h = h21(g + 1.7), s = T * (.8 + .5 * h) + h * 9., k = floor(s), t = s - k; vec2 c = .5 + (vec2(h21(g + mod(k, 31.) * .37), h21(g + 3.1 + mod(k, 29.) * .71)) - .5) * .36; float d = length(q - g - c); return (smoothstep(.055, .0, abs(d - t * .3)) + .6 * smoothstep(.04, .0, abs(d - t * .17))) * (1. - t) * step(.3, h21(g + mod(k, 23.) * .13)); }`;
 /** Boot prints in snow: two walkers on the street, one from the street to the door. */
 const FOOT = /* glsl */`
+#ifdef SMOOTH
+#define GRAIN(q) .5
+#else
+#define GRAIN(q) texture2D(tPaint, q).b
+#endif
 float trail(float s, float u, float w) { float id = floor(s / .36), side = mod(id, 2.) * 2. - 1., c = w * sin(id * .21) + side * .115; vec2 d = vec2((fract(s / .36) - .5) * .36 / .125, (u - c) / .06); return 1. - smoothstep(.7, 1.1, dot(d, d)); }
 float foot(vec2 p) { float f = max(trail(p.x, p.y - 15.4, .3), trail(p.x + 3.7, p.y - 17.1, .38)); if (p.y > 9.2 && p.y < 15.3) f = max(f, max(trail(p.y, p.x - 6.1, .22), trail(p.y + 1.3, p.x - 5.45, .16))); return f; }`;
 const VPARS = 'varying vec3 vWN;';
@@ -43,20 +48,25 @@ const VAPPLY = /* glsl */`
  vWN = normalize(mat3(modelMatrix) * nn); }`;
 // broad painted drift in hue and value, damp grime near the ground outdoors
 export const WORLD_FRAG = /* glsl */`
-{ vec4 q1 = texture2D(tPaint, vWPos.xz * .06 + vWPos.y * vec2(.05, .11)), q2 = texture2D(tPaint, vec2(vWPos.x + vWPos.z, vWPos.y * 1.3) * .21);
+{ vec4 q1 = texture2D(tPaint, vWPos.xz * .06 + vWPos.y * vec2(.05, .11));
+  #ifdef SMOOTH
+    vec4 q2 = q1;
+  #else
+    vec4 q2 = texture2D(tPaint, vec2(vWPos.x + vWPos.z, vWPos.y * 1.3) * .21);
+  #endif
   diffuseColor.rgb *= mix(vec3(.86, .85, .93), vec3(1.12, 1.07, .97), smoothstep(.3, .7, q1.g * .6 + q2.g * .4)); }`;
 /** Fake local lamp light on scenery (characters get real lights from the render rig). */
 const GLOW_FRAG = /* glsl */`
 if (uGlowK > .01) { float gl = 0., pool = 0.; vec2 pc = (vWPos.xz - PLAN0) / PLANC; if (min(pc.x, pc.y) > 0. && pc.x < PLANN.x && pc.y < PLANN.y) {
   vec4 pl = texture2D(tGlow, vec2(pc.x, clamp(pc.y, .5, PLANN.y - .5)) / (PLANN * vec2(1., 2.)));
-  if (pl.r < 1.) { float d = pl.r; d += (texture2D(tPaint, vWPos.xz * .3).b - .5) * .22 * d; pool = (1. - smoothstep(.22, 1., d)) * smoothstep(2.4, .5, vWPos.y) * (.35 + .65 * max(0., vWN.y)); }
+  if (pl.r < 1.) { float d = pl.r; d += (GRAIN(vWPos.xz * .3) - .5) * .22 * d; pool = (1. - smoothstep(.22, 1., d)) * smoothstep(2.4, .5, vWPos.y) * (.35 + .65 * max(0., vWN.y)); }
   if (uGlowN == 0) gl = mix(pl.g, pl.b, smoothstep(.15, 1.3, vWPos.y)) * smoothstep(4.6, 2.6, vWPos.y); // low tier: lamps baked into the plan, none evaluated here
   else { vec4 id = texelFetch(tGlow, ivec2(pc) + ivec2(0, int(PLANN.y)), 0); for (int i = 0; i < uGlowN; i++) { if (id[i] < .5) break; vec4 L = uGlow[int(id[i] + .5) - 1]; vec3 dv = L.xyz - vWPos; float a = 1. - dot(dv, dv) / (L.w * L.w); if (a <= 0.) continue; a *= a * (.45 + .55 * max(0., dot(normalize(dv), normalize(vWN)))); gl += a; } } }
  if (vWPos.y < 3.5 && vWPos.z > -.4 && vWPos.z < 9.3) gl += (vWPos.x > -.1 && vWPos.x < 12.05) ? .17 : (vWPos.x > 12. && vWPos.x < 18.2) ? uGreen : 0.; // lamplit rooms: even amber fill
- gl = min(gl, 1.2); pool = mix(pool, floor(pool * 4. + texture2D(tPaint, vWPos.xz * .4).b) * .25, .3); totalEmissiveRadiance += (min(diffuseColor.rgb, vec3(.62)) + vec3(.13, .12, .08)) * vec3(1., .56, .14) * pool * 2.1 * uGlowK; // street lamp: a flat round pool centred on the post, the same on dark cobble and pale dirt
+ gl = min(gl, 1.2); pool = mix(pool, floor(pool * 4. + GRAIN(vWPos.xz * .4)) * .25, .3); totalEmissiveRadiance += (min(diffuseColor.rgb, vec3(.62)) + vec3(.13, .12, .08)) * vec3(1., .56, .14) * pool * 2.1 * uGlowK; // street lamp: a flat round pool centred on the post, the same on dark cobble and pale dirt
  gl = mix(gl, floor(gl * 4. + .5) / 4., .3); totalEmissiveRadiance += diffuseColor.rgb * uGlowC * gl * uGlowK; }
 if (uFire.w > .01 && vWPos.z > -.62 && vWPos.x > -.05) { // the hearth throws a flickering pool on brick and boards
- vec3 dv = uFire.xyz - vWPos; float a = max(0., 1. - dot(dv, dv) / 4.6); a *= a * (.3 + .7 * max(0., dot(normalize(dv), normalize(vWN)))); a = mix(a, floor(a * 6. + texture2D(tPaint, vWPos.xz * .5).b) / 6., .35);
+ vec3 dv = uFire.xyz - vWPos; float a = max(0., 1. - dot(dv, dv) / 4.6); a *= a * (.3 + .7 * max(0., dot(normalize(dv), normalize(vWN)))); a = mix(a, floor(a * 6. + GRAIN(vWPos.xz * .5)) / 6., .35);
  totalEmissiveRadiance += (min(diffuseColor.rgb, vec3(.5)) * .9 + .05) * mix(vec3(1., .26, .05), vec3(1., .5, .16), a) * a * uFire.w; }
 #include <emissivemap_fragment>`;
 
@@ -90,6 +100,8 @@ export const T = (n, fallback = 'plaster') => tex(has(n) || fallback);
 
 /* ---------- material registry ---------- */
 export const MATS = {};
+/** Big surfaces are drawn after what stands in front of them, so hidden pixels are never shaded. */
+const LATE = { ground: 6, floor: 6, tile: 6, plank: 6, grass: 6, wall: 4, roof: 4, stone: 4, plaster: 4, brick: 4 };
 export function defMat(name, opts, { cast = true, receive = true, wind = false, order = 0, noFlip = false, frag, swaps, uniforms, pars, id } = {}) {
   let m = opts.isMaterial ? opts : toon({ mode: 'paint', vertexColors: true, key: `w:${name}`, ...opts, ...(wind ? { windAttr: true, wind: 1 } : {}) });
   if (!opts.isMaterial) m = patch(m, id || (noFlip ? 'nf' : 'std'), { noFlip, frag, swaps, uniforms, pars });
@@ -241,7 +253,7 @@ export class Parts {
       const sig = l.map(([n]) => `${n}${this.vers?.[n] || ''}`).join(); if (this.sig.get(k) === sig) return; this.sig.set(k, sig);
       const D = matOf(k); if (!D) { console.warn('world: no material', k); return; } let m = this.meshes.get(k);
       const g = cat(l.map((q) => q[1]), D.wind);
-      if (!m) { m = new THREE.Mesh(g, D.mat); m.name = `world:${k}`; m.userData.shade = k === 'shade'; m.castShadow = D.cast && !D.solid && !k.endsWith('~'); if (!D.order) { m.onBeforeRender = (r, sc, cam) => cellsFor(m, 0, cam); m.onBeforeShadow = (r, ob, cam, sh) => cellsFor(m, 1, sh, cam); } m.receiveShadow = D.receive; m.renderOrder = D.order; m.matrixAutoUpdate = false; this.parent.add(m); this.meshes.set(k, m); } else { m.geometry.dispose(); m.geometry = g; }
+      if (!m) { m = new THREE.Mesh(g, D.mat); m.name = `world:${k}`; m.userData.shade = k === 'shade'; m.castShadow = D.cast && !D.solid && !k.endsWith('~'); if (!D.order) { m.onBeforeRender = (r, sc, cam) => cellsFor(m, 0, cam); m.onBeforeShadow = (r, ob, cam, sh) => cellsFor(m, 1, sh, cam); } m.receiveShadow = D.receive; m.renderOrder = D.order || (D.mat.transparent || k === 'leaf' || k === 'shade' ? 0 : LATE[k.replace('~', '')] ?? 2); m.matrixAutoUpdate = false; this.parent.add(m); this.meshes.set(k, m); } else { m.geometry.dispose(); m.geometry = g; }
       g.computeBoundingSphere();
     });
   }

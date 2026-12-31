@@ -78,7 +78,7 @@ Each returns `{ok:true,...}` or `{ok:false, reason:'human text'}`. `game.canPlac
 
 ## Performance budget (mobile mid-tier 60 fps target, 30 floor)
 <= 250 draw calls and <= 450k tris in the full café scene, shadows included in calls x2. Merge static geometry per material (`kit.merge`), vertex-colour via `tint` instead of new materials, InstancedMesh for foliage/repeats, share materials (toon() caches). Each character <= 4 draw calls + outline, <= 6k tris. No per-frame allocations in hot paths.
-Honour `quality.*` (foliage density, texSize) at build time.
+Honour `quality.*` (foliage density, texSize) at build time. Tiers: `smooth`, `low`, `medium`, `high`. `smooth` (simple phones, old computers) reads as `quality.name === 'low'` with `quality.smooth` set: shader define `SMOOTH`, one screen pass (`post.swift`), a shadow map without people that is redrawn only when something moved. A `clone()` of a toon material must go through `follow()`.
 
 ## Dev workflow
 - `node tools/shot.mjs --view <name> [--q "k=v&k2=v2"] --out shots/x.png [--w 1280 --h 720] [--t 2] [--eval "js"] [--mobile]` boots its own Vite server on a free port, opens `dev.html?view=<name>`, waits for `window.__ready`, advances time deterministically, and screenshots. `--view game` opens the real game (index.html). Multiple shots: repeat with different --q. Software GL is slow (a few seconds a frame): keep w/h modest.

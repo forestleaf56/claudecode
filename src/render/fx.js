@@ -212,7 +212,7 @@ void main() { vec4 c = sprite(vUv, vMisc.x, vCol.rgb, vCol.a, vMisc.y); if (vWp.
 
 const v3 = new THREE.Vector3(), dirV = new THREE.Vector3();
 export function createFx(scene) {
-  const tier = { low: 0.45, medium: 0.75 }[quality.name] ?? 1, max = { low: 420, medium: 800 }[quality.name] ?? 1300, pool = new Pool(max), handles = new Set(); let t = 0, env = { hour: 10, weather: 'sunny', season: 'spring' }, first = true;
+  const tier = quality.smooth ? 0.28 : { low: 0.45, medium: 0.75 }[quality.name] ?? 1, max = { low: 420, medium: 800 }[quality.name] ?? 1300, pool = new Pool(max), handles = new Set(); let t = 0, env = { hour: 10, weather: 'sunny', season: 'spring' }, first = true;
   const tAtlas = { value: atlas() }, u = { tAtlas, uLampP: shared.uLampP, uLampC: shared.uLampC, uLampN: shared.uLampN, uFxLight: shared.uFxLight, uTime: shared.uTime, tPaint: shared.tPaint };
   const m = new THREE.Mesh(pool.geo, pre(VERT, FRAG, u)); m.frustumCulled = false; m.renderOrder = 20; m.name = 'fx'; m.raycast = () => {}; scene.add(m);
 

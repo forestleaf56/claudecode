@@ -15,7 +15,7 @@ float coc(float d){ float x = d - uFocus.x; return x > 0. ? smoothstep(0., 1., (
 const U = (value = null) => ({ value }), V2 = () => U(new THREE.Vector2());
 const mk = (fs, uniforms, defines = {}) => { const q = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fs}`, uniforms, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending })); q.u = uniforms; return q; };
 const SHAFT_WARM = new THREE.Color(1.3, 0.98, 0.72);
-const MAX_PIXELS = { low: 1.1e6, medium: 2.4e6, high: 4.2e6 };
+const MAX_PIXELS = { smooth: 0.6e6, low: 1.1e6, medium: 2.4e6, high: 4.2e6 };
 
 export class Post {
   constructor(renderer) {
@@ -117,6 +117,24 @@ export class Post {
       void main(){ vec3 c = texture2D(tMap, vUv).rgb * 4.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) if (x != 0 || y != 0) c += texture2D(tMap, vUv + vec2(x, y) * uPx).rgb * ((x == 0 || y == 0) ? 2. : 1.);
         gl_FragColor = vec4(c / 16. * .92 + texture2D(tAdd, vUv).rgb, 1.); }`, { tMap: U(), tAdd: U(), uPx: V2() });
 
+    // smooth: ink, edge smoothing and grade in one pass straight from the scene. No other screen effect runs there.
+    this.swift = mk(/* glsl */`${DEPTH}
+      uniform sampler2D tMap; uniform vec2 uPx; uniform float uExp, uSat, uCon, uVig, uFade, uAspect, uInk, uFar, uPixel; uniform vec3 uLift, uGain;
+      vec3 sq(vec3 c){ return c / (1. + max(c.r, max(c.g, c.b))); } float luma(vec3 c){ return sqrt(dot(c, vec3(.3, .59, .11))); }
+      void main(){
+        vec4 m = texture2D(tMap, vUv); vec2 e = uPx * .5; vec3 a = sq(texture2D(tMap, vUv - e).rgb), b = sq(texture2D(tMap, vUv + vec2(e.x, -e.y)).rgb), f = sq(texture2D(tMap, vUv + vec2(-e.x, e.y)).rgb), g = sq(texture2D(tMap, vUv + e).rgb);
+        float la = luma(a), lb = luma(b), lf = luma(f), lg = luma(g); vec3 c = sq(m.rgb); vec2 d = vec2((lf + lg) - (la + lb), (la + lf) - (lb + lg));
+        if (max(abs(d.x), abs(d.y)) > .06) { d = clamp(d / max(min(abs(d.x), abs(d.y)), (la + lb + lf + lg) * .02 + .004), -5., 5.) * uPx; c = .25 * (sq(texture2D(tMap, vUv + d * .1667).rgb) + sq(texture2D(tMap, vUv - d * .1667).rgb) + sq(texture2D(tMap, vUv + d * .4).rgb) + sq(texture2D(tMap, vUv - d * .4).rgb)); }
+        c /= max(1. - max(c.r, max(c.g, c.b)), .04);
+        if (m.a > .05) { float i0 = inv(vUv), z = 1. / i0, cx = (2. * i0 - inv(vUv - vec2(uPx.x, 0.)) - inv(vUv + vec2(uPx.x, 0.))) * z * z, cy = (2. * i0 - inv(vUv - vec2(0., uPx.y)) - inv(vUv + vec2(0., uPx.y))) * z * z, px = uPixel * z, n = .5 * min(cx, cy); if (n < 0.) n += .3 * min((2. * i0 - inv(vUv + uPx) - inv(vUv - uPx)) * z * z, (2. * i0 - inv(vUv + vec2(uPx.x, -uPx.y)) - inv(vUv + vec2(-uPx.x, uPx.y))) * z * z); // both rings, or slanted folds break into dots
+          float edge = max(smoothstep(.05 + px * 1.5, .16 + px * 3., max(cx, cy)), smoothstep(px * .8, px * 3., -n) * (1. - smoothstep(px * 5. + .03, px * 8. + .1, -n)) * .32) * (1. - .6 * smoothstep(.024, .038, px)) * m.a * (1. - smoothstep(uFar, uFar * 1.7, z)) * uInk;
+          c = mix(c, c * vec3(.20, .13, .17) + vec3(.004, .002, .004), edge); }
+        c = max(c, 0.) * uExp; float t = max(c.r, max(c.g, c.b)); if (t > .78) { float k = .78 + .22 * (1. - exp(-(t - .78) / .3)); c = mix(c * k / t, vec3(1., .955, .83) * k, .6 * smoothstep(.95, 2.2, t)); }
+        c = pow(c, vec3(1. / 2.2)); float l = dot(c, vec3(.3, .56, .14)); c = mix(vec3(l), c, uSat * (1. + .12 * (1. - smoothstep(.1, .5, l)))); c = mix(c, c * c * (3. - 2. * c), uCon);
+        c += uLift * (1. - c) * pow(1. - l, 3.) * .3; c *= mix(vec3(1.), uGain, smoothstep(.25, .9, l)); vec2 q = (vUv - .5) * vec2(mix(1., uAspect, .35), 1.); c *= mix(vec3(1.), vec3(.42, .36, .5), uVig * smoothstep(.12, .78, dot(q, q) * 1.7));
+        gl_FragColor = vec4((c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.) * uFade, 1.);
+      }`, { tMap: U(), tDepth: depth, uCam: cam, uPx: px, uExp: U(1), uSat: U(1), uCon: U(1), uVig: U(0.3), uFade: U(1), uAspect: U(1.6), uInk: U(0.8), uFar: U(30), uPixel: U(0.0004), uLift: U(new THREE.Color()), uGain: U(new THREE.Color()) });
+
     this.final = mk(/* glsl */`
       uniform sampler2D tMap, tBloom, tDof, tPaint; uniform vec2 uPx, uHPx; uniform float uExp, uSat, uCon, uVig, uBloom, uTime, uFade, uDof, uAspect; uniform vec3 uLift, uGain;
       vec3 sq(vec3 c){ return c / (1. + max(c.r, max(c.g, c.b))); } vec3 usq(vec3 c){ return c / max(1. - max(c.r, max(c.g, c.b)), .04); }
@@ -152,10 +170,11 @@ export class Post {
   }
   /** Output size in device pixels. Internal targets follow `scale` (adaptive resolution) and a per-tier pixel cap. */
   setSize(w, h, scale = this.scale) {
-    this.scale = scale; this.outW = w; this.outH = h; const cap = Math.min(1, Math.sqrt((MAX_PIXELS[quality.name] || 4.2e6) / (w * h)));
-    w = Math.max(64, Math.round(w * cap * scale)); h = Math.max(64, Math.round(h * cap * scale)); const key = `${w}x${h}|${quality.name}`; if (key === this.key) return; this.key = key; this.dispose();
+    this.scale = scale; this.outW = w; this.outH = h; const cap = Math.min(1, Math.sqrt((MAX_PIXELS[quality.tier] || 4.2e6) / (w * h)));
+    w = Math.max(64, Math.round(w * cap * scale)); h = Math.max(64, Math.round(h * cap * scale)); const key = `${w}x${h}|${quality.tier}`; if (key === this.key) return; this.key = key; this.dispose();
     const rt = (a, b, extra) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(a)), Math.max(2, Math.round(b)), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...extra }), one = { type: THREE.UnsignedByteType, format: THREE.RedFormat };
     this.main = rt(w, h, { depthBuffer: true, samples: quality.msaa }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.main.depthTexture.minFilter = this.main.depthTexture.magFilter = THREE.NearestFilter;
+    this.px.value.set(1 / w, 1 / h); this.w = w; this.hgt = h; if (quality.smooth) { this.a = this.aoT = this.aoB = this.sh = this.h = this.half = null; this.chain = []; this.useShafts = this.useDof = this.useBloom = false; return; }
     this.a = rt(w, h); const hq = quality.name === 'high', ak = hq ? 2 : 3, sk = hq ? 3 : 4; this.aoT = rt(w / ak, h / ak, one); this.aoB = hq ? null : rt(w / ak, h / ak, one); this.useShafts = !!quality.shafts; this.useDof = !!quality.dof; this.useBloom = !!quality.bloom;
     this.sh = this.useShafts ? [rt(w / sk, h / sk, one), rt(w / sk, h / sk, one)] : null; this.h = this.useDof ? [rt(w / 2, h / 2), rt(w / 2, h / 2)] : null;
     this.chain = []; if (this.useBloom) { let cw = w / 2, ch = h / 2; for (let i = 0; i < 6 && Math.min(cw, ch) > 8; i++) { cw /= 2; ch /= 2; this.chain.push([rt(cw, ch), rt(cw, ch)]); } this.half = this.h ? null : rt(w / 2, h / 2); }
@@ -168,7 +187,7 @@ export class Post {
   render(scene, camera, time) {
     const L = this.look, G = this.grade, r = this.r, H = this.hgt, tan = Math.tan((camera.fov * Math.PI) / 360); let u;
     this.cam.value.set(camera.near, camera.far); r.setClearAlpha(1);
-    r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); this.depthU.value = this.main.depthTexture; if (quality.plain) return this.finish(this.main.texture, null, false, camera, time);
+    r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); this.depthU.value = this.main.depthTexture; if (quality.smooth) { u = this.swift.u; u.uInk.value = L.ink; u.uPixel.value = 2 * tan / H; u.uFar.value = this.focus.dist * 1.5; return this.finish(this.main.texture, null, false, camera, time, this.swift); } if (quality.plain) return this.finish(this.main.texture, null, false, camera, time);
     u = this.ao.u; u.uTan.value = tan; u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.ao, this.aoT); if (this.aoB) { this.blur.u.tMap.value = this.aoT.texture; this.blur.u.uPx.value.set(1 / this.aoT.width, 1 / this.aoT.height); this.pass(this.blur, this.aoB); }
     const sy = shared.uSunDir.value.y, slant = 1 - Math.min(1, Math.max(0, (sy - 0.665) / 0.095)), beam = G.shaft * L.shafts * slant * slant * (3 - 2 * slant); // a low sun throws a beam across the room; a high one only a short stub under the sill, which reads as smoke, so it goes and the light on the boards stays
     const sun = this.shadow.light?.shadow, shafts = this.useShafts && sun?.map && beam > 0.02;
@@ -192,9 +211,9 @@ export class Post {
     this.finish(src, this.useBloom, dof, camera, time);
   }
   /** Grade to screen. */
-  finish(src, bloom, dof, camera, time) {
-    const L = this.look, G = this.grade, u = this.final.u; u.tMap.value = src; u.tBloom.value = bloom ? this.chain[0][1].texture : null; u.uBloom.value = bloom ? G.bloom * L.bloom * 0.4 : 0; u.tDof.value = dof ? this.h[1].texture : null; u.uDof.value = dof ? 1 : 0; if (dof) u.uHPx.value.set(1 / this.h[1].width, 1 / this.h[1].height);
-    u.uExp.value = L.exposure * G.exp; u.uSat.value = L.saturation * G.sat; u.uCon.value = L.contrast * G.con; u.uVig.value = L.vignette * G.vig * 1.6; u.uFade.value = L.fade; u.uTime.value = time % 100; u.uAspect.value = camera.aspect; u.uLift.value.copy(G.lift).convertLinearToSRGB(); u.uGain.value.copy(G.gain).convertLinearToSRGB();
-    this.pass(this.final, null);
+  finish(src, bloom, dof, camera, time, quad = this.final) {
+    const L = this.look, G = this.grade, u = quad.u; u.tMap.value = src; if (quad === this.final) { u.tBloom.value = bloom ? this.chain[0][1].texture : null; u.uBloom.value = bloom ? G.bloom * L.bloom * 0.4 : 0; u.tDof.value = dof ? this.h[1].texture : null; u.uDof.value = dof ? 1 : 0; if (dof) u.uHPx.value.set(1 / this.h[1].width, 1 / this.h[1].height); u.uTime.value = time % 100; }
+    u.uExp.value = L.exposure * G.exp; u.uSat.value = L.saturation * G.sat; u.uCon.value = L.contrast * G.con; u.uVig.value = L.vignette * G.vig * 1.6; u.uFade.value = L.fade; u.uAspect.value = camera.aspect; u.uLift.value.copy(G.lift).convertLinearToSRGB(); u.uGain.value.copy(G.gain).convertLinearToSRGB();
+    this.pass(quad, null);
   }
 }

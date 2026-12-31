@@ -50,11 +50,11 @@ export class Engine {
         r.setRenderTarget(post.main); r.clear(); r.render(this.scene, this.camera); o.layers.mask = 0; await finish(name);
       }
     } finally { for (const [o, mask, cull] of all) { o.layers.mask = mask; o.frustumCulled = cull; } this.shadows.reset(); this.shadows.on = true; } // most casters were hidden: nothing drawn here may be kept
-    if (!quality.plain) for (const [name, q] of quads) { await step('screen ' + name, n++ / total); post.pass(q, small); await finish('screen ' + name); }
+    if (!quality.plain) for (const [name, q] of quads.filter(([k]) => (k === 'swift') === quality.smooth)) { await step('screen ' + name, n++ / total); post.pass(q, small); await finish('screen ' + name); }
     small.dispose(); await step('whole picture', 1); this.render(); await finish('whole picture');
   }
-  /** 'low' | 'medium' | 'high' | 'auto'. Rebuilds shadow map, targets and shader variants (not already-built geometry density). */
-  setQuality(name) { setTier(name); this.adapt.reset(); this.lighting.applyQuality(); refreshToon(); this.resize(); this.onQuality?.(quality); return quality; }
+  /** 'smooth' | 'low' | 'medium' | 'high' | 'auto'. Rebuilds shadow map, targets and shader variants (not already-built geometry density). */
+  setQuality(name) { setTier(name); this.adapt.reset(); this.shadows.reset(); this.lighting.applyQuality(); refreshToon(); this.resize(); this.onQuality?.(quality); return quality; }
   update(dt) {
     this.time += dt; shared.uTime.value = this.time; this.rig.update(dt); this.lighting.update(dt, this.rig.pos, this);
     this.post.focus.dist = this.rig.focusDist; this.focus(); outlineUniforms.uScale.value = (quality.msaa ? 1 : 1.25) / Math.sqrt(this.rig.fit); // without multisampling a line thinner than a pixel breaks into dashes
@@ -67,20 +67,22 @@ export class Engine {
     f.far = Math.max(base, base + (Math.max(base, depth(r.x, 0, r.y) - d0 + 0.6) - base) * k); f.near = Math.max(base, base + (Math.max(base, d0 - depth(r.z, 0.5, r.w) + 0.2) - base) * k); f.farRamp = base * 2.2; f.nearRamp = base * 1.1;
     const tall = clamp((1.2 - rig.aspect) / 0.35); if (tall > 0) { const half = (cam.fov * Math.PI) / 360, low = cam.position.y / Math.sin(Math.min(1.5, rig.pitch + half)) * Math.cos(half); f.near = Math.max(f.near, (d0 - low + 0.3) * tall); f.nearRamp *= 1 + tall; } // a tall phone sees its own feet: ground stays sharp down to the bottom edge
   }
-  render() { if (this.adapt.tick(performance.now())) this.post.setSize(this.outW, this.outH, this.adapt.scale); this.scene.matrixWorldAutoUpdate = false; this.scene.updateMatrixWorld(); /* once, here, so blobs sit under this frame's pose */ this.contacts.update(this.lighting.lamp);
+  render() { if (this.adapt.tick(performance.now(), quality.smooth ? 3 : 4)) { if (this.adapt.stuck) { this.adapt.stuck = false; this.onStruggle?.(); } this.post.setSize(this.outW, this.outH, this.adapt.scale); } this.scene.matrixWorldAutoUpdate = false; this.scene.updateMatrixWorld(); /* once, here, so blobs sit under this frame's pose */ this.contacts.update(this.lighting.lamp);
     const sm = this.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = this.shadows.due(this.scene); this.post.render(this.scene, this.camera, this.time); sm.autoUpdate = true; }
 }
 
 /** Resolution controller. Steps down fast, climbs slowly, and remembers a step that failed so it cannot oscillate. */
 export class AdaptiveScale {
   constructor() { this.on = false; this.steps = [1, 0.86, 0.74, 0.64, 0.55]; this.reset(); }
-  reset() { this.i = 0; this.ema = 16; this.last = 0; this.slow = 0; this.good = 0; this.wait = 4000; this.raisedAt = -1e9; this.skip = 0; }
+  reset() { this.i = 0; this.ema = 16; this.last = 0; this.slow = 0; this.good = 0; this.late = 0; this.stuck = false; this.wait = 4000; this.raisedAt = -1e9; this.skip = 0; }
   get scale() { return this.steps[this.i]; }
-  tick(now) {
+  /** last: the smallest step allowed. Sets `stuck` once when even that one stays too slow for some seconds. */
+  tick(now, last = this.steps.length - 1) {
     const ms = now - this.last; this.last = now; if (!this.on || ms > 250 || ms <= 0) return false; // tab switch, load hitch
     if (this.skip > 0) { this.skip--; return false; } // frames right after a resize are not representative
     this.ema += (Math.min(ms, 80) - this.ema) * 0.08;
-    if (this.ema > 22) { this.good = 0; this.slow += ms; if (this.slow > 700 && this.i < this.steps.length - 1) { if (now - this.raisedAt < 12000) this.wait = Math.min(this.wait * 3, 240000); return this.go(this.i + 1); } } // a raise that failed: triple the patience
+    if (this.i >= last && this.ema > 25) { this.late += ms; if (this.late > 5000) { this.late = -60000; return (this.stuck = true); } } else this.late = Math.max(Math.min(this.late, 0), this.late - ms);
+    if (this.ema > 22) { this.good = 0; this.slow += ms; if (this.slow > 700 && this.i < last) { if (now - this.raisedAt < 12000) this.wait = Math.min(this.wait * 3, 240000); return this.go(this.i + 1); } } // a raise that failed: triple the patience
     else { this.slow = Math.max(0, this.slow - ms); this.good = this.ema < 18.2 ? this.good + ms : 0; if (this.good > this.wait && this.i > 0) { this.raisedAt = now; return this.go(this.i - 1); } }
     return false;
   }

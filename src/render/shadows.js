@@ -17,7 +17,12 @@ export class ShadowCache {
   }
   reset() { for (const m of [this.front, this.back]) if (m) { m.depthTexture.dispose(); m.dispose(); } this.front = this.back = this.building = null; this.set.clear(); }
   /** Light too weak to see its shadows: the live map is only touched now and then. */
-  due(scene) { const L = this.L; this.list = this.collect(scene); return ++this.n >= (L.keyLevel < 0.075 && L.flash <= 0 ? 6 : 1) || !L.sun.shadow.map ? ((this.n = 0), true) : false; }
+  due(scene) { if (quality.smooth) return this.calm(scene); const L = this.L; this.list = this.collect(scene); return ++this.n >= (L.keyLevel < 0.075 && L.flash <= 0 ? 6 : 1) || !L.sun.shadow.map ? ((this.n = 0), true) : false; }
+  /** smooth: one map with everything that stands, drawn again only when the sun, the view or a piece has moved. People have their soft blob and cast nothing here. */
+  calm(scene) {
+    const s = this.L.sun, map = s.shadow.map, p = this.pose, d = tmp.subVectors(s.position, s.target.position).normalize(), moved = !map || p.ext !== this.L.extent || p.at.distanceTo(s.target.position) > 1.2 || p.dir.dot(d) < 0.99998; if (!moved && ++this.n < 40) return false;
+    this.n = 0; const l = (this.list = this.collect(scene)), cast = l.still.concat(l.loose.filter((o) => !o.isSkinnedMesh && (o.customDepthMaterial || o.material.userData?.depth))); l.cast = cast; if (moved || cast.length !== this.set.size || cast.some((o) => !this.set.has(o))) return true; this.list = null; return false;
+  }
   collect(scene) {
     const still = [], loose = [], low = quality.name === 'low'; this.frame++;
     scene.traverseVisible((o) => {
@@ -26,7 +31,7 @@ export class ShadowCache {
       const e = o.matrixWorld.elements, g = o.geometry, ver = g.id * 64 + (g.attributes.position.version % 64) + (o.isInstancedMesh ? o.instanceMatrix.version * 0.001 + o.count * 1e6 : 0); let c = this.rec.get(o), bend = 0; if (o.isSkinnedMesh) { const B = o.skeleton.bones; for (let i = 0; i < B.length; i++) { const b = B[i].matrixWorld.elements; bend += (i + 1) * (b[0] + 1.7 * b[1] + 2.3 * b[2] + 3.1 * b[4] + 0.7 * b[5] + 1.3 * b[6] + 1.9 * b[9] + 0.9 * b[10] + 2.9 * b[12] + 1.1 * b[13] + 3.7 * b[14]); } } // ovens and tills bend on bones: watch those too
       if (!c) { this.rec.set(o, (c = { m: Float32Array.from(e), ver, bend, still: REST })); if (this.set.size) c.still = 0; }
       let same = c.ver === ver && Math.abs(c.bend - bend) < 1e-3; for (let i = 0; same && i < 16; i++) if (Math.abs(c.m[i] - e[i]) > 1e-4) same = false; if (!same) { c.m.set(e); c.ver = ver; c.bend = bend; c.still = 0; } else c.still++;
-      if (c.still >= REST) still.push(o); else loose.push(o);
+      if (c.still >= (quality.smooth ? 1 : REST)) still.push(o); else loose.push(o);
     });
     return { still, loose };
   }
@@ -39,6 +44,10 @@ export class ShadowCache {
   }
   stand(p) { const sun = this.L.sun; sun.position.copy(p.pos); sun.target.position.copy(p.at); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); }
   draw(lights, scene, cam) {
+    if (quality.smooth) {
+      const { cast, still, loose } = this.list?.cast ? this.list : { ...this.collect(scene), cast: null }, L = this.L.sun, eye = this.eye, p = this.pose; this.list = null; eye.copy(cam, false); eye.fov = cam.fov * 1.25; eye.updateProjectionMatrix(); eye.matrixWorld.copy(cam.matrixWorld); eye.matrixWorldInverse.copy(cam.matrixWorldInverse); eye.layers.mask = cam.layers.mask;
+      const l = cast || still; this.pass(lights, scene, eye, L.shadow.map, l, still.concat(loose)); this.set = new Set(l); p.at.copy(L.target.position); p.dir.subVectors(L.position, L.target.position).normalize(); p.ext = this.L.extent; this.stats.full++; return;
+    }
     const L = this.L, sun = L.sun, s = sun.shadow, { still, loose } = this.list || this.collect(scene), all = still.concat(loose), now = { ...pose() }; now.pos.copy(sun.position); now.at.copy(sun.target.position); now.dir.subVectors(now.pos, now.at).normalize(); cam.matrixWorld.decompose(now.eye, now.q, tmp); now.ext = L.extent; now.size = s.mapSize.x;
     const lost = () => this.front && !this.r.properties.get(this.front).__webglFramebuffer; if (!s.map || lost()) { this.reset(); if (!s.map) { this.pass(lights, scene, cam, null, all, all); } }
     if (this.front && (this.front.width !== s.map.width || s.map.width !== s.mapSize.x)) { this.reset(); if (s.map.width !== s.mapSize.x) this.pass(lights, scene, cam, s.map, all, all); }

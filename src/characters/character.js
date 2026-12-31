@@ -1,6 +1,6 @@
 // createCharacter(look): one skinned mesh (body, clothes, hair, face decal) + ink outline, procedural animation, springs.
 import * as THREE from 'three';
-import { toon, shared } from '../render/toon.js';
+import { follow, toon, shared } from '../render/toon.js';
 import { addOutline } from '../render/outline.js';
 import { quality } from '../core/quality.js';
 import { clamp, damp, lerp, rng } from '../core/rng.js';
@@ -35,7 +35,7 @@ export function decalMaterial(cloth, face, key = 'character', { skin, ...opts } 
       // faces stay readable: never darker than a soft portrait light, whatever the head or hat does
       .replace('#include <opaque_fragment>', 'if (vDec.x > 2.) outgoingLight = max(outgoingLight, diffuseColor.rgb * clamp(uFaceLight * 1.1 + .12, .26, .95) * (1. + uSkinLift * vec3(.3, .2, .14)));\n{ vec3 ds = abs(vColor.rgb - uSkin); if (vDec.x > 2. || max(ds.r, max(ds.g, ds.b)) < .012) { float mx = dot(outgoingLight, vec3(.2126, .7152, .0722)); if (mx > .36) { outgoingLight *= (.36 + .2 * (1. - exp(-(mx - .36) / .2))) / mx; float l2 = dot(outgoingLight, vec3(.2126, .7152, .0722)); outgoingLight = max(mix(vec3(l2), outgoingLight, 1. + .3 * smoothstep(.36, .8, mx)), 0.); } float sl = dot(uSkin, vec3(.2126, .7152, .0722)); vec3 hue = uSkin / max(sl, .001); hue = mix(vec3(1.), hue, 1.35); outgoingLight = mix(outgoingLight, max(hue, .1) * dot(outgoingLight, vec3(.2126, .7152, .0722)), .85 * smoothstep(.35, .7, sl) * (vDec.x > 2. ? smoothstep(.5, .9, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / max(sl, .001)) * .75 : 1.)); } } /* shoulder for face, neck, ears and hands: pale skin gets warmer as it gets brighter instead of clipping to white */\n#include <opaque_fragment>').replace('uInkMask * inkK', 'uInkMask * inkK * (vDec.x > 1. && vDec.x < 2. ? .12 : vDec.x < -8. ? .5 : vDec.x < -5. ? 0. : 1.)');
   };
-  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal18`; return m;
+  m.customProgramCacheKey = () => `${base.customProgramCacheKey()}-decal18`; return follow(m);
 }
 /** triangles are sorted by importance: the shadow map and the ink shell only draw the part of the index they need */
 const all = (r, s, c, g) => g.setDrawRange(0, g.userData.lod?.all ?? Infinity);

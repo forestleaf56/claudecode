@@ -8,8 +8,8 @@ import { RECIPES } from '../data/recipes.js';
 import { REGULARS } from '../data/regulars.js';
 import { STAFF } from '../data/staff.js';
 import { ZONES, PLOTS } from '../core/layout.js';
-import { quality } from '../core/quality.js';
-import { shared, toon } from '../render/toon.js';
+import { quality, learn } from '../core/quality.js';
+import { follow, shared, toon } from '../render/toon.js';
 import { addContact } from '../render/contact.js';
 import { rng, clamp, damp } from '../core/rng.js';
 import { createPortraits } from './portraits.js';
@@ -67,7 +67,7 @@ export function createView({ game, engine, env, fx, bus }) {
     if (anim !== c.anim || Math.abs(o.speed - (c.sp || 0)) > 0.06) { api.setAnim(anim, o); c.anim = anim; c.sp = o.speed; }
     if (!pet) { const f = e.face || 'neutral'; if (f !== c.face) { api.setFace(f); c.face = f; } setHeld(c, seatFood(e) || e.held); gaze(e, c); }
     if ((e.bubble?.kind === 'zzz' || (pet && anim === 'sleep')) !== !!c.zz) { if (c.zz) { c.zz.stop(); c.zz = null; } else c.zz = fx.attach('zzz', r, { offset: [0.1, pet ? 0.35 : c.h, 0] }); }
-    onScreen(c); if (c.see || e.kind === 'hero') api.update(dt);
+    onScreen(c); if (e.kind === 'hero') api.update(dt); else if (c.see) { c.due = (c.due || 0) + dt; if (!quality.smooth || dt > 0.03 || (c.odd = !c.odd)) { api.update(c.due); c.due = 0; } } // smooth: guests move their limbs every second frame
   }
   const seatOf = (k) => game._G.seatMap.get(k);
   const seatFood = (e) => { if (!e.sit || !e.wants) return null; const s = seatOf(e.seat); if (!s || s.table) return null; const w = e.wants.find((q) => q.got && q.left > 0.02); return w ? [w.got] : e.held; }; // no table: the plate rests in the hands
@@ -150,7 +150,7 @@ export function createView({ game, engine, env, fx, bus }) {
   const ARCH = { x0: 3.6, x1: 8.2, y: 1.2, z0: 8.7, z1: 9.98, plane: 9.12, top: 3.1, px0: 4.2, px1: 7.9 }, arch = new THREE.Group(), split = new WeakSet(), parts = new Map(), veil = { value: 1 }, veiled = new Map(); arch.name = 'door-arch'; root.add(arch); let archHold = 0, signs = null;
   /** the same material with a fine screen-door fade; everything else stays shared with the original, light and weather included */
   function veilOf(m) {
-    let c = veiled.get(m); if (c) return c; c = m.clone(); c.defines = m.defines; c.userData = m.userData; c.shadowSide = m.shadowSide;
+    let c = veiled.get(m); if (c) return c; c = follow(m.clone()); c.defines = m.defines; c.userData = m.userData; c.shadowSide = m.shadowSide;
     c.onBeforeCompile = (s, r) => { m.onBeforeCompile(s, r); s.uniforms.uVeil = veil; s.fragmentShader = 'uniform float uVeil;\n' + s.fragmentShader.replace('void main() {', 'void main() { if (uVeil < .995 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) >= uVeil) discard;'); };
     c.customProgramCacheKey = () => m.customProgramCacheKey() + '|veil'; c.userVersion = m.version; veiled.set(m, c); return c;
   }
@@ -217,7 +217,7 @@ export function createView({ game, engine, env, fx, bus }) {
   on('dish:clear', ({ x, z }) => fx.burst('sparkle', P(x, 0.85, z), { count: 4 })); on('dirt:clear', ({ x, z }) => fx.burst('dust', P(x, 0.05, z), { count: 6 })); on('dish:drop', ({ x, z }) => fx.burst('poof', P(x, 0.8, z), {})); on('pet:pat', ({ x, z }) => fx.burst('hearts', P(x, 0.55, z), { count: 4 }));
   on('garden:water', ({ x, z }) => fx.burst('splash', P(x, 0.35, z), {})); on('garden:plant', ({ x, z }) => fx.burst('dust', P(x, 0.2, z), { count: 6 })); on('garden:harvest', ({ x, z }) => { fx.burst('leaves', P(x, 0.4, z), { count: 6 }); fx.burst('sparkle', P(x, 0.5, z), { count: 6 }); });
   on('zone:unlock', ({ id }) => { const q = ZONES[id]; for (let i = 0; i < 4; i++) fx.burst(i % 2 ? 'confetti' : 'poof', P(q.x0 + ((i + 0.5) / 4) * (q.x1 - q.x0), 0.8, (q.z0 + q.z1) / 2), {}); }); on('step', ({ x, z }) => { if (game.entities.hero.v > 2.6) fx.burst('dust', P(x, 0.03, z), { count: 1, size: 0.6 }); });
-  on('settings', ({ key, value }) => { if (key === 'quality' && value) { engine.setQuality(value); } if (key === 'reducedMotion') engine.lighting.lightning = !value; }); engine.lighting.lightning = !game.state.settings.reducedMotion;
+  on('settings', ({ key, value }) => { if (key === 'quality' && value) { if (value === 'auto') learn(null); engine.setQuality(value); } if (key === 'reducedMotion') engine.lighting.lightning = !value; }); engine.lighting.lightning = !game.state.settings.reducedMotion;
 
   // ------------------------------------------------------------------ frame
   let warmT = 0; const lists = ['customers', 'staff', 'pets', 'passers'];

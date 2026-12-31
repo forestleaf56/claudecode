@@ -1,7 +1,7 @@
 // Boot + frame loop. Wires engine, sim, view, UI, input and audio together. Contract: ARCHITECTURE.md.
 import { Engine } from './render/engine.js';
 import { createFx } from './render/fx.js';
-import { capTier, setTier } from './core/quality.js';
+import { capTier, gentler, learn, quality, setTier } from './core/quality.js';
 import { guard } from './core/guard.js';
 import { bus } from './core/bus.js';
 import { save } from './core/save.js';
@@ -35,6 +35,7 @@ async function boot() {
   if (stored) { try { game.load(stored.data); } catch (e) { console.error('save could not be loaded', e); game.newGame({}); ctx.hasSave = false; } } else if (!game.state) game.newGame({});
   if (!start.trusted) game.state.settings.quality = 'auto';
   const setQuality = engine.setQuality.bind(engine); engine.setQuality = (name) => { guard.step('quality ' + name); const q = setQuality(name); setTimeout(() => guard.done(), 3000); return q; };
+  engine.onStruggle = () => { const next = game.state.settings.quality === 'auto' && !params.has('quality') && !quality.plain && gentler(); if (!next) return; learn(next); engine.setQuality(next); ui.toast?.('Graphics set to ' + (next === 'smooth' ? 'Smooth' : 'Low') + ' for this device', 'camera'); };
   const env = createEnvironment({ scene: engine.scene, engine, fx }); ctx.env = env;
   progress(0.58, 'Setting the tables'); await breathe();
   const view = createView({ game, engine, env, fx, bus }); ctx.view = view;

@@ -56,7 +56,7 @@ export class Lighting {
   setLampPositions(list) { this.lamps = list.map((p) => (p.isVector3 ? p : Object.assign(new THREE.Vector3(...(Array.isArray(p) ? p : [p.x, p.y, p.z])), { radius: p.radius, power: p.power }))); shared.uGlass.value = this.lamps.some((p) => p.x > 12 && p.x < 18.05 && p.z > 0 && p.z < 9) ? 1 : 0; /* the glasshouse only has a lamp once it stands */ }
   /** Hall rectangle that gets the virtual roof; pass null to disable (open-air scenes). */
   setRoom(r) { if (r) { shared.uRoom.value.set(r.x0, r.z0, r.x1, r.z1); if (r.h) shared.uRoof.value.x = r.h; } shared.uRoof.value.z = r ? 1 : 0; }
-  applyQuality() { const s = this.sun.shadow; s.mapSize.setScalar(quality.shadow); this.maxLamps = { low: 2, medium: 3 }[quality.name] ?? 4; if (s.map) { s.map.depthTexture?.dispose(); s.map.dispose(); s.map = null; } this.extent = 0; }
+  applyQuality() { const s = this.sun.shadow; s.mapSize.setScalar(quality.shadow); this.maxLamps = quality.smooth ? 0 : { low: 2, medium: 3 }[quality.name] ?? 4; this.slots.forEach((q, i) => { if (i >= this.maxLamps) { q.p = null; q.k = 0; } }); if (s.map) { s.map.depthTexture?.dispose(); s.map.dispose(); s.map = null; } this.extent = 0; }
   update(dt, center, engine) {
     const now = this.now, env = this.env, h = clamp(env.hour, 6, 21); this.t += dt; let i = KEYS.findIndex((k) => k.h >= h); i = Math.max(1, i);
     const a = KEYS[i - 1], b = KEYS[i], t = (h - a.h) / (b.h - a.h);

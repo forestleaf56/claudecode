@@ -50,8 +50,11 @@ float cloudShade(vec3 p) { return 1. - uCloud * smoothstep(.48, .68, texture2D(t
 const cache = new Map();
 const keyOf = (o) => Object.keys(o).sort().map((k) => { const v = o[k]; return `${k}:${v?.isTexture ? v.uuid : v?.isColor ? v.getHexString() : v?.isVector2 ? `${v.x},${v.y}` : v}`; }).join('|');
 /** Tier-dependent shader features; call after a quality change. */
-export function refreshToon() { cache.forEach((m) => { setTierDefines(m); m.needsUpdate = true; m.userData.depth && (m.userData.depth.needsUpdate = true); }); }
-function setTierDefines(m) { if (quality.name === 'low') delete m.defines.FINE; else m.defines.FINE = 1; if (quality.name === 'high') m.defines.HQ = 1; else delete m.defines.HQ;
+export function refreshToon() { const one = (m) => { if (m.defines && m.userData.uniforms) setTierDefines(m); m.needsUpdate = true; m.userData.depth && (m.userData.depth.needsUpdate = true); }; cache.forEach(one); for (const w of copies) { const m = w.deref(); if (m) one(m); else copies.delete(w); } }
+const copies = new Set();
+/** A clone() of a toon material is not in the cache: name it here so it follows a change of quality. */
+export function follow(m) { copies.add(new WeakRef(m)); return m; }
+function setTierDefines(m) { if (quality.smooth) m.defines.SMOOTH = 1; else delete m.defines.SMOOTH; if (quality.name === 'low') delete m.defines.FINE; else m.defines.FINE = 1; if (quality.name === 'high') m.defines.HQ = 1; else delete m.defines.HQ;
   if (m.userData.cut) { // leaves: a hard cut-out gets nothing from multisampling and breaks into loose pixels, so alpha becomes sample coverage. The alpha channel holds the ink mask, hence the blend that stores 0 there
     const on = quality.msaa > 0; m.alphaToCoverage = on; m.blending = THREE.CustomBlending; m.blendSrc = on ? THREE.OneFactor : THREE.SrcAlphaFactor; m.blendDst = on ? THREE.ZeroFactor : THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = on ? THREE.ZeroFactor : THREE.OneMinusSrcAlphaFactor;
     m.transparent = !on; m.alphaTest = on ? m.userData.cut : m.userData.cut * 0.55; if (on) delete m.defines.SOFTCUT; else m.defines.SOFTCUT = (m.userData.cut * 1.45).toFixed(3); // without multisampling leaves come after everything solid and their edge pixels are blended
@@ -154,7 +157,13 @@ uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec3 uLampC[${MAX_LAMPS}]; uniform in
 ${LIGHT_GLSL}`;
 const FOG = /* glsl */`
 #ifdef USE_FOG
-  if (uMist > .01) { float mn = texture2D(tPaint, wP.xz * .045 + vec2(uTime * .006, uTime * .002)).g; float ms = smoothstep(1.7, .0, wP.y + (mn - .5) * 1.8) * (.35 + .9 * smoothstep(.3, .7, mn)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * 1.12, min(ms * uMist, .8) * hazeAt(wP)); } // drifting ground mist, near the camera too
+  if (uMist > .01) { 
+  #ifdef SMOOTH
+    float mn = .5;
+  #else
+    float mn = texture2D(tPaint, wP.xz * .045 + vec2(uTime * .006, uTime * .002)).g;
+  #endif
+   float ms = smoothstep(1.7, .0, wP.y + (mn - .5) * 1.8) * (.35 + .9 * smoothstep(.3, .7, mn)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * 1.12, min(ms * uMist, .8) * hazeAt(wP)); } // drifting ground mist, near the camera too
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * hazeAt(wP)); // the haze thins out over the last steps to the house
 #endif`;
 const SUN_SHADOW = /* glsl */`
@@ -163,6 +172,9 @@ float sunShadow(vec2 warp, vec3 wn) { // offset along the lit-facing normal here
     if (!receiveShadow) return 1.;
     vec3 c = (uSunMat * vec4(vWPos + wn * uShadowNB, 1.)).xyz; c.z += directionalLightShadows[0].shadowBias; c.xy += warp;
     vec2 e = abs(c.xy - .5); float fade = smoothstep(.46, .5, max(e.x, e.y)); if (fade >= 1. || c.z > 1.) return 1.;
+    #ifdef SMOOTH
+      return mix(texture(directionalShadowMap[0], c), 1., fade);
+    #endif
     float r = directionalLightShadows[0].shadowRadius / directionalLightShadows[0].shadowMapSize.x, s = 0.;
     s += texture(directionalShadowMap[0], c + vec3(.92, .38, 0.) * r); s += texture(directionalShadowMap[0], c + vec3(-.38, .92, 0.) * r);
     s += texture(directionalShadowMap[0], c + vec3(-.92, -.38, 0.) * r); s += texture(directionalShadowMap[0], c + vec3(.38, -.92, 0.) * r);
@@ -183,7 +195,13 @@ float inHall = insideHall(wP - wN * .02), outdoor = 1. - inHall, open = outdoor 
   vec4 br = vec4(0.);
 #endif
 #ifdef FOLIAGE
-  { float n = texture2D(tPaint, wP.xz * .037 + wP.y * .05).g, l = dot(alb, vec3(.25, .6, .15)); alb = mix(alb, l * mix(uFolA, uFolB, smoothstep(.35, .65, n + br.b * .3)), uFolK * uFol); }
+  {
+    #ifdef SMOOTH
+      float n = .5 + .12 * sin(wP.x * .8 + wP.y) * sin(wP.z * .7);
+    #else
+      float n = texture2D(tPaint, wP.xz * .037 + wP.y * .05).g;
+    #endif
+    float l = dot(alb, vec3(.25, .6, .15)); alb = mix(alb, l * mix(uFolA, uFolB, smoothstep(.35, .65, n + br.b * .3)), uFolK * uFol); }
 #endif
 float frost = 0.; inkK = 1.;
 #ifdef PAINT
@@ -199,9 +217,17 @@ float frost = 0.; inkK = 1.;
   #endif
   { float sn = uSnowfall * outdoor * open * smoothstep(.38, .62, upS + br.b * .5);
     if (sn > .01) { // drifts: a cheap slope from the cloud noise gives blue hollows and warm crests, plus frost glints
+      #ifdef SMOOTH
+        vec3 sc = vec3(.84, .88, .95);
+      #else
       vec2 q = wP.xz * .085; float h0 = texture2D(tPaint, q).g, sl = clamp((h0 - texture2D(tPaint, q + uSunDir.xz * .02).g) * 7. + br.b * .35, -1., 1.);
-      vec3 sc = mix(vec3(.62, .73, .95), vec3(.97, .96, .95), smoothstep(-.55, .35, sl)); alb = mix(alb, sc, sn * .95);
-      float gl = texture2D(tPaint, wP.xz * 1.9).a * texture2D(tPaint, wP.zx * 2.7 + vViewPosition.xy * .012).a; frost = smoothstep(.56, .64, gl) * sn; }
+      vec3 sc = mix(vec3(.62, .73, .95), vec3(.97, .96, .95), smoothstep(-.55, .35, sl));
+      #endif
+      alb = mix(alb, sc, sn * .95);
+      #ifndef SMOOTH
+      float gl = texture2D(tPaint, wP.xz * 1.9).a * texture2D(tPaint, wP.zx * 2.7 + vViewPosition.xy * .012).a; frost = smoothstep(.56, .64, gl) * sn;
+      #endif
+    }
   }
 #endif
 float wetUp = uWet * outdoor * smoothstep(.2, .8, wN.y), puddle = 0.;
@@ -234,7 +260,11 @@ if (inHall > .01) {
   #endif
   gobo = hall; veil = rf.y * inHall;
 }
-if (outdoor > .01) { float od = canopy(wP) * cloudShade(wP); gobo = mix(gobo, od, outdoor); }
+#ifdef SMOOTH
+  gobo = mix(gobo, 1. - .12 * uDapple - .2 * uCloud, outdoor);
+#else
+  if (outdoor > .01) { float od = canopy(wP) * cloudShade(wP); gobo = mix(gobo, od, outdoor); }
+#endif
 float key = lit * gobo;
 
 vec3 fill = mix(uFillDn, uFillUp, wN.y * .5 + .5);
@@ -292,7 +322,9 @@ if (uLampFar.r > .01) { // furniture and guests share the lamplit room and take 
 #ifdef SPEC
   { vec3 h = normalize(uSunDir + (vec4(vDir, 0.) * viewMatrix).xyz); float s = pow(saturate(dot(wN, h)), uGloss); col += smoothstep(.42, .52, s) * uSpec * .55 * uSun * max(key, .25) + glint * uSpec * .5 * lampL; }
 #endif
-#ifndef FOLIAGE
+#ifdef SMOOTH
+  col = mix(col, uSkyCol * .5, wetUp * .2);
+#elif !defined(FOLIAGE)
 if (wetUp > .01) { // damp sheen everywhere, shallow puddles that mirror a brushed sky
   float pn = texture2D(tPaint, wP.xz * .083).g + br.b * .05 + br.a * .03; 
   #ifndef SNOWK
