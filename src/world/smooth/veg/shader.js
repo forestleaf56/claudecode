@@ -85,7 +85,7 @@ const TONE = 'vec3 vegTone( vec3 c, vec2 v, float k ) { c *= mix( vec3( 1.0 ), m
 /* kind: 'leaf' (tree foliage), 'plant', 'wood', 'rock' */
 export function vegMaterial(kind, { map, nrm, bark, barkN, amp = [0, 0, 0], fade, cover = .22, tint = [1, 1, 1], trans = [0, 0, 0], shadowOnly, moss, low, limb = 0, normalScale = 1, sat = 1, shrink, autumn = .9 }) {
   const leaf = kind === 'leaf' || kind === 'plant', m = new THREE.MeshStandardMaterial({ map, normalMap: nrm, roughness: .82, side: leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaf ? .42 : 0 });
-  m.shadowSide = leaf ? THREE.DoubleSide : THREE.FrontSide; const own = { uFade: { value: fade ?? new THREE.Vector4(-2, -1, 1e6, 1e6) }, uAmp: { value: new THREE.Vector3(...amp) }, tBark: { value: bark ?? null }, tBarkN: { value: barkN ?? null } }; m.userData.u = own; if (shrink) m.defines.VEG_SHRINK = '';
+  m.shadowSide = leaf ? THREE.DoubleSide : THREE.FrontSide; const own = { uFade: { value: fade ?? new THREE.Vector4(-2, -1, 1e6, 1e6) }, uAmp: { value: new THREE.Vector3(...amp) }, tBark: { value: bark ?? null }, tBarkN: { value: barkN ?? null } }; m.userData.u = own; m.defines.TW_FLAT = 1; /* plain diffuse light, see render/lite.js */ if (shrink) m.defines.VEG_SHRINK = '';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own); s.vertexShader = once(once(once(s.vertexShader, '#include <common>', '#include <common>\n' + VPARS(kind)), '#include <beginnormal_vertex>', `vec3 objectNormal = vegRot( normal );${kind === 'rock' ? ' objectNormal = vegTilt( objectNormal );' : ''}`), '#include <begin_vertex>', VMAIN(kind));
     let f = once(s.fragmentShader, '#include <common>', `#include <common>\n${cover ? `#define VEG_COVER ${cover.toFixed(3)}` : ''}\n${kind === 'leaf' ? '#define LEAF_BIAS -0.6' + (opts.taa ? '\n#define VEG_DITHER' : '') : '#define LEAF_BIAS -0.5'}\n${FADE_F} varying vec4 vC, vI; varying vec3 vObj; uniform sampler2D tBark, tBarkN; vec3 vegAlb; vec4 vegN; ${TONE}`);
@@ -138,7 +138,7 @@ vec3 impQuad( vec3 dir ) {
 }
 `;
 export function impostorMaterial({ map, nrm, fade, low }) {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: .9, alphaTest: .4, side: THREE.DoubleSide }); if (low) m.defines.IMP_ONE = ''; const own = { uFade: { value: fade }, tN: { value: nrm }, tLeaf: { value: leafMask(low) } }; m.userData.u = own;
+  const m = new THREE.MeshStandardMaterial({ map, roughness: .9, alphaTest: .4, side: THREE.DoubleSide }); m.defines.TW_FLAT = 1; if (low) m.defines.IMP_ONE = ''; const own = { uFade: { value: fade }, tN: { value: nrm }, tLeaf: { value: leafMask(low) } }; m.userData.u = own;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own);
     s.vertexShader = once(once(once(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vRotY;' + IMPV), '#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );'), '#include <begin_vertex>', `vec3 transformed; { vRotY = iB.xy; float d = distance( uEye.xz, iA.xz ); vFade = vec2( 1.0, smoothstep( uFade.x, uFade.y, d ) ); if ( d < uFade.x ) transformed = vec3( 0.0, -1e5, 0.0 ); else transformed = impQuad( normalize( uEye - iA.xyz - vec3( 0.0, iD.z * iA.w, 0.0 ) ) ); }`);
