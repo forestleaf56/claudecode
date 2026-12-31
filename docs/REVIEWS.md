@@ -63,3 +63,9 @@ A change to Smooth needs medians of three alternating old and new runs of `tools
   In rain the ground turns pale grey and glossy while the tufts stay dark; at dusk the ground goes orange-brown and the tufts near black. Ground and tufts must darken, wet and tint together, at no cost.
   Check storm at 14, mist at 9, clear at 19.2 and clear at 23 as well as a clear day: in `tools/shot.mjs --js`, call `__game.sky.setWeather('storm',0)`, set `__game.time.hour` and `__game.view.hour`, then step a few frames.
   Mountains and haze were checked in the same conditions on Smooth and High and are fine.
+
+## Player report, Galaxy A15 (31 December, live build 24cd149, Smooth): 20 frames per second
+- "Everything looks good, it is playable but says 20 fps on smooth." The look is accepted. Speed on Smooth now comes before looks: the goal is a steady 30 on that phone, about a third less time per frame.
+- An earlier reading was 22 frames per second at 585 by 270, so the picture was already near its lowest resolution. Then the graphics chip was the limit: plants about 12 ms, ground about 10 ms of the frame.
+- Baseline for all speed work: a clean build of 24cd149 (`.cache/rel24/dist`). From now on nothing may be added to Smooth that costs time, even within measuring noise, until 30 is reached.
+- Commit 7b6e568 drew Smooth with about 40% less work per pixel. It was taken out in 17fc5cf only because the look had to stay frozen then. That reason is gone.
