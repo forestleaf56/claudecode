@@ -41,7 +41,7 @@ export async function makeEngine(ctx, hooks = {}) {
     touching: () => T.touch,
     marked: (q, id) => !!rec(q)?.marks?.includes(id), marks: q => rec(q)?.marks?.length ?? 0,
     tone(n) { if (!S.data.tones.includes(n)) { S.data.tones.push(n); events.emit('newtone', n); sfx(n); } },
-    trade(shop) { events.emit('shop', shop); }, play(who, stake) { events.emit('ninefold', { who, stake }); }, board() { events.emit('board'); }, bench(what) { events.emit('bench', what); }, raise: room => hooks.raise?.(room),
+    trade(shop) { events.emit('shop', shop); }, play(who, stake) { events.emit('ninefold', { who, stake }); }, board() { events.emit('board'); }, bench(what) { events.emit('bench', what); }, raise: room => hooks.raise?.(room), delve: id => hooks.delve?.(id),
     ambush: (...a) => hooks.ambush?.(...a), after: p => hooks.after?.(p), ferry: (...a) => hooks.ferry?.(...a), end: (...a) => hooks.end?.(...a), hour: h => { ctx.time.hour = h; }, sfx,
     lampsLit: () => [0, 1, 2].reduce((n, i) => n + (S.data.flags['lamp' + i] ? 1 : 0), 0),
   };
@@ -81,7 +81,7 @@ export async function makeEngine(ctx, hooks = {}) {
   api = {
     g, T, quests, begin, tell, close, freeze, thaw,
     /** Places and people the current stages ask for. */
-    wants() { const out = []; for (const id in S.data.quests) { if (!quests[id] || done(id)) continue; const s = spec(id); if (!s) continue; if (s.touch) out.push({ quest: id, id: null, at: s.touch.at ?? s.at, r: s.touch.r ?? 3.2, label: s.touch.label, talk: s.touch.talk, hours: s.hours, tones: s.tones }); for (const t of s.touches ?? []) if (!g.marked(id, t.id)) out.push({ quest: id, r: 2.8, hours: s.hours, ...t }); } return out; },
+    wants() { const out = []; for (const id in S.data.quests) { if (!quests[id] || done(id)) continue; const s = spec(id); if (!s) continue; if (s.touch) out.push({ quest: id, id: null, at: s.touch.at ?? s.at, r: s.touch.r ?? 3.2, label: s.touch.label, talk: s.touch.talk, hours: s.hours, tones: s.tones, under: !!s.under }); for (const t of s.touches ?? []) if (!g.marked(id, t.id)) out.push({ quest: id, r: 2.8, hours: s.hours, under: !!s.under, ...t }); } return out; },
     open: (hours, h = ctx.time.hour) => !hours || (hours[0] < hours[1] ? h >= hours[0] && h < hours[1] : h >= hours[0] || h < hours[1]),
     tracked() { const id = quests[S.data.tracked] && rec(S.data.tracked) && !done(S.data.tracked) ? S.data.tracked : Object.keys(S.data.quests).find(k => quests[k] && !done(k)); const s = id && spec(id); return s?.line ? { id, title: quests[id].title, line: s.line + (s.hours && !api.open(s.hours) ? ' Wait for dark.' : ''), at: s.at, quest: id } : null; },
     list: () => Object.keys(S.data.quests).filter(id => quests[id]).map(id => { const q = quests[id], r = rec(id), keys = Object.keys(q.stages), past = r.past ?? keys.slice(0, keys.indexOf(r.stage) + 1); return { id, title: q.title, kind: q.kind, act: q.act, done: !!r.done, line: q.stages[r.stage]?.line, log: q.stages[r.stage]?.log, history: past.map(k => q.stages[k]?.log).filter(Boolean), tracked: api.tracked()?.id === id }; }),

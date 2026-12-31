@@ -11,6 +11,7 @@ const fresh = () => ({
   tones: ['toll'], quests: {}, tracked: 'main', flags: {}, taken: {}, found: ['harrowmere'], kills: {}, ending: null, played: 0,
   rep: { harrowmere: 0, saltmarket: 0, unlisted: 0 }, trust: {}, finale: null,
   bells: {}, hunts: {}, hunt: null, board: { seed: 0, at: 0, done: 0 }, bestiary: {}, finds: [], nine: {}, runes: {}, events: {}, practice: {}, difficulty: 1, cycle: 0,
+  delve: { in: null, id: null, step: 0, lit: [] }, // `in` is where she is now, the rest is how far she has come
   at: null, health: null, hour: null,
 });
 // Saves from older versions gain what they lack and lose nothing.
@@ -90,7 +91,7 @@ export function makeState(ctx) {
     sell(shop, id) { if (!items[id].value || !S.count(id) || Object.values(S.data.equip).includes(id)) return false; S.data.coin += S.price(shop, id, false); S.take(id); events.emit('sfx', { name: 'coin' }); return true; },
     // Two slots: the player's own save and the autosave. Each is written beside itself first, read back, then moved over.
     snapshot() {
-      const p = ctx.player; if (p) { S.data.at = [p.position.x, p.position.z, p.yaw ?? 0]; S.data.health = p.health; } S.data.hour = ctx.time.hour;
+      const p = ctx.player; if (p) { S.data.at = ctx.under?.door ?? [p.position.x, p.position.z, p.yaw ?? 0]; S.data.health = p.health; } S.data.hour = ctx.time.hour;
       return JSON.stringify({ ...S.data, v: VERSION, time: Date.now() });
     },
     write(key, text) { try { localStorage.setItem(key + '.new', text); if (localStorage.getItem(key + '.new') !== text) return false; localStorage.setItem(key, text); localStorage.removeItem(key + '.new'); return true; } catch { try { localStorage.removeItem(key + '.new'); } catch { /* storage is off */ } return false; } },

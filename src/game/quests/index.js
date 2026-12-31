@@ -6,5 +6,5 @@ export const questFiles = {
   weights: () => import('./weights.js'), dog: () => import('./dog.js'), kiln: () => import('./kiln.js'),
   window: () => import('./window.js'), mile: () => import('./mile.js'), well: () => import('./well.js'),
   metal: () => import('./metal.js'), slip: () => import('./slip.js'), mule: () => import('./mule.js'),
-  hold: () => import('./hold.js'),
+  hold: () => import('./hold.js'), undercroft: () => import('./undercroft.js'),
 };

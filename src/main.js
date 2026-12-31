@@ -60,7 +60,7 @@ const scaled = new Set(['player', 'creatures', 'npcs']);
 let last = performance.now(), t = 0;
 function step(dt) {
   t += dt; if (!view) ctx.time.hour = (ctx.time.hour + dt * ctx.timeScale * 24 / ctx.time.dayLength) % 24;
-  for (const [id, s] of Object.entries(ctx.systems)) s?.update?.(scaled.has(id) ? dt * ctx.timeScale : dt, t);
+  for (const [id, s] of Object.entries(ctx.systems)) if (!ctx.under?.asleep.has(id)) s?.update?.(scaled.has(id) ? dt * ctx.timeScale : dt, t);
   placeView(); ctx.camera.updateMatrixWorld();
   ctx.render ? ctx.render(dt) : renderer.render(ctx.scene, ctx.camera);
 }

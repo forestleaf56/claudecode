@@ -9,5 +9,6 @@ export default {
   hold: { friends(g) { stock(g); rep(g, 40, 40, 40); for (const k of ['joss', 'tamsin', 'kes']) g.befriend(k, 3); }, stranger(g) { stock(g); rep(g, 0, 0, 0); } },
   slip: { rung(g) { g.S.data.ending = 'ring'; }, broken(g) { g.S.data.ending = 'break'; } },
   mule: { told(g) { g.S.data.quests.salt = { stage: 'tell', done: true }; g.flag('perrin', 'told'); }, lied(g) { g.S.data.quests.salt = { stage: 'tell', done: true }; g.flag('perrin', 'lied'); } },
+  undercroft: { notes(g) { g.tone('ember'); g.tone('stillness'); g.flag('metAnsel', true); } },
   well: { still(g) { g.tone('stillness'); } },
 };

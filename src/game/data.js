@@ -33,6 +33,7 @@ export const items = {
   slowmatch: { name: 'Slow-match', kind: 'axe', value: 300, damage: 30, perk: 'heavyburn', note: 'Heavy swings set light to what they hit.' },
   ramhide: { name: 'Slate-ram hide', kind: 'coat', value: 340, armour: 0.3, slow: 0.1, perk: 'stoneguard', note: 'Turns 30% of a blow. Guarding costs a third less. Stamina returns 10% slower.' },
   captainrivet: { name: 'The Captain\'s rivet', kind: 'charm', value: 260, perk: 'parrytoll', note: 'A parry sounds a small Toll of its own.' },
+  allclear: { name: 'The all-clear\'s tongue', kind: 'charm', value: 0, perk: 'heavytoll', note: 'A heavy swing that lands sounds a small Toll of its own.' },
   twoknot: { name: 'Two-knot', kind: 'charm', value: 280, perk: 'freeswing', note: 'After a kill, the next three swings cost nothing.' },
   choirstone: { name: 'Choir stone', kind: 'charm', value: 320, perk: 'longstill', note: 'Stillness holds for four seconds longer.' },
   antlerbit: { name: 'Antler-bit', kind: 'axe', value: 480, damage: 38, perk: 'punish', note: 'Deals 30% more to anything staggered.' },

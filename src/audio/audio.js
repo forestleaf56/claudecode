@@ -60,13 +60,16 @@ export async function createAudio(ctx) {
   return { update(dt, time) {
     if (!A || A.state !== 'running') return; const c = ctx.camera.position, t = A.currentTime, L = A.listener, e = ctx.camera.matrixWorld.elements; last = c;
     if (L.positionX) { L.positionX.value = c.x; L.positionY.value = c.y; L.positionZ.value = c.z; L.forwardX.value = -e[8]; L.forwardY.value = -e[9]; L.forwardZ.value = -e[10]; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; } else { L.setPosition(c.x, c.y, c.z); L.setOrientation(-e[8], -e[9], -e[10], 0, 1, 0); }
-    if ((scan -= dt) <= 0) { // how close is running water: sample rings around the listener
+    if (ctx.under) { // no wind, no birds: stone, water and a long echo
+      if ((scan -= dt) <= 0) { scan = 0.4; riverK = 0; wetK = 1; const set = (b, v) => b.g.gain.setTargetAtTime(v, t, 0.8); set(beds.low, 0.11 + 0.03 * Math.sin(time * 0.13)); set(beds.wind, 0.003); set(beds.leaf, 0); set(beds.froth, 0); set(beds.river, ctx.under.stir > 0.2 ? 0.34 : 0.018); set(beds.fire, 0.05); }
+      if ((birdT -= dt) <= 0) { birdT = 0.7 + R() * 3.4; const a = R() * 6.28, r = 3 + R() * 12, o = out({ x: c.x + Math.cos(a) * r, y: c.y, z: c.z + Math.sin(a) * r }, 0.6, 5), f = 700 + R() * 1100; tone(o, t, 'sine', f, 0.002, 0.13, 0.07, f * 1.9); tone(o, t + 0.05, 'sine', f * 1.6, 0.002, 0.05, 0.1, f * 2.3); }
+    } else if ((scan -= dt) <= 0) { // how close is running water: sample rings around the listener
       scan = 0.4; const g = ctx.ground; let k = 0; for (let r = 0; r < 70; r += 10) for (let i = 0; i < (r ? 8 : 1); i++) if (g.waterAt(c.x + Math.cos(i * 0.785) * r, c.z + Math.sin(i * 0.785) * r) > 0.5) { k = Math.max(k, 1 - r / 75); break; } riverK = k; wetK = g.wetAt(c.x, c.z);
       const h = Math.max(0, c.y - 20), gust = (ctx.wind.strength ?? 0.5) * (0.7 + 0.3 * Math.sin(time * 0.23) + 0.25 * Math.sin(time * 0.61 + 1)), set = (b, v) => b.g.gain.setTargetAtTime(v, t, 0.6), day = ctx.time.hour > 5.5 && ctx.time.hour < 20;
       set(beds.low, 0.05 + gust * 0.1 + Math.min(0.12, h * 0.0012)); set(beds.wind, 0.012 + gust * 0.045 + Math.min(0.06, h * 0.0006)); beds.wind.fl.frequency.setTargetAtTime(380 + gust * 420, t, 0.8); set(beds.leaf, c.y > 80 ? 0.002 : gust * 0.013 * (day ? 1 : 0.7)); set(beds.river, riverK ** 2 * 0.5); set(beds.froth, riverK ** 2 * 0.05); set(beds.fire, 0);
       bus.day = day;
     }
-    const fight = ctx.game?.mood === 'combat'; if ((birdT -= dt) <= 0) { birdT = 1.6 + R() * 6; if (bus.day && !fight && c.y < 110) chirp(); } if ((nightT -= dt) <= 0) { nightT = 4 + R() * 9; if (!bus.day && !fight) nightCall(); }
+    const fight = ctx.game?.mood === 'combat'; if (!ctx.under && (birdT -= dt) <= 0) { birdT = 1.6 + R() * 6; if (bus.day && !fight && c.y < 110) chirp(); } if (!ctx.under && (nightT -= dt) <= 0) { nightT = 4 + R() * 9; if (!bus.day && !fight) nightCall(); }
     if (!heard && ctx.player?.standIn && !ctx.inputLocked) { const p = ctx.player.position; if (step.x != null) stepD += Math.hypot(p.x - step.x, p.z - step.z); step.x = p.x; step.z = p.z; if (stepD > 1.7) { stepD = 0; const g = ctx.ground; step(g.waterAt(p.x, p.z) > 0.4 ? 'water' : g.roadAt(p.x, p.z) > 0.5 ? 'dirt' : g.wetAt(p.x, p.z) > 0.6 ? 'mud' : 'grass', p, 0.7); } }
     score.update(ctx.quest && !ctx.quest.playing ? 'title' : ctx.game?.data?.ending && ctx.inputLocked ? 'title' : ctx.player?.dead ? 'silent' : ctx.game?.mood ?? 'explore', ctx.time.hour > 19.5 || ctx.time.hour < 6, riverK, wetK, ctx.creatures?.some?.(k => k.kind === 'stag' && k.health > 0 && k.state !== 'idle'));
   } };

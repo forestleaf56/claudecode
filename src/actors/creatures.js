@@ -69,7 +69,7 @@ class Beast {
   }
 }
 export async function createCreatures(ctx) {
-  const A = await actorAssets(ctx), low = ctx.quality === 'low', phys = makePhysics(ctx), list = ctx.creatures = [], group = new THREE.Group(), src = {}, pool = Object.fromEntries(Object.keys(KIND).map(k => [k, []])); group.name = 'creatures'; ctx.scene.add(group);
+  const A = await actorAssets(ctx), low = ctx.quality === 'low', phys = makePhysics(ctx), list = ctx.creatures = [], group = new THREE.Group(), src = {}, pool = Object.fromEntries(Object.keys(KIND).map(k => [k, []])); group.name = 'creatures'; group.userData.below = true; ctx.scene.add(group);
   for (const k of Object.keys(KIND)) { if (KIND[k].late) continue; const [n, f] = await Promise.all([low && k !== 'stag' ? null : loadActor('beast_' + k), loadActor(`beast_${k}_far`)]); src[k] = { near: n, far: f }; }
   const [ds, dn, de] = await Promise.all([A.tex('skin_drowned', true), A.tex('skinn_drowned', false), A.tex('eye_grey', true)]), hair = hairMaterial(A, { gloss: .45 }), hairD = hairDepth(A), eye = eyeMaterial(A, de); eye.color.set(0xcfd8c4); const tmp = new THREE.Vector3();
   function dressed(L, mat, sk) { L.outfit.material = mat; if (L.skin) L.skin.material = sk; if (L.eyes) L.eyes.material = eye; if (L.hair) { L.hair.material = hair; L.hair.customDepthMaterial = hairD; } }

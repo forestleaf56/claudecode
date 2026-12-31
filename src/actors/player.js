@@ -18,7 +18,7 @@ export async function createPlayer(ctx) {
   M.skin.material = skinMaterial(A, skin, skinN, ctx.lite ? { tint: 0x8c8b84, scatter: .10, oil: .7 } : { tint: 0x918f88, scatter: .42, oil: .28, level: rig.meta.eye }); M.eyes.material = eyeMaterial(A, eye, { level: rig.meta.eye, iris: 0x43291a }); M.hair.material = hairMaterial(A, { tint: 0xc8ccd0, gloss: .6, blend: low && !ctx.lite }); M.hair.customDepthMaterial = hairDepth(A);
   M.outfit.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.15, ...(!M.cloak && { mark: [.90, .20] }) }); if (M.gear) M.gear.material = outfitMaterial(A, { mud: 0 }); if (M.cloak) M.cloak.material = outfitMaterial(A, { side: THREE.DoubleSide, mud: 1.5, mark: [.90, .20] }); M.eyes.castShadow = false;
   const mats = [M.skin, M.hair, M.outfit, M.gear, M.cloak].filter(Boolean).map(m => m.material.userData.u);
-  const group = new THREE.Group(); group.name = 'isaura'; group.add(rig.root); ctx.scene.add(group); if (ctx.lite) rig.root.traverse(o => { o.renderOrder = -10; }); // nearest of all, so first
+  const group = new THREE.Group(); group.name = 'isaura'; group.userData.below = true; group.add(rig.root); ctx.scene.add(group); if (ctx.lite) rig.root.traverse(o => { o.renderOrder = -10; }); // nearest of all, so first
   // The rune-lantern: a small warm pool that breathes, and a steady hue once the sun is low.
   const lamp = new THREE.PointLight(0xffa552, 0, 9, 1.7); rig.bones.lantern.add(lamp); lamp.position.set(-.05, -.12, .08);
   // The shield hand closes on its grip and the axe is carried further out. Smooth keeps its earlier hold and its earlier model.
@@ -121,7 +121,7 @@ export async function createPlayer(ctx) {
     update(dt) {
       const lock = dt > 0 || !ctx.view ? control(dt) : null; animate(max(dt, 1e-5), lock); if (group.visible) sway.update(dt, player.speed); camera(ctx.rawDt ?? max(dt, 1 / 240), lock);
       const depth = waterDepth(), wh = phys.water(pos.x, pos.z), lvl = wh !== null && depth > .02 ? wh - pos.y : -10; for (const u of mats) { if (u.uFlash) u.uFlash.value *= exp(-dt * 7); if (u.uWet) u.uWet.value = max(lvl, u.uWet.value - dt * .04 - (u.uWet.value < 0 ? 10 : 0)); }
-      const h = ctx.time.hour, night = sm((h - 17) / 2.5) + sm((7.5 - h) / 2), fl = .92 + .06 * sin(motion.t * 9.1) + .04 * sin(motion.t * 23); lamp.intensity = lampOn ? (.05 + 4.2 * min(1, night)) * fl : 0; M.outfit.material.userData.u.uGlowPower.value = lampOn ? (.55 + 3.4 * min(1, night)) * fl : .05;
+      const h = ctx.under ? 0 : ctx.time.hour, night = sm((h - 17) / 2.5) + sm((7.5 - h) / 2), fl = .92 + .06 * sin(motion.t * 9.1) + .04 * sin(motion.t * 23); lamp.intensity = lampOn ? (.05 + 4.2 * min(1, night)) * fl : 0; M.outfit.material.userData.u.uGlowPower.value = lampOn ? (.55 + 3.4 * min(1, night)) * fl : .05;
       player.state = player.dead ? 'dead' : action ? action.name : !grounded ? (vy > 0 ? 'jump' : 'fall') : player.swimming ? 'swim' : player.blocking ? 'block' : player.speed > 5.2 ? 'sprint' : player.speed > 2.4 ? 'run' : player.speed > .15 ? 'walk' : 'idle';
     },
   };

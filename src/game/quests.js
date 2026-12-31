@@ -10,6 +10,7 @@ import { makeProps } from './props.js';
 import { makeEngine, isPerson, storyFirst } from './engine.js';
 import { makeLiving } from './living.js';
 import { createHold } from './hold.js';
+import { createDelve } from './delve.js';
 const AMBIENT = [['husk', 2, -60, 300, 9], ['husk', 3, -420, 300, 12], ['husk', 2, 40, 620, 10], ['hound', 2, 212, -150, 12], ['hound', 3, 372, -400, 12], ['hound', 2, 470, 120, 12], ['husk', 2, 170, 560, 10], ['husk', 2, 60, 850, 10], ['hound', 2, -190, -330, 14], ['husk', 2, -180, 560, 10], ['hound', 2, 640, 130, 12],
   ['husk', 3, -500, 480, 14], ['husk', 3, -380, 600, 14], ['hound', 3, -560, -150, 14], ['hound', 3, -640, -230, 14], ['hound', 3, 560, -170, 14], ['hound', 2, 380, -120, 12], ['husk', 3, 330, 660, 14], ['hound', 3, 210, -640, 14], ['husk', 3, -690, 420, 14], ['hound', 2, -300, -200, 14], ['husk', 2, 420, 480, 12], ['hound', 3, 820, -40, 14]];
 export async function createQuests(ctx) {
@@ -49,15 +50,16 @@ export async function createQuests(ctx) {
   // ---- quest state and conversation
   const E = await makeEngine(ctx, {
     ferry(side) { const [x, z] = side === 'west' ? farBank : [places.landing[0] + 3, places.landing[1] + 3]; return fade(() => { S.teleport(x, z, side === 'west' ? -Math.PI / 2 : Math.PI / 2); ctx.time.hour = (ctx.time.hour + 0.2) % 24; }, 'The rope creaks. Nobody talks.'); },
-    end, finale, raise: r => hold.raise(r), ambush: (...a) => L.ambush(...a), after: p => L.after(p),
+    end, finale, raise: r => hold.raise(r), delve: id => delve.enter(id), ambush: (...a) => L.ambush(...a), after: p => L.after(p),
     opened(id) { cine.t = 0; if (isPerson(id)) partner = id; if (partner) faceTalk(partner); if (tower && (id === 'marrow' || id === 'choice')) P().teleport?.(-290.4, 404.5, Math.atan2(-0.907, -0.421)); S.lock('talk', true); },
     closed() { focus = null; partner = null; if (talker) { talker.talking = false; talker = null; } S.lock('talk', false); },
   }), { g, T } = E; ctx.talk = T; let talker = null, partner = null; // whoever stands opposite, also when a quest has its own name for the conversation
   const settled = new Map(), settle = ([x, z]) => { const k = `${x},${z}`; let v = settled.get(k); if (!v) { const [a, b] = stand(x, z, 0.9); settled.set(k, v = { x: a, z: b }); } return v; };
   /** A stage target as { x, z }: coordinates, a person, a named place, a site, or the nearest thing still to be touched. */
   const at = (a, quest) => {
+    if (ctx.under && Array.isArray(a)) return ctx.under.place(a);
     if (Array.isArray(a)) return settle(a); if (typeof a === 'function') return at(a(g), quest); if (isPerson(a)) return posOf(a);
-    if (a === 'next') { let b = null, bd = 1e9; for (const w of E.wants()) if (w.quest === quest && w.id != null) { const o = at(w.at, quest), d = Math.hypot(o.x - P().position.x, o.z - P().position.z); if (d < bd) { bd = d; b = o; } } return b ?? P().position; }
+    if (a === 'next') { let b = null, bd = 1e9; for (const w of E.wants()) if (w.quest === quest && w.id != null && w.under === !!ctx.under) { const o = at(w.at, quest), d = Math.hypot(o.x - P().position.x, o.z - P().position.z); if (d < bd) { bd = d; b = o; } } return b ?? P().position; }
     if (a === 'bell') return bellAt; if (places[a]) return { x: places[a][0], z: places[a][1] }; if (siteIds.includes(a)) { const o = site(a); return settle([o.x, o.z]); } throw new Error(`no place ${a}`);
   };
   // ---- things within reach
@@ -68,7 +70,7 @@ export async function createQuests(ctx) {
   let asks = []; const askPos = new THREE.Vector3();
   function lookFor(p) {
     let best = null, bd = 1e9; asks = E.wants();
-    for (const w of asks) { if (!E.open(w.hours)) continue; const o = at(w.at, w.quest), d = Math.hypot(o.x - p.x, o.z - p.z); if (d < w.r && d < bd) { bd = d; best = w; askPos.set(o.x, o.y ?? ground.heightAt(o.x, o.z), o.z); } }
+    for (const w of asks) { if (!E.open(w.hours) || w.under !== !!ctx.under) continue; const o = at(w.at, w.quest), d = Math.hypot(o.x - p.x, o.z - p.z); if (d < w.r && d < bd) { bd = d; best = w; askPos.set(o.x, o.y ?? ground.heightAt(o.x, o.z), o.z); } }
     return best && { d: bd, w: best };
   }
   const ask = { r: 0, label: () => ask.w.label, pos: () => askPos, act() { near0.pos = askPos; partner = isPerson(ask.w.at) ? ask.w.at : null; E.begin(ask.w.talk, { owner: ask.w.quest, touch: ask.w.id }); } };
@@ -91,7 +93,7 @@ export async function createQuests(ctx) {
   const dropSpot = { r: 2.2, label: () => 'Search the remains', pos: () => dropSpot.d?.pos, act() { const d = dropSpot.d; drops.splice(drops.indexOf(d), 1); d.got.forEach(id => S.give(id)); if (d.coin) S.pay(d.coin); ctx.fx?.pickup(d.pos); sfx('loot', d.pos); dropSpot.d = null; } };
   let sung = { key: '', i: 0 };
   events.on('tone', ({ name }) => { // a stage that wants a phrase sounded where it stands
-    for (const id in S.data.quests) { const s = !g.done(id) && g.spec(id); if (!s?.tones || !s.then || !E.open(s.hours)) continue; const o = at(s.at, id); if (Math.hypot(o.x - P().position.x, o.z - P().position.z) > 24) continue;
+    for (const id in S.data.quests) { const s = !g.done(id) && g.spec(id); if (!s?.tones || !s.then || s.under || ctx.under || !E.open(s.hours)) continue; const o = at(s.at, id); if (Math.hypot(o.x - P().position.x, o.z - P().position.z) > 24) continue;
       const key = `${id}.${g.stage(id)}`; if (sung.key !== key) sung = { key, i: 0 }; if (s.tones[sung.i] === name) { if (++sung.i >= s.tones.length) { sung.key = ''; beats.push({ t: 1.4, f() { if (g.stage(id) === key.split('.')[1]) g.to(id, s.then); } }); } } else { sung.i = s.tones[0] === name ? 1 : 0; events.emit('notice', { text: 'It breaks off. From the beginning.' }); } beats.push({ t: 0.6, f: () => events.emit('tones:reset') }); return; }
   });
   // ---- encounters: quest foes appear as the player comes near; ambient ones return after a while
@@ -108,7 +110,7 @@ export async function createQuests(ctx) {
   function encounters() {
     const p = P().position;
     for (const id in S.data.quests) {
-      const s = !g.done(id) && g.spec(id); if (!s) continue; const key = `${id}.${g.stage(id)}`;
+      const s = !g.done(id) && g.spec(id); if (!s || s.under) continue; const key = `${id}.${g.stage(id)}`;
       if (s.reach) { const o = at(s.at, id); if (E.open(s.hours) && Math.hypot(o.x - p.x, o.z - p.z) < s.reach) { g.to(id, s.then); continue; } }
       if (!s.foes || !E.open(s.hours)) continue; const o = at(s.foes.at, id), d = Math.hypot(o.x - p.x, o.z - p.z), q = groups.find(k => k.id === key);
       if (!q && d < 80) spawnGroup(key, s.foes, id); else if (q && q.list.length && q.list.every(c => !live(c))) { groups.splice(groups.indexOf(q), 1); g.to(id, s.clear); } else if (q && d > 190) dismiss(q);
@@ -119,6 +121,7 @@ export async function createQuests(ctx) {
       else if (d < 95 && d > 40 && !L.quiet(x, z) && !(S.data.ending && kind === 'husk') && (last == null || S.data.played - last > 600)) spawnGroup(key, { kind, n, at: [x, z], r });
     });
   }
+  const delve = createDelve(ctx, { E, S, fade, sfx, spot, clear: () => clearFoes(), beats: f => beats.push(f) });
   let focus = null; const L = makeLiving(ctx, { E, props, stand, spawnGroup, dismiss, live, sfx, lights: lamps2, get beats() { return beats; }, focus(p, height) { focus = { position: p, height: height ?? 0 }; near0.pos = p; } });
   events.on('called', c => { const q = groups.find(k => k.list.includes(c.caller)); if (q) q.list.push(c); else groups.push({ id: 'called', list: [c], o: c.position, n: 1 }); });
   const clearFoes = () => { while (groups.length) dismiss(groups[0]); drops.length = 0; };
@@ -145,7 +148,7 @@ export async function createQuests(ctx) {
     }
     else { a.copy(p).addScaledVector(side, -0.62); a.x -= (n.x - p.x) * 0.3; a.z -= (n.z - p.z) * 0.3; a.y = p.y + (man ? 1.62 : 2); b.set(n.x, n.y + hN - 0.06, n.z); 
       if (!man) { const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz) || 1; a.set(p.x - dx / d * 1.9, p.y + 1.85, p.z - dz / d * 1.9).addScaledVector(side, -1.75); b.set(p.x + dx * 0.75, p.y + 1.15, p.z + dz * 0.75).addScaledVector(side, -0.35); } }
-    a.y = Math.max(a.y, ground.heightAt(a.x, a.z) + 0.5); cam.position.copy(a); cam.lookAt(b);
+    a.y = Math.max(a.y, ground.heightAt(a.x, a.z) + 0.5); if (ctx.under) ctx.under.frame(a, b, p); cam.position.copy(a); cam.lookAt(b);
   }
   // ---- endings
   function end(kind) {
@@ -165,16 +168,16 @@ export async function createQuests(ctx) {
   const isSafe = () => playing && !P().dead && !T.open && !cine.on && P().health > 0;
   const keepSafe = force => { if (force || isSafe()) safe = S.snapshot(); };
   events.on('autosave', ({ reason } = {}) => { if (!playing) return; if (isSafe()) keepSafe(); else if (reason !== 'hidden') return; if (safe) events.emit('autosaved', S.write(AUTO_KEY, safe)); });
-  events.on('loaded', () => { clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; hold.sync(); if (!S.data.quests.main) g.start('main'); g.follow(); if (T.open) E.close(); });
+  events.on('loaded', () => { clearFoes(); L.reload(); for (const h of herbs.list) herbs.show(h, !(h.id in S.data.taken)); drawEnding(); near = null; hold.sync(); if (!S.data.quests.main) g.start('main'); g.follow(); if (T.open) E.close(); delve.loaded(); });
   const Q = ctx.quest = {
     g, where: posOf, get posts() { const h = hold.post(); return [...waypoints, ...L.posts(), ...(h ? [h] : [])]; }, foundPosts: () => Q.posts.filter(w => S.data.found.includes(w.id) || w.id === 'hold' || w.id.startsWith('bell-')), title(on) { cine.on = on ? 'title' : null; cine.t = 0; S.lock('title', on); if (on) { playing = false; safe = null; if (tower) ctx.time.hour = 18.35; } },
     get prompt() { return near && !ctx.inputLocked ? near.text : ''; }, get playing() { return playing; },
     begin() { S.reset(); start(); ctx.time.hour = 7.6; }, again() { if (!S.again()) return false; start(); ctx.time.hour = 7.6; return true; }, resume(key) { if (!S.load(key)) return false; start(); return true; },
-    living: L, hold, at, folk, herbs: herbs.list, ambient: AMBIENT, ferries: { west: farBank, east: [places.landing[0] + 3, places.landing[1] + 3] }, tracked() { if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
+    living: L, hold, at, folk, herbs: herbs.list, ambient: AMBIENT, ferries: { west: farBank, east: [places.landing[0] + 3, places.landing[1] + 3] }, tracked() { if (ctx.under) return ctx.under.tracked(); if (S.data.tracked === 'hunt') { const h = L.tracked(); if (h) return h; } const t = E.tracked(); if (t) t.target = g.spec(t.id)?.under ? delve.door(t.id) : at(g.spec(t.id)?.touch?.at ?? t.at ?? 'harrowmere', t.id); return t; },
     track(id) { if (id === 'hunt' ? S.data.hunt : g.active(id)) { S.data.tracked = id; events.emit('quest', { id, stage: g.stage(id), kind: 'track' }); } },
-    list: E.list, engine: E, stand,
-    travel(id) { const w = Q.foundPosts().find(k => k.id === id); if (!w || ctx.combat?.engaged || P().dead) return false; fade(() => { clearFoes(); S.teleport(w.at[0] + 1.6, w.at[1] + 1.6, facing(...w.at, ...places.belfry)); ctx.time.hour = (ctx.time.hour + 0.6) % 24; }, w.name); return true; },
-    respawn() { let best = waypoints[0], bd = 1e9; for (const w of waypoints) if (S.data.found.includes(w.id)) { const d = Math.hypot(w.at[0] - P().position.x, w.at[1] - P().position.z); if (d < bd) { bd = d; best = w; } } let [bx, bz] = [best.at[0] + 1.6, best.at[1] + 1.6]; if (calm && Math.hypot(calm[0] - P().position.x, calm[1] - P().position.z) < bd) [bx, bz] = stand(calm[0], calm[1]); if (!S.count('redthread')) { S.give('redthread', 1, true); events.emit('notice', { text: 'Somebody has left you a dose of Redthread.', kind: 'note' }); } clearFoes(); ctx.combat?.reset(); P().health = S.stats.maxHealth; P().stamina = S.stats.maxStamina; S.teleport(bx, bz, Math.atan2(P().position.x - bx, P().position.z - bz)); P().play?.('revive', { duration: 1 }); S.lock('dead', false); },
+    list: E.list, engine: E, stand, delve,
+    travel(id) { const w = Q.foundPosts().find(k => k.id === id); if (!w || ctx.under || ctx.combat?.engaged || P().dead) return false; fade(() => { clearFoes(); S.teleport(w.at[0] + 1.6, w.at[1] + 1.6, facing(...w.at, ...places.belfry)); ctx.time.hour = (ctx.time.hour + 0.6) % 24; }, w.name); return true; },
+    respawn() { if (ctx.under) { ctx.under.respawn(); return; } let best = waypoints[0], bd = 1e9; for (const w of waypoints) if (S.data.found.includes(w.id)) { const d = Math.hypot(w.at[0] - P().position.x, w.at[1] - P().position.z); if (d < bd) { bd = d; best = w; } } let [bx, bz] = [best.at[0] + 1.6, best.at[1] + 1.6]; if (calm && Math.hypot(calm[0] - P().position.x, calm[1] - P().position.z) < bd) [bx, bz] = stand(calm[0], calm[1]); if (!S.count('redthread')) { S.give('redthread', 1, true); events.emit('notice', { text: 'Somebody has left you a dose of Redthread.', kind: 'note' }); } clearFoes(); ctx.combat?.reset(); P().health = S.stats.maxHealth; P().stamina = S.stats.maxStamina; S.teleport(bx, bz, Math.atan2(P().position.x - bx, P().position.z - bz)); P().play?.('revive', { duration: 1 }); S.lock('dead', false); },
   };
   function start() { playing = true; cine.on = null; S.lock('title', false); ctx.combat?.reset(); keepSafe(true); }
   let tick = 0, hum = 3, regrow = 0;
@@ -189,23 +192,23 @@ export async function createQuests(ctx) {
       if (still) return;
       if (playing && !ctx.inputLocked) {
         if ((tick -= dt) <= 0) {
-          tick = 0.2; if (!ctx.combat?.engaged && !P().dead && !P().swimming && S.nearest > 30) calm = [P().position.x, P().position.z]; encounters(); arrive(p.position); if ((safeT -= 0.2) <= 0) { safeT = 4; if (!ctx.combat?.engaged) keepSafe(); }
-          for (const w of waypoints) if (!S.data.found.includes(w.id) && Math.hypot(w.at[0] - p.position.x, w.at[1] - p.position.z) < 26) { S.data.found.push(w.id); S.xp(20); events.emit('discover', w); sfx('discover'); }
-          let hb = 1.9; herbSpot.h = null; for (const h of herbs.list) if (!h.gone) { const dx = h.x - p.position.x, dz = h.z - p.position.z; if (Math.abs(dx) < hb && Math.abs(dz) < hb) { const d = Math.hypot(dx, dz); if (d < hb) { hb = d; herbSpot.h = h; } } }
+          tick = 0.2; const under = ctx.under; if (!under) { if (!ctx.combat?.engaged && !P().dead && !P().swimming && S.nearest > 30) calm = [P().position.x, P().position.z]; encounters(); arrive(p.position); } if ((safeT -= 0.2) <= 0) { safeT = 4; if (!ctx.combat?.engaged) keepSafe(); }
+          if (!under) for (const w of waypoints) if (!S.data.found.includes(w.id) && Math.hypot(w.at[0] - p.position.x, w.at[1] - p.position.z) < 26) { S.data.found.push(w.id); S.xp(20); events.emit('discover', w); sfx('discover'); }
+          let hb = 1.9; herbSpot.h = null; if (!under) for (const h of herbs.list) if (!h.gone) { const dx = h.x - p.position.x, dz = h.z - p.position.z; if (Math.abs(dx) < hb && Math.abs(dz) < hb) { const d = Math.hypot(dx, dz); if (d < hb) { hb = d; herbSpot.h = h; } } }
           if ((regrow += 0.2) > 20) { regrow = 0; for (const h of herbs.list) if (h.gone && S.data.played - (S.data.taken[h.id] ?? 0) > 900 && Math.hypot(h.x - p.position.x, h.z - p.position.z) > 60) { delete S.data.taken[h.id]; herbs.show(h, true); } }
           let db = 2.2; dropSpot.d = null; for (const d of drops) { const k = Math.hypot(d.pos.x - p.position.x, d.pos.z - p.position.z); if (k < db) { db = k; dropSpot.d = d; } }
           for (let i = drops.length - 1; i >= 0; i--) if ((drops[i].t -= 0.2) <= 0) drops.splice(i, 1);
-          near = null; let nd = 1e9; if (!p.dead) for (const s of spots) { const q = s.pos(), d = Math.hypot(q.x - p.position.x, q.z - p.position.z); if (d < s.r && d < nd) { const text = s.label(); if (text) { near = s; near.text = text; nd = d; near0.pos = q; } } }
+          near = null; let nd = 1e9; if (!p.dead && !under) for (const s of spots) { const q = s.pos(), d = Math.hypot(q.x - p.position.x, q.z - p.position.z); if (d < s.r && d < nd) { const text = s.label(); if (text) { near = s; near.text = text; nd = d; near0.pos = q; } } }
           if ((!near || near === ask) && !p.dead && !near) near = dropSpot.d ? dropSpot : herbSpot.h ? herbSpot : null; if (near) near.text ??= '', near.label && (near.text = near.label());
           if (near && ctx.combat?.engaged && near.npc && g.stage('main') !== 'landing') near = null;
           const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && storyFirst(w.w, w.d, near, nd)) { // what the story wants of somebody comes before small talk with them
             ask.w = w.w; near = ask; near.text = w.w.label; nd = w.d; }
-          const l = !p.dead && !ctx.combat?.engaged && L.nearest(p.position); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } L.tick(0.2); hold.tick();
+          const l = !p.dead && !ctx.combat?.engaged && (under ?? L).nearest(p.position); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } if (!under) { L.tick(0.2); hold.tick(); }
         }
         if (near && ctx.input?.pressed('interact')) { const s = near; near = null; tick = 0.3; s.act(); }
-        if (!S.data.ending && (hum -= sdt) <= 0) { hum = night ? 11 : 19; const d = Math.hypot(bellAt.x - p.position.x, bellAt.z - p.position.z); if (d < 420) sfx('marrow', marrow.position, 0.55); }
+        if (!S.data.ending && !ctx.under && (hum -= sdt) <= 0) { hum = night ? 11 : 19; const d = Math.hypot(bellAt.x - p.position.x, bellAt.z - p.position.z); if (d < 420) sfx('marrow', marrow.position, 0.55); }
       }
-      if (playing) L.frame(sdt, t); camera(dt);
+      if (playing && !ctx.under) L.frame(sdt, t); delve.update(sdt, dt, t); camera(dt);
     },
   };
 }

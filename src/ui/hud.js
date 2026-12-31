@@ -32,8 +32,8 @@ export async function createHud(ctx) {
   let grab = null, fading = false;
   addEventListener('keydown', e => { if (!grab) return; e.preventDefault(); e.stopImmediatePropagation(); const [a, fn] = grab; if (e.code !== 'Escape') { const d = bind(a, e.code); settings.keys[a] = e.code; for (const k of d) settings.keys[k] = Object.keys(KEYS).find(c => KEYS[c].includes(k)); saveSettings(); } setTimeout(() => { grab = null; labels(); fn(); }, 60); }, true);
   // ---- fades
-  const wait = s => new Promise(r => { waits.push([s, r]); }), waits = [];
-  async function fade(fn, text = '') { if (fading) { fn(); return; } fading = true; S.lock('fade', true); black.textContent = text; black.classList.add('on'); await wait(text ? 1.5 : 0.65); try { await fn(); } finally { await wait(0.35); black.classList.remove('on'); fading = false; S.lock('fade', false); } }
+  const wait = s => new Promise(r => { waits.push([s, r]); }), waits = [], joined = [];
+  async function fade(fn, text = '') { if (fading) { const r = fn(); joined.push(r); return r; } fading = true; S.lock('fade', true); black.textContent = text; black.classList.add('on'); await wait(text ? 1.5 : 0.65); try { await fn(); while (joined.length) await joined.shift(); } finally { await wait(0.35); black.classList.remove('on'); fading = false; S.lock('fade', false); } }
   const menus = makeMenus(ctx, root, { fade, label, settings, saveSettings, fading: () => fading, capturing: () => !!grab, capture: (a, fn) => { grab = [a, fn]; }, unbind() { for (const c in KEYS) delete KEYS[c]; Object.assign(KEYS, JSON.parse(JSON.stringify(stock))); settings.keys = {}; saveSettings(); labels(); } });
   ctx.ui = { fade, epilogue: menus.epilogue, menus, settings, label, root };
   // ---- small messages
@@ -67,7 +67,7 @@ export async function createHud(ctx) {
     for (let b = 0; b < 360; b += 15) { const d = off(b); if (Math.abs(d) > SPAN) continue; x.globalAlpha = A(d) * 0.7; x.strokeStyle = '#e4dbc6'; x.beginPath(); x.moveTo(X(d), 24); x.lineTo(X(d), b % 45 ? 21 : 18); x.stroke(); }
     x.textAlign = 'center'; x.fillStyle = '#efe6d2'; for (const [b, t, main] of DIR) { const d = off(b); if (Math.abs(d) > SPAN) continue; x.globalAlpha = A(d) * (main ? 1 : 0.6); x.font = main ? '600 18px Grenze' : '14px Grenze'; x.fillText(t, X(d), 14); }
     const mark = (q, draw, clamp) => { let d = off(Math.atan2(q.x - p.x, p.z - q.z) * 57.29578); if (clamp) d = Math.max(-SPAN * 0.94, Math.min(SPAN * 0.94, d)); if (Math.abs(d) > SPAN) return; x.globalAlpha = clamp ? 1 : A(d); draw(X(d)); };
-    for (const w2 of Q.foundPosts()) { const q = { x: w2.at[0], z: w2.at[1] }; if (Math.hypot(q.x - p.x, q.z - p.z) < 420) mark(q, k => { x.fillStyle = '#b9b09b'; x.beginPath(); x.moveTo(k - 5, 35); x.quadraticCurveTo(k - 3, 32, k - 3, 29); x.quadraticCurveTo(k, 25, k + 3, 29); x.quadraticCurveTo(k + 3, 32, k + 5, 35); x.fill(); }); }
+    if (!ctx.under) for (const w2 of Q.foundPosts()) { const q = { x: w2.at[0], z: w2.at[1] }; if (Math.hypot(q.x - p.x, q.z - p.z) < 420) mark(q, k => { x.fillStyle = '#b9b09b'; x.beginPath(); x.moveTo(k - 5, 35); x.quadraticCurveTo(k - 3, 32, k - 3, 29); x.quadraticCurveTo(k, 25, k + 3, 29); x.quadraticCurveTo(k + 3, 32, k + 5, 35); x.fill(); }); }
     const t = Q.tracked(); if (t?.target) mark(t.target, k => { x.fillStyle = '#e6a24c'; x.beginPath(); x.moveTo(k, 26); x.bezierCurveTo(k + 9, 37, k + 5, 42, k, 42); x.bezierCurveTo(k - 5, 42, k - 9, 37, k, 26); x.fill(); const m = Math.round(Math.hypot(t.target.x - p.x, t.target.z - p.z)); x.fillStyle = '#d9cfb8'; x.font = '13px "Alegreya Sans"'; x.fillText(m > 12 ? `${m} m` : 'here', k, 55); }, true); x.globalAlpha = 1; x.shadowBlur = 0;
   }
   let hpS = 1, stS = 1, lagS = 1;

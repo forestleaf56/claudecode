@@ -33,13 +33,14 @@ void main(){
 const OUT = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 export function makeFx(ctx) {
   const { THREE, scene } = ctx, low = ctx.quality === 'low', MAX = low ? 1200 : 4000, R = Math.random;
+  const below = o => { o.userData.below = true; scene.add(o); }; // seen under the ground as well: see delve.js
   const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(2, 2); g.index = quad.index; g.attributes.position = quad.attributes.position; g.attributes.uv = quad.attributes.uv;
   const attr = ['aPos', 'aVel', 'aLook', 'aCol'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; });
   for (let i = 0; i < MAX; i++) attr[0].array[i * 4 + 3] = -99;
   const uTime = { value: 0 }, uWind = { value: ctx.wind.dir };
   const blend = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
   const mat = (vertexShader, fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, side: THREE.DoubleSide, ...blend });
-  const mesh = new THREE.Mesh(g, mat(VERT, FRAG, { uTime, uWind })); mesh.frustumCulled = false; mesh.renderOrder = 20; mesh.visible = false; scene.add(mesh);
+  const mesh = new THREE.Mesh(g, mat(VERT, FRAG, { uTime, uWind })); mesh.frustumCulled = false; mesh.renderOrder = 20; mesh.visible = false; below(mesh);
   let head = 0, lastEmit = -9, from = -1, count = 0;
   const put = (x, y, z, vx, vy, vz, life, size, type, drag, r, gr, b, a, delay = 0) => {
     const o = head * 4, P = attr[0].array, V = attr[1].array, K = attr[2].array, C = attr[3].array; if (from < 0) from = head; count++;
@@ -54,25 +55,25 @@ export function makeFx(ctx) {
     const geo = ringG.clone(), m = new THREE.Mesh(geo, mat('varying float vR; attribute float r; void main(){ vR=r; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       `varying float vR; uniform float uK; uniform vec3 uC; void main(){ float a=vR*vR*vR*(1.-smoothstep(.93,1.,vR))*(1.-uK)*(1.-uK); gl_FragColor=vec4(uC,1.);\n${OUT} gl_FragColor=vec4(gl_FragColor.rgb*a*.7,a*.1); }`, { uK: { value: 1 }, uC: { value: new THREE.Color() } }));
     const p = geo.attributes.position, r = new Float32Array(p.count); for (let i = 0; i < p.count; i++) r[i] = (Math.hypot(p.getX(i), p.getZ(i)) - 0.72) / 0.28;
-    geo.setAttribute('r', new THREE.BufferAttribute(r, 1)); m.visible = false; m.frustumCulled = false; m.renderOrder = 19; scene.add(m); return { m, base: p.array.slice(), t: 9, dur: 1, radius: 1, pos: new THREE.Vector3() };
+    geo.setAttribute('r', new THREE.BufferAttribute(r, 1)); m.visible = false; m.frustumCulled = false; m.renderOrder = 19; below(m); return { m, base: p.array.slice(), t: 9, dur: 1, radius: 1, pos: new THREE.Vector3() };
   });
   // Stillness: a dome read mostly at its rim, with slow bands drifting up it.
   const uA = { value: 0 }, dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.56), mat('varying vec3 vN,vV,vP; void main(){ vP=position; vec4 m=modelViewMatrix*vec4(position,1.); vV=normalize(-m.xyz); vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*m; }',
     `varying vec3 vN,vV,vP; uniform float uTime,uA; void main(){ float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.6); float w=.5+.5*sin(vP.y*26.-uTime*1.4+sin(atan(vP.z,vP.x)*5.+uTime*.4)*1.5);
     float g=1.-smoothstep(0.,.12,abs(vP.y-.03)); float a=(f*.42+f*w*.22+g*.16)*uA; gl_FragColor=vec4(.42,.72,.8,1.);\n${OUT} gl_FragColor=vec4(gl_FragColor.rgb*a,a*.25); }`, { uTime, uA }));
-  dome.visible = false; dome.renderOrder = 18; scene.add(dome); let domeT = 0, domeR = 1;
+  dome.visible = false; dome.renderOrder = 18; below(dome); let domeT = 0, domeR = 1;
   // Axe trail: a ribbon between blade tip and heel when the character exposes them, otherwise a swept arc.
   const TR = 18, tp = new Float32Array(TR * 6), ta = new Float32Array(TR * 2), tg = new THREE.BufferGeometry(), ti = [];
   for (let i = 0; i < TR - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('edge', new THREE.BufferAttribute(ta, 1)); tg.setIndex(ti);
   const uT = { value: 0 }, trail = new THREE.Mesh(tg, mat('attribute float edge; varying float vE,vI; void main(){ vE=mod(edge,2.); vI=floor(edge/2.)/18.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     `varying float vE,vI; uniform float uT; void main(){ float a=pow(1.-vI,2.)*pow(vE,1.6)*.3*uT; gl_FragColor=vec4(.72,.78,.82,1.);\n${OUT} gl_FragColor=vec4(gl_FragColor.rgb*a,a*.35); }`, { uT }));
-  for (let i = 0; i < TR; i++) { ta[i * 2] = i * 2 + 1; ta[i * 2 + 1] = i * 2; } trail.frustumCulled = false; trail.visible = false; trail.renderOrder = 21; scene.add(trail);
+  for (let i = 0; i < TR; i++) { ta[i * 2] = i * 2 + 1; ta[i * 2 + 1] = i * 2; } trail.frustumCulled = false; trail.visible = false; trail.renderOrder = 21; below(trail);
   let trailT = 0, trailNew = false; const tip = new THREE.Vector3(), heel = new THREE.Vector3();
   const au = { uK: { value: 0 } }, arc = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.75, 40, 1, 0, 2.5), mat('varying float vA,vR; void main(){ vA=atan(position.y,position.x)/2.5; vR=length(position.xy)-.75; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     `varying float vA,vR; uniform float uK; void main(){ float d=uK*1.5-vA; float a=smoothstep(0.,.04,d)*(1.-smoothstep(0.,.55,d))*pow(clamp(vR,0.,1.),1.8)*(1.-smoothstep(.94,1.,vR))*.34*(1.-smoothstep(.7,1.,uK)); gl_FragColor=vec4(.8,.86,.9,1.);\n${OUT} gl_FragColor=vec4(gl_FragColor.rgb*a,a*.3); }`, au));
-  arc.visible = false; arc.renderOrder = 21; arc.rotation.order = 'YXZ'; scene.add(arc); let arcT = 1, arcDur = 1;
-  const lights = Array.from({ length: ctx.lite ? 0 : low ? 1 : 2 }, () => { const l = new THREE.PointLight(0xffffff, 0, 24, 1.8); scene.add(l); return { l, t: 1, dur: 1, peak: 0 }; });
+  arc.visible = false; arc.renderOrder = 21; arc.rotation.order = 'YXZ'; below(arc); let arcT = 1, arcDur = 1;
+  const lights = Array.from({ length: ctx.lite ? 0 : low ? 1 : 2 }, () => { const l = new THREE.PointLight(0xffffff, 0, 24, 1.8); below(l); return { l, t: 1, dur: 1, peak: 0 }; });
   let ln = 0; const flash = (pos, color, peak, dur, y = 1.2) => { if (!lights.length) return; const L = lights[ln++ % lights.length]; L.l.color.set(color); L.l.position.set(pos.x, pos.y + y, pos.z); L.peak = peak; L.dur = dur; L.t = 0; };
   const fx = {
     put, flash,

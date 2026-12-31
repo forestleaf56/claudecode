@@ -20,13 +20,13 @@ export function makePhysics(ctx) {
       normal(x, z, out, feet) { return deckAt(x, z, feet) > ground.heightAt(x, z) ? out.set(0, 1, 0) : ground.normalAt(x, z, out); },
       water: (x, z) => ctx.waterHeightAt ? ctx.waterHeightAt(x, z) : (ground.heightAt(x, z) < WATER_LEVEL ? WATER_LEVEL : null),
       surface(x, z, feet) {
-        const g = ground.heightAt(x, z), d = deckAt(x, z, feet); if (d > g) return 'wood'; const w = P.water(x, z); if (w !== null && w - g > .06) return 'water';
+        if (ctx.under) return ctx.under.surface(x, z); const g = ground.heightAt(x, z), d = deckAt(x, z, feet); if (d > g) return 'wood'; const w = P.water(x, z); if (w !== null && w - g > .06) return 'water';
         if (ground.slopeAt(x, z) > .75) return 'stone'; if (ground.roadAt(x, z) > .45 || ground.villageAt(x, z) > .6) return 'dirt'; return ground.wetAt(x, z) > .55 ? 'mud' : 'grass';
       },
       near(x, z) { index(); return grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); },
       /** Slide a circle out of every solid it overlaps. Returns true when something was touched. */
       collide(p, r, feet = p.y, skip = null) {
-        const list = P.near(p.x, p.z); let hit = false;
+        const list = P.near(p.x, p.z); let hit = ctx.under ? ctx.under.push(p, r, feet) : false;
         for (const c of people) { if (c === skip) continue; const dx = p.x - c.x, dz = p.z - c.z, R = c.r + r, d2 = dx * dx + dz * dz; if (d2 < R * R) { const d = Math.sqrt(d2) || 1e-4; p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; hit = true; } }
         if (!list) return hit;
         for (let pass = 0; pass < 2; pass++) for (const c of list) {
@@ -42,7 +42,7 @@ export function makePhysics(ctx) {
       clear(o, d, len, pad = .22) {
         index(); const n = Math.ceil(len / .22);
         for (let i = 2; i <= n; i++) {
-          const t = len * i / n, x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < P.height(x, z, y) + pad) return len * (i - 1) / n;
+          const t = len * i / n, x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < P.height(x, z, y) + pad || ctx.under?.inside(x, y, z, pad)) return len * (i - 1) / n;
           const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); if (!list) continue;
           for (const c of list) { if (y > c.top || c.kind === 'tree' && c.r < .3) continue; const dx = x - c.x, dz = z - c.z; if (c.r !== undefined) { if (dx * dx + dz * dz < (c.r + pad) ** 2) return len * (i - 1) / n; } else if (Math.abs(dx * c.cos - dz * c.sin) < c.hx + pad && Math.abs(dx * c.sin + dz * c.cos) < c.hz + pad) return len * (i - 1) / n; }
         }
