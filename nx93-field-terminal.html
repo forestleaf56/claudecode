@@ -246,7 +246,8 @@ html[data-theme=amber] .sdh b,html[data-theme=neon] .sdh b{color:var(--line)}
 .unitbtn.on b{background:var(--line);color:#04070f}
 .gpdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-left:4px}
 .gpdot.on{background:#2c3;box-shadow:0 0 6px #2c3}
-.rkey{display:block;width:100%;background:none;border:0;color:#d4e2ff;font:600 10px/1.55 var(--mono);text-align:left;padding:0 2px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.rkey{display:block;width:100%;background:none;border:0;color:#d4e2ff;font:600 10px/1.55 var(--mono);text-align:left;padding:0 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rkey:hover,.rkey:focus-visible{color:#fff;background:rgba(255,255,255,.12)}
 .rkey:hover{background:var(--box);color:var(--boxtxt)}
 html[data-theme=amber] .rkey,html[data-theme=neon] .rkey{color:var(--line)}
 /* terminal */
@@ -320,6 +321,14 @@ html[data-theme=amber] .rkey,html[data-theme=neon] .rkey{color:var(--line)}
 @media (max-height:520px) and (max-width:1000px){#titlebar{display:none}#mobilebar .cbtn{padding:6px 0}.lockcard{transform:scale(.8)}}
 
 @media (max-height:560px) and (min-width:861px){#screenbar{display:none}#titlebar{padding:3px}.lvl b{font-size:20px}#t-main{font-size:18px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}#scan{animation:none}}
+.lnch{width:min(560px,92vw)}.lnch input{width:100%;font-size:17px;padding:9px 10px}
+.lnlist{margin-top:8px;max-height:min(52vh,420px);overflow:auto;display:flex;flex-direction:column;gap:2px}
+.lnlist button{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:1px solid transparent;color:inherit;padding:6px 8px;cursor:pointer;font:500 14px var(--font);border-radius:3px}
+.lnlist button svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+.lnlist button small{display:block;opacity:.7;font:12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lnlist button span{min-width:0;flex:1}.lnlist button.sel,.lnlist button:focus-visible{background:var(--acc);color:#04070f;outline:0}
+.lnlist kbd{font:11px var(--mono);opacity:.75}
 </style>
 </head>
 <body class="crt">
@@ -430,11 +439,25 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=n=>Math.floor(Math.random()*n);
 const pad=(n,l=2)=>String(n).padStart(l,'0');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function hashPin(p){let h=2166136261;const s='nx93:'+p+':salt';for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)}
+function hashPin(p){/* legacy FNV-1a (pre-4.3 saves); verified only to upgrade */let h=2166136261;const s='nx93:'+p+':salt';for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)}
+
+/* compact synchronous SHA-256 (the lock screen checks the code on every digit, so it must be sync) */
+function sha256(bytes){const K=sha256.K||(sha256.K=Uint32Array.from([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]));
+  const l=bytes.length,n=((l+9+63)>>6)<<6,m=new Uint8Array(n);m.set(bytes);m[l]=0x80;const dv=new DataView(m.buffer);dv.setUint32(n-4,l*8);dv.setUint32(n-8,Math.floor(l/0x20000000));
+  const H=Uint32Array.from([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]),W=new Uint32Array(64),r=(x,k)=>(x>>>k)|(x<<(32-k));
+  for(let o=0;o<n;o+=64){for(let i=0;i<16;i++)W[i]=dv.getUint32(o+i*4);for(let i=16;i<64;i++){const a=W[i-15],b=W[i-2];W[i]=(W[i-16]+(r(a,7)^r(a,18)^(a>>>3))+W[i-7]+(r(b,17)^r(b,19)^(b>>>10)))|0}
+    let[a,b,c,d,e,f,g,h]=H;for(let i=0;i<64;i++){const t1=(h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+W[i])|0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&b)^(a&c)^(b&c)))|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0}
+    H[0]+=a;H[1]+=b;H[2]+=c;H[3]+=d;H[4]+=e;H[5]+=f;H[6]+=g;H[7]+=h}
+  const out=new Uint8Array(32);const ov=new DataView(out.buffer);H.forEach((v,i)=>ov.setUint32(i*4,v));return out}
+const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+function pinDigest(p,salt){const enc=new TextEncoder();let h=sha256(enc.encode('nx93|'+salt+'|'+p));const sb=enc.encode(salt);for(let i=1;i<3000;i++){const m=new Uint8Array(32+sb.length);m.set(h);m.set(sb,32);h=sha256(m)}return hex(h)}
+function makePin(p){const salt=hex(crypto.getRandomValues(new Uint8Array(12)));return 'v2$'+salt+'$'+pinDigest(p,salt)}
+function verifyPin(p){const v=S.pin;if(!v||!p)return false;if(v.startsWith('v2$')){const[,salt,h]=v.split('$');return pinDigest(p,salt)===h}
+  if(hashPin(p)===v){S.pin=makePin(p);saveS();return true}return false}
 
 /* ---------- storage ---------- */
 const Store={d:{},load(){try{this.d=JSON.parse(localStorage.getItem('nx93')||'{}')||{}}catch(e){this.d={}}},
-  save(){try{localStorage.setItem('nx93',JSON.stringify(this.d))}catch(e){}},
+  save(){try{localStorage.setItem('nx93',JSON.stringify(this.d));this.err=false}catch(e){if(!this.err){this.err=true;setTimeout(()=>{try{toast('STORAGE FULL · changes not saved','failed');log('failed','Storage write failed: '+(e.name||e.message),'system')}catch(_){}},0)}}},
   get(k,def){return k in this.d?this.d[k]:def},set(k,v){this.d[k]=v;this.save()}};
 Store.load();
 const DEF={theme:'blueprint',sound:true,volume:.6,crt:true,fs:true,autolock:5,saver:2,h24:true,owner:'User',loc:'',pin:null,zoom:1,bright:1,boot:true,clicks:true,rails:true,gpHints:true,unlocked:[],spack:'chip',keys:true,music:false,musicVol:.35,track:0};
@@ -581,7 +604,9 @@ document.addEventListener('keydown',e=>{
   if($('#lock').classList.contains('show')){if(Lock.key(e))e.preventDefault();return}
   if(e.key==='Escape'){e.preventDefault();if(Modal.isOpen){Modal.close(null);return}if(isTyping(document.activeElement)){document.activeElement.blur();return}dispatch('b','kb');return}
   if(e.key==='F2'){e.preventDefault();toggleFS();return}
+  if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K'||e.key===' ')){e.preventDefault();launcher();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='/'&&!isTyping(document.activeElement)&&!(OS.cur&&OS.cur.game)&&OS.curId!=='terminal'){e.preventDefault();launcher();return}
   konami(e.key);
   const typing=isTyping(document.activeElement)||document.activeElement?.tagName==='SELECT';
   if(OS.cur&&OS.cur.onKey&&!typing){if(OS.cur.onKey(e)===true){e.preventDefault();return}}
@@ -635,7 +660,7 @@ const OS={cur:null,curId:null,clean:[],recent:Store.get('recent',[]),
     const scr=$('#screen');scr.innerHTML='';scr.scrollTop=0;const el=document.createElement('div');el.className='app app-'+id+(def.full?' full':'');scr.appendChild(el);
     this.cur=def;this.curId=id;
     $('#t-main').textContent=def.title||def.name;$('#t-sub').textContent=def.desc||def.sub||'';
-    $('#mb-app').textContent=def.name;const L=def.lvl||(def.cat==='game'?'G':def.cat==='tool'?'T':def.cat==='home'?'H':'S');$('#lv1').textContent=L;$('#lv2').textContent=L;
+    $('#mb-app').textContent=def.name;updTitle();const L=def.lvl||(def.cat==='game'?'G':def.cat==='tool'?'T':def.cat==='home'?'H':'S');$('#lv1').textContent=L;$('#lv2').textContent=L;
     $$('#lvcol b').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
     $('#sb-loc').textContent=locLabel();
     if(id!=='home'){this.recent=[id,...this.recent.filter(x=>x!==id)].slice(0,6);Store.set('recent',this.recent);renderKeys()}
@@ -698,7 +723,7 @@ function morph(a,b){if(a.childNodes.length!==b.childNodes.length)return false;fo
     if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}if(x.nodeType!==1)continue;
     for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
     if(!morph(x,y))return false}return true}
-function gpHelp(){return S.gpHints?`<div style="margin-top:10px;border-top:1px dotted var(--dim);padding-top:6px;color:var(--dim);font:12px var(--mono)">PAD: D-pad/stick move · A select · B back · START home · SELECT quick menu · LB/RB tabs<br>KEYS: arrows · Enter · Esc · F2 fullscreen</div>`:''}
+function gpHelp(){return S.gpHints?`<div style="margin-top:10px;border-top:1px dotted var(--dim);padding-top:6px;color:var(--dim);font:12px var(--mono)">PAD: D-pad/stick move · A select · B back · START home · SELECT quick menu · LB/RB tabs<br>KEYS: arrows · Enter · Esc · F2 fullscreen · Ctrl+K or / launch</div>`:''}
 let BAT=null;if(navigator.getBattery)navigator.getBattery().then(b=>{BAT=b;updBat();['levelchange','chargingchange'].forEach(ev=>b.addEventListener(ev,()=>{updBat();if(ev==='chargingchange')log(b.charging?'clear':'info',b.charging?'Charger connected':'Running on battery','system');else if(Math.round(b.level*100)===15&&!b.charging)log('check','Battery low (15%)','system')}))}).catch(()=>{});
 function batLevel(){return BAT?Math.round(BAT.level*100):null}
 function updBat(){const l=batLevel();$('#mb-bat').innerHTML=l==null?'':`<svg class="svgi" viewBox="0 0 26 14" style="width:22px"><rect x="1" y="1" width="21" height="12" rx="2" stroke-width="1.5"/><rect x="3" y="3" width="${17*l/100}" height="8" fill="currentColor" stroke="none"/><path d="M24 5v4" stroke-width="2"/></svg>${l}%${BAT.charging?'⚡':''}`}
@@ -719,7 +744,7 @@ const MENUS={
   sys:[['About NX-93',()=>OS.open('settings','about')],['Help & Controls',()=>OS.open('help')],'-',['Settings…',()=>OS.open('settings')],['Diagnostics',()=>OS.open('diag')],'-',['Lock',()=>Lock.lock(),'L'],['Reboot',()=>reboot()]],
   file:[['New Note',()=>OS.open('notes','new')],['New Task',()=>OS.open('tasks','new')],['New Sketch',()=>OS.open('sketch')],'-',['Export Data…',()=>exportData()],['Import Data…',()=>importData()],'-',['Lock Terminal',()=>Lock.lock()]],
   edit:[['Clear Event Log',()=>{EV.length=0;renderEv()}],['Quick Panel',()=>quickPanel(),'Select'],['Change Access Code…',()=>changePin()]],
-  go:[['Home',()=>OS.home(),'Start'],'-',...['clock','calc','notes','tasks','calendar','climate','map','budget','vault','terminal'].map(id=>[()=>APPS[id].name,()=>OS.open(id)]),'-',['Games ▸',()=>OS.open('home','game')]],
+  go:[['Home',()=>OS.home(),'Start'],['Launch…',()=>launcher(),'Ctrl+K'],'-',...['clock','calc','notes','tasks','calendar','climate','map','budget','vault','terminal'].map(id=>[()=>APPS[id].name,()=>OS.open(id)]),'-',['Games ▸',()=>OS.open('home','game')]],
   control:[['Toggle Fullscreen',()=>toggleFS(),'F2'],[()=>'Sound: '+(S.sound?'ON':'OFF'),()=>{S.sound=!S.sound;saveS();toast('Sound '+(S.sound?'enabled':'muted'))}],[()=>'CRT Scanlines: '+(S.crt?'ON':'OFF'),()=>{S.crt=!S.crt;saveS();applyS()}],['Cycle Theme',()=>cycleTheme()],[()=>'Music: '+(Music.on?'ON':'OFF'),()=>Music.toggle()],['Next Track',()=>Music.play(Music.i+1)],'-',['Start Screensaver',()=>Saver.show()]]};
 function closeMenus(){$$('.menu').forEach(m=>m.remove());$$('.mb.open').forEach(b=>b.classList.remove('open'))}
 function openMenu(btn){const k=btn.dataset.menu;const was=btn.classList.contains('open');closeMenus();if(was)return;btn.classList.add('open');
@@ -750,14 +775,32 @@ function quickPanel(){const m=Modal.open(`<h3>Quick Panel</h3><div class="col">
     saveS();applyS();Modal.close();quickPanel()});
   m.querySelector('[data-q=bright]').oninput=e=>{S.bright=+e.target.value;saveS();applyS()};m.querySelector('[data-q=vol]').oninput=e=>{S.volume=+e.target.value;saveS()};m.querySelector('[data-q=vol]').onchange=()=>Snd.ok()}
 
+/* ---------- launcher / command palette ---------- */
+function launcher(){if(Modal.isOpen||Lock.locked||!booted)return;
+  const acts=[['Lock terminal','lock',()=>Lock.lock()],['Toggle fullscreen','fullscreen',()=>toggleFS()],['Cycle theme','theme',()=>cycleTheme()],[()=>'Sound '+(S.sound?'off':'on'),'mute',()=>{S.sound=!S.sound;saveS();toast('Sound '+(S.sound?'enabled':'muted'))}],
+    [()=>'Music '+(Music.on?'stop':'play'),'music jukebox',()=>Music.toggle()],['Quick panel','quick settings',()=>quickPanel()],['Start screensaver','saver',()=>Saver.show()],['Export backup','data save',()=>exportData()],['New note','create',()=>OS.open('notes','new')],['New task','todo create',()=>OS.open('tasks','new')]];
+  const items=[...ORDER.filter(i=>i!=='home').map(i=>({k:'app',id:i,name:APPS[i].name,desc:APPS[i].desc||'',icon:APPS[i].icon,run:()=>OS.open(i)})),
+    ...acts.map(a=>({k:'cmd',name:typeof a[0]==='function'?a[0]():a[0],desc:'command · '+a[1],icon:'power',run:a[2]}))];
+  const m=Modal.open(`<h3>Launch</h3><input id="lnq" placeholder="Type a module or command…" autocomplete="off" spellcheck="false"><div class="lnlist" id="lnl" role="listbox"></div><div class="mono" style="font-size:11px;color:var(--dim);margin-top:6px">↑↓ select · Enter open · Esc close</div>`,{cls:'lnch'});
+  const q=m.querySelector('#lnq'),L=m.querySelector('#lnl');let sel=0,shown=[];
+  const score=(it,t)=>{if(!t)return it.k==='app'?(OS.recent.includes(it.id)?10-OS.recent.indexOf(it.id):1):0;const n=it.name.toLowerCase(),d=it.desc.toLowerCase();if(n.startsWith(t))return 100;if(n.includes(t))return 60;
+    let j=0;for(const c of n)if(c===t[j])j++;if(j===t.length)return 30;return t.split(/\s+/).every(w=>d.includes(w))?15:0};
+  const draw=()=>{const t=q.value.trim().toLowerCase();shown=items.map(it=>[score(it,t),it]).filter(x=>x[0]>0||!t).sort((a,b)=>b[0]-a[0]).map(x=>x[1]).slice(0,40);sel=clamp(sel,0,Math.max(0,shown.length-1));
+    L.innerHTML=shown.length?shown.map((it,i)=>`<button data-i="${i}" class="${i===sel?'sel':''}" role="option" tabindex="-1"><svg viewBox="0 0 32 32">${IC[it.icon]||IC.power}</svg><span>${esc(it.name)}<small>${esc(it.desc)}</small></span>${it.k==='app'&&OS.recent.includes(it.id)?'<kbd>recent</kbd>':''}</button>`).join(''):'<div class="mono" style="padding:8px;color:var(--dim)">No matches</div>';
+    L.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>go(+b.dataset.i));const s=L.querySelector('.sel');s&&s.scrollIntoView({block:'nearest'})};
+  const go=i=>{const it=shown[i];if(!it)return;Modal.close();Snd.click();setTimeout(()=>it.run(),0)};
+  q.oninput=()=>{sel=0;draw()};
+  m._key=e=>{if(e.key==='ArrowDown'){sel=Math.min(shown.length-1,sel+1);draw();return true}if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);draw();return true}if(e.key==='Enter'){go(sel);return true}return false};
+  draw();setTimeout(()=>q.focus(),40)}
+
 /* ---------- data import/export ---------- */
 function download(name,data,type='application/json'){const b=data instanceof Blob?data:new Blob([data],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function exportData(){download('nx93-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(Store.d,null,1));log('clear','Data exported','system')}
 function importData(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(typeof d!=='object')throw 0;mConfirm('Import Data','Replace all data on this terminal with the backup?','Import',true).then(ok=>{if(ok){Store.d=d;Store.save();location.reload()}})}catch(e){mAlert('Import Failed','File is not a valid NX-93 backup.')}})};i.click()}
-async function changePin(){if(S.pin){const c=await mPin('Current Access Code','Enter current code');if(c==null)return;if(hashPin(c)!==S.pin){Snd.err();return mAlert('Access Denied','Incorrect access code.')}}
+async function changePin(){if(S.pin){const c=await mPin('Current Access Code','Enter current code');if(c==null)return;if(!verifyPin(c)){Snd.err();return mAlert('Access Denied','Incorrect access code.')}}
   const a=await mPin('New Access Code','4–8 digits');if(a==null)return;const b=await mPin('Confirm Access Code','Re-enter new code');if(b==null)return;
-  if(a!==b){Snd.err();return mAlert('Mismatch','Codes did not match. Access code unchanged.')}S.pin=hashPin(a);saveS();Snd.ok();log('clear','Access code updated','system');toast('Access code set','clear')}
-async function removePin(){if(!S.pin)return;const c=await mPin('Remove Access Code','Enter current code');if(c==null)return;if(hashPin(c)!==S.pin){Snd.err();return mAlert('Access Denied','Incorrect access code.')}S.pin=null;saveS();log('check','Access code removed','system');toast('Access code removed','check')}
+  if(a!==b){Snd.err();return mAlert('Mismatch','Codes did not match. Access code unchanged.')}S.pin=makePin(a);saveS();Snd.ok();log('clear','Access code updated','system');toast('Access code set','clear')}
+async function removePin(){if(!S.pin)return;const c=await mPin('Remove Access Code','Enter current code');if(c==null)return;if(!verifyPin(c)){Snd.err();return mAlert('Access Denied','Incorrect access code.')}S.pin=null;saveS();log('check','Access code removed','system');toast('Access code removed','check')}
 
 /* ---------- lock screen ---------- */
 const Lock={v:'',fails:Store.get('lockfails',0),until:Store.get('lockuntil',0),
@@ -771,8 +814,8 @@ const Lock={v:'',fails:Store.get('lockfails',0),until:Store.get('lockuntil',0),
     $$('#lock [data-k]').forEach(b=>b.onclick=()=>this.press(b.dataset.k));this.dots()},
   dots(){const p=$('#pd');if(p)p.innerHTML=Array.from({length:Math.max(4,this.v.length)},(_,i)=>`<i class="${i<this.v.length?'f':''}"></i>`).join('')},
   press(k){Snd.init();if(Date.now()<this.until){Snd.err();return}Snd.click();
-    if(k==='del')this.v=this.v.slice(0,-1);else if(k==='ok')this.check(true);else if(this.v.length<8){this.v+=k;this.dots();if(this.v.length>=4&&hashPin(this.v)===S.pin){this.check()}return}this.dots()},
-  check(explicit){if(hashPin(this.v)===S.pin){this.fails=0;Store.set('lockfails',0);this.unlockAnim();return}
+    if(k==='del')this.v=this.v.slice(0,-1);else if(k==='ok')this.check(true);else if(this.v.length<8){this.v+=k;this.dots();if(this.v.length>=4&&verifyPin(this.v)){this.check(false,true)}return}this.dots()},
+  check(explicit,ok){if(ok||verifyPin(this.v)){this.fails=0;Store.set('lockfails',0);this.unlockAnim();return}
     if(!explicit)return;this.fails++;Store.set('lockfails',this.fails);Snd.err();log('check','Access denied ('+this.fails+')','system');
     const m=$('#lmsg');m.textContent='ACCESS DENIED';m.classList.add('bad');const c=$('#lockcard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');this.v='';this.dots();
     if(this.fails>=5){this.until=Date.now()+30000;Store.set('lockuntil',this.until);log('failed','Security lockout 30s','system');this.fails=0;Store.set('lockfails',0)}},
@@ -799,8 +842,17 @@ function mkNoise(seed){const p=new Uint8Array(512);let s=seed>>>0||1;const r=()=
   const g=(i,j)=>p[p[i&255]+(j&255)]/255,sm=t=>t*t*(3-2*t);return(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),u=sm(x-xi),v=sm(y-yi),a=g(xi,yi),b=g(xi+1,yi),c=g(xi,yi+1),d=g(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}}
 
 /* ---------- global ticker: clock, alarms, timers, autolock ---------- */
-const Timers={timer:null,stopwatch:{run:false,start:0,acc:0,laps:[]}};
-let lastMin=-1;
+const Timers=Object.assign({timer:null,stopwatch:{run:false,start:0,acc:0,laps:[]},snooze:[]},Store.get('timers',{}));
+Timers.snooze=Timers.snooze||[];
+/* persist running timer/stopwatch/snoozes so they survive reloads, locks and crashes */
+let timersSig='';function saveTimers(){const sig=JSON.stringify(Timers);if(sig!==timersSig){timersSig=sig;Store.set('timers',JSON.parse(sig))}}
+let lastMin=-1,lastChk=Store.get('lastChk',Date.now());
+const Notify={ok:()=>'Notification' in window&&Notification.permission==='granted',
+  ask(){try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(()=>{})}catch(e){}},
+  send(title,body){if(!this.ok()||document.visibilityState==='visible')return;try{const n=new Notification('NX-93 · '+title,{body,tag:'nx93-'+title,renotify:true,requireInteraction:true});n.onclick=()=>{window.focus();n.close()}}catch(e){}}};
+function alarmModal(label,hm){const m=Modal.open(`<h3>Alarm ${esc(hm)}</h3><p>${esc(label)}</p><div class="mbtns"><button class="btn dk" data-v="s">Snooze 5 min</button><button class="btn grn" data-v="d" autofocus>Dismiss</button></div>`,{onClose:v=>{clearInterval(ring);if(v==='s'){Timers.snooze.push({at:Date.now()+300000,label});saveTimers();toast('Snoozed 5 min','info')}}});
+  const ring=setInterval(()=>{if(!Modal.isOpen)return clearInterval(ring);Snd.alarm()},2500);m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>Modal.close(b.dataset.v))}
+function fireAlarm(label,hm){Snd.alarm();setTimeout(()=>Snd.alarm(),1000);log('check','Alarm: '+label,'alerts');Notify.send('Alarm '+hm,label);if(navigator.vibrate)navigator.vibrate([300,150,300,150,300]);if(!Lock.locked)alarmModal(label,hm);else toast('ALARM · '+label,'check')}
 function locLabel(){return S.loc||((Intl.DateTimeFormat().resolvedOptions().timeZone||'Local time').replace(/_/g,' ')+' · '+(navigator.onLine?'online':'offline'))}
 function updRails(d){const set=(id,v)=>{const e=$('#'+id);if(e&&e.textContent!==v)e.textContent=v};const l=batLevel();
   set('rl-date',d.toLocaleDateString(undefined,{day:'2-digit',month:'short'}));set('rl-wd',d.toLocaleDateString(undefined,{weekday:'short'})+' w'+isoWeek(d));
@@ -808,20 +860,28 @@ function updRails(d){const set=(id,v)=>{const e=$('#'+id);if(e&&e.textContent!==
   set('rl-sto',fmtBytes(lsBytes()));set('rl-tsk',Store.get('a_tasks_list',[]).filter(t=>!t.done).length+' open');const al=nextAlarm();set('rl-alm',al?al.t:'none');
   set('rl-sec',S.pin?'locked':'no pin');set('rl-up',fmtDur(Date.now()-T0).slice(0,5));set('rl-lag',Math.round(LAG)+'ms')}
 function renderKeys(){const ids=[...new Set([...OS.recent,'clock','calc','notes','tasks','calendar','climate','map','budget','vault','terminal','convert','torch'])].filter(i=>APPS[i]&&i!=='home').slice(0,14);
-  $('#rr-codes').innerHTML=ids.map(i=>`<button class="rkey" data-open="${i}" tabindex="-1" title="${esc(APPS[i].name)}">${esc(APPS[i].name.slice(0,8).toLowerCase())}</button>`).join('');$$('#rr-codes [data-open]').forEach(b=>b.onclick=()=>{Snd.click();OS.open(b.dataset.open)})}
+  $('#rr-codes').innerHTML=ids.map(i=>`<button class="rkey" data-open="${i}" tabindex="-1" title="${esc(APPS[i].name)}">${esc(APPS[i].name.toLowerCase())}</button>`).join('');$$('#rr-codes [data-open]').forEach(b=>b.onclick=()=>{Snd.click();OS.open(b.dataset.open)})}
 function tick(){const d=new Date();$('#mb-clock').textContent=fmtTime(d);
   updRails(d);if(!S.loc)$('#sb-loc').textContent=locLabel();
   Side.tick();Lock.tick();
   // timer
-  if(Timers.timer&&Timers.timer.run&&Date.now()>=Timers.timer.end){Timers.timer.run=false;Snd.alarm();log('check','Timer complete: '+Timers.timer.label,'alerts');toast('TIMER COMPLETE','check');
+  if(Timers.timer&&Timers.timer.run&&Date.now()>=Timers.timer.end){Timers.timer.run=false;Snd.alarm();log('check','Timer complete: '+Timers.timer.label,'alerts');toast('TIMER COMPLETE','check');Notify.send('Timer complete',Timers.timer.label);if(navigator.vibrate)navigator.vibrate([400,200,400]);
     if(!Modal.isOpen&&!Lock.locked)mAlert('Timer','Countdown <b>'+esc(Timers.timer.label)+'</b> has finished.')}
   // alarms & calendar reminders once per minute
-  const mk=d.getHours()*60+d.getMinutes();if(mk!==lastMin){lastMin=mk;const hm=pad(d.getHours())+':'+pad(d.getMinutes());
-    Store.get('a_clock_alarms',[]).forEach(a=>{if(a.on&&a.t===hm){Snd.alarm();setTimeout(()=>Snd.alarm(),1000);log('check','Alarm: '+(a.label||hm),'alerts');if(!Modal.isOpen)mAlert('Alarm '+hm,esc(a.label||'Alarm'))}});
-    const key=d.toISOString().slice(0,10);const ev=(Store.get('a_calendar_events',{})[localDateKey(d)]||[]);ev.forEach(e=>{if(e.time===hm){Snd.ok();log('warn','Event: '+e.text,'alerts');toast('EVENT · '+e.text,'warn')}})}
+  // snoozed alarms
+  if(Timers.snooze.length){const due=Timers.snooze.filter(z=>Date.now()>=z.at);if(due.length){Timers.snooze=Timers.snooze.filter(z=>Date.now()<z.at);due.forEach(z=>fireAlarm(z.label,fmtTime(new Date())))}}
+  // alarms & calendar reminders once per minute; also catch up on minutes missed while the tab was throttled (max 2 h)
+  const mk=d.getHours()*60+d.getMinutes();if(mk!==lastMin){lastMin=mk;const now=Math.floor(Date.now()/60000)*60000;let from=Math.max(Math.floor(lastChk/60000)*60000+60000,now-7200000);if(from>now)from=now;
+    const alarms=Store.get('a_clock_alarms',[]),cal=Store.get('a_calendar_events',{});
+    for(let t=from;t<=now;t+=60000){const dd=new Date(t),hm=pad(dd.getHours())+':'+pad(dd.getMinutes()),late=t<now;
+      alarms.forEach(a=>{if(a.on&&a.t===hm&&(!a.days||!a.days.length||a.days.includes(dd.getDay())))fireAlarm((a.label||'Alarm')+(late?' (missed at '+hm+')':''),hm)});
+      (cal[localDateKey(dd)]||[]).forEach(e=>{if(e.time===hm){Snd.ok();log('warn','Event: '+e.text,'alerts');toast('EVENT · '+e.text,'warn');Notify.send('Event '+hm,e.text)}})}
+    lastChk=Date.now();Store.set('lastChk',lastChk)}
+  saveTimers();updTitle()
   // idle
   const idle=(Date.now()-lastInput)/60000;const busy=OS.cur&&OS.cur.game&&OS.cur.busy&&OS.cur.busy();
   if(booted&&!Lock.locked&&!Modal.isOpen&&!busy){if(S.pin&&S.autolock>0&&idle>=S.autolock){Saver.hide();Lock.lock()}else if(S.saver>0&&idle>=S.saver&&!Saver.on)Saver.show()}}
+function updTitle(){const T=Timers.timer;const t=T&&T.run?'⏱ '+fmtDur(Math.max(0,T.end-Date.now())+999)+' · ':'';const v=t+'NX-93'+(OS.cur&&OS.curId!=='home'?' · '+OS.cur.name:' Field Terminal');if(document.title!==v)document.title=v}
 function localDateKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 ['pointerdown','pointermove','wheel','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{lastInput=Date.now()},{passive:true}));
 document.addEventListener('pointerdown',()=>{Snd.init();if(Input.gpMode){Input.gpMode=false;document.body.classList.remove('gp')}},{passive:true});
@@ -845,9 +905,11 @@ async function powerOn(){if(booted||$('#power').dataset.on)return;$('#power').da
 async function reboot(){if(!await mConfirm('Reboot','Restart the terminal? Unsaved input may be lost.','Reboot'))return;location.reload()}
 async function firstRun(){const name=await mPrompt('Welcome, Operator','','Your name / callsign');if(name){S.owner=name.trim().slice(0,32)||S.owner}
   const want=await mConfirm('Security','Set a numeric access code to lock this terminal? You can change this later in Settings.','Set Code');
-  if(want){const a=await mPin('New Access Code','4–8 digits');if(a){const b=await mPin('Confirm Access Code','Re-enter');if(a===b){S.pin=hashPin(a);toast('Access code set','clear')}else{await mAlert('Mismatch','Codes did not match — no access code set. Use Settings ▸ Security later.')}}}
+  if(want){const a=await mPin('New Access Code','4–8 digits');if(a){const b=await mPin('Confirm Access Code','Re-enter');if(a===b){S.pin=makePin(a);toast('Access code set','clear')}else{await mAlert('Mismatch','Codes did not match — no access code set. Use Settings ▸ Security later.')}}}
   saveS();Store.set('setup',1);log('clear','Operator registered: '+S.owner,'system');OS.home()}
 $('#power').addEventListener('pointerdown',e=>{e.preventDefault();powerOn()});
+addEventListener('pagehide',()=>{try{saveTimers()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{saveTimers()}catch(e){}});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('nx93-sw.js').catch(()=>{}));
 </script>
 <script>
 /* ================= RETRO SOUND ENGINE + CHIPTUNE PLAYER ================= */
@@ -982,10 +1044,10 @@ app({id:'clock',name:'Chrono',icon:'clock',cat:'tool',title:'Chronometer Suite',
         <div class="row" style="justify-content:center">${[1,3,5,10,15,25,30,60].map(m=>`<button class="btn sm dk" data-p="${m}">${m}m</button>`).join('')}</div>
         <div class="row" style="justify-content:center;margin-top:10px"><input id="tl" placeholder="Label" value="${esc(T?.label||'Countdown')}" style="width:180px"><button class="btn grn" id="tgo">Start</button><button class="btn" id="tpa">Pause</button><button class="btn red" id="tca">Cancel</button></div></div>`;
         el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{$('#th',el).value=Math.floor(b.dataset.p/60);$('#tmi',el).value=b.dataset.p%60;$('#ts',el).value=0});
-        $('#tgo',el).onclick=()=>{const T=Timers.timer;if(T&&!T.run&&T.left){T.end=Date.now()+T.left;T.run=true;T.left=0;return}const ms=((+$('#th',el).value||0)*3600+(+$('#tmi',el).value||0)*60+(+$('#ts',el).value||0))*1000;if(ms<=0)return;Timers.timer={end:Date.now()+ms,run:true,label:$('#tl',el).value||'Countdown',total:ms};log('info','Timer started: '+fmtDur(ms),'alerts');Snd.ok()};
+        $('#tgo',el).onclick=()=>{const T=Timers.timer;if(T&&!T.run&&T.left){T.end=Date.now()+T.left;T.run=true;T.left=0;return}const ms=((+$('#th',el).value||0)*3600+(+$('#tmi',el).value||0)*60+(+$('#ts',el).value||0))*1000;if(ms<=0)return;Timers.timer={end:Date.now()+ms,run:true,label:$('#tl',el).value||'Countdown',total:ms};Notify.ask();saveTimers();log('info','Timer started: '+fmtDur(ms),'alerts');Snd.ok()};
         $('#tpa',el).onclick=()=>{const T=Timers.timer;if(T&&T.run){T.left=T.end-Date.now();T.run=false}};$('#tca',el).onclick=()=>{Timers.timer=null}}
       else{const al=api.load('alarms',[]);c.innerHTML=`<div class="row"><input type="time" id="at" value="07:00"><input id="alb" placeholder="Label" class="grow"><button class="btn grn" id="aad">Add Alarm</button></div><div class="sp"></div><div class="list">${al.map((a,i)=>`<div class="li"><span class="badge ${a.on?'clear':'check'}">${a.on?'armed':'off'}</span><b class="mono" style="font-size:20px">${a.t}</b><span class="grow">${esc(a.label||'')}</span><button class="btn sm" data-tg="${i}">${a.on?'Disarm':'Arm'}</button><button class="btn sm red" data-del="${i}">✕</button></div>`).join('')||'<div class="muted">No alarms set. Alarms ring while the terminal is open.</div>'}</div>`;
-        $('#aad',el).onclick=()=>{const t=$('#at',el).value;if(!t)return;al.push({t,label:$('#alb',el).value,on:true});al.sort((a,b)=>a.t.localeCompare(b.t));api.save('alarms',al);log('clear','Alarm set '+t,'alerts');body()};
+        $('#aad',el).onclick=()=>{const t=$('#at',el).value;if(!t)return;al.push({t,label:$('#alb',el).value,on:true});Notify.ask();al.sort((a,b)=>a.t.localeCompare(b.t));api.save('alarms',al);log('clear','Alarm set '+t,'alerts');body()};
         el.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{al[b.dataset.tg].on=!al[b.dataset.tg].on;api.save('alarms',al);body()});el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{al.splice(b.dataset.del,1);api.save('alarms',al);body()})}};
     const fmtMs=ms=>fmtDur(ms)+'.'+pad(Math.floor(ms%1000/10));
     R();
