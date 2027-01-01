@@ -204,7 +204,7 @@ export async function createQuests(ctx) {
           if (near && ctx.combat?.engaged && near.npc && g.stage('main') !== 'landing') near = null;
           const w = !p.dead && !ctx.combat?.engaged && lookFor(p.position); if (w && storyFirst(w.w, w.d, near, nd)) { // what the story wants of somebody comes before small talk with them
             ask.w = w.w; near = ask; near.text = w.w.label; nd = w.d; }
-          const l = !p.dead && !ctx.combat?.engaged && (under ?? L).nearest(p.position); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } if (!under) { L.tick(0.2); hold.tick(); }
+          const l = !p.dead && (under ? under.nearest(p.position, !!ctx.combat?.engaged) : !ctx.combat?.engaged && L.nearest(p.position)); if (l && l.d < nd) { near = { act() { near0.pos = l.pos; l.act(); }, text: l.label }; near0.pos = l.pos; } if (!under) { L.tick(0.2); hold.tick(); }
         }
         if (near && ctx.input?.pressed('interact')) { const s = near; near = null; tick = 0.3; s.act(); }
         if (!S.data.ending && !ctx.under && (hum -= sdt) <= 0) { hum = night ? 11 : 19; const d = Math.hypot(bellAt.x - p.position.x, bellAt.z - p.position.z); if (d < 420) sfx('marrow', marrow.position, 0.55); }

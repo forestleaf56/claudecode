@@ -50,7 +50,7 @@ export function makeFoes(ctx, S) {
       const left = c.health / (c.maxHealth ?? c.health); c.maxHealth = Math.round((c.maxHealth ?? c.health) * hp); c.health = c.maxHealth * left; // a blow may land before this does
       if (o.scale) { c.group?.scale?.multiplyScalar(o.scale); if (c.K?.reach) c.K.reach *= 0.4 + 0.6 * o.scale; if (c.height) c.height *= o.scale; c.radius = (c.radius ?? 0.45) * o.scale; } return c;
     },
-    struck(c, n, o) { if (!c.foe) return n; o.day = day(); for (const t of c.foe.traits) { const m = traits[t].struck?.(c, o, api) ?? 1; if (m < 0.6 || c.foe.bite) know(c, t); n *= m; } return n; },
+    struck(c, n, o) { if (!c.foe) return n; if (c.foe.floor) { const room = c.health - c.foe.floor; if (room <= 1) return 1; n = Math.min(n, room); } o.day = day(); for (const t of c.foe.traits) { const m = traits[t].struck?.(c, o, api) ?? 1; if (m < 0.6 || c.foe.bite) know(c, t); n *= m; } return n; }, // floor: health that blows cannot get below, until whoever set it takes it away
     /** Seconds a drink takes, and so how much room it needs. */
     get drink() { return (DIFFICULTY[S.data.difficulty] ?? DIFFICULTY[1]).drink; },
     /** How much a dose leaves behind. */
