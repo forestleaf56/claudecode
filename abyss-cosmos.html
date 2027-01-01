@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Abyss & Cosmos">
+<meta name="description" content="An interactive museum of extremes: dive 10,935 m to the Challenger Deep, then fly 46.5 billion light-years to the edge of the observable universe.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2302040b'/%3E%3Cpath d='M0 34h64v30H0z' fill='%2303304f'/%3E%3Ccircle cx='32' cy='22' r='9' fill='%23b48cff'/%3E%3Cpath d='M0 34h64' stroke='%233ee6d6' stroke-width='2'/%3E%3Ccircle cx='20' cy='48' r='3' fill='%233ee6d6'/%3E%3Ccircle cx='44' cy='52' r='2' fill='%233ee6d6'/%3E%3C/svg%3E">
 <title>Abyss & Cosmos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -153,7 +155,7 @@ svg.art{width:100%;height:100%;display:block;overflow:visible}
 /* exhibit */
 .case{position:relative;border-radius:24px;border:1px solid var(--line);overflow:hidden;aspect-ratio:16/10;max-height:46vh;width:100%;display:grid;place-items:center;
   background:radial-gradient(60% 70% at 50% 40%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 70%),linear-gradient(#050b1c,#02040b)}
-.case .inner{width:78%;height:78%;animation:bob 7s ease-in-out infinite}
+.case .inner{position:absolute;inset:9% 11%;animation:bob 7s ease-in-out infinite}
 .case:after{content:"";position:absolute;inset:auto 0 0 0;height:30%;background:linear-gradient(transparent,rgba(0,0,0,.45))}
 .plaque{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:14px 0}
 .plaque div{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--glass)}
@@ -216,6 +218,17 @@ table.tt td{padding:8px 6px;border-bottom:1px solid var(--line)} table.tt td:las
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast .medal{font-size:1.4rem}
 .rm *,.rm *:before,.rm *:after{animation:none!important;transition:none!important}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sres{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid transparent}
+.sres:hover,.sres:focus-visible,.sres.sel{background:var(--glass2);border-color:var(--line)}
+.sres .pic{width:56px;height:42px;flex:none}
+.sres .ico{width:56px;height:42px;flex:none;display:grid;place-items:center;color:var(--acc)}
+.sres .ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sres b{display:block;font-family:var(--serif);font-size:1.05rem;line-height:1.15}
+.sres span{display:block;font-size:.74rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbd{display:inline-block;min-width:1.6em;padding:0 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;font-size:.72rem;text-align:center;color:var(--muted)}
+@media(pointer:coarse){.opt .kbd{display:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .rm .item{opacity:1;transform:none}
 @media(min-width:760px){
   .item{left:90px;right:40px}.item.r{right:40px}.mark{left:90px;right:40px}
@@ -233,6 +246,7 @@ table.tt td{padding:8px 6px;border-bottom:1px solid var(--line)} table.tt td:las
     <button class="ib" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
     <div class="title" id="title"><small>Museum of Extremes</small>Abyss &amp; Cosmos</div>
     <button id="rankBtn" aria-label="Passport"><svg viewBox="0 0 24 24"><path d="M12 2l3 6 6.5 1-4.7 4.6 1.1 6.5L12 17l-5.9 3.1 1.1-6.5L2.5 9 9 8z"/></svg><span id="xpLbl">0 XP</span></button>
+    <button class="ib" id="srchBtn" aria-label="Search the museum" title="Search (/)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
     <button class="ib" id="sndBtn" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sndWave" d="M17 8a5 5 0 0 1 0 8M19.5 5.5a9 9 0 0 1 0 13"/></svg></button>
     <button class="ib" id="fsBtn" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="ib" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
@@ -250,8 +264,8 @@ table.tt td{padding:8px 6px;border-bottom:1px solid var(--line)} table.tt td:las
     <button class="alt" id="enterNoFs">Continue without fullscreen</button>
   </div>
 </div>
-<div id="modal"><div class="sheet" id="sheet"></div></div>
-<div id="toast"></div>
+<div id="modal" role="dialog" aria-modal="true" aria-label="Dialog"><div class="sheet" id="sheet" tabindex="-1"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
 /* ============================ DATA ============================ */
@@ -1349,13 +1363,14 @@ const ic=(n,extra="")=>`<svg viewBox="0 0 24 24" ${extra}><path d="${ICON[n]}"/>
 
 /* ============================ STORE ============================ */
 const KEY="abyssCosmos.v1";
-function defState(){return{xp:0,seen:{},fav:{},maxDepth:0,maxKm:100,quizzes:0,best:0,labs:{},badges:{},days:[],daily:{},orbitMax:0,s:{fs:true,sound:false,rm:false,big:false}}}
+function defState(){return{xp:0,seen:{},fav:{},maxDepth:0,maxKm:100,quizzes:0,best:0,labs:{},badges:{},days:[],daily:{},orbitMax:0,last:null,s:{fs:true,sound:false,rm:!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches),big:false}}}
 let ST=(()=>{try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s){const d=defState();return Object.assign(d,s,{s:Object.assign(d.s,s.s||{})})}}catch(e){}return defState()})();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}}
 function rankOf(xp){let r=RANKS[0],n=null;for(let i=0;i<RANKS.length;i++){if(xp>=RANKS[i][0]){r=RANKS[i];n=RANKS[i+1]||null}}return{name:r[1],min:r[0],next:n}}
 function updXP(){const r=rankOf(ST.xp);$("#xpLbl").innerHTML=`<span class="rk">${r.name} · </span>${fmt(ST.xp)} XP`}
-function addXP(n){ST.xp+=n;save();updXP()}
-function award(id){if(ST.badges[id])return;const b=BADGES.find(x=>x.id===id);if(!b)return;ST.badges[id]=Date.now();ST.xp+=50;save();updXP();toast(`<span class="medal">${b.i}</span><div><b>Badge unlocked: ${b.n}</b><br><span class="muted small">${b.d} · +50 XP</span></div>`);AUD.chime()}
+function addXP(n){const before=rankOf(ST.xp).name;ST.xp+=n;save();updXP();const after=rankOf(ST.xp);if(after.name!==before){toast(`<span class="medal">${ic("star",'style="width:26px;height:26px;fill:var(--gold);stroke:var(--gold)"')}</span><div><b>Promoted to ${after.name}!</b><br><span class="muted small">${after.next?fmt(after.next[0]-ST.xp)+" XP to "+after.next[1]:"You've reached the top rank"}</span></div>`,3600);AUD.chime()}}
+function dayStreak(){const set=new Set(ST.days);let n=0;const d=new Date();for(;;){const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(!set.has(k))break;n++;d.setDate(d.getDate()-1)}return n}
+function award(id){if(ST.badges[id])return;const b=BADGES.find(x=>x.id===id);if(!b)return;ST.badges[id]=Date.now();toast(`<span class="medal">${b.i}</span><div><b>Badge unlocked: ${b.n}</b><br><span class="muted small">${b.d} · +50 XP</span></div>`);AUD.chime();addXP(50)}
 function markSeen(id){if(ST.seen[id])return;ST.seen[id]=Date.now();addXP(10);checkBadges()}
 function checkBadges(){
   const n=Object.keys(ST.seen).length;
@@ -1366,14 +1381,15 @@ function checkBadges(){
   if(LABS.every(l=>ST.labs[l.id]))award("labrat");
   if(ST.days.length>=3)award("regular");
 }
-(function(){const t=todayStr();if(!ST.days.includes(t)){ST.days.push(t);if(ST.days.length>60)ST.days=ST.days.slice(-60);save()}})();
+function logDay(){const t=todayStr();if(!ST.days.includes(t)){ST.days.push(t);if(ST.days.length>60)ST.days=ST.days.slice(-60);save()}}logDay();
 
 /* ============================ TOAST / MODAL ============================ */
 let toastQ=[],toastOn=false;
 function toast(html,ms=3200){toastQ.push([html,ms]);if(!toastOn)nextToast()}
 function nextToast(){const t=toastQ.shift();if(!t){toastOn=false;return}toastOn=true;const el=$("#toast");el.innerHTML=t[0];el.classList.add("show");setTimeout(()=>{el.classList.remove("show");setTimeout(nextToast,400)},t[1])}
-function modal(html){$("#sheet").innerHTML=html;$("#modal").classList.add("show")}
-function closeModal(){$("#modal").classList.remove("show")}
+let modalRet=null,modalClose=null;
+function modal(html,onClose){if(!$("#modal").classList.contains("show"))modalRet=document.activeElement;$("#sheet").innerHTML=html;$("#modal").classList.add("show");modalClose=onClose||null;$("#sheet").scrollTop=0;const f=$("#sheet [autofocus]")||$("#sheet");f.focus({preventScroll:true})}
+function closeModal(){if(!$("#modal").classList.contains("show"))return;$("#modal").classList.remove("show");const f=modalClose;modalClose=null;if(f)f();if(modalRet&&modalRet.focus&&document.contains(modalRet))modalRet.focus({preventScroll:true});modalRet=null}
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
 
 /* ============================ AUDIO ============================ */
@@ -1400,7 +1416,7 @@ const AUD={ctx:null,master:null,cur:null,mode:null,ping:null,
 function speak(text,btn){
   if(!("speechSynthesis" in window)){toast("Read-aloud isn't supported in this browser.");return}
   const ss=window.speechSynthesis;if(ss.speaking){ss.cancel();btn&&btn.classList.remove("on");return}
-  const u=new SpeechSynthesisUtterance(text);u.rate=.98;u.onend=()=>btn&&btn.classList.remove("on");btn&&btn.classList.add("on");ss.speak(u);
+  const u=new SpeechSynthesisUtterance(text);u.lang="en-GB";u.rate=.98;u.onend=()=>btn&&btn.classList.remove("on");btn&&btn.classList.add("on");ss.speak(u);
 }
 
 /* ============================ FULLSCREEN ============================ */
@@ -1455,15 +1471,18 @@ const TABS=[["home","Lobby","home"],["dive","Descent","dive"],["ascent","Ascent"
 $("#tabs").innerHTML=TABS.map(([r,n,i])=>`<button class="tab" data-r="${r}">${ic(i)}<span>${n}</span></button>`).join("");
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)go("#"+b.dataset.r)});
 function go(h){if(location.hash===h)render();else location.hash=h}
-function setTitle(main,eyebrow){$("#title").innerHTML=`<small>${eyebrow||"Museum of Extremes"}</small>${main}`}
+function setTitle(main,eyebrow){$("#title").innerHTML=`<small>${eyebrow||"Museum of Extremes"}</small>${main}`;const tmp=document.createElement("div");tmp.innerHTML=main;const t=tmp.textContent;document.title=t==="Abyss & Cosmos"?t:t+" · Abyss & Cosmos"}
+let navD=0,lastD=-1,keyFn=null;
 function setWorld(w){const app=$("#app");app.classList.remove("ocean","space");if(w)app.classList.add(w);document.body.classList.remove("ocean","space");if(w)document.body.classList.add(w)}
 function render(){
   if(cleanup){try{cleanup()}catch(e){}cleanup=null}
+  keyFn=null;closeModal();
   if(window.speechSynthesis)speechSynthesis.cancel();
+  const hs=history.state;if(hs&&typeof hs.d==="number")navD=hs.d;else{navD=lastD+1;try{history.replaceState({d:navD},"")}catch(e){}}lastD=navD;
   const [r,arg]=(location.hash.slice(1)||"home").split("/");
   const fn=VIEWS[r]||VIEWS.home;
   view.innerHTML="";view.scrollTop=0;view.onscroll=null;
-  $$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.r===r||(r==="lab"&&t.dataset.r==="labs")));
+  $$(".tab").forEach(t=>{const on=t.dataset.r===r||(r==="lab"&&t.dataset.r==="labs");t.classList.toggle("on",on);if(on)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current")});
   $("#backBtn").style.visibility=r==="home"||!location.hash?"hidden":"visible";
   FX.scroll=0;
   const res=fn(arg)||{};cleanup=res.cleanup||null;
@@ -1472,18 +1491,22 @@ function render(){
   view.focus({preventScroll:true});
 }
 addEventListener("hashchange",render);
-$("#backBtn").onclick=()=>{if(history.length>1)history.back();else go("#home")};
+$("#backBtn").onclick=()=>{if(navD>0)history.back();else go("#home")};
 $("#rankBtn").onclick=()=>go("#passport");
 
 /* ============================ COMPONENTS ============================ */
 function tile(e){return `<button class="card tile ${e.w}" data-ex="${e.id}">${ST.seen[e.id]?'<span class="seen">✓</span>':""}<div class="pic">${art(e)}</div><div class="meta"><b>${e.n}</b><span>${e.w==="ocean"?ZONES.find(z=>z.id===e.zone).n+" · ~"+fmt(e.at)+" m":fmtDist(e.km)}</span></div></button>`}
 view.addEventListener("click",e=>{const t=e.target.closest("[data-ex]");if(t){go("#ex/"+t.dataset.ex);return}const n=e.target.closest("[data-go]");if(n)go(n.dataset.go)});
+function nextOf(e){const l=e.w==="ocean"?OCEAN:SPACE;return l[(l.indexOf(e)+1)%l.length]}
 function dailyPick(){return EX[hashStr("ex"+todayStr())%EX.length]}
+function a11yify(root){$$("[data-go]:not(button),[data-ex]:not(button),#rnd",root).forEach(el=>{if(!el.hasAttribute("tabindex")){el.tabIndex=0;el.setAttribute("role","button")}})}
+new MutationObserver(()=>a11yify(view)).observe(view,{childList:true,subtree:true});
+view.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.getAttribute&&e.target.getAttribute("role")==="button"&&e.target.tagName!=="BUTTON"){e.preventDefault();e.target.click()}});
 
 /* ============================ LOBBY ============================ */
 VIEWS.home=()=>{
   setTitle("Abyss &amp; Cosmos");
-  const seen=Object.keys(ST.seen).length,r=rankOf(ST.xp),pct=r.next?(ST.xp-r.min)/(r.next[0]-r.min)*100:100,f=dailyPick();
+  const seen=Object.keys(ST.seen).length,r=rankOf(ST.xp),pct=r.next?(ST.xp-r.min)/(r.next[0]-r.min)*100:100,f=dailyPick(),L=ST.last&&EXM[ST.last],streak=dayStreak();
   const nav=[["#gallery/ocean","fish","Ocean Collection",`${OCEAN.length} creatures from 5 zones`,"ocean"],["#gallery/space","planet","Space Collection",`${SPACE.length} worlds, stars & galaxies`,"space"],
     ["#labs","labs","Science Labs","7 hands-on experiments",""],["#quiz","quiz","Quiz Hall","Daily challenge & XP",""],["#timeline","clock","Timeline",`${TIMELINE.length} milestones of discovery`,""],["#glossary","book","Glossary",`${GLOSS.length} key terms`,""],["#passport","star","Passport","Stamps, badges & rank",""]];
   view.innerHTML=`<div class="wrap fade-in">
@@ -1493,15 +1516,19 @@ VIEWS.home=()=>{
    <div class="card wing ocean" data-go="#dive"><div class="ic">${art(EXM.angler)}</div><div><div class="eyebrow">Wing I · Descend</div><h3>The Descent</h3><span class="muted small">Sink 10,935 m through five ocean zones to the Challenger Deep.</span>${ST.maxDepth?`<div class="small" style="color:var(--ocean);margin-top:4px">Deepest so far: ${fmt(ST.maxDepth)} m</div>`:""}</div></div>
    <div class="card wing space" data-go="#ascent"><div class="ic">${art(EXM.saturn)}</div><div><div class="eyebrow">Wing II · Ascend</div><h3>The Ascent</h3><span class="muted small">Fly from the edge of space to 46.5 billion light-years away.</span>${ST.maxKm>100?`<div class="small" style="color:var(--space);margin-top:4px">Farthest so far: ${fmtDist(ST.maxKm)}</div>`:""}</div></div>
   </div>
+  ${L&&L!==f?`<div class="card ${L.w}" style="margin-top:14px;display:flex;gap:14px;align-items:center;cursor:pointer" data-ex="${L.id}">
+   <div style="width:96px;height:72px;flex:none">${art(L)}</div><div style="min-width:0"><div class="eyebrow" style="color:var(--acc)">Continue where you left off</div><h3 style="margin:2px 0">${L.n}</h3><span class="muted small">Next up in the ${L.w==="ocean"?"Ocean":"Space"} Collection: ${nextOf(L).n}</span></div></div>`:""}
   <div class="card ${f.w}" style="margin-top:14px;display:flex;gap:14px;align-items:center;cursor:pointer" data-ex="${f.id}">
    <div style="width:120px;height:90px;flex:none">${art(f)}</div><div><div class="eyebrow" style="color:var(--gold)">Exhibit of the day</div><h3 style="margin:2px 0">${f.n}</h3><span class="muted small">${f.dyk}</span></div></div>
   <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><b>${r.name}</b><span class="muted small">${r.next?fmt(r.next[0]-ST.xp)+" XP to "+r.next[1]:"Top rank reached"}</span></div>
-   <div class="bar" style="margin:8px 0"><i style="width:${pct}%"></i></div><div class="muted small">${seen}/${EX.length} exhibits visited · ${Object.keys(ST.badges).length}/${BADGES.length} badges</div></div>
+   <div class="bar" style="margin:8px 0"><i style="width:${pct}%"></i></div><div class="muted small">${seen}/${EX.length} exhibits visited · ${Object.keys(ST.badges).length}/${BADGES.length} badges${streak>1?` · ${streak}-day streak`:""}</div></div>
   <h2 style="margin-top:22px">Explore the museum</h2>
   <div class="grid">${nav.map(([h,i,n,d,w])=>`<div class="card nav-tile ${w}" data-go="${h}"><div class="ico">${ic(i)}</div><b>${n}</b><span>${d}</span></div>`).join("")}
    <div class="card nav-tile" id="rnd"><div class="ico">${ic("dice")}</div><b>Surprise me</b><span>Jump to a random exhibit</span></div></div>
-  <p class="muted small" style="text-align:center;margin-top:26px">Facts reflect scientific understanding as of 2026. Depths, sizes and distances are typical or approximate values.</p>
+  <p class="muted small" style="text-align:center;margin-top:26px"><button class="chip" id="kbHelp">Keyboard shortcuts <span class="kbd">?</span></button></p>
+  <p class="muted small" style="text-align:center;margin-top:10px">Facts reflect scientific understanding as of 2026. Depths, sizes and distances are typical or approximate values.</p>
   </div>`;
+  $("#kbHelp").onclick=openHelp;
   $("#rnd").onclick=()=>{const un=EX.filter(e=>!ST.seen[e.id]);const p=(un.length?un:EX);go("#ex/"+p[Math.floor(Math.random()*p.length)].id)};
   return{fx:"lobby"};
 };
@@ -1514,11 +1541,16 @@ VIEWS.gallery=(w)=>{
   let f="all",q="";
   view.innerHTML=`<div class="wrap fade-in"><div class="eyebrow">${list.filter(e=>ST.seen[e.id]).length}/${list.length} visited</div><h1>${w==="ocean"?"Creatures of the Deep":"Wonders of the Cosmos"}</h1>
    <div class="row" style="margin-bottom:10px"><button class="chip" data-go="#gallery/${w==="ocean"?"space":"ocean"}">Switch to ${w==="ocean"?"Space":"Ocean"} →</button></div>
-   <input class="search" id="q" placeholder="Search ${list.length} exhibits…" type="search">
+   <div class="row" style="flex-wrap:nowrap"><input class="search" id="q" placeholder="Search ${list.length} exhibits…" type="search" aria-label="Search exhibits" style="flex:1">
+    <select class="search" id="srt" aria-label="Sort" style="width:auto;flex:none;padding-right:14px"><option value="pos">${w==="ocean"?"By depth":"By distance"}</option><option value="az">A–Z</option><option value="new">Unvisited first</option>${w==="ocean"?'<option value="len">By size</option>':""}</select></div>
    <div class="chips" id="flt" style="margin-top:10px">${filters.map(([id,n])=>`<button class="chip ${id==="all"?"on":""}" data-f="${id}">${n}</button>`).join("")}</div>
-   <div class="grid" id="gal"></div></div>`;
-  const draw=()=>{const items=list.filter(e=>(f==="all"||(f==="fav"?ST.fav[e.id]:f==="new"?!ST.seen[e.id]:(e.zone===f||e.region===f)))&&(!q||(e.n+" "+e.s).toLowerCase().includes(q)));
-    $("#gal").innerHTML=items.length?items.map(tile).join(""):`<p class="muted">Nothing here yet.</p>`};
+   <div class="muted small" id="gcount" aria-live="polite" style="margin:-2px 0 8px"></div><div class="grid" id="gal"></div></div>`;
+  let srt="pos";
+  const draw=()=>{let items=list.filter(e=>(f==="all"||(f==="fav"?ST.fav[e.id]:f==="new"?!ST.seen[e.id]:(e.zone===f||e.region===f)))&&(!q||(e.n+" "+e.s+" "+e.facts.join(" ")).toLowerCase().includes(q)));
+    if(srt==="az")items=items.slice().sort((a,b)=>a.n.localeCompare(b.n));else if(srt==="new")items=items.slice().sort((a,b)=>(!!ST.seen[a.id])-(!!ST.seen[b.id]));else if(srt==="len")items=items.slice().sort((a,b)=>b.len-a.len);else items=items.slice().sort((a,b)=>w==="ocean"?a.at-b.at:a.km-b.km);
+    $("#gcount").textContent=items.length===list.length?`Showing all ${items.length}`:`Showing ${items.length} of ${list.length}`;
+    $("#gal").innerHTML=items.length?items.map(tile).join(""):`<p class="muted">${f==="fav"&&!q?"No favourites yet. Tap the heart on any exhibit to save it here.":"Nothing matches. Try another search or filter."}</p>`};
+  $("#srt").onchange=e=>{srt=e.target.value;draw()};
   $("#flt").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;f=b.dataset.f;$$("#flt .chip").forEach(c=>c.classList.toggle("on",c===b));draw()};
   $("#q").oninput=e=>{q=e.target.value.toLowerCase().trim();draw()};
   draw();return{world:w,fx:"plain-"+w};
@@ -1527,7 +1559,7 @@ VIEWS.gallery=(w)=>{
 /* ============================ EXHIBIT ============================ */
 VIEWS.ex=(id)=>{
   const e=EXM[id];if(!e){go("#home");return{}}
-  markSeen(id);
+  markSeen(id);ST.last=id;save();
   const list=e.w==="ocean"?OCEAN:SPACE,i=list.indexOf(e),prev=list[(i-1+list.length)%list.length],next=list[(i+1)%list.length];
   setTitle(e.n,e.w==="ocean"?"Ocean · "+ZONES.find(z=>z.id===e.zone).n:"Space · "+REGIONS.find(r=>r.id===e.region).n);
   const z=e.w==="ocean"?ZONES.find(x=>x.id===e.zone):null;
@@ -1538,7 +1570,7 @@ VIEWS.ex=(id)=>{
   view.innerHTML=`<div class="wrap fade-in">
    <div class="case"><div class="inner">${art(e)}</div></div>
    <div class="row" style="justify-content:space-between;margin-top:14px"><span class="pill" style="color:${z?z.col:"var(--space)"}">${z?z.n:REGIONS.find(r=>r.id===e.region).n}</span>
-    <div class="row"><button class="btn" id="spk" aria-label="Read aloud">${ic("speak")}<span>Listen</span></button><button class="btn" id="fav" aria-label="Favourite">${ic("heart",ST.fav[id]?'style="fill:var(--rose);stroke:var(--rose)"':"")}</button></div></div>
+    <div class="row"><button class="btn" id="spk" aria-label="Read aloud">${ic("speak")}<span>Listen</span></button><button class="btn" id="shr" aria-label="Share"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5.5" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg></button><button class="btn" id="fav" aria-label="Favourite" aria-pressed="${!!ST.fav[id]}">${ic("heart",ST.fav[id]?'style="fill:var(--rose);stroke:var(--rose)"':"")}</button></div></div>
    <h1 style="margin-top:10px">${e.n}</h1><div class="muted">${e.w==="ocean"?`<i>${e.s}</i>`:e.s}</div>
    <div class="plaque">${plaque.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>
    <ul class="facts">${e.facts.map((f,k)=>`<li><i>${k+1}</i><span>${f}</span></li>`).join("")}</ul>
@@ -1548,7 +1580,11 @@ VIEWS.ex=(id)=>{
    <div class="row" style="justify-content:space-between;margin-top:20px"><button class="btn" data-ex="${prev.id}">${ic("prev")} ${prev.n}</button><button class="btn" data-ex="${next.id}">${next.n} ${ic("next")}</button></div>
   </div>`;
   $("#spk").onclick=ev=>speak(text,ev.currentTarget);
-  $("#fav").onclick=ev=>{ST.fav[id]=!ST.fav[id];save();ev.currentTarget.querySelector("svg").setAttribute("style",ST.fav[id]?"fill:var(--rose);stroke:var(--rose)":"");if(ST.fav[id])toast("♥ Added to favourites",1500);checkBadges()};
+  $("#shr").onclick=async()=>{const url=location.href,title=e.n+" · Abyss & Cosmos",txt=e.dyk;
+    if(navigator.share){try{await navigator.share({title,text:txt,url});return}catch(err){if(err&&err.name==="AbortError")return}}
+    try{await navigator.clipboard.writeText(`${e.n}: ${txt} ${url}`);toast("Link copied to clipboard",1600)}catch(err){toast("Sharing isn't available here",1600)}};
+  keyFn=ev=>{if(ev.key==="ArrowLeft")go("#ex/"+prev.id);else if(ev.key==="ArrowRight")go("#ex/"+next.id);else if(ev.key==="f"||ev.key==="F")$("#fav").click();else if(ev.key==="l"||ev.key==="L")$("#spk").click()};
+  $("#fav").onclick=ev=>{ST.fav[id]=!ST.fav[id];save();ev.currentTarget.setAttribute("aria-pressed",!!ST.fav[id]);ev.currentTarget.querySelector("svg").setAttribute("style",ST.fav[id]?"fill:var(--rose);stroke:var(--rose)":"");if(ST.fav[id])toast("♥ Added to favourites",1500);checkBadges()};
   return{world:e.w,fx:"plain-"+e.w};
 };
 
@@ -1603,7 +1639,8 @@ VIEWS.dive=(target)=>{
       $("#hp").textContent=fmt(1+d/10)+" atm";$("#ht").textContent=temp(d).toFixed(1)+" °C";
       const L=100*Math.pow(10,-d/100);$("#hl").textContent=d>=1000?"None":L>=1?L.toFixed(0)+"%":L>=.001?L.toPrecision(1)+"%":"≈ 0%";
       if(d>ST.maxDepth+5){ST.maxDepth=Math.round(d);save();if(d>=1000)award("twilight");if(d>=4000)award("abyss");if(d>=10900)award("challenger")}}});
-  $("#toTop").onclick=()=>view.scrollTo({top:0,behavior:"smooth"});
+  $("#toTop").onclick=()=>view.scrollTo({top:0,behavior:ST.s.rm?"auto":"smooth"});
+  keyFn=ev=>{if(ev.key==="n"||ev.key==="N")$("#hn").click()};
   $("#hn").onclick=()=>{const cur=FX.depth;const n=OCEAN.slice().sort((a,b)=>a.at-b.at).find(e=>e.at>cur+15);jv.jump(n?n.at:10935)};
   return{world:"ocean",fx:"ocean",cleanup:jv.cleanup};
 };
@@ -1624,7 +1661,8 @@ VIEWS.ascent=(target)=>{
     onValue(km){km=clamp(km,100,4.4e23);FX.prog=(Math.log10(km)-2)/total;$("#hd").textContent=fmtDist(km);const r=REGIONS.find(x=>km<x.max);$("#hz").textContent=r.n;
       $("#hp").textContent=km/C_KMS<1?(km/C_KMS*1000).toFixed(1)+" ms":fmtDur(km/C_KMS);$("#ht").textContent=fmtDur(km/17);$("#hl").textContent=sci(km);
       if(km>ST.maxKm*1.02){ST.maxKm=km;save();if(km>=384400)award("moonshot");if(km>=2.59e10)award("interstellar");if(km>=2.4e19)award("intergal");if(km>=4.3e23)award("edge")}}});
-  $("#toTop").onclick=()=>view.scrollTo({top:0,behavior:"smooth"});
+  $("#toTop").onclick=()=>view.scrollTo({top:0,behavior:ST.s.rm?"auto":"smooth"});
+  keyFn=ev=>{if(ev.key==="n"||ev.key==="N")$("#hn").click()};
   $("#hn").onclick=()=>{const cur=Math.pow(10,FX.prog*total+2);const n=SPACE.slice().sort((a,b)=>a.km-b.km).find(e=>e.km>cur*1.05);jv.jump(n?n.km:4.4e23)};
   return{world:"space",fx:"space",cleanup:jv.cleanup};
 };
@@ -1638,28 +1676,28 @@ VIEWS.timeline=()=>{
   $("#flt").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;f=b.dataset.f;$$("#flt .chip").forEach(c=>c.classList.toggle("on",c===b));draw()};
   draw();return{fx:"lobby"};
 };
-VIEWS.glossary=()=>{
-  setTitle("Glossary","Words of the deep & the cosmos");award("lexicon");let f="all",q="";
+VIEWS.glossary=(arg)=>{
+  setTitle("Glossary","Words of the deep & the cosmos");award("lexicon");let f="all",q=arg?decodeURIComponent(arg).toLowerCase():"";
   view.innerHTML=`<div class="wrap fade-in"><h1>Glossary</h1><input class="search" id="q" type="search" placeholder="Search ${GLOSS.length} terms…">
    <div class="chips" id="flt" style="margin-top:10px"><button class="chip on" data-f="all">All</button><button class="chip" data-f="ocean">🌊 Ocean</button><button class="chip" data-f="space">🚀 Space</button></div><dl class="gl" id="gl"></dl></div>`;
   const draw=()=>{const L=GLOSS.filter(g=>(f==="all"||g[1]===f)&&(!q||(g[0]+g[2]).toLowerCase().includes(q))).sort((a,b)=>a[0].localeCompare(b[0]));
     $("#gl").innerHTML=L.length?L.map(([t,w,d])=>`<dt class="${w}"><span style="color:var(--acc)">●</span> ${t}</dt><dd>${d}</dd>`).join(""):`<p class="muted">No matching terms.</p>`};
   $("#flt").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;f=b.dataset.f;$$("#flt .chip").forEach(c=>c.classList.toggle("on",c===b));draw()};
-  $("#q").oninput=e=>{q=e.target.value.toLowerCase().trim();draw()};draw();return{fx:"lobby"};
+  $("#q").oninput=e=>{q=e.target.value.toLowerCase().trim();draw()};if(q)$("#q").value=decodeURIComponent(arg);draw();return{fx:"lobby"};
 };
 
 /* ============================ PASSPORT ============================ */
 VIEWS.passport=()=>{
   setTitle("Passport","Your journey");
   const r=rankOf(ST.xp),pct=r.next?(ST.xp-r.min)/(r.next[0]-r.min)*100:100,seen=Object.keys(ST.seen).length;
-  const stats=[["Exhibits",`${seen}/${EX.length}`],["Deepest dive",fmt(ST.maxDepth)+" m"],["Farthest flight",fmtDist(ST.maxKm)],["Quizzes",ST.quizzes],["Best score",ST.best+"/10"],["Labs tried",`${Object.keys(ST.labs).length}/${LABS.length}`],["Days visited",ST.days.length],["Badges",`${Object.keys(ST.badges).length}/${BADGES.length}`]];
+  const stats=[["Exhibits",`${seen}/${EX.length}`],["Deepest dive",fmt(ST.maxDepth)+" m"],["Farthest flight",fmtDist(ST.maxKm)],["Quizzes",ST.quizzes],["Best score",ST.best+"/10"],["Labs tried",`${Object.keys(ST.labs).length}/${LABS.length}`],["Days visited",ST.days.length],["Day streak",dayStreak()],["Favourites",Object.keys(ST.fav).filter(k=>ST.fav[k]).length],["Badges",`${Object.keys(ST.badges).length}/${BADGES.length}`]];
   const stampGrid=l=>`<div class="stamps">${l.map(e=>`<div class="stamp ${e.w} ${ST.seen[e.id]?"":"no"}" data-ex="${e.id}" title="${e.n}">${art(e)}</div>`).join("")}</div>`;
   view.innerHTML=`<div class="wrap fade-in">
    <div class="card" style="text-align:center;background:linear-gradient(135deg,rgba(62,230,214,.1),rgba(180,140,255,.12))"><div class="eyebrow">Explorer's Passport</div><h1 style="color:var(--gold)">${r.name}</h1>
     <div class="bar" style="max-width:420px;margin:10px auto"><i style="width:${pct}%"></i></div><div class="muted small">${fmt(ST.xp)} XP${r.next?" · "+fmt(r.next[0]-ST.xp)+" XP to "+r.next[1]:""}</div>
     <div class="muted small" style="margin-top:6px">Ranks: ${RANKS.map(x=>x[1]).join(" → ")}</div></div>
    <div class="readout" style="margin-top:14px">${stats.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>
-   <h2 style="margin-top:22px">Badges</h2><div class="badges">${BADGES.map(b=>`<div class="badge ${ST.badges[b.id]?"":"locked"}"><div class="medal">${b.i}</div><b>${b.n}</b><span class="muted">${b.d}</span></div>`).join("")}</div>
+   <h2 style="margin-top:22px">Badges</h2><div class="badges">${BADGES.map(b=>`<div class="badge ${ST.badges[b.id]?"":"locked"}" title="${ST.badges[b.id]?"Unlocked "+new Date(ST.badges[b.id]).toLocaleDateString():"Locked"}"><div class="medal">${b.i}</div><b>${b.n}</b><span class="muted">${b.d}</span></div>`).join("")}</div>
    <h2 style="margin-top:22px">Ocean Stamps <span class="muted small">${OCEAN.filter(e=>ST.seen[e.id]).length}/${OCEAN.length}</span></h2>${stampGrid(OCEAN)}
    <h2 style="margin-top:22px">Space Stamps <span class="muted small">${SPACE.filter(e=>ST.seen[e.id]).length}/${SPACE.length}</span></h2>${stampGrid(SPACE)}
    <p class="muted small" style="margin-top:20px">How to earn XP: visit an exhibit (+10), answer a quiz question correctly (+10, more on streaks), try a lab for the first time (+20), unlock a badge (+50).</p>
@@ -1669,12 +1707,18 @@ VIEWS.passport=()=>{
 
 /* ============================ SETTINGS ============================ */
 function openSettings(){
-  const row=(k,n,d)=>`<div class="set"><div><b>${n}</b><div class="muted small">${d}</div></div><button class="sw ${ST.s[k]?"on":""}" data-k="${k}" aria-label="${n}"></button></div>`;
+  const row=(k,n,d)=>`<div class="set"><div><b>${n}</b><div class="muted small">${d}</div></div><button class="sw ${ST.s[k]?"on":""}" data-k="${k}" role="switch" aria-checked="${!!ST.s[k]}" aria-label="${n}"></button></div>`;
   modal(`<h2>Settings</h2>${row("fs","Fullscreen by default","Re-enter fullscreen automatically when you tap"+(fsSupported?"":" (not supported on this device: add to Home Screen instead)"))}${row("sound","Ambient sound","Generated ocean drones, sonar pings and cosmic pads")}${row("rm","Reduce motion","Calmer animations")}${row("big","Larger text","Increase the reading size")}
+   <div class="set"><div><b>Back up progress</b><div class="muted small">Save your XP, stamps and badges to a file, or restore them on another device</div></div><div class="row" style="flex-wrap:nowrap"><button class="btn" id="bkOut">Export</button><button class="btn" id="bkIn">Import</button></div></div>
+   <div class="set"><div><b>Keyboard shortcuts</b><div class="muted small">Press <span class="kbd">?</span> any time</div></div><button class="btn" id="kbs">Show</button></div>
    <div class="set"><div><b>Reset progress</b><div class="muted small">Clear XP, stamps and badges</div></div><button class="btn" id="rst" style="color:var(--bad)">Reset</button></div>
    <p class="muted small">Abyss &amp; Cosmos works offline and saves progress on this device only.</p><button class="btn pri" style="width:100%" onclick="closeModal()">Done</button>`);
-  $$("#sheet .sw").forEach(b=>b.onclick=()=>{const k=b.dataset.k;ST.s[k]=!ST.s[k];save();b.classList.toggle("on",ST.s[k]);applySettings();if(k==="fs"){ST.s.fs?fsReq():fsExit()}if(k==="sound"){updSnd();render()}});
-  $("#rst").onclick=()=>{if(confirm("Reset all progress? This can't be undone.")){const s=ST.s;ST=defState();ST.s=s;save();updXP();closeModal();render();toast("Progress reset")}};
+  $$("#sheet .sw").forEach(b=>b.onclick=()=>{const k=b.dataset.k;ST.s[k]=!ST.s[k];save();b.classList.toggle("on",ST.s[k]);b.setAttribute("aria-checked",!!ST.s[k]);applySettings();if(k==="fs"){ST.s.fs?fsReq():fsExit()}if(k==="sound"){updSnd();render()}});
+  $("#rst").onclick=()=>{if(confirm("Reset all progress? This can't be undone.")){const s=ST.s;ST=defState();ST.s=s;logDay();save();updXP();closeModal();render();toast("Progress reset")}};
+  $("#kbs").onclick=openHelp;
+  $("#bkOut").onclick=()=>{const blob=new Blob([JSON.stringify({app:"abyss-cosmos",v:1,saved:new Date().toISOString(),state:ST},null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="abyss-cosmos-progress-"+todayStr()+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast("Progress exported",1600)};
+  $("#bkIn").onclick=()=>{const inp=document.createElement("input");inp.type="file";inp.accept="application/json,.json";inp.onchange=()=>{const f=inp.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t),st=d&&d.app==="abyss-cosmos"?d.state:null;if(!st||typeof st.xp!=="number")throw 0;
+      if(!confirm(`Replace your current progress (${fmt(ST.xp)} XP) with the backup (${fmt(st.xp)} XP)?`))return;const def=defState(),s=ST.s;ST=Object.assign(def,st,{s});logDay();save();updXP();closeModal();render();toast("Progress restored",1800)}).catch(()=>toast("That file isn't an Abyss & Cosmos backup",2200))};inp.click()};
 }
 function applySettings(){document.body.classList.toggle("rm",ST.s.rm);document.body.classList.toggle("big",ST.s.big)}
 function updSnd(){$("#sndBtn").classList.toggle("on",ST.s.sound);$("#sndWave").style.opacity=ST.s.sound?1:.2}
@@ -1771,7 +1815,7 @@ LAB.biolum=(el)=>{
   const cv=$("#bc");
   cv.onpointerdown=e=>{down=true;cv.setPointerCapture(e.pointerId);const p=K.pt(e);if(mode==="paint")burst(p,24);if(mode==="alarm"&&Math.hypot(p.x-K.W/2,p.y-K.H/2)<90){alarm=3.2;flee=0;big=0;AUD.tone(1200,600,.4,"sine",.05)}};
   cv.onpointermove=e=>{if(mode==="paint"&&(down||e.pointerType==="mouse")){const p=K.pt(e);burst(p,down?6:2)}};
-  cv.onpointerup=()=>down=false;
+  cv.onpointerup=cv.onpointercancel=()=>down=false;
   function burst(p,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=Math.random()*60;parts.push({x:p.x,y:p.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1+Math.random()})}if(parts.length>1500)parts.splice(0,parts.length-1500);
     plank.forEach(q=>{if(Math.hypot(q.x*K.W-p.x,q.y*K.H-p.y)<60)q.f=1})}
   const stop=animLoop((dt,t)=>{const c=K.ctx,W=K.W,H=K.H;
@@ -1872,6 +1916,7 @@ LAB.orbit=(el)=>{
   const cv=$("#oc");
   cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const p=K.pt(e);drag={x0:p.x,y0:p.y,x:p.x,y:p.y}};
   cv.onpointermove=e=>{if(drag){const p=K.pt(e);drag.x=p.x;drag.y=p.y}};
+  cv.onpointercancel=()=>{drag=null};
   cv.onpointerup=()=>{if(drag){const vx=(drag.x-drag.x0)*1.6,vy=(drag.y-drag.y0)*1.6;add(drag.x0,drag.y0,vx,vy);drag=null;if(pl.length>40)pl.shift()}};
   let maxStable=0;
   const stop=animLoop(dt=>{const c=K.ctx,W=K.W,H=K.H;const N=6,h=dt/N;
@@ -1968,14 +2013,15 @@ VIEWS.quiz=(mode)=>{
   const draw=()=>{const q=Q[i];
     view.innerHTML=`<div class="wrap fade-in" style="max-width:720px"><div class="row" style="justify-content:space-between"><span class="eyebrow">${isDaily?"Daily Challenge":mode+" quiz"} · Question ${i+1}/${Q.length}</span><span class="chip">${streak>=2?"🔥 "+streak+" streak":"Score "+score}</span></div>
      <div class="qprog">${Q.map((_,k)=>`<i class="${k<i?(res[k]?"ok":"bad"):k===i?"cur":""}"></i>`).join("")}</div>
-     <h2 style="font-size:clamp(1.3rem,4.6vw,1.8rem)">${q.q}</h2><div id="opts">${q.opts.map((o,k)=>`<button class="opt" data-k="${k}">${o}</button>`).join("")}</div><div id="fb"></div></div>`;
+     <h2 style="font-size:clamp(1.3rem,4.6vw,1.8rem)">${q.q}</h2><div id="opts">${q.opts.map((o,k)=>`<button class="opt" data-k="${k}"><span class="kbd" style="margin-right:10px" aria-hidden="true">${k+1}</span>${o}</button>`).join("")}</div><div id="fb"></div></div>`;
     $("#opts").onclick=e=>{const b=e.target.closest(".opt");if(!b||b.disabled)return;const k=+b.dataset.k,ok=k===q.ans;
       $$(".opt").forEach((o,j)=>{o.disabled=true;if(j===q.ans)o.classList.add("ok");else if(j===k)o.classList.add("bad")});
       res[i]=ok;if(ok){score++;streak++;const g=10+(streak>=3?5:0);xp+=g;AUD.ok()}else{streak=0;AUD.bad()}
       $("#fb").innerHTML=`<div class="dyk" style="border-color:${ok?"var(--ok)":"var(--bad)"}"><b style="color:${ok?"var(--ok)":"var(--bad)"}">${ok?"Correct!"+(streak>=3?" Streak bonus +5":""):"Not quite"}</b>${q.x}</div><button class="btn pri" id="nx" style="width:100%">${i<Q.length-1?"Next question":"See results"}</button>`;
-      $("#nx").onclick=()=>{i++;i<Q.length?draw():end()};$("#nx").scrollIntoView({behavior:"smooth",block:"nearest"})};
+      $("#nx").onclick=()=>{i++;i<Q.length?draw():end()};$("#nx").scrollIntoView({behavior:ST.s.rm?"auto":"smooth",block:"nearest"});$("#nx").focus({preventScroll:true})};
+    keyFn=ev=>{const n=+ev.key;if(n>=1&&n<=q.opts.length){const b=$$(".opt")[n-1];if(b&&!b.disabled)b.click()}else if(ev.key==="Enter"&&$("#nx")&&document.activeElement!==$("#nx")){ev.preventDefault();$("#nx").click()}};
   };
-  const end=()=>{ST.quizzes++;ST.best=Math.max(ST.best,score);if(isDaily&&!dailyDone){ST.daily[today]=score;xp+=50}save();addXP(xp);
+  const end=()=>{keyFn=null;ST.quizzes++;ST.best=Math.max(ST.best,score);if(isDaily&&!dailyDone){ST.daily[today]=score;xp+=50}save();addXP(xp);
     award("quiz1");if(ST.quizzes>=10)award("quiz10");if(score===Q.length)award("perfect");if(isDaily)award("daily");
     const msg=score===10?"Flawless! You're a true explorer.":score>=8?"Excellent work!":score>=5?"Good effort. Visit the exhibits to learn more.":"The museum awaits. Explore the exhibits and try again!";
     view.innerHTML=`<div class="wrap fade-in" style="max-width:720px;text-align:center"><div class="eyebrow">${isDaily?"Daily Challenge":"Round"} complete</div><h1 style="font-size:4rem;color:var(--gold)">${score}/${Q.length}</h1><p>${msg}</p><p class="muted">+${xp} XP${isDaily&&!dailyDone?" (including +50 daily bonus)":""}</p>
@@ -1987,12 +2033,52 @@ VIEWS.quiz=(mode)=>{
   draw();return{world,fx:world?"plain-"+world:"lobby"};
 };
 
+/* ============================ SEARCH / HELP ============================ */
+let searchKeys=null;
+function openSearch(){
+  const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const IDX=[].concat(
+    EX.map(e=>({k:"ex",w:e.w,t:e.n,sub:(e.w==="ocean"?"Ocean · ":"Space · ")+e.s,hay:norm(e.n+" "+e.s+" "+e.facts.join(" ")+" "+e.dyk),go:"#ex/"+e.id,e})),
+    LABS.map(l=>({k:"lab",w:l.w==="both"?"":l.w,t:l.n,sub:"Lab · "+l.d,hay:norm(l.n+" "+l.d),go:"#lab/"+l.id,icon:"labs"})),
+    GLOSS.map(g=>({k:"term",w:g[1],t:g[0],sub:"Glossary · "+g[2],hay:norm(g[0]+" "+g[2]),go:"#glossary/"+encodeURIComponent(g[0]),icon:"book"})),
+    TIMELINE.map(t=>({k:"time",w:t[1],t:t[2],sub:t[0]+" · "+t[3],hay:norm(t[0]+" "+t[2]+" "+t[3]),go:"#timeline",icon:"clock"})));
+  modal(`<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Search the museum</h2><button class="ib" onclick="closeModal()" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+   <input class="search" id="gq" type="search" autofocus placeholder="Creatures, planets, labs, terms, events…" aria-label="Search" autocomplete="off">
+   <div id="gres" style="margin-top:10px;display:grid;gap:2px" role="listbox"></div>`,()=>{searchKeys=null});
+  let sel=0,list=[];
+  const draw=q=>{q=norm(q.trim());
+    if(!q){list=shuffle(EX).slice(0,6).map(e=>IDX.find(x=>x.e===e))}
+    else{const words=q.split(/\s+/);list=IDX.filter(x=>words.every(w=>x.hay.includes(w))).map(x=>({x,sc:(norm(x.t).startsWith(q)?0:norm(x.t).includes(q)?1:2)+(x.k==="ex"?0:.5)})).sort((a,b)=>a.sc-b.sc).slice(0,30).map(o=>o.x)}
+    sel=0;$("#gres").innerHTML=(q?"":`<div class="eyebrow" style="margin:4px 0 6px">Try one of these</div>`)+(list.length?list.map((x,i)=>`<button class="sres ${x.w} ${i===0&&q?"sel":""}" data-i="${i}" role="option"><span class="${x.e?"pic":"ico"}">${x.e?art(x.e):ic(x.icon)}</span><span style="min-width:0;display:block"><b>${x.t}</b><span>${x.sub}</span></span></button>`).join(""):`<p class="muted">Nothing found for “${q.replace(/</g,"&lt;")}”.</p>`)};
+  const open=i=>{const x=list[i];if(x){closeModal();go(x.go)}};
+  $("#gq").oninput=e=>draw(e.target.value);
+  $("#gres").onclick=e=>{const b=e.target.closest("[data-i]");if(b)open(+b.dataset.i)};
+  searchKeys=e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!list.length)return;sel=(sel+(e.key==="ArrowDown"?1:-1)+list.length)%list.length;$$("#gres .sres").forEach((b,i)=>b.classList.toggle("sel",i===sel));const b=$$("#gres .sres")[sel];b&&b.scrollIntoView({block:"nearest"})}
+    else if(e.key==="Enter"&&e.target.id==="gq"){e.preventDefault();open(sel)}};
+  draw("");
+}
+function openHelp(){
+  const k=(keys,d)=>`<div class="set"><span>${d}</span><span>${keys.map(x=>`<span class="kbd">${x}</span>`).join(" ")}</span></div>`;
+  modal(`<h2>Keyboard shortcuts</h2>${k(["/"],"Search the museum")}${k(["?"],"Show this help")}${k(["←","→"],"Previous / next exhibit")}${k(["N"],"Next stop on the Descent or Ascent")}${k(["1","2","3","4"],"Answer a quiz question")}${k(["Enter"],"Next quiz question")}${k(["Esc"],"Close a dialog")}
+   <button class="btn pri" style="width:100%;margin-top:16px" onclick="closeModal()">Got it</button>`);
+}
+$("#srchBtn").onclick=openSearch;
+
 /* ============================ BOOT ============================ */
 applySettings();updXP();updSnd();updFsBtn();FX.init();render();
 let noFsSession=false;
 function enter(fs){entered=true;if(!fs)noFsSession=true;if(fs&&ST.s.fs)fsReq();$("#splash").classList.add("gone");if(ST.s.sound){AUD.init();AUD.set($("#app").classList.contains("ocean")?"ocean":"space")}checkBadges()}
 $("#enterBtn").onclick=()=>enter(true);$("#enterNoFs").onclick=()=>enter(false);
-addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+addEventListener("keydown",e=>{
+  if(e.key==="Escape"){if($("#modal").classList.contains("show"))closeModal();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const tg=e.target,typing=tg&&(tg.tagName==="INPUT"||tg.tagName==="TEXTAREA"||tg.tagName==="SELECT"||tg.isContentEditable);
+  if($("#modal").classList.contains("show")){if(searchKeys)searchKeys(e);return}
+  if(!entered||typing)return;
+  if(e.key==="/"){e.preventDefault();openSearch();return}
+  if(e.key==="?"){e.preventDefault();openHelp();return}
+  if(keyFn)keyFn(e);
+});
 </script>
 </body>
 </html>

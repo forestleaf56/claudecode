@@ -44,3 +44,12 @@ A single-file (`abyss-cosmos.html`), offline-capable, mobile-first interactive m
 6. Labs.
 7. Quiz, timeline, glossary, passport and badges.
 8. Test in headless Chromium at phone and desktop sizes, fix issues, commit.
+
+## 7. Later improvements
+- Global search (`/` or the magnifier) across exhibits, labs, glossary terms and timeline events, with arrow-key navigation.
+- Keyboard shortcuts (`?` lists them): ←/→ between exhibits, `N` for the next journey stop, `1`–`4` and Enter in quizzes, `F` favourite, `L` listen.
+- The lobby has a "Continue where you left off" card. Rank-up toasts and a day streak appear in the lobby and Passport.
+- Progress backup: export and import as a JSON file from Settings.
+- Share button on exhibits (Web Share, or copy link). Galleries can be sorted and show a result count. Glossary deep links (`#glossary/<term>`).
+- Accessibility: focusable, keyboard-activatable cards; `role=switch` toggles; dialog focus management; live-region toasts; `aria-current` tabs; reduced motion on by default when the OS asks for it.
+- Fixes: exhibit art no longer clipped in the display case; the back button never leaves the app; pointer-cancel no longer leaves labs stuck mid-drag; smooth scrolling respects reduced motion; per-page document titles and a favicon.
