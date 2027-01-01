@@ -13,7 +13,8 @@ const TIERS = ['smooth', 'low', 'medium', 'high', 'ultra'];
 function pickQuality() {
   let saved = null, auto = null;
   if (!view) try { saved = JSON.parse(localStorage.getItem('thornwake.settings'))?.quality; } catch { /* private mode or damaged data */ }
-  if (!view) try { auto = localStorage.getItem('thornwake.auto'); } catch { /* private mode */ }
+  if (!view) try { auto = localStorage.getItem('thornwake.light'); if (!auto && localStorage.getItem('thornwake.auto') === 'smooth') { localStorage.setItem('thornwake.light', auto = 'smooth'); localStorage.removeItem('thornwake.auto'); } } catch { /* private mode */ }
+  // The hint has a key of its own: it once shared 'thornwake.auto' with the autosave, and each wiped the other.
   // Low was the lightest choice before smooth existed, so on a weak phone an old saved 'low' means 'as light as possible'.
   if (!view && saved === 'low' && platform.weak) try { if (!localStorage.getItem('thornwake.tiers')) saved = 'smooth'; } catch { /* private mode */ }
   if (!view) try { localStorage.setItem('thornwake.tiers', '2'); } catch { /* private mode */ }
@@ -72,7 +73,7 @@ else {
     const raw = (now - last) / 1000; last = now; step(Math.min(0.125, raw));
     // A phone that cannot hold 20 frames a second on 'low' starts in 'smooth' next time, unless the player chose a quality.
     if (tier !== 'low' || !platform.touch || raw > 0.5) return;
-    sum += raw; if (++n === 600) { if (sum / n > 0.05) try { localStorage.setItem('thornwake.auto', 'smooth'); } catch { /* private mode */ } n = sum = 0; }
+    sum += raw; if (++n === 600) { if (sum / n > 0.05) try { localStorage.setItem('thornwake.light', 'smooth'); } catch { /* private mode */ } n = sum = 0; }
   });
 }
 ctx.step = step; document.body.classList.add('ready'); window.__ready = true;
