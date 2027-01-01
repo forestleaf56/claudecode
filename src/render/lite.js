@@ -82,10 +82,9 @@ export function installLite() {
 
 	` + s.slice(b);
   }
-  { // A lamp that is off costs one comparison. On characters (TW_ACTOR) lamplight fades where the surface turns edge-on to the eye: at a
-    // phone's resolution those rims are single glaring pixels.
+  { // A lamp that is off costs one comparison.
     const k = 'lights_fragment_begin', s = C[k], a = s.indexOf('getPointLightInfo( pointLight'), b = s.indexOf('}', a); if (a < 0 || b < 0) throw new Error('lite: point lights');
-    C[k] = s.slice(0, a) + 'if ( pointLight.color.r > 0.0 ) { ' + s.slice(a, b).replace('if ( directLight.color.r', '\n#ifdef TW_ACTOR\n\tdirectLight.color *= ( smoothstep( 0.35, 0.9, dot( nonPerturbedNormal, geometryViewDir ) ) * min( 1.0, 0.5 + 0.5 * length( pointLight.position - geometryPosition ) ) );\n#endif\n\tif ( directLight.color.r') + '}\n\t' + s.slice(b);
+    C[k] = s.slice(0, a) + 'if ( pointLight.color.r > 0.0 ) { ' + s.slice(a, b) + '}\n\t' + s.slice(b);
   }
   { // Rough surfaces
     const early = (name, code) => { const k = 'lights_physical_pars_fragment', s = C[k], a = s.indexOf(`void ${name}(`), b = s.indexOf('{', a); if (a < 0) throw new Error('lite: ' + name); C[k] = `${s.slice(0, b + 1)}\n\t#ifdef TW_FLAT\n\t\t${code}\n\t#else\n${s.slice(b + 1).replace(/\n}/, '\n\t#endif\n}')}`; };

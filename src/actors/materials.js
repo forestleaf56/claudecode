@@ -6,17 +6,22 @@ const BASE = ['linen', 'wool', 'boucle', 'leather', 'hide', 'quilt', 'iron', 'br
 const DIR = './assets/actors/tex/';
 let shared = null;
 async function bitmap(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
-async function layerArray(prefix, size, lite) {
+async function layerArray(prefix, size, lite, canvas) {
   const LAYERS = lite ? BASE : [...BASE, STONE];
-  const data = new Uint8Array(size * size * 4 * LAYERS.length), cv = document.createElement('canvas'); cv.width = cv.height = size;
-  const g = cv.getContext('2d', { willReadFrequently: true });
-  for (const [i, n] of LAYERS.entries()) { const b = await bitmap(`${DIR}${prefix}_${n}${lite && prefix === 's' && n === 'shield' ? '_lite' : ''}.webp`); g.drawImage(b, 0, 0, size, size); b.close(); data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); }
-  const t = new THREE.DataArrayTexture(data, size, size, LAYERS.length);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t;
+  const t = new THREE.DataArrayTexture(null, size, size, LAYERS.length);
+  const fill = async () => {
+    const data = new Uint8Array(size * size * 4 * LAYERS.length), cv = document.createElement('canvas'); cv.width = cv.height = size;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    for (const [i, n] of LAYERS.entries()) { const b = await bitmap(`${DIR}${prefix}_${n}${lite && prefix === 's' && n === 'shield' ? '_lite' : ''}.webp`); g.drawImage(b, 0, 0, size, size); b.close(); data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); }
+    t.image.data = data; t.source.dataReady = true; t.needsUpdate = true;
+  };
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true;
+  // Let go once the graphics chip holds them, and read again should it lose them: a phone does that to games in the background.
+  t.onUpdate = () => { if (t.source.dataReady) { t.image.data = null; t.source.dataReady = false; } }; canvas.addEventListener('webglcontextlost', () => { fill().catch(e => console.warn('[actors]', e.message)); }); await fill(); return t;
 }
 export async function actorAssets(ctx) {
   return shared ??= (async () => {
-    const low = ctx.quality === 'low', size = low ? 512 : 1024, [nor, srf] = await Promise.all([layerArray('n', size, ctx.lite), layerArray('s', size, ctx.lite)]);
+    const low = ctx.quality === 'low', size = low ? 512 : 1024, [nor, srf] = await Promise.all([layerArray('n', size, ctx.lite, ctx.renderer.domElement), layerArray('s', size, ctx.lite, ctx.renderer.domElement)]);
     nor.anisotropy = srf.anisotropy = low ? 2 : 8;
     const cache = new Map(), limit = low ? 1024 : 2048;
     const tex = (name, srgb, opt = {}) => {
@@ -40,7 +45,7 @@ const AO = /* glsl */`
    reflectedLight.indirectSpecular *= saturate(pow(dv + actorAO, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + actorAO); }
 `;
 function patch(m, assets, uniforms, fn, key) {
-  if (assets.lite) m.defines = { ...m.defines, TW_ACTOR: 1 };
+  m.defines = { ...m.defines, TW_ACTOR: 1 };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNor: assets.nor, uSrf: assets.srf }, uniforms); s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V); s.fragmentShader = HEAD_F + s.fragmentShader; fn(s); };
   m.customProgramCacheKey = () => key; return m;
 }

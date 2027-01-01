@@ -52,7 +52,11 @@ swap('lights_pars_begin', 'light.color *= getDistanceAttenuation( lightDistance,
 // Lamps that are off or out of reach have no colour left here: skip their full material evaluation. Worth most on phones, by day.
 {
   const s = C.lights_fragment_begin, i = s.indexOf('getPointLightInfo( pointLight'), j = s.indexOf('RE_Direct(', i), k = s.indexOf(';', j);
-  if (i < 0 || j < 0 || k < 0) throw new Error('chunk lights_fragment_begin changed'); C.lights_fragment_begin = s.slice(0, j) + 'if ( directLight.color.r + directLight.color.g > 1e-4 ) ' + s.slice(j, k) + s.slice(k);
+  if (i < 0 || j < 0 || k < 0) throw new Error('chunk lights_fragment_begin changed'); C.lights_fragment_begin = s.slice(0, j) + `
+#ifdef TW_ACTOR // Lamps hang at people's hips and beside their heads: soften them there. The light leans towards the eye, rolls off close by, and leaves edge-on cloth alone.
+	directLight.color *= smoothstep( 0.0, 0.5, dot( nonPerturbedNormal, geometryViewDir ) ) / ( 1.0 + 0.45 * dot( directLight.color, vec3( 0.3, 0.55, 0.15 ) ) ); directLight.direction = normalize( directLight.direction + 0.85 * geometryViewDir );
+#endif
+` + 'if ( directLight.color.r + directLight.color.g > 1e-4 ) ' + s.slice(j, k) + s.slice(k);
 }
 C.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying vec3 vTwRel;\n#endif\n';
 C.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tvTwRel = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;\n#endif\n';
