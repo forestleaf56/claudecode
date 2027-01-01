@@ -86,6 +86,10 @@ export function installLite() {
     const k = 'lights_fragment_begin', s = C[k], a = s.indexOf('getPointLightInfo( pointLight'), b = s.indexOf('}', a); if (a < 0 || b < 0) throw new Error('lite: point lights');
     C[k] = s.slice(0, a) + 'if ( pointLight.color.r > 0.0 ) { ' + s.slice(a, b) + '}\n\t' + s.slice(b);
   }
+  // Against the sun every contour mirrors it whole, and a contour here is one pixel wide: a row of white dots. All but water keeps to a mirror of a
+  // sixth, as if seen no flatter than this.
+  { const k = 'lights_physical_pars_fragment', s = C[k], a = s.indexOf('float dotVH = saturate( dot( viewDir, halfDir ) );', s.indexOf('vec3 BRDF_GGX( const')), b = s.indexOf(';', a) + 1; if (a < 0 || !s.slice(0, a).endsWith('float dotNH = saturate( dot( normal, halfDir ) );\n\t')) throw new Error('lite: BRDF_GGX');
+    C[k] = s.slice(0, a) + '#ifdef PHYSICAL\n\t' + s.slice(a, b) + '\n\t#else\n\tfloat dotVH = max( dot( viewDir, halfDir ), 0.32 ); dotNV = max( dotNV, 0.25 );\n\t#endif' + s.slice(b); }
   { // Rough surfaces
     const early = (name, code) => { const k = 'lights_physical_pars_fragment', s = C[k], a = s.indexOf(`void ${name}(`), b = s.indexOf('{', a); if (a < 0) throw new Error('lite: ' + name); C[k] = `${s.slice(0, b + 1)}\n\t#ifdef TW_FLAT\n\t\t${code}\n\t#else\n${s.slice(b + 1).replace(/\n}/, '\n\t#endif\n}')}`; };
     early('RE_Direct_Physical', 'mediump vec3 irr = saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color; reflectedLight.directDiffuse += irr * material.diffuseContribution * ( 0.96 * RECIPROCAL_PI ); reflectedLight.directSpecular += irr * 0.006;');
