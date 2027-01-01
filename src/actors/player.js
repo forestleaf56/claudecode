@@ -103,6 +103,7 @@ export async function createPlayer(ctx) {
     const L = motion.look; let t = lock?.position, w0 = lock ? 1 : 0; if (!t && player.lookAt) { t = player.lookAt; w0 = 1; } if (!t) { L.w = .75; L.yaw = clamp(wrap(cam.yaw - player.yaw) * 57.3, -60, 60) * (ctx.view ? 0 : 1); if (abs(wrap(cam.yaw - player.yaw)) > 1.9) L.yaw = 0; L.pitch = ctx.view ? 0 : cam.pitch * 14; return; }
     const dx = t.x - pos.x, dz = t.z - pos.z, d = hypot(dx, dz); L.w = w0; L.yaw = wrap(atan2(dx, dz) - player.yaw) * 57.3; L.pitch = -atan2((t.y ?? pos.y) + 1.2 - pos.y - 1.6, d) * 57.3; if (abs(L.yaw) > 100) L.w = 0;
   }
+  const LIFTS = [.25, .5, .75, 1.1];
   function camera(dt, lock) {
     if (ctx.view) { group.visible = hypot(ctx.camera.position.x - pos.x, ctx.camera.position.z - pos.z) > .3; return; } const C = ctx.camera, k = r => cam.snap ? 1 : 1 - exp(-dt * r), sp = player.speed;
     if (lock) { const y = atan2(lock.position.x - pos.x, lock.position.z - pos.z); cam.yaw = wrap(cam.yaw + wrap(y - cam.yaw) * k(5)); cam.pitch += (.20 - cam.pitch) * k(3); }
@@ -110,7 +111,11 @@ export async function createPlayer(ctx) {
     const shoulder = 1.48 + motion.pose[P.py] * .5; v.set(pos.x, pos.y + shoulder, pos.z); if (cam.snap) cam.focus.copy(v); else { cam.focus.x += (v.x - cam.focus.x) * k(18); cam.focus.z += (v.z - cam.focus.z) * k(18); cam.focus.y += (v.y - cam.focus.y) * k(9); }
     const want = cam.want + (sprinting ? .5 : 0) + (lock ? .7 + clamp(hypot(lock.position.x - pos.x, lock.position.z - pos.z) - 3, 0, 3) * .25 : 0) + (lock?.kind === 'stag' ? 1.6 : 0), cp = cos(cam.pitch), side = cam.side * clamp(want / 3.5, .6, 1.2);
     // First slide to the shoulder, then pull back, stopping each move at the first solid thing.
-    dir.set(-cos(cam.yaw), 0, sin(cam.yaw)); const s1 = phys.clear(cam.focus, dir, side, .15); v.copy(cam.focus).addScaledVector(dir, s1); dir.set(-sin(cam.yaw) * cp, sin(cam.pitch), -cos(cam.yaw) * cp); const free = phys.clear(v, dir, want, .20);
+    dir.set(-cos(cam.yaw), 0, sin(cam.yaw)); const s1 = phys.clear(cam.focus, dir, side, .15); v.copy(cam.focus).addScaledVector(dir, s1); dir.set(-sin(cam.yaw) * cp, sin(cam.pitch), -cos(cam.yaw) * cp); let free = phys.clear(v, dir, want, .20);
+    if (ctx.under) { // below ground there is often a wall at her back: then look over her from higher up instead of closing in on her
+      let up = 0, best = free; if (free < 1.25) for (const e of LIFTS) { const p = min(1.3, cam.pitch + e), q = cos(p), f = phys.clear(v, w.set(-sin(cam.yaw) * q, sin(p), -cos(cam.yaw) * q), 1.9, .20); if (f > best + .15) { best = f; up = p - cam.pitch; } if (f > 1.3) break; }
+      cam.lift = cam.snap ? up : (cam.lift ?? 0) + (up - (cam.lift ?? 0)) * k(7); if (cam.lift > .01) { const p = cam.pitch + cam.lift, q = cos(p); dir.set(-sin(cam.yaw) * q, sin(p), -cos(cam.yaw) * q); free = phys.clear(v, dir, want, .20); }
+    }
     cam.arm = cam.snap || free < cam.arm ? cam.arm + (free - cam.arm) * k(30) : cam.arm + (free - cam.arm) * k(3.5); C.position.copy(v).addScaledVector(dir, max(.35, cam.arm)); const wh = phys.water(C.position.x, C.position.z); C.position.y = max(C.position.y, phys.height(C.position.x, C.position.z, C.position.y - .6) + .2, wh === null ? -1e9 : wh + .15);
     if (lock) w.copy(lock.position).setY(lock.position.y + 1).lerp(v, .55); else w.copy(v).addScaledVector(dir, -6); w.y += lock ? .1 : 0; C.lookAt(w); const f = 55 + (sprinting ? 5 : 0); cam.fov += (f - cam.fov) * k(4); if (abs(C.fov - cam.fov) > .01) { C.fov = cam.fov; C.updateProjectionMatrix(); } cam.snap = false;
     // Too close to frame her: fade by hiding what would fill the lens.
