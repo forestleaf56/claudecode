@@ -7,6 +7,8 @@ const LINES = ['A small bell hangs by the grating.', 'Roots have closed the nort
 export function createDelve(ctx, { E, S, fade, sfx, spot, clear, beats }) {
   const { THREE, events } = ctx, { g } = E, P = () => ctx.player, say = text => events.emit('notice', { text, kind: 'note' }), v = new THREE.Vector3(), w = new THREE.Vector3(), fwd = new THREE.Vector3(), sky = new THREE.Color(), amb = new THREE.Color(), grey = new THREE.Color(), rip = new THREE.Vector4();
   const knows = () => ['toll', 'ember', 'stillness'].every(t => S.data.tones.includes(t)), D = () => S.data.delve;
+  // The story is never behind the rooms. Both move in one call, so no save can hold one without the other; older saves that do are put right here.
+  const TALE = ['mouth', 'lamps', 'beds', 'door', 'leck', 'bell', 'ansel'], keepUp = () => { const s = D().step, due = s > 7 ? 'ansel' : s > 5 ? 'leck' : s > 2 ? 'beds' : ''; if (due && g.active('undercroft') && TALE.indexOf(g.stage('undercroft')) < TALE.indexOf(due)) g.to('undercroft', due); };
   let plan = null, view = null, busy = false, stale = 0;
   // The door. Until the quest is at its first stage, which has a prompt of its own, this is the way in.
   if (ctx.village) spot(() => mouth, 3.4, () => g.stage('undercroft') === 'mouth' && knows() ? '' : 'Look into the undercroft', () => {
@@ -44,7 +46,7 @@ export function createDelve(ctx, { E, S, fade, sfx, spot, clear, beats }) {
       for (const o of Object.values(G)) gate(o.id, false, true); if (s > 0) gate('grate', true, true); if (s > 1) gate('roots', true, true); if (s > 2) gate('cell', true, true); if (s < 4) gate('shut', true, true); if (s > 3) { gate('fall1', true, true); gate('fall2', true, true); } if (s > 4) { gate('south', true, true); gate('float', true, true); } gate('hold', true, true); if (s > 6) { gate('door', true, true); gate('panel', true, true); }
       L.main = s < 3 ? F.high : s < 5 ? F.mid : F.low; L.shaft = s < 4 ? F.shaftDry : F.shaftFull; L.breath = F.breathDry; wantLv = { ...L }; halfway = false; fight = null; bossC = null; spent = {}; churn = 0; gateway();
     }
-    const to = n => { if (d.step >= n) return; d.step = n; const q = g.stage('undercroft'); if (g.active('undercroft')) { if (n >= 3 && q === 'lamps') g.to('undercroft', 'beds'); } events.emit('quest', { id: 'undercroft', stage: g.stage('undercroft'), kind: 'track' }); events.emit('autosave', { reason: 'delve' }); };
+    const to = n => { if (d.step >= n) return; d.step = n; keepUp(); events.emit('quest', { id: 'undercroft', stage: g.stage('undercroft'), kind: 'track' }); events.emit('autosave', { reason: 'delve' }); };
     // ---- bells that hang here
     const ring = (b, k = 1) => { b.swing = Math.max(b.swing, k); b.t = 0; b.yaw = Math.atan2(P().position.x - b.m.position.x, P().position.z - b.m.position.z); v.set(b.m.position.x, b.m.position.y - b.s, b.m.position.z); sfx(b.s > 1 ? 'marrow' : 'toll', v, b.s > 1 ? 1 : 0.7); ctx.fx?.ring({ x: v.x, y: v.y, z: v.z }, 4 + b.s * 3, 0.9, 0xffdca0); };
     const again = () => beats({ t: 0.7, f: () => events.emit('tones:reset') });
@@ -62,7 +64,7 @@ export function createDelve(ctx, { E, S, fade, sfx, spot, clear, beats }) {
       if (near(B.race, 5) && x > 58) { ring(B.race); if (s === 3) { d.sealed = true; gate('shut', false); G.shut.speed = 2.4; wantLv.shaft = F.shaftFull; flood = 0.3; churn = 1; again(); once('race', 'The slab comes down behind you, and the floor begins to fill.'); } }
       for (const id of ['first', 'second']) { const b = B[id]; if (!near(b, 3)) continue; ring(b); again(); if (s === 4 && !fight) { b.hum = 2.2; const o = B[id === 'first' ? 'second' : 'first']; if (o.hum > 0) both(); else once('hum', 'It hums, and stops. The other bell is a long way off.'); } }
       for (const id of ['north', 'east', 'west']) { const b = B[id]; if (!near(b, 4) || spent[id] > 0) continue; ring(b); spent[id] = 9; again(); const at = b.m.position; for (const c of [...ctx.creatures]) { if (c.health <= 0) continue; const dx = c.position.x - at.x, dz = c.position.z - at.z, l = Math.hypot(dx, dz) || 1; if (l > 7.5) continue; ctx.combat.strike(c, 34 * S.stats.toneDamage, { x: dx / l, z: dz / l }, { stagger: true, source: 'toll' }); if (c.foe) c.foe.open = 6; if (c === bossC) { c.stun = 3.2; once('stun', 'He stops, with his head on one side. He is listening.'); } } if (fight) view.on.ringA = view.on.ringB = 1; }
-      if (near(B.great, 11.8)) { if (s === 7) { ring(B.great, 1); to(8); for (const k of Object.keys(view.on)) view.on[k] = 1; for (let i = 1; i < 3; i++) beats({ t: i * 2.6, f() { if (ctx.under) ring(B.great, 1); } }); ctx.combat?.shake(0.4); beats({ t: 3, f() { if (g.stage('undercroft') === 'bell') g.to('undercroft', 'ansel'); events.emit('autosave', { reason: 'delve' }); } }); } else if (s < 7) once('great', 'The great bell does not so much as shiver. It has no tongue.'); }
+      if (near(B.great, 11.8)) { if (s === 7) { ring(B.great, 1); to(8); for (const k of Object.keys(view.on)) view.on[k] = 1; for (let i = 1; i < 3; i++) beats({ t: i * 2.6, f() { if (ctx.under) ring(B.great, 1); } }); ctx.combat?.shake(0.4); } else if (s < 7) once('great', 'The great bell does not so much as shiver. It has no tongue.'); }
     }
     const burn = (at, n) => { for (let i = 0; i < n; i++) beats({ t: i * 0.05, f: () => ctx.fx?.burn({ x: at.x + (Math.random() - 0.5) * 1.6, y: at.y - 1, z: at.z + (Math.random() - 0.5) * 0.5 }) }); };
     function both() { d.heard = true; view.on.bedsA = 1; B.first.hum = B.second.hum = 6; ring(B.first, 1); beats({ t: 0.5, f() { if (ctx.under) ring(B.second, 1); } }); once('both', 'Two notes, one breath. Something turns over in the beds.'); beats({ t: 1.6, f() { if (ctx.under && d.step === 4 && !fight) start('beds'); } }); }
@@ -70,7 +72,7 @@ export function createDelve(ctx, { E, S, fade, sfx, spot, clear, beats }) {
     const FIGHTS = {
       lamps: { of: [['husk', 34, -21.6], ['husk', 38.4, -25.4], ['husk', 33.2, -25.6]], arm: { traits: ['shrouded'], hp: 0.85 }, text: 'They stand up out of the water, and the light goes through them.', won() { gate('cell', true); view.on.watch = 1; } },
       beds: { of: [['husk', 57.5, 15], ['husk', 62.5, 12], ['husk', 62, 17.6], ['husk', 67, 15]], arm: { traits: ['hollow'], hp: 1.05 }, text: 'The coats get out of bed. There is nobody in them.', won() { gate('south', true); gate('float', true); view.on.bedsB = view.on.hubC = 1; wantLv.main = F.low; flood = 0.3; to(5); say('Far below, a slab that floated shut for years sinks out of the way.'); } },
-      boss: { of: [['unrung', 71, -28.5]], arm: { name: 'Hamo Leck, door-ward', traits: ['plated'], hp: 3.1, hurt: 0.9, xp: 3 }, scale: 1.24, tint: 0xb7c0b4, text: null, won() { gate('hold', true); wantLv.breath = F.breathDry; flood = 0.3; view.on.ringA = view.on.ringB = 1; to(6); beats({ t: 1.4, f() { if (g.stage('undercroft') === 'door') g.to('undercroft', 'leck'); } }); } },
+      boss: { of: [['unrung', 71, -28.5]], arm: { name: 'Hamo Leck, door-ward', traits: ['plated'], hp: 3.1, hurt: 0.9, xp: 3 }, scale: 1.24, tint: 0xb7c0b4, text: null, won() { gate('hold', true); wantLv.breath = F.breathDry; flood = 0.3; view.on.ringA = view.on.ringB = 1; to(6); } },
     };
     const rise = (kind, x, z, o = {}) => { const c = ctx.spawnCreature?.(kind, ox + x, oz + z, { yaw: Math.atan2(P().position.x - ox - x, P().position.z - oz - z), scale: o.scale, tint: o.tint }); if (!c) return null; ctx.fx?.dust(c.position, 16, 1.3); ctx.fx?.ring(c.position, 2.6, 0.8, 0x9db4b8); foes.push(c); return c; };
     function start(id) { const f = FIGHTS[id]; fight = { id, list: [] }; if (f.text) say(f.text); for (const [k, x, z] of f.of) { const kind = (ctx.creatureKinds ?? []).includes(k) ? k : 'husk', c = rise(kind, x, z, f); if (!c) continue; S.foes.arm(c, { ...f.arm, hp: f.arm.hp * (kind === k ? 1 : 1.9) }); fight.list.push(c); if (id === 'boss') bossC = c; } if (id === 'boss') { if (g.active('undercroft') && ['lamps', 'beds'].includes(g.stage('undercroft'))) g.to('undercroft', 'door'); gate('hold', false); G.hold.speed = 3; } sfx('dull', P().position); }
@@ -93,7 +95,7 @@ export function createDelve(ctx, { E, S, fade, sfx, spot, clear, beats }) {
       asleep: ASLEEP, plan, door: DOOR, view, get step() { return d.step; }, get fighting() { return fight?.id ?? null; }, get level() { return L; }, get stir() { return churn; }, boss: () => bossC, local, set, purge,
       begin(r) {
         for (const k in patched) { had[k] = Object.hasOwn(ground, k) ? ground[k] : undefined; kept.push(k); ground[k] = patched[k]; } had.water = ctx.waterHeightAt; ctx.waterHeightAt = water; had.colliders = ctx.colliders; had.decks = ctx.decks; ctx.colliders = colliders; ctx.decks = []; had.shaft = ctx.sky?.shaftRange; had.bias = ctx.post?.bias; if (ctx.post) ctx.post.bias = (had.bias ?? 1) * 0.62; if (ctx.sky) ctx.sky.shaftRange = 0; phys.dirty();
-        view.group.visible = true; d.sealed = false; set(true); const [x, z, yaw] = r ?? (d.step ? rest() : [2.4, 0, Math.PI / 2]); api.put(x, z, yaw); dark();
+        view.group.visible = true; d.sealed = false; keepUp(); set(true); const [x, z, yaw] = r ?? (d.step ? rest() : [2.4, 0, Math.PI / 2]); api.put(x, z, yaw); dark();
       },
       put(x, z, yaw) { S.teleport(ox + x, oz + z, yaw); P().position.y = oy + plan.floorAt(x, z); },
       end() {
@@ -152,7 +154,7 @@ export function createDelve(ctx, { E, S, fade, sfx, spot, clear, beats }) {
   return {
     enter, leave, door: () => ({ ...mouth }), get plan() { return plan; }, get view() { return view; }, get busy() { return busy; },
     /** After a save is read: back below if that is where it was made. */
-    loaded() { if (ctx.under) { const id = D().in; leave(false); D().in = id; } const id = D().in; if (id) { D().in = null; enter(id, { rest: null }); } },
+    loaded() { keepUp(); if (ctx.under) { const id = D().in; leave(false); D().in = id; } const id = D().in; if (id) { D().in = null; enter(id, { rest: null }); } },
     update(sdt, dt, t) { if (ctx.under) ctx.under.update(sdt, dt, t); else if (stale > 0 && view && (stale -= dt) <= 0) { view.dispose(); view = null; } },
   };
 }
