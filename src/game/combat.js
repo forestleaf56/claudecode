@@ -156,7 +156,7 @@ export async function createCombat(ctx) {
       const c = ctx.creatures[i]; if (!c || !alive(c) || c.passive || act.struck.has(c)) continue; const dx = c.position.x - p.position.x, dz = c.position.z - p.position.z, d = Math.hypot(dx, dz), heavy = act.name === 'heavy', wide = S.has('e2a') && !heavy;
       if (d > s.reach + (c.radius ?? 0.45) || Math.abs(c.position.y - p.position.y) > 3 || (dx * act.dir.x + dz * act.dir.z) / (d || 1) < Math.cos(s.arc * (wide ? 1.6 : 1))) continue;
       if (act.struck.size && !wide && !heavy) continue;
-      act.struck.add(c); fx.blood(c.position, act.dir, c.kind); sfx(heavy ? 'chop' : 'hit', c.position); strike(c, S.stats.damage * s.mul, act.dir, { heavy, stagger: s.stagger });
+      act.struck.add(c); fx.blood(c.position, act.dir, c.kind); sfx(heavy ? 'chop' : 'hit', c.position); strike(c, S.stats.damage * s.mul, act.dir, { heavy, stagger: s.stagger }); if (act?.struck.size === 1) S.wear();
       if (heavy && S.perk('heavytoll') && act.struck.size === 1) { fx.toll(p.position, 4.5); sfx('toll', p.position, 0.5); for (const o of [...ctx.creatures]) { const ox = o.position.x - p.position.x, oz = o.position.z - p.position.z, l = Math.hypot(ox, oz) || 1; if (alive(o) && !o.passive && l < 4.5) strike(o, 12 * S.stats.toneDamage, { x: ox / l, z: oz / l }, { stagger: true, source: 'toll' }); } }
       if (heavy && S.perk('heavyburn') && alive(c)) light(c, 4); stop = Math.max(stop, s.stop); shake(s.shake); ctx.input?.rumble?.(s.shake, 0.4, 90);
     }

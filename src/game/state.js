@@ -3,8 +3,12 @@ import { makeFoes } from './foes.js';
 import { bells } from './wayside.js';
 import { runes, toggle, worn } from './runes.js';
 import { ringAgain } from './again.js';
-import { items, recipes, shops, skillById, tones, xpFor, repOf, MAX_LEVEL } from './data.js';
-import { brews, brewing, knows, matchMix, nearMix, weekAt, inSeason, FULL, HEAVY, SETTLE, BELT } from './tinctures.js';
+import { items, recipes, shops, skillById, tones, xpFor, repOf, REPS, MAX_LEVEL } from './data.js';
+import { brews, brewing, brewOf, knows, matchMix, nearMix, weekAt, inSeason, FULL, HEAVY, SETTLE, BELT } from './tinctures.js';
+// The least that the parts of a made thing could ever cost at the counters, with every bell mended, every friend made and a honeyed tongue. Nothing that can be made wholly out of bought parts sells for more.
+const ware = (value, markup, k) => Math.max(1, Math.round(value * markup * k)), dearest = {};
+const least = id => Math.min(...Object.keys(shops).filter(s => shops[s].sells.includes(id) || bells.some(b => b.trade[0] === s && b.trade[1] === id)).map(s => ware(items[id].value, shops[s].markup, REPS.at(-1).price * 0.875)));
+const worth = id => dearest[id] ??= Math.max(1, recipes.filter(r => r.id === id).reduce((m, r) => Math.min(m, Object.entries(r.needs).reduce((s, [k, n]) => s + n * least(k), 0)), Infinity));
 export const SAVE_KEY = 'thornwake.save', AUTO_KEY = 'thornwake.auto', SETTINGS_KEY = 'thornwake.settings', VERSION = 2;
 const fresh = () => ({
   v: VERSION, level: 1, xp: 0, points: 0, coin: 12, skills: [],
@@ -13,7 +17,7 @@ const fresh = () => ({
   rep: { harrowmere: 0, saltmarket: 0, unlisted: 0 }, trust: {}, finale: null,
   bells: {}, hunts: {}, hunt: null, board: { seed: 0, at: 0, done: 0 }, bestiary: {}, finds: [], nine: {}, runes: {}, events: {}, practice: {}, difficulty: 1, cycle: 0,
   delve: { in: null, id: null, step: 0, lit: [] }, // `in` is where she is now, the rest is how far she has come
-  brews: {}, mixes: {}, belt: [], hand: null, dregs: 0, day: 0, // recipes learned, mixtures tried, what is kept to hand, what past doses have left, and the day of the fen's year
+  brews: {}, mixes: {}, belt: [], hand: null, dregs: 0, day: 0, buffs: {}, blows: 0, // recipes learned, mixtures tried, what is kept to hand, what past doses have left, the day of the fen's year, and what is still at work in her or on the axe
   at: null, health: null, hour: null,
 });
 // Saves from older versions gain what they lack and lose nothing.
@@ -91,9 +95,14 @@ export function makeState(ctx) {
     },
     /** What stands against taking a dose now, in words, or nothing. */
     refuse(id) {
-      const it = items[id], p = ctx.player; if (!brews[id]) return 'That is not for drinking.'; if (!S.count(id)) return `No ${it.name} left.`; if (it.use === 'heal' && !(p && p.health < S.stats.maxHealth)) return 'You are not hurt.'; if (it.use === 'scour' && S.data.dregs < 1) return 'There is nothing in you to clear.';
+      const it = items[id], p = ctx.player; if (!brews[id]) return 'That is not for drinking.'; if (!S.count(id)) return `No ${it.name} left.`; if (it.use === 'heal' && !(p && p.health < S.stats.maxHealth)) return 'You are not hurt.'; if (it.use === 'scour') return S.data.dregs < 1 ? 'There is nothing in you to clear.' : ctx.combat?.engaged ? 'Not in a fight. You would be no use to anybody.' : '';
+      if (it.use === 'tones' && ctx.combat && !S.data.tones.some(t => ctx.combat.toneState(t) < 1)) return 'Every tone is ready already.'; if (S.left(it.use) > 0.5) return it.kind === 'oil' ? 'The axe is still well oiled with it.' : `There is plenty of ${it.name} in you yet.`;
       if (it.use === 'sky' && ctx.under) return 'There is no sky down here.'; if (it.use === 'sky' && ctx.sky?.weather === it.sky) return 'The sky is like that already.'; return S.dregsOf(id) && S.data.dregs + S.dregsOf(id) > FULL ? 'You could not keep another one down. Rest, or give it time.' : '';
     },
+    /** How much of a dose is still at work, from 1 down to 0. */
+    left(use) { const b = S.buffs[use] && brewOf(use); return !b ? 0 : Math.min(1, S.buffs[use] / b.time, b.blows ? S.data.blows / b.blows : 1); },
+    /** One swing that landed wears the oil on the axe. */
+    wear() { if (S.data.blows > 0 && --S.data.blows <= 0) for (const b of Object.values(brews)) if (b.kind === 'oil' && S.buffs[b.use]) { delete S.buffs[b.use]; say(`The ${b.name} has worn off the axe.`); } },
     dregsOf: id => Math.round((brews[id]?.dregs ?? 0) * S.foes.dregs), get heavy() { return S.data.dregs >= HEAVY; },
     now: { hour: 12, weather: 'clear', week: 'rising' }, get week() { return weekAt(S.data.day); }, inSeason(kind) { const n = S.now; n.hour = ctx.time.hour; n.weather = ctx.sky?.weather ?? 'clear'; n.week = S.week.id; return inSeason(kind, n); },
     /** What the quick button can reach: what has been put there, or else the first few carried. Redthread has a button of its own. */
@@ -106,18 +115,18 @@ export function makeState(ctx) {
       if (!now && ctx.combat?.engaged) return ctx.combat.drink(id); const no = S.refuse(id); if (no) { say(no); return false; }
       if (it.use === 'heal') p.health = Math.min(S.stats.maxHealth, p.health + (it.amount ?? S.stats.maxHealth * it.share) * (S.heavy ? 0.5 : 1));
       else if (it.use === 'tones') events.emit('tones:reset'); else if (it.use === 'sky') ctx.sky?.setWeather?.(it.sky, 12); else if (it.use === 'scour') { S.data.dregs = 0; for (const k in S.buffs) if (Object.values(brews).some(b => b.use === k && b.kind === 'tincture')) delete S.buffs[k]; }
-      else { if (it.kind === 'oil') for (const b of Object.values(brews)) if (b.kind === 'oil') delete S.buffs[b.use]; S.buffs[it.use] = it.time; } // one axe, one oil
+      else { if (it.kind === 'oil') for (const b of Object.values(brews)) if (b.kind === 'oil') delete S.buffs[b.use]; S.buffs[it.use] = it.time; if (it.blows) S.data.blows = it.blows; } // one axe, one oil
       const was = S.heavy; S.data.dregs = Math.min(FULL, S.data.dregs + S.dregsOf(id)); if (S.heavy && !was) say('The dregs lie heavy. Healing does half as much, and your wind is slow.');
       S.take(id); events.emit('sfx', { name: 'drink' }); events.emit('used', id); return true;
     },
     /** What a shop has: its own wares, and what mended bells have brought back to the road. */
     stock: shop => [...new Set([...shops[shop].sells, ...bells.filter(b => S.data.bells[b.id] === 'mended' && b.trade[0] === shop).map(b => b.trade[1])])],
-    price: (shop, id, buying) => { const k = repOf(S.data.rep[shops[shop].people] ?? 0).price, h = S.buffs.honeytongue; return Math.max(1, Math.round(items[id].value * (buying ? shops[shop].markup * k * (h ? 0.875 : 1) : (brews[id] ? 0.3 : 0.5) / Math.sqrt(k) * (h ? 1.2 : 1)))); },
+    price: (shop, id, buying) => { const k = repOf(S.data.rep[shops[shop].people] ?? 0).price, h = S.buffs.honeytongue; return Math.max(1, Math.min(buying ? Infinity : worth(id), Math.round(items[id].value * (buying ? shops[shop].markup * k * (h ? 0.875 : 1) : (brews[id] ? 0.3 : 0.5) / Math.sqrt(k) * (h ? 1.2 : 1))))); },
     buy(shop, id) { const c = S.price(shop, id, true); if (S.data.coin < c || !S.stock(shop).includes(id)) return false; S.data.coin -= c; S.give(id, 1, true); events.emit('sfx', { name: 'coin' }); return true; },
     sell(shop, id) { if (!items[id].value || !S.count(id) || Object.values(S.data.equip).includes(id)) return false; S.data.coin += S.price(shop, id, false); S.take(id); events.emit('sfx', { name: 'coin' }); return true; },
     // Two slots: the player's own save and the autosave. Each is written beside itself first, read back, then moved over.
     snapshot() {
-      const p = ctx.player; if (p) { S.data.at = ctx.under?.door ?? [p.position.x, p.position.z, p.yaw ?? 0]; S.data.health = p.health; } S.data.hour = ctx.time.hour;
+      const p = ctx.player; if (p) { S.data.at = ctx.under?.door ?? [p.position.x, p.position.z, p.yaw ?? 0]; S.data.health = p.health; } S.data.hour = ctx.time.hour; S.data.buffs = Object.fromEntries(Object.entries(S.buffs).map(([k, t]) => [k, Math.round(t)]).filter(([, t]) => t > 0));
       return JSON.stringify({ ...S.data, v: VERSION, time: Date.now() });
     },
     write(key, text) { try { localStorage.setItem(key + '.new', text); if (localStorage.getItem(key + '.new') !== text) return false; localStorage.setItem(key, text); localStorage.removeItem(key + '.new'); return true; } catch { try { localStorage.removeItem(key + '.new'); } catch { /* storage is off */ } return false; } },
@@ -131,7 +140,7 @@ export function makeState(ctx) {
     again() { if (!S.data.finale) return false; S.data = ringAgain(S.data, fresh(), items); S.apply(); return true; },
     teleport(x, z, yaw) { const p = ctx.player; if (p.teleport) p.teleport(x, z, yaw); else { p.position.set(x, ctx.ground.heightAt(x, z), z); if (yaw != null) p.yaw = yaw; } },
     apply() {
-      S.buffs = {}; clock = null; S.refresh(); const p = ctx.player, d = S.data;
+      S.buffs = {}; clock = null; S.refresh(); const p = ctx.player, d = S.data; for (const [k, t] of Object.entries(d.buffs ?? {})) { const b = brewOf(k); if (b && t > 0 && (!b.blows || d.blows > 0)) S.buffs[k] = Math.min(t, b.time); } // a phone that drops the page does not pour a bottle away
       if (d.hour != null) ctx.time.hour = d.hour;
       if (p) { p.health = d.health > 0 ? d.health : S.stats.maxHealth; p.stamina = S.stats.maxStamina; const s = ctx.ground.layout.spawn, [x, z, yaw] = d.at ?? [s.x, s.z, s.yaw]; S.teleport(x, z, yaw); }
       events.emit('tones:reset'); events.emit('loaded', d); events.emit('equip', d.equip);

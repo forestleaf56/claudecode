@@ -16,7 +16,7 @@ export const weekAt = day => WEEKS[Math.floor((((day / YEAR * 4 + 0.5) % 4) + 4)
 // ---- plants. land(x, z, ground) says whether it will root there, in so many patches of three; hours, weather and weeks say when it can be picked.
 const flat = (g, x, z, s = 0.5) => g.slopeAt(x, z) < s && g.roadAt(x, z) < 0.2 && g.villageAt(x, z) < 0.3;
 export const PLANTS = {
-  bogbean: { where: 'Wet ground, low down' }, sallowbark: { where: 'Dry ground in the low country' }, kindlecap: { where: 'The northern woods and slopes' }, stillmoss: { where: 'High ground, out of the wind' },
+  bogbean: { where: 'Wet ground, low down' }, sallowbark: { where: 'Dry ground in the low country' }, kindlecap: { where: 'The northern woods and slopes' }, stillmoss: { where: 'High ground, and the low country far to the south' },
   latchbell: { patches: 36, where: 'Beside the roads', hours: [5, 20], when: 'by day', land: (x, z, g) => flat(g, x, z) && g.heightAt(x, z) > 1 && [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => g.roadAt(x + a, z + b) > 0.4) },
   owlpenny: { patches: 40, where: 'Open meadow', hours: [19, 6], when: 'after dark', land: (x, z, g) => flat(g, x, z, 0.4) && g.heightAt(x, z) > 2 && g.heightAt(x, z) < 42 && g.wetAt(x, z) < 0.35 },
   mistthread: { patches: 32, where: 'Damp hollows', weather: ['mist', 'storm'], hours: [4, 9], either: true, when: 'at daybreak, or in mist or rain', land: (x, z, g) => flat(g, x, z) && g.heightAt(x, z) > 0.8 && g.heightAt(x, z) < 34 && g.wetAt(x, z) > 0.12 },
@@ -34,15 +34,15 @@ export function inSeason(kind, now) {
 }
 
 // ---- what is made. dregs: what a dose leaves behind in her. foes: who an oil is for.
-const T = (name, value, use, dregs, short, note, o = {}) => ({ name, kind: 'tincture', value, use, dregs, short, note, ...o }), O = (name, value, use, short, note, o = {}) => ({ name, kind: 'oil', value, use, time: 90, short, note, ...o });
+const T = (name, value, use, dregs, short, note, o = {}) => ({ name, kind: 'tincture', value, use, dregs, short, note, ...o }), O = (name, value, use, short, note, o = {}) => ({ name, kind: 'oil', value, use, time: 300, blows: 24, short, note, ...o }); // an oil is worn off by the blows that land, or dries in five minutes
 export const OILS = { pitch: ['husk', 'widow'], whistle: ['hound', 'stag', 'eel', 'tarn'], quench: ['wight'], bellrub: ['unrung', 'ringer'], slate: ['ram'] };
 export const brews = {
   redthread: T('Redthread', 16, 'heal', 10, 'Restores 55 health', 'Tastes of pennies.', { amount: 55 }),
-  deepthread: T('Deepthread', 38, 'heal', 35, 'Restores half of all your health', 'Red to the bottom of the glass. One is a mercy, and two are a mistake.', { share: 0.5 }),
+  deepthread: T('Deepthread', 38, 'heal', 25, 'Restores two thirds of all your health', 'Red to the bottom of the glass. One is a mercy, and two are a mistake.', { share: 2 / 3 }),
   longwind: T('Longwind', 14, 'wind', 20, 'Stamina returns twice as fast for 40 seconds', 'It tastes the way that the top of a hill feels.', { time: 40 }),
-  belldrops: T('Bellmetal drops', 24, 'tones', 30, 'All three tones are ready again at once', 'You can feel it in your fillings.'),
-  tollwater: T('Tollwater', 20, 'tollwater', 25, 'Toll strikes half as hard again for a minute', 'Rain that has stood in a bell. It wants to be let out.', { time: 60 }),
-  coalmilk: T('Coalmilk', 20, 'coalmilk', 25, 'What Ember lights burns half as long again, for a minute', 'White, and warm however long you leave it.', { time: 60 }),
+  belldrops: T('Bellmetal drops', 24, 'tones', 15, 'All three tones are ready again at once', 'You can feel it in your fillings.'),
+  tollwater: T('Tollwater', 20, 'tollwater', 12, 'Toll strikes half as hard again for 90 seconds', 'Rain that has stood in a bell. It wants to be let out.', { time: 90 }),
+  coalmilk: T('Coalmilk', 20, 'coalmilk', 12, 'What Ember lights burns half as long again, for 90 seconds', 'White, and warm however long you leave it.', { time: 90 }),
   hushwater: T('Hushwater', 26, 'hushwater', 25, 'Stillness is wider and holds five seconds longer, for a minute', 'Pour it out and it does not splash.', { time: 60 }),
   eelease: T('Eel\'s ease', 18, 'eelease', 15, 'Swim and wade nearly as fast as you walk, for 5 minutes', 'Gudra says that you stop noticing the taste. She does not say when.', { time: 300 }),
   owleye: T('Owl-eye', 18, 'owleye', 15, 'Your lantern throws twice as far for 8 minutes', 'Everything has an edge to it, and some things have two.', { time: 480 }),
@@ -53,10 +53,10 @@ export const brews = {
   slateblood: T('Slateblood', 30, 'slateblood', 35, 'Blows do a quarter less harm for 45 seconds. Stamina returns a third slower', 'It is like being a wall. It is a good deal like being a wall.', { time: 45 }),
   rootwine: T('Rootwine', 22, 'rootwine', 20, 'For a minute no blow breaks your swing or spills your drink', 'You stand where you were put.', { time: 60 }),
   secondwick: T('Second wick', 70, 'secondwick', 60, 'If you fall within 2 minutes, you get up with a third of your health, once', 'Ines makes you say who is to be told, before she will show you how.', { time: 120 }),
-  scour: T('Scouring draught', 14, 'scour', 0, 'Clears the dregs, and ends every other tincture', 'Stand near a hedge.'),
+  scour: T('Scouring draught', 14, 'scour', 0, 'Clears the dregs, and ends every other tincture. Not in a fight', 'Stand near a hedge.'),
   mistsalt: T('Mist salt', 22, 'sky', 0, 'Burn it, and mist comes down', 'A pinch on the coals. Then you wait, and feel foolish, and then you cannot see your feet.', { sky: 'mist', verb: 'Burn' }),
   fairsalt: T('Fair salt', 22, 'sky', 0, 'Burn it, and the sky clears', 'Pym swears by it, in the sense that he swears when it works.', { sky: 'clear', verb: 'Burn' }),
-  coldedge: O('Coldedge', 18, 'edge', 'The axe bites 30% deeper into anything, for a minute', 'It smokes a little on a warm day.', { time: 60 }),
+  coldedge: O('Coldedge', 18, 'edge', 'The axe bites 30% deeper into anything, for 14 blows', 'It smokes a little on a warm day.', { blows: 14 }),
   reedpitch: O('Reed pitch', 20, 'pitch', 'Bites half as deep again into husks and reed-widows. Nothing it cuts can mend itself', 'It never quite dries. Nor will they.'),
   whistlegrease: O('Whistle grease', 24, 'whistle', 'Bites half as deep again into hounds, stags and eels', 'Stops the hollow in a tooth, and what a hound is, mostly, is hollow.'),
   quenchoil: O('Quenching oil', 28, 'quench', 'Bites half as deep again into kiln-wights, and into anything that is burning', 'The sound that it makes is the sound of somebody being told no.'),
@@ -65,6 +65,9 @@ export const brews = {
   stilloil: O('Stillmoss oil', 20, 'still', 'What it cuts moves a third slower for 4 seconds', 'The axe seems to take its time. So does everybody else.'),
   silkoil: O('Widow\'s oil', 34, 'silk', 'Shrouded things are solid to it, and Bonded ones stand alone', 'She made it to hold things together. It is not fussy about which things.'),
 };
+/** The bottle behind a running effect. */
+const BY_USE = Object.fromEntries(Object.values(brews).map(b => [b.use, b]));
+export const brewOf = use => BY_USE[use] ?? null;
 export const wares = { // plants and remains
   latchbell: { name: 'Latchbell', kind: 'herb', value: 3, note: 'Shuts at dusk with a click. Opens things: a throat, a purse, a road.' },
   owlpenny: { name: 'Owl-penny', kind: 'herb', value: 5, note: 'A white coin on a stalk, and only after dark. Good for the eyes, and for not being seen.' },
