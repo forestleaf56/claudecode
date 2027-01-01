@@ -90,12 +90,13 @@ export async function createSky(ctx) {
   function apply(t) {
     const useSun = sunDir.y > -.03; dir.copy(useSun ? sunDir : moonDir); if (dir.y < .035) { dir.y = .035; dir.normalize(); }
     const c = sky.sunColor.copy(useSun ? sunG : moonG).multiplyScalar(P.sun);
-    sun.position.copy(dir).multiplyScalar(100); const m = Math.max(c.r, c.g, c.b, 1e-6); sun.color.copy(c).multiplyScalar(1 / m); sun.intensity = m > 1e-5 ? m : 0;
+    sun.position.copy(dir).multiplyScalar(100); const m = Math.max(c.r, c.g, c.b, 1e-6); sun.color.copy(c).multiplyScalar(1 / m); sun.intensity = m > 1e-5 ? m * (ctx.lite || !useSun ? 1 : 1 + .40 * smooth(.42, .12, dir.y)) : 0; // a low sun hits hard, so that light and shade part
+    sun.shadow.intensity = useSun ? 1 : .68; // the moon's shadows let the night sky in
     sky.skyColor.copy(skyE).lerp(over, P.over); const hour = ctx.time.hour;
     const mix = P.over, dawn = Math.max(smooth(4, 5.4, hour) * (1 - smooth(8.4, 10.6, hour)), .55 * smooth(18.6, 20.5, hour), hour < 5 ? .55 : 0);
     amb.copy(sky.skyColor).multiplyScalar(.80); const al = amb.r * .3 + amb.g * .5 + amb.b * .2; amb.lerp(tmp.setRGB(al * .95, al, al * 1.07), .24);
     dir.toArray(U.sun); U.sun[3] = ctx.render && tier.shafts && sky.shaftRange ? sky.shaftRange : 0; c.toArray(U.sunCol); amb.toArray(U.amb); U.amb[3] = sky.wetness;
-    const hz = P.haze * (ctx.lite ? 1 : 1 + 1.7 * smooth(.16, .48, dir.y) * (useSun ? 1 : .3) * (1 - P.over)) * (1 - .28 * (1 - mix) * smooth(.36, .12, dir.y)); U.beta[0] = 1.15e-4 * hz; U.beta[1] = 1.7e-4 * hz; U.beta[2] = 2.7e-4 * hz; if (mix > 0) { const g = 1.7e-4 * hz; for (let i = 0; i < 3; i++) U.beta[i] += (g - U.beta[i]) * mix; } U.beta[3] = 620;
+    const hz = P.haze * (ctx.lite ? 1 : 1 + 1.7 * smooth(.16, .48, dir.y) * (useSun ? 1 : .3) * (1 - P.over)) * (1 - (ctx.lite ? .28 : .50) * (1 - mix) * smooth(.36, .12, dir.y)); U.beta[0] = 1.15e-4 * hz; U.beta[1] = 1.7e-4 * hz; U.beta[2] = 2.7e-4 * hz; if (mix > 0) { const g = 1.7e-4 * hz; for (let i = 0; i < 3; i++) U.beta[i] += (g - U.beta[i]) * mix; } U.beta[3] = 620;
     U.height[0] = P.fog * (1 + 1.6 * dawn); U.height[1] = 2; U.height[2] = 1 / (P.fog > .004 ? 38 : 26 + 6 * (1 - dawn) * (1 - mix)); U.mist[0] = .013 * P.mist * dawn * (1 - smooth(6.8, 9.2, hour) * (1 - smooth(18, 19, hour))) + (P.mist > 1.5 ? .012 * (P.mist - 1.5) : 0); U.mist[1] = 1.2; U.mist[2] = 1 / 2.6;
     U.misc[0] = hdr ? 1 : 0; U.misc[1] = 1024; const ax = active[0] ? sunDir : moonDir, al2 = Math.hypot(ax.x, ax.z) || 1; U.misc[2] = ax.x / al2; U.misc[3] = ax.z / al2; U.frame[0] = t % 3600; U.frame[2] = ctx.wind.dir.x * 3 * P.wind; U.frame[3] = ctx.wind.dir.y * 3 * P.wind;
     for (let i = 0; i < HORIZON; i++) { U.horiz[i * 4] = hor[i * 3]; U.horiz[i * 4 + 1] = hor[i * 3 + 1]; U.horiz[i * 4 + 2] = hor[i * 3 + 2]; }

@@ -124,11 +124,13 @@ vec3 agx( vec3 c ) {
 		c = pow( max( c, 0.0 ), mix( vec3( LOOKP - 0.13 ), vec3( LOOKP ), smoothstep( 0.04, 0.42, c ) ) ) * LOOKG;
 	#endif
 	 float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = l + ( c - l ) * mix( 1.30, 1.06, uNight );
+	// By night the eye sees little colour: moonlit grass turns grey-blue, warm lamplight stays, and the deepest shade keeps a trace of blue.
+	c = mix( c, l * vec3( 0.80, 0.98, 1.20 ), uNight * 0.68 * smoothstep( -0.01, 0.05, max( c.g, c.b ) - c.r ) ); c += ( c * 0.8 + vec3( 0.014, 0.023, 0.037 ) ) * uNight * smoothstep( 0.22, 0.0, l );
 	#ifdef LEAF
 	// By day sunlit leaves and turf lean to lime: take some of the yellow out of them, and out of nothing else
-	c -= vec3( 0.28, 0.17, -0.06 ) * smoothstep( 0.0, 0.10, c.g - c.r ) * max( c.r - c.b, 0.0 ) * ( 1.0 - uGold ) * ( 1.0 - uNight );
+	c -= LEAF * vec3( 0.28, 0.17, -0.06 ) * smoothstep( 0.0, 0.10, c.g - c.r ) * max( c.r - c.b, 0.0 ) * ( 1.0 - uGold ) * ( 1.0 - uNight );
 	#endif
-	c += mix( vec3( -0.005, 0.001, 0.006 ) * ( 1.0 + 1.6 * uGold ), vec3( 0.010, 0.003, -0.008 ), smoothstep( 0.05, 0.62, l ) ) * smoothstep( 0.0, 0.1, l );
+	c += mix( vec3( -0.005, 0.001, 0.006 ) * ( 1.0 + GOLDK * uGold ), vec3( 0.010, 0.003, -0.008 ), smoothstep( 0.05, 0.62, l ) ) * smoothstep( 0.0, 0.1, l );
 	c = B * max( c, 0.0 ); return pow( max( c, 0.0 ), vec3( 2.2 ) );
 }
 float h12( vec2 p ) { vec3 q = fract( p.xyx * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
@@ -145,7 +147,7 @@ void main() {
 	vec2 e = 1.0 / uRes; vec3 c;
 	#ifdef FXAA
 	vec3 m = S( uv ), a = S( uv + vec2( -e.x, e.y ) * 0.5 ), b = S( uv + e * 0.5 ), d = S( uv - e * 0.5 ), f = S( uv + vec2( e.x, -e.y ) * 0.5 ); float ym = Y( m ), ya = Y( a ), yb = Y( b ), yd = Y( d ), yf = Y( f ), lo = min( ym, min( min( ya, yb ), min( yd, yf ) ) ), hi = max( ym, max( max( ya, yb ), max( yd, yf ) ) );
-	if ( hi - lo < max( 0.02, hi * 0.09 ) ) c = m; else { vec2 dir = vec2( - ( ( ya + yb ) - ( yd + yf ) ), ( ya + yd ) - ( yb + yf ) ); float rr = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( ya + yb + yd + yf ) * 0.03, 0.0078 ) ); dir = clamp( dir * rr, -6.0, 6.0 ) * e; vec3 r1 = 0.5 * ( S( uv - dir / 6.0 ) + S( uv + dir / 6.0 ) ), r2 = r1 * 0.5 + 0.25 * ( S( uv - dir * 0.5 ) + S( uv + dir * 0.5 ) ); float y = Y( r2 ); c = y < lo || y > hi ? r1 : r2; }
+	if ( hi - lo < max( 0.02, hi * 0.09 ) ) c = m; else { vec2 dir = vec2( ( ya + yb ) - ( yd + yf ), ( ya + yd ) - ( yb + yf ) ); float rr = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( ya + yb + yd + yf ) * 0.03, 0.0078 ) ); dir = clamp( dir * rr, -6.0, 6.0 ) * e; vec3 r1 = 0.5 * ( S( uv - dir / 6.0 ) + S( uv + dir / 6.0 ) ), r2 = r1 * 0.5 + 0.25 * ( S( uv - dir * 0.5 ) + S( uv + dir * 0.5 ) ); float y = Y( r2 ); c = y < lo || y > hi ? r1 : r2; }
 	#ifdef SHARP
 	// The frame is small and gets stretched: put back the contrast that stretching takes, from the texels already read. Strong contours
 	// get less, and the result stays near the range of its neighbours, so roofs and posts gain no halo.
@@ -183,7 +185,7 @@ export async function createPost(ctx) {
   const D = { tDepth: V(depthTexture), uProj: V(new THREE.Vector4()), uNF: V2() }, res = V2(), aoRes = V2(), rep = V(new THREE.Matrix4()), enc = hdr ? {} : { ENCODE: 1 };
   const M = {
     down: pass(DOWN, { t: V(null), tExp: V(null), uPx: V2(), uFirst: V(0), uExpCpu: V(0) }, { defines: { ...enc, BMAX: cheap ? '14.0' : '60.0', ...(cheap ? { CHEAP: 1 } : {}) } }), expo: pass(EXPO, { t: V(null), tPrev: V(null), uK: V(1), uBias: V(1) }, { defines: enc }),
-    out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(cheap ? .38 : .11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, LOOKP: ctx.lite ? '1.23' : '1.29', LOOKG: ctx.lite ? '1.05' : '1.05', VIGN: ctx.lite ? '0.26' : '0.42', ...(ctx.lite ? {} : { LEAF: 1 }), ...(cheap ? { CHEAP: 1, FXAA: 1, ...(ctx.lite ? { SHARP: 1 } : {}) } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
+    out: pass(OUT, { t: V(null), tB0: V(null), tB1: V(null), tB2: V(null), tExp: V(null), tDepth: D.tDepth, uRes: res, uPx: V2(), uBloom: V(cheap ? .16 : .13), uTime: V(0), uGrain: V(cheap ? .010 : .016), uGold: V(0), uNight: V(0), uSharp: V(cheap ? .38 : .11), uExpCpu: V(1), uMB: V(.5), uRep: rep }, { defines: { ...enc, GOLDK: ctx.lite ? '1.6' : '4.2', LOOKP: ctx.lite ? '1.23' : '1.29', LOOKG: ctx.lite ? '1.05' : '1.05', VIGN: ctx.lite ? '0.26' : '0.42', LEAF: ctx.lite ? '0.75' : '1.0', ...(cheap ? { CHEAP: 1, FXAA: 1, ...(ctx.lite ? { SHARP: 1 } : {}) } : {}), ...(hdr ? {} : { CPUEXP: 1 }) } }),
   };
   // Smooth: the same last pass with its curves in a table. A phone draws in tiles: what a pass will cover completely, or nobody reads again, need not
   // travel between the tiles and memory.
