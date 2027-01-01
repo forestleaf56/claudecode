@@ -93,9 +93,10 @@ export function makeProps(ctx) {
     for (const q of [-1, 1]) { const a = cyl(0.036 * h, 0.03 * h, 0.34 * h, coat, q * 0.14 * h, 0.63 * h, 0.03 * h, -0.25, q * 0.14); const hand = new THREE.Mesh(new THREE.SphereGeometry(0.025 * h, 10, 8), skin); hand.position.set(q * 0.155 * h, 0.46 * h, 0.08 * h); g.add(a, hand); } return fold(g);
   }
   // Herbs, one instanced mesh per kind. Leaves are bent blades merged by hand.
-  const HERB = { bogbean: { n: 9, h: 0.34, w: 0.07, c: 0x3f6b3a, tip: 0xe9e4da, blob: 0.028 }, sallowbark: { n: 12, h: 0.62, w: 0.028, c: 0x8b7a45, tip: 0xb8a868, blob: 0.014 }, kindlecap: { n: 5, h: 0.13, w: 0.05, c: 0x5a3018, tip: 0xc65a22, blob: 0.075 }, stillmoss: { n: 26, h: 0.12, w: 0.02, c: 0x5f8a72, tip: 0x9fcbb4, blob: 0.01 },
-    latchbell: { n: 7, h: 0.44, w: 0.045, c: 0x4c6a44, tip: 0x6d6fb4, blob: 0.034 }, owlpenny: { n: 6, h: 0.36, w: 0.05, c: 0x3d5648, tip: 0xe8e6d6, blob: 0.05, flat: 0.28 }, mistthread: { n: 24, h: 0.17, w: 0.016, c: 0x7c867e, tip: 0xc4cac6, blob: 0.03 }, cragleek: { n: 9, h: 0.32, w: 0.055, c: 0x5f8272, tip: 0x9a6c98, blob: 0.042 },
-    saltroot: { n: 11, h: 0.17, w: 0.06, c: 0x8d9c84, tip: 0xe6decb, blob: 0.022 }, redrush: { n: 18, h: 0.74, w: 0.013, c: 0x7c2c1e, tip: 0xa9452c, blob: 0.015 }, sloeknot: { n: 10, h: 0.5, w: 0.03, c: 0x47462f, tip: 0x34365e, blob: 0.028 }, ashlily: { n: 7, h: 0.36, w: 0.06, c: 0x76847a, tip: 0xf0dcd2, blob: 0.048, flat: 0.6 } };
+  // top: the colour of the kind, on its flower head and on the three beads of its sign. Bold on purpose, and no two alike that grow in one place and hour.
+  const HERB = { bogbean: { n: 9, h: 0.46, w: 0.11, c: 0x4a7a44, tip: 0xf4f0e6, blob: 0.055, top: [1, 0.95, 0.86] }, sallowbark: { n: 12, h: 0.85, w: 0.045, c: 0x9b8a4a, tip: 0xe6c84a, blob: 0.034, top: [1, 0.66, 0.06] }, kindlecap: { n: 5, h: 0.22, w: 0.08, c: 0x5a3018, tip: 0xe65a1e, blob: 0.13, top: [1, 0.24, 0.03] }, stillmoss: { n: 24, h: 0.22, w: 0.036, c: 0x4f9a7a, tip: 0x8ff0c4, blob: 0.03, top: [0.16, 1, 0.5] },
+    latchbell: { n: 7, h: 0.52, w: 0.065, c: 0x4c7a44, tip: 0x6a6ce6, blob: 0.06, top: [0.28, 0.34, 1] }, owlpenny: { n: 6, h: 0.48, w: 0.07, c: 0x3d5e4c, tip: 0xf4f1e2, blob: 0.08, flat: 0.28, top: [1, 0.9, 0.55] }, mistthread: { n: 24, h: 0.32, w: 0.028, c: 0x9aaaa6, tip: 0xdde8ec, blob: 0.042, top: [0.5, 0.86, 1] }, cragleek: { n: 9, h: 0.42, w: 0.08, c: 0x5f9078, tip: 0xc060c4, blob: 0.075, top: [1, 0.22, 0.9] },
+    saltroot: { n: 11, h: 0.28, w: 0.1, c: 0xa4bc9c, tip: 0xfff2da, blob: 0.038, top: [0.1, 0.85, 0.8] }, redrush: { n: 18, h: 0.95, w: 0.022, c: 0x9c2c1c, tip: 0xdc4428, blob: 0.03, top: [1, 0.07, 0.04] }, sloeknot: { n: 10, h: 0.66, w: 0.045, c: 0x55543c, tip: 0x4038a8, blob: 0.052, top: [0.42, 0.14, 1] }, ashlily: { n: 7, h: 0.5, w: 0.09, c: 0x7e9482, tip: 0xffc4b8, blob: 0.08, flat: 0.6, top: [1, 0.42, 0.46] } };
   function herbGeometry(k, seed) {
     const q = HERB[k], r = rnd(seed), P = [], C = [], c1 = new THREE.Color(q.c), c2 = new THREE.Color(q.tip), v = (x, y, z, c, s = 1) => { P.push(x, y, z); C.push(c.r * s, c.g * s, c.b * s); };
     for (let i = 0; i < q.n; i++) {
@@ -103,9 +104,9 @@ export function makeProps(ctx) {
       for (let s = 0; s < 3; s++) { const A = pt(s / 3), B = pt((s + 1) / 3), wa = Math.sin(0.5 + s / 3 * 2.2), wb = s === 2 ? 0.05 : Math.sin(0.5 + (s + 1) / 3 * 2.2), d = 0.55 + s * 0.2; v(A[0] - px * wa, A[1], A[2] - pz * wa, c1, d); v(A[0] + px * wa, A[1], A[2] + pz * wa, c1, d); v(B[0], B[1], B[2], c1, d + 0.2); v(A[0] + px * wa, A[1], A[2] + pz * wa, c1, d); v(B[0] + px * wb, B[1], B[2] + pz * wb, c1, d + 0.2); v(B[0] - px * wb, B[1], B[2] - pz * wb, c1, d + 0.2); }
       if (i % 2 === 0 || k === 'kindlecap') { const T = pt(1), o = new THREE.IcosahedronGeometry(q.blob, ctx.lite && !(q.blob > 0.04) ? 0 : 1), g = o.attributes.position; for (let j = 0; j < g.count; j++) v(T[0] + g.getX(j), T[1] + g.getY(j) * (q.flat ?? (k === 'kindlecap' ? 0.45 : 1.2)), T[2] + g.getZ(j), c2, 0.75 + g.getY(j) / q.blob * 0.3); }
     }
-    // The sign that it can be picked: one seed-stalk above the rest, with three amber beads that hold a little light. No other flower in the Reach is that colour. A colour above one glows.
-    const top = Math.max(0.62, q.h * 1.3), a0 = r() * 6.28, glow = { r: 1.95, g: 0.95, b: 0.12 };
-    for (let s = 0; s < 3; s++) { const u = a0 + s * 2.094, w = u + 2.094, R = 0.0045; v(Math.cos(u) * R, 0, Math.sin(u) * R, c1); v(Math.cos(w) * R, 0, Math.sin(w) * R, c1); v(0.03, top, 0, c1, 1.1); const o = new THREE.IcosahedronGeometry([0.04, 0.03, 0.024][s], 0).attributes.position; for (let j = 0; j < o.count; j++) v(0.03 + Math.cos(u) * 0.026 * s + o.getX(j), top - s * 0.066 + o.getY(j) * 1.25, Math.sin(u) * 0.026 * s + o.getZ(j), glow); }
+    // The sign that it can be picked: one seed-stalk above the rest, with three beads in a row, each smaller than the one over it. They hold a little light of the plant's own colour. A colour above two is such a light.
+    const top = Math.max(0.88, q.h * 1.25), a0 = r() * 6.28, glow = { r: q.top[0] + 2, g: q.top[1] + 2, b: q.top[2] + 2 };
+    for (let s = 0; s < 3; s++) { const u = a0 + s * 2.094, w = u + 2.094, R = 0.011, size = [0.048, 0.039, 0.03][s], y = top - [0, 0.118, 0.212][s]; v(Math.cos(u) * R, 0, Math.sin(u) * R, c1); v(Math.cos(w) * R, 0, Math.sin(w) * R, c1); v(0.03, top, 0, c1, 1.1); const o = new THREE.IcosahedronGeometry(size, 0).attributes.position; for (let j = 0; j < o.count; j++) v(0.03 * y / top + o.getX(j), y + o.getY(j) * 1.15, o.getZ(j), glow); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
   }
   // On phones all the plants near her are written into one mesh, whatever their kind, so that twelve kinds cost one draw where four used to cost up to four, and none when they are behind the camera.
@@ -123,7 +124,7 @@ export function makeProps(ctx) {
   }
   function herbs() {
     const kinds = Object.keys(HERB), list = [], shapes = {}, one = ctx.quality === 'low', per = ctx.quality === 'low' ? 60 : 90, r = rnd(99), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
-    mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= min( vColor.rgb, vec3( 1.0 ) );').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += max( vColor.r - 1.0, 0.0 ) * vec3( 0.62, 0.20, 0.03 );'); };
+    mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'float lit = step( 1.5, vColor.r ); vec3 hue = vColor.rgb - 2.0 * lit; diffuseColor.rgb *= hue * ( 1.0 - 0.45 * lit );').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += lit * hue * ( 0.10 / max( 0.4, dot( hue, vec3( 0.21, 0.72, 0.07 ) ) ) );'); };
     kinds.forEach((k, ki) => {
       const plan = PLANTS[k], cap = plan.patches ? plan.patches * 3 : per, shape = shapes[k] = herbGeometry(k, 7 + ki), mesh = one ? null : new THREE.InstancedMesh(shape, mat, cap); let n = 0;
       if (plan.patches) { // later kinds stand in patches of three. Each has its own dice, so that no plant in an older save ever moves
@@ -141,6 +142,7 @@ export function makeProps(ctx) {
       }
       if (mesh) { mesh.name = 'herb-' + k; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh); herbSets.push([mesh, list.filter(h => h.mesh === mesh), k]); }
     });
+    for (const h of list) ctx.vegetation?.clear?.(h.x, h.z, 0.8); // a small ring of short ground round each, or the grass would hide them
     if (one) patchwork(list, shapes, mat);
     return { list, shut, /** Which kinds can be found now. Asked with every look round, five times a second; costs nothing unless the answer changes. */ season(open) { let moved = false; for (const k of kinds) { const s = !open(k); if (s !== shut.has(k)) { s ? shut.add(k) : shut.delete(k); moved = true; } } if (moved) seen.x = 1e9; return moved; }, show(h, on) { if (h.gone === !on) return; h.gone = !on; seen.x = 1e9; } };
   }
