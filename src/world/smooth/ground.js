@@ -32,9 +32,9 @@ void groundCorner( vec3 p, float cell ) {
 	float lod = max( 0.0, log2( cell * uFine ) ); vec3 g0 = textureLod( tSurf, ( p.xz + uSurf.x ) * uSurf.y, 0.0 ).xyz; vec2 nxz = g0.xy * 2.0 - 1.0; float ny = sqrt( max( 0.02, 1.0 - dot( nxz, nxz ) ) ), tn = length( nxz ) / ny;
 	vec4 a = textureLod( tNoise, p.xz / 41.0, lod + 1.6 ), b = textureLod( tNoise, p.xz / 233.0 + 0.31, lod ), c = textureLod( tNoise, p.xz / 1370.0 + 0.7, 0.0 );
 	#ifdef TERRAIN_FAR
-		vec4 mask = vec4( 0.0, 0.0, 0.0, smoothstep( 2.6, 0.7, p.y ) ); vec3 ax = vec3( 0.50196, 1.0, 0.45 ); float cover = -1.0;
+		vec4 mask = vec4( 0.0, 0.0, 0.0, smoothstep( 2.6, 0.7, p.y ) ); vec3 ax = vec3( 0.50196, 1.0, 0.45 ); float cover = -1.0; vec4 pt = vec4( 0.0, 0.5, 0.0, 0.0 );
 	#else
-		vec2 mu = ( p.xz + ${half}.0 + 1.0 ) / ${2050}.0; vec4 mask = textureLod( tMask, mu, max( 0.0, lod - 0.6 ) ); vec3 ax = textureLod( tAux, mu, 0.0 ).rgb; float cover = textureLod( tWoods, ( p.xz + 1024.0 ) / 2048.0, 0.0 ).r;
+		vec2 mu = ( p.xz + ${half}.0 + 1.0 ) / ${2050}.0; vec4 mask = textureLod( tMask, mu, max( 0.0, lod - 0.6 ) ); vec3 ax = textureLod( tAux, mu, 0.0 ).rgb; vec4 pt = textureLod( tWoods, ( p.xz + 1024.0 ) / 2048.0, 0.0 ); float cover = pt.r; // g: how dry the turf stands, b: worn earth, a: flowers (paint.js)
 	#endif
 	float n2 = b.g * 0.7 + a.g * 0.3, high = smoothstep( 150.0, 330.0, p.y + ( n2 - 0.5 ) * 190.0 ), scr = ax.b;
 	#ifdef TERRAIN_FAR
@@ -42,10 +42,10 @@ void groundCorner( vec3 p, float cell ) {
 	#else
 		float flow = ax.b;
 	#endif
-	float straw = smoothstep( 0.35, 0.72, c.r * 0.5 + b.b * 0.5 ); vec4 broad = c.brga;
+	vec4 broad = c.brga;
 	vec3 tb = mix( vec3( 1.0 ), mix( vec3( 1.12, 0.96, 0.76 ), vec3( 0.62, 0.74, 0.62 ), smoothstep( 0.42, 0.58, broad.r ) ), smoothstep( 0.12, 0.34, abs( broad.r - 0.5 ) ) ) * ( 0.78 + 0.44 * broad.b );
 	g1 = vec4( nxz, g0.z, cover ); g2 = mask; g3 = vec4( ( ax.r - 0.50196 ) * 16.0, ax.g * 16.0, p.y - WLEVEL, high ); g4 = a;
-	g5 = vec4( vec3( 0.0660, 0.0930, 0.0235 ) * mix( vec3( 0.80, 0.94, 0.76 ), vec3( 1.24, 1.07, 0.94 ), straw ) * ( 0.72 + 0.56 * n2 ) * mix( vec3( 0.74, 0.88, 0.80 ), vec3( 1.20, 1.09, 0.92 ), smoothstep( 0.36, 0.64, a.g ) ) * tb, n2 );
+	g5 = vec4( mix( mix( vec3( 0.0470, 0.0690, 0.0260 ), vec3( 0.0960, 0.0920, 0.0350 ), pt.g ), vec3( 0.0880, 0.0690, 0.0450 ), pt.b ) * ( 0.72 + 0.56 * n2 ) * mix( vec3( 0.74, 0.88, 0.80 ), vec3( 1.20, 1.09, 0.92 ), smoothstep( 0.36, 0.64, a.g ) ) * tb + vec3( 0.060, 0.050, 0.030 ) * pt.a, n2 );
 	g6 = vec4( tb, smoothstep( 0.35, 0.65, c.g * 0.4 + b.a * 0.6 ) );
 	g7 = vec4( clamp( smoothstep( 0.44, 0.78, tn + ( n2 - 0.5 ) * 0.3 ) * smoothstep( 40.0, 130.0, p.y ) * ( 0.35 + scr ) + high * 0.75 + flow * 0.6 * smoothstep( 0.18, 0.5, tn ), 0.0, 1.0 ), smoothstep( 0.0, 95.0, p.y - 395.0 + ( n2 - 0.5 ) * 210.0 + ny * 60.0 ), ( b.r - 0.5 ) * 0.3, b.a );
 }

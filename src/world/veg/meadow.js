@@ -7,6 +7,8 @@ const TRACKS = [[1.7, [176, -72, 163, -82, 147, -86, 133, -92, 121, -104, 116, -
 const HOLLOWS = [[147, -106, 19, 11, .5], [101, -124, 9, 6, -.6]];
 // Low thickets out in the open grass: x, z, how many shrubs, how wide.
 const THICKETS = [[158, -92, 7, 5], [112, -112, 9, 7], [139, -136, 6, 5], [166, -134, 8, 6], [93, -160, 9, 8], [146, -178, 8, 7], [124, -66, 5, 3.5]];
+// The lightest tier has as many, drawn together where the eye needs an edge: both lower corners of the wide view and the middle distance.
+const SMOOTH_THICKETS = [[134, -61, 13, 6], [159.5, -66.5, 10, 4.5], [121, -99, 10, 8], [153, -120, 9, 8], [104, -140, 10, 9]];
 // Hand-placed groups in the wide meadow north of the village: x, z, size of the largest stone, shrubs.
 const GROUPS = [[134.5, -79, 2.9, 6], [151, -150, 1.7, 4], [84, -140, 2.1, 5], [122, -190, 1.9, 3], [172, -104, 1.1, 3]];
 // Drifts of rank grass laid across the same meadow: x, z, radius along and across, turn.
@@ -16,8 +18,7 @@ const DRIFTS = [[147, -64, 17, 5, .35], [122, -146, 30, 9, -.25], [166, -152, 17
 // younger ones, saplings and willow outside, so that each closes with a soft edge.
 const GROVES = [[103, -112, 9, 11, 1.25], [76, -150, 13, 15, 1.3], [118, -176, 6, 8, 1.05], [160, -128, 5, 7, 1.0], [92, -226, 14, 17, 1.2], [140, -222, 8, 11, 1.1], [168, -188, 11, 13, 1.2], [58, -204, 10, 13, 1.25], [122, -262, 13, 18, 1.15]];
 // Young growth creeping out into the grass nearer the village: x, z, plants, how wide, height of the tallest in units of a grown tree.
-const COPSES = [[159.5, -73, 9, 4.6, .42], [123.4, -80.5, 11, 5.5, .50], [147, -99, 8, 4.6, .34], [127.4, -60, 8, 4.2, .36], [129.5, -113, 10, 6, .46], [165, -101, 9, 5.5, .50], [147.5, -129, 9, 6, .42], [112, -97, 9, 5, .40],
-  [137.6, -54.6, 11, 3.6, .24], [156.2, -58.6, 10, 3.2, .22], [131, -57, 8, 3.4, .34], [144.6, -66.8, 7, 2.6, .20]];
+const COPSES = [[133.2, -60.5, 24, 6.2, .50], [160.6, -64.5, 20, 5, .44], [123.4, -80.5, 13, 5.5, .50], [129.5, -113, 12, 6, .46], [165, -101, 11, 5.5, .50], [147.5, -129, 11, 6, .42], [112, -97, 9, 5, .40]];
 const segs = TRACKS.flatMap(([w, p]) => Array.from({ length: p.length / 2 - 1 }, (_, i) => [w, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]]));
 const patches = (list, x, z) => { let m = 0; for (const [cx, cz, a, b, t] of list) { const dx = x - cx, dz = z - cz; if (dx * dx + dz * dz > a * a * 2) continue; const c = Math.cos(t), s = Math.sin(t), d = Math.hypot((dx * c + dz * s) / a, (dz * c - dx * s) / b); m = Math.max(m, ss(1.12, .55, d + .22 * noise(x / 4.3, z / 4.3))); } return m; };
 export const hollowAt = (x, z) => patches(HOLLOWS, x, z);
@@ -50,7 +51,7 @@ export function dress(ground, B, trees, rocks, wide = true) {
   // The lone stone on the slope above the river ends in a straight line on bare turf: give it stones and willow at its foot.
   [[120.6, 321.6, .42], [123.9, 321.9, .34], [122.9, 321.2, .22]].forEach(([x, z, s], k) => put(rocks, 'boulder', x, z, s, s * .25, 961 + k, 4, .4));
   put(trees, 'sallowB', 119.9, 322.4, .75, .1, 965, 4, 0); put(trees, 'sallowA', 124.7, 322.6, .6, .1, 966, 4, 0); put(trees, 'sallowB', 122.2, 320.9, .38, .1, 967, 4, 0);
-  THICKETS.forEach(([x, z, n, r], i) => { for (let k = 0; k < n; k++) { const a = hash(i, k, 231) * 6.283, q = r * Math.sqrt(hash(i, k, 232)), X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (free(X, Z)) put(trees, hash(i, k, 233) < .55 ? 'sallowB' : hash(i, k, 234) < .75 ? 'sallowA' : 'birchS', X, Z, (.6 + .7 * hash(i, k, 235)) * (1.15 - .45 * q / r), .06, 960 + i, k, 0); } });
+  (wide ? THICKETS : SMOOTH_THICKETS).forEach(([x, z, n, r], i) => { for (let k = 0; k < n; k++) { const a = hash(i, k, 231) * 6.283, q = r * Math.sqrt(hash(i, k, 232)), X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; if (free(X, Z)) put(trees, !wide && k % 3 === 0 ? 'firA' : hash(i, k, 233) < .55 ? 'sallowB' : hash(i, k, 234) < .75 ? 'sallowA' : 'birchS', X, Z, (!wide && k % 3 === 0 ? .26 + .34 * hash(i, k, 236) : 1) * (.6 + .7 * hash(i, k, 235)) * (1.15 - .45 * q / r), .06, 960 + i, k, 0); } });
   if (!wide) return;
   GROVES.forEach(([x, z, n, r, top], i) => { for (let k = 0; k < n * 3; k++) {
     const old = k < n, a = hash(i, k, 251) * 6.283, q = (old ? .78 : .55 + .6 * hash(i, k, 252)) * Math.sqrt(old ? (k + .5) / n : 1), X = x + Math.cos(a + (old ? k * 2.4 : 0)) * q * r, Z = z + Math.sin(a + (old ? k * 2.4 : 0)) * q * r * .8, g = hash(i, k, 253); if (!free(X, Z) || slopeAt(X, Z) > .7 || B.open(X, Z, 2)) continue;

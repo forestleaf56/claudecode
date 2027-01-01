@@ -24,10 +24,10 @@ export async function createPlants(ctx, parts, tex, B, Q, clears) {
         const d = (.27 + .62 * f + .34 * verge + .12 * ss(.05, .4, v) + .2 * ss(.2, .6, p1)) * vk * (1 - .6 * hi); if (r > d) continue;
         if (f > .3) t = pick(g, ['fernA', 2.4 * ss(-.6, .2, p1) * f, 'fernB', 1.2 * ss(-.45, .3, p1) * f, 'nettle', .25 * ss(0, .5, p2), 'shrubB', .10, 'shrubC', .06, 'tussock', .4, 'seed', .3 * (1 - f), 'celandine', .3 * ss(0, .5, p3), 'twigs', .9 * f, 'litter', 3.2 * f]);
         else if (hi > .5) t = pick(g, ['tussock', 1.4, 'shrubC', .5, 'seed', .5, 'bluet', .2]);
-        else t = pick(g, ['seed', 1.0 + ss(0, .5, p3), 'tussock', .55 + wet, 'daisy', 3.4 * ss(.08, .45, p1), 'dandelion', .5 * ss(-.1, .4, -p1), 'bluet', 1.1 * ss(.12, .5, p2), 'nettle', .5 * ss(.15, .5, -p2) + 1.0 * verge * ss(0, .3, p3), 'dock', .3 + .5 * verge, 'shrubC', .04 + .10 * verge, 'spike', .7 * ss(.2, .55, p3), 'celandine', .4 * wet, 'shrubB', .16, 'fernA', .10]);
+        else t = pick(g, ['seed', 1.0 + ss(0, .5, p3), 'tussock', .55 + wet, 'daisy', 2.4 * ss(.08, .45, p1), 'dandelion', .5 * ss(-.1, .4, -p1), 'bluet', 1.1 * ss(.12, .5, p2), 'nettle', .5 * ss(.15, .5, -p2) + 1.0 * verge * ss(0, .3, p3), 'dock', .3 + .5 * verge, 'shrubC', .04 + .10 * verge, 'spike', .7 * ss(.2, .55, p3), 'celandine', .4 * wet, 'shrubB', .16, 'fernA', .10]);
       }
       if ((t === 'shrubA' || t === 'shrubB' || t === 'shrubC') && B.open(x, z)) t = 'seed';
-      if (!sets[t]) t = fall[t]; if (!t) continue; const a = hash(n, cj, ci + 5) * 6.2832; c.push({ t, x, y: h - .03 - sl * .08, z, s, cos: Math.cos(a), sin: Math.sin(a), tint: hash(n, ci, cj + 9), seed: hash(ci, n, cj + 3) }); y0 = Math.min(y0, h); y1 = Math.max(y1, h);
+      if (!sets[t]) t = fall[t]; if (!t) continue; if (t === 'daisy') s *= .68; const a = hash(n, cj, ci + 5) * 6.2832; c.push({ t, x, y: h - .03 - sl * .08, z, s, cos: Math.cos(a), sin: Math.sin(a), tint: hash(n, ci, cj + 9), seed: hash(ci, n, cj + 3) }); y0 = Math.min(y0, h); y1 = Math.max(y1, h);
     }
     c.y = (y0 + y1) / 2 + .5; c.rad = CS * .72 + (y1 - y0) / 2 + 1; if (cache.size > 1600) cache.clear(); cache.set(k, c); return c;
   }

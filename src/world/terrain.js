@@ -131,6 +131,7 @@ void terrainSurface() {
 		#endif
 		#if TERRAIN_LAYERS > 2 && ! defined( TERRAIN_FAR )
 			turf.ba *= 1.0 - woods; turf.a = smoothstep( 0.30, 0.62, turf.a + ( a.g - 0.5 ) * 0.5 + ( f.r - 0.5 ) * 0.3 ); wet = max( wet, turf.b * turf.b * 0.9 ); bare *= 1.0 - 0.7 * turf.b;
+			{ float lt = smoothstep( 0.03, 0.22, cover ); woods = max( woods, lt * max( bare, 0.85 * smoothstep( 0.14, 0.44, cover + ( n1 - 0.5 ) * 0.5 ) ) ); bare *= 1.0 - lt; grit *= 1.0 - lt; } // where turf wears thin near trees lie needles and dead leaves, not dry soil
 			mud = max( mud, 0.92 * smoothstep( 0.30, 0.68, turf.g + ( f.g - 0.5 ) * 0.7 + ( a.b - 0.5 ) * 0.3 ) );
 			mud = max( mud, 0.9 * smoothstep( 0.80, 1.0, turf.b + ( f.b - 0.5 ) * 0.5 ) );
 		#endif
@@ -230,7 +231,7 @@ void terrainSurface() {
 			vec3 bl = vec3( smoothstep( 0.52, 0.70, fl.r ), smoothstep( 0.56, 0.72, fl.g ), smoothstep( 0.55, 0.70, fl.b ) ) * vec3( 0.40, 0.24, 0.50 ) * open * fleck * mix( 1.0, 0.36, smoothstep( 60.0, 190.0, dist ) );
 			// Near enough to tell them apart they are single heads with green between them, not a coat of paint.
 			float apart = smoothstep( 0.9, 0.4, headPx ); bl *= mix( 1.0, mix( 0.24, 1.0, apart ), smoothstep( 130.0, 50.0, dist ) ); if ( apart > 0.0 && bl.x + bl.y + bl.z > 0.01 ) { vec2 q = p.xz * 8.0, qi = floor( q ), qr = fract( sin( vec2( dot( qi, vec2( 12.9898, 78.233 ) ), dot( qi, vec2( 39.35, 11.13 ) ) ) ) * 43758.5453 ), qf = fract( q ) - 0.5 - ( qr - 0.5 ) * 0.5; bl *= mix( 1.0, step( qr.x, 0.46 ) * smoothstep( 0.10, 0.045, dot( qf, qf ) ) * ( 1.1 + 0.9 * qr.y ), apart ); }
-			 alb = mix( alb, vec3( 0.42, 0.29, 0.030 ), bl.x ); alb = mix( alb, vec3( 0.40, 0.40, 0.33 ), bl.y ); alb = mix( alb, vec3( 0.42, 0.095, 0.27 ), bl.z ); } }
+			 alb = mix( alb, vec3( 0.42, 0.29, 0.030 ), bl.x ); alb = mix( alb, vec3( 0.40, 0.40, 0.33 ), bl.y ); alb = mix( alb, vec3( 0.34, 0.15, 0.30 ), bl.z * 0.75 ); } }
 	#endif
 	#if TERRAIN_LAYERS > 2
 		// Blade-and-grit detail underfoot, finer than the scans resolve.
@@ -273,7 +274,7 @@ void terrainSurface() {
 	#endif
 	alb *= mix( 1.0, 0.48, margin ); rough = mix( rough, 0.55, margin * margin * 0.8 ); alb = mix( alb, vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); rough = mix( rough, 0.05, pud ); d *= 1.0 - 0.93 * pud; gPud = pud; gShade *= relShade;
 	#if TERRAIN_LAYERS > 1
-		gMir = mix( 0.50, 0.15, smoothstep( 4.0, 26.0, dist ) * smoothstep( 0.42, 0.10, ( cameraPosition.y - p.y ) / max( dist, 0.1 ) ) ); // seen flat from afar a puddle mirrors banks and trees, not open sky
+		gMir = mix( 0.36, 0.12, smoothstep( 4.0, 26.0, dist ) * smoothstep( 0.42, 0.10, ( cameraPosition.y - p.y ) / max( dist, 0.1 ) ) ); // seen flat from afar a puddle mirrors banks and trees, not open sky
 	#endif
 	d.xz -= relN * 0.95 * ( 1.0 - pud );
 	d *= smoothstep( 3500.0, 900.0, dist ) * 0.6 + 0.4; alb = mix( alb, pk, bk ); d = mix( d, pd * 0.7, bk );
@@ -370,13 +371,14 @@ export async function createTerrain(ctx) {
   const farH = new Float32Array(FN * FN); { const u = new Uint16Array(far16); for (let k = 0; k < u.length; k++) farH[k] = u[k] / 25 - 40; }
   const nearH = floats(ground.height, GRID), wetness = { value: 0 }, uCam = { value: new THREE.Vector2() }, noise = noiseTexture(THREE);
   // The forest floor lies under the trees the vegetation plants, by the same rule.
-  let forest = () => 0, turfs = null; { const f = Object.values(import.meta.glob('./veg/biome.js'))[0]; if (f) try { const B = (await f()).createBiome(ground); forest = B.forest; if (tier.layers > 2) turfs = turfMap(B, HALF); } catch (e) { console.warn('terrain: no biome', e); } }
+  let forest = () => 0, turfs = null, paint = null; { const f = Object.values(import.meta.glob('./veg/biome.js'))[0]; if (f) try { const B = (await f()).createBiome(ground); forest = B.forest; if (tier.layers > 2) turfs = turfMap(B, HALF); else if (ctx.lite) paint = (await import('./smooth/paint.js')).paintMap(B, HALF); } catch (e) { console.warn('terrain: no biome', e); } }
   const WS = 512, wd = new Uint8Array(WS * WS); for (let j = 0; j < WS; j++) for (let i = 0; i < WS; i++) wd[j * WS + i] = 255 * forest(i * 4 + 2 - HALF, j * 4 + 2 - HALF);
   // Rank grass and wet meadow belong to open ground: glades and forest edges keep their short turf.
   if (turfs) { const R = 6, sum = new Float32Array((WS + 1) * (WS + 1)); for (let j = 0; j < WS; j++) for (let i = 0, a = 0; i < WS; i++) { a += wd[j * WS + i]; sum[(j + 1) * (WS + 1) + i + 1] = sum[j * (WS + 1) + i + 1] + a; }
     for (let j = 0; j < WS * 2; j++) for (let i = 0; i < WS * 2; i++) { const a = i >> 1, b = j >> 1, x0 = Math.max(0, a - R), x1 = Math.min(WS, a + R + 1), y0 = Math.max(0, b - R), y1 = Math.min(WS, b + R + 1), W1 = WS + 1, m = (sum[y1 * W1 + x1] - sum[y0 * W1 + x1] - sum[y1 * W1 + x0] + sum[y0 * W1 + x0]) / ((x1 - x0) * (y1 - y0) * 255), k = Math.max(0, 1 - Math.max(0, m - 0.05) / 0.16), q = (j * WS * 2 + i) * 4; turfs[q + 3] *= k; turfs[q + 2] *= 0.35 + 0.65 * k; } }
   if (turfs) { const W = WS * 2; for (let j = 0; j < W; j++) { const fy = Math.max(0, j / 2 - 0.25), y = Math.min(WS - 2, fy | 0), v = fy - y; for (let i = 0; i < W; i++) { const fx = Math.max(0, i / 2 - 0.25), x = Math.min(WS - 2, fx | 0), u = fx - x, p = y * WS + x; turfs[(j * W + i) * 4] = (wd[p] * (1 - u) + wd[p + 1] * u) * (1 - v) + (wd[p + WS] * (1 - u) + wd[p + WS + 1] * u) * v; } } }
-  const tWoods = turfs ? new THREE.DataTexture(turfs, WS * 2, WS * 2) : new THREE.DataTexture(wd, WS, WS, THREE.RedFormat); tWoods.magFilter = THREE.LinearFilter; tWoods.minFilter = THREE.LinearMipmapLinearFilter; tWoods.generateMipmaps = true; tWoods.needsUpdate = true;
+  if (paint) for (let p = 0; p < wd.length; p++) paint[p * 4] = wd[p];
+  const tWoods = paint ? new THREE.DataTexture(paint, WS, WS) : turfs ? new THREE.DataTexture(turfs, WS * 2, WS * 2) : new THREE.DataTexture(wd, WS, WS, THREE.RedFormat); tWoods.magFilter = THREE.LinearFilter; tWoods.minFilter = THREE.LinearMipmapLinearFilter; tWoods.generateMipmaps = true; tWoods.needsUpdate = true;
   const shared = { ...(scans ? { tG: { value: array(scans.data, false) }, uBase: { value: scans.base }, uAxis: { value: scans.axis } } : { tC: { value: array(arrC, true) }, tN: { value: array(arrN, false) } }), tMask: { value: bytes(ground.mask) }, tAux: { value: Object.assign(image(aux), { anisotropy: 1 }) }, tNoise: { value: noise }, tWoods: { value: tWoods }, uWet: wetness, uCam, tPeak: { value: Object.assign(image(peakB), { colorSpace: THREE.SRGBColorSpace }) }, tSun: { value: Object.assign(image(sunB), { anisotropy: 1 }) }, uDay: { value: 0.5 } };
   const sets = {
     near: { tH: { value: nearH }, uGridInfo: { value: new THREE.Vector3(GRID, HALF, 2) }, tSurf: { value: image(surfB) }, uSurf: { value: new THREE.Vector2(HALF, 1 / (2 * HALF)) }, uFine: { value: 0.5 } },
