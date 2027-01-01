@@ -9,7 +9,7 @@ import { AUTO_KEY } from './state.js';
 import { makeProps } from './props.js';
 import { makeEngine, isPerson, storyFirst } from './engine.js';
 import { makeLiving } from './living.js';
-import { tideAt } from './tinctures.js';
+import { tideAt, HIGH, LOW } from './tinctures.js';
 import { createHold } from './hold.js';
 import { createDelve } from './delve.js';
 const AMBIENT = [['husk', 2, -60, 300, 9], ['husk', 3, -420, 300, 12], ['husk', 2, 40, 620, 10], ['hound', 2, 212, -150, 12], ['hound', 3, 372, -400, 12], ['hound', 2, 470, 120, 12], ['husk', 2, 170, 560, 10], ['husk', 2, 60, 850, 10], ['hound', 2, -190, -330, 14], ['husk', 2, -180, 560, 10], ['hound', 2, 640, 130, 12],
@@ -195,7 +195,7 @@ export async function createQuests(ctx) {
         if ((tick -= dt) <= 0) {
           tick = 0.2; const under = ctx.under; if (!under) { if (!ctx.combat?.engaged && !P().dead && !P().swimming && S.nearest > 30) calm = [P().position.x, P().position.z]; encounters(); arrive(p.position); } if ((safeT -= 0.2) <= 0) { safeT = 4; if (!ctx.combat?.engaged) keepSafe(); }
           if (!under) for (const w of waypoints) if (!S.data.found.includes(w.id) && Math.hypot(w.at[0] - p.position.x, w.at[1] - p.position.z) < 26) { S.data.found.push(w.id); S.xp(20); events.emit('discover', w); sfx('discover'); }
-          herbs.season(S.inSeason); if (!under) ctx.water?.setTide?.(tideAt(S.data.day)); let hb = 1.9; herbSpot.h = null; if (!under) for (const h of herbs.list) if (!h.gone && !herbs.shut.has(h.kind)) { const dx = h.x - p.position.x, dz = h.z - p.position.z; if (Math.abs(dx) < hb && Math.abs(dz) < hb) { const d = Math.hypot(dx, dz); if (d < hb) { hb = d; herbSpot.h = h; } } }
+          herbs.season(S.inSeason); if (!under) { const v = tideAt(S.data.day); ctx.water?.setTide?.(v, v > 0 ? v / HIGH : -v / LOW); } let hb = 1.9; herbSpot.h = null; if (!under) for (const h of herbs.list) if (!h.gone && !herbs.shut.has(h.kind)) { const dx = h.x - p.position.x, dz = h.z - p.position.z; if (Math.abs(dx) < hb && Math.abs(dz) < hb) { const d = Math.hypot(dx, dz); if (d < hb) { hb = d; herbSpot.h = h; } } }
           if ((regrow += 0.2) > 20) { regrow = 0; for (const h of herbs.list) if (h.gone && S.data.played - (S.data.taken[h.id] ?? 0) > 900 && Math.hypot(h.x - p.position.x, h.z - p.position.z) > 60) { delete S.data.taken[h.id]; herbs.show(h, true); } }
           let db = 2.2; dropSpot.d = null; for (const d of drops) { const k = Math.hypot(d.pos.x - p.position.x, d.pos.z - p.position.z); if (k < db) { db = k; dropSpot.d = d; } }
           for (let i = drops.length - 1; i >= 0; i--) if ((drops[i].t -= 0.2) <= 0) drops.splice(i, 1);

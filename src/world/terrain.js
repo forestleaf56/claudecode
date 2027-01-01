@@ -24,7 +24,7 @@ vec3 patchPos() {
 	return vec3( w.x, h - aGrid.z * aNode.z * 1.5, w.y );
 }`;
 const FRAG = /* glsl */`
-uniform highp sampler2DArray tC; uniform highp sampler2DArray tN; uniform sampler2D tSurf; uniform sampler2D tMask; uniform sampler2D tAux; uniform sampler2D tNoise; uniform sampler2D tWoods; uniform float uWet; uniform vec2 uSurf; uniform sampler2D tPeak; uniform sampler2D tSun; uniform float uDay;
+uniform highp sampler2DArray tC; uniform highp sampler2DArray tN; uniform sampler2D tSurf; uniform sampler2D tMask; uniform sampler2D tAux; uniform sampler2D tNoise; uniform sampler2D tWoods; uniform float uWet; uniform vec2 uSurf; uniform sampler2D tPeak; uniform sampler2D tSun; uniform float uDay; uniform vec4 uTide; uniform float uTideR;
 varying highp vec3 vWP;
 float gSub = 0.0, gShade = 1.0, gDry = 0.0, gMir = 0.62, gPud, gAO, gRough; vec3 gN, gAlb; float gTurf = 0.0;
 const float TILE[8] = float[8]( 2.6, 2.4, 1.9, 1.7, 6.8, 3.0, 5.0, 2.9 );
@@ -242,7 +242,7 @@ void terrainSurface() {
 		float cz = smoothstep( 0.30, 0.62, cover + ( n1 - 0.5 ) * 0.35 ) * smoothstep( 70.0, 300.0, dist );
 		if ( cz > 0.0 ) { vec4 t1 = ns( p.xz / 97.0 ), t2 = ns( p.xz / 97.0 + vec2( 0.012, 0.0 ) ), t3 = ns( p.xz / 97.0 + vec2( 0.0, 0.012 ) ); float lump = t1.a; alb = mix( alb, mix( vec3( 0.010, 0.016, 0.008 ), vec3( 0.036, 0.047, 0.018 ), lump ) * ( 0.8 + 0.5 * n2 ), cz ); d = mix( d, vec3( t1.a - t2.a, 0.0, t1.a - t3.a ) * 3.2, cz ); rough = mix( rough, 0.95, cz ); }
 	#endif
-	float tide = mask.a * smoothstep( 0.45, 0.05, abs( under + 0.18 ) ); alb *= 1.0 - 0.42 * tide; rough = mix( rough, 0.5, tide * 0.6 );
+	float tide = mask.a * smoothstep( 0.45, 0.05, abs( under + uTide.w ) ); alb *= 1.0 + uTide.rgb * tide; rough = mix( rough, uTideR + 0.04, tide * 0.6 );
 	float w2 = clamp( max( wet, rut * 0.45 ) + uWet * 0.7, 0.0, 1.0 ), soak = w2 * smoothstep( 1.1, 0.3, tn ); alb *= mix( 1.0, 0.52, soak ); 
 	// Turf, litter and dry soil scatter light in every direction; only the mud band, puddles and rain give a sheen.
 	#if TERRAIN_LAYERS == 1
@@ -379,7 +379,9 @@ export async function createTerrain(ctx) {
   if (turfs) { const W = WS * 2; for (let j = 0; j < W; j++) { const fy = Math.max(0, j / 2 - 0.25), y = Math.min(WS - 2, fy | 0), v = fy - y; for (let i = 0; i < W; i++) { const fx = Math.max(0, i / 2 - 0.25), x = Math.min(WS - 2, fx | 0), u = fx - x, p = y * WS + x; turfs[(j * W + i) * 4] = (wd[p] * (1 - u) + wd[p + 1] * u) * (1 - v) + (wd[p + WS] * (1 - u) + wd[p + WS + 1] * u) * v; } } }
   if (paint) for (let p = 0; p < wd.length; p++) paint[p * 4] = wd[p];
   const tWoods = paint ? new THREE.DataTexture(paint, WS, WS) : turfs ? new THREE.DataTexture(turfs, WS * 2, WS * 2) : new THREE.DataTexture(wd, WS, WS, THREE.RedFormat); tWoods.magFilter = THREE.LinearFilter; tWoods.minFilter = THREE.LinearMipmapLinearFilter; tWoods.generateMipmaps = true; tWoods.needsUpdate = true;
-  const shared = { ...(scans ? { tG: { value: array(scans.data, false) }, uBase: { value: scans.base }, uAxis: { value: scans.axis } } : { tC: { value: array(arrC, true) }, tN: { value: array(arrN, false) } }), tMask: { value: bytes(ground.mask) }, tAux: { value: Object.assign(image(aux), { anisotropy: 1 }) }, tNoise: { value: noise }, tWoods: { value: tWoods }, uWet: wetness, uCam, tPeak: { value: Object.assign(image(peakB), { colorSpace: THREE.SRGBColorSpace }) }, tSun: { value: Object.assign(image(sunB), { anisotropy: 1 }) }, uDay: { value: 0.5 } };
+  const shared = { ...(scans ? { tG: { value: array(scans.data, false) }, uBase: { value: scans.base }, uAxis: { value: scans.axis } } : { tC: { value: array(arrC, true) }, tN: { value: array(arrN, false) } }), tMask: { value: bytes(ground.mask) }, tAux: { value: Object.assign(image(aux), { anisotropy: 1 }) }, tNoise: { value: noise }, tWoods: { value: tWoods }, uWet: wetness, uCam, tPeak: { value: Object.assign(image(peakB), { colorSpace: THREE.SRGBColorSpace }) }, tSun: { value: Object.assign(image(sunB), { anisotropy: 1 }) }, uDay: { value: 0.5 }, uTide: { value: new THREE.Vector4(-0.42, -0.42, -0.42, 0.18) }, uTideR: { value: 0.46 } };
+  // The band along the water, by the season of the fen: dark and wet as it always was, darker and higher when the fen is up, and a pale crust of salt and dry mud when it has gone down. k runs from -1, lowest, to 1.
+  const setTide = (v, k) => { const e = (a, b) => k < 0 ? a + (b - a) * -k : a - 0.2 * k; shared.uTide.value.set(e(-0.42, 1.9), e(-0.42, 1.7), e(-0.42, 1.35), 0.18 + v); shared.uTideR.value = k < 0 ? 0.46 - 0.42 * k : 0.46 - 0.12 * k; };
   const sets = {
     near: { tH: { value: nearH }, uGridInfo: { value: new THREE.Vector3(GRID, HALF, 2) }, tSurf: { value: image(surfB) }, uSurf: { value: new THREE.Vector2(HALF, 1 / (2 * HALF)) }, uFine: { value: 0.5 } },
     far: { tH: { value: floats(farH, FN) }, uGridInfo: { value: new THREE.Vector3(FN, FAR, 8) }, tSurf: { value: image(farB) }, uSurf: { value: new THREE.Vector2(FAR + 4, 1 / (8 * FN)) }, uFine: { value: 0.5 } },
@@ -430,7 +432,7 @@ export async function createTerrain(ctx) {
   if (!ctx.lite) createFarWoods(ctx, sample, low);
   // Woodland mask (0..1) the forest floor is painted from: the planting rule itself.
   const woodsAt = (x, z) => forest(x, z);
-  ctx.terrain = { mesh: meshes.near, group, material: meshes.near.material, wetness, heightTexture: nearH, farHeightTexture: sets.far.tH.value, surfaceTexture: sets.near.tSurf.value, layers: shared.tC?.value, normals: shared.tN?.value, noise, turf: turfs ? tWoods : null, woodsAt, farHeightAt: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < HALF ? ground.heightAt(x, z) : sample(x, z) };
+  ctx.terrain = { setTide, mesh: meshes.near, group, material: meshes.near.material, wetness, heightTexture: nearH, farHeightTexture: sets.far.tH.value, surfaceTexture: sets.near.tSurf.value, layers: shared.tC?.value, normals: shared.tN?.value, noise, turf: turfs ? tWoods : null, woodsAt, farHeightAt: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < HALF ? ground.heightAt(x, z) : sample(x, z) };
   // Patches are chosen for the camera a frame is drawn with, not the one it was updated with: systems that move the camera run after this one.
   const drawn = new THREE.Matrix4().makeScale(0, 0, 0);
   function select() {

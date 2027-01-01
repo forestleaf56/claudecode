@@ -53,7 +53,7 @@ void groundCorner( vec3 p, float cell ) {
 const FRAG = /* glsl */`
 ${V}
 precision highp sampler2DArray;
-uniform highp sampler2DArray tG; uniform sampler2D tNoise, tPeak, tSun, tSurf; uniform vec2 uSurf; uniform float uWet, uDay; uniform mediump vec4 uBase[ 8 ], uAxis[ 8 ];
+uniform highp sampler2DArray tG; uniform sampler2D tNoise, tPeak, tSun, tSurf; uniform vec2 uSurf; uniform float uWet, uDay; uniform mediump vec4 uBase[ 8 ], uAxis[ 8 ], uTide; uniform mediump float uTideR;
 const mediump mat2 ROT = mat2( 0.7986, 0.6018, -0.6018, 0.7986 ); const mediump vec3 LUM = vec3( 0.3, 0.55, 0.15 );
 // One scan: r grain, g height, ba slope in the plane. The tile grows five times with every step of lod, blending between the two sizes; the even
 // and the odd sizes keep to their own coordinates, so that no size ever changes where it can be seen.
@@ -115,13 +115,13 @@ void main() {
 		mediump float cz = smoothstep( 0.30, 0.62, g1.w + ( n1 - 0.5 ) * 0.35 ) * smoothstep( 70.0, 300.0, dist );
 		if ( cz > 0.0 ) { mediump vec4 c = texture2D( tNoise, p.xz / 97.0 ); alb = mix( alb, mix( vec3( 0.010, 0.016, 0.008 ), vec3( 0.036, 0.047, 0.018 ), c.a ) * ( 0.8 + 0.5 * n2 ), cz ); d = mix( d, vec3( c.r - 0.5, 0.0, c.g - 0.5 ) * 0.7, cz ); }
 		// Standing water where wheels and hooves have pressed the ground down, wet turf and soil in the rain.
-		mediump float tide = g2.w * smoothstep( 0.45, 0.05, abs( 0.18 - rise ) ), w = clamp( max( wet, rut * 0.45 ) + uWet * 0.7, 0.0, 1.0 ); alb *= ( 1.0 - 0.42 * tide ) * mix( 1.0, 0.52, w * smoothstep( 1.1, 0.3, tn ) );
+		mediump float tide = g2.w * smoothstep( 0.45, 0.05, abs( uTide.w - rise ) ), w = clamp( max( wet, rut * 0.45 ) + uWet * 0.7, 0.0, 1.0 ); alb *= ( 1.0 + uTide.rgb * tide ) * mix( 1.0, 0.52, w * smoothstep( 1.1, 0.3, tn ) );
 		w *= 0.3 + 0.7 * soil; mediump float spot = smoothstep( 0.55, 0.9, w ) * smoothstep( 0.62, 0.74, g4.g ) * smoothstep( 0.10, 0.02, tn ) * ( 0.35 + uWet ) + g2.z * 0.6 * smoothstep( 0.68, 0.78, g4.r ) * road - hgt * 0.42 - ( f.r * 0.55 + f.b * 0.45 - 0.5 ) * 0.95 - 0.04, margin = smoothstep( -0.55, 0.15, spot );
 		pud = smoothstep( 0.20, 0.30, spot ); alb = mix( alb * mix( 1.0, 0.48, margin ), vec3( 0.016, 0.012, 0.008 ), pud * 0.9 ); d *= ( 1.0 - 0.93 * pud );
 		mediump float gloss = max( max( tide, uWet * 0.35 * soil ), smoothstep( 0.0, 0.3, snowy ) ), dull = 1.0 - 0.85 * max( uWet, 1.0 - soil ) * ( 1.0 - pud );
 		if ( g2.y > 0.0 ) { sub = smoothstep( 0.3, 1.0, g2.y ); alb *= exp( ( min( 0.0, rise ) * g2.y ) * vec3( 0.55, 0.42, 0.62 ) ); } // light falls off through the water before it reaches the bed
 		sheen *= ( 1.0 - sub ) * ( 1.0 - 0.6 * ( 1.0 - gloss ) * ( 1.0 - 0.6 * clamp( wC + wS, 0.0, 1.0 ) ) * ( 1.0 - pud ) ) * dull;
-		wetR = mix( mix( mix( 0.90, 0.46, tide ), 0.62, margin * margin * 0.8 ), 0.05, pud ); tide *= ( 1.0 - sub ) * dull; ao *= mix( 0.62, 1.0, smoothstep( 0.0, 0.55, hgt ) );
+		wetR = mix( mix( mix( 0.90, uTideR, tide ), 0.62, margin * margin * 0.8 ), 0.05, pud ); tide *= ( 1.0 - sub ) * dull; ao *= mix( 0.62, 1.0, smoothstep( 0.0, 0.55, hgt ) );
 		n = normalize( N + d * 0.95 ); if ( bk > 0.0 ) { alb = mix( alb, pk, bk ); n = normalize( mix( n, N, bk ) ); }
 		if ( tide < 0.05 && pud <= 0.0 ) wetR = 1.0;
 	}

@@ -7,7 +7,7 @@ const VERT_HEAD = /* glsl */`
 attribute vec2 aFall; varying highp vec3 vWP; varying vec2 vFall;`;
 const FRAG = /* glsl */`
 varying highp vec3 vWP; varying vec2 vFall; // steepness of the reach, distance across it
-uniform highp sampler2D tH; uniform highp sampler2D tHF; uniform sampler2D tFlow; uniform sampler2D tWave; uniform sampler2D tNoise; uniform float uTime; uniform vec2 uWind; uniform vec3 uSkyC; uniform vec3 uSunC; uniform float uRain;
+uniform highp sampler2D tH; uniform highp sampler2D tHF; uniform sampler2D tFlow; uniform sampler2D tWave; uniform sampler2D tNoise; uniform float uTime; uniform vec2 uWind; uniform vec3 uSkyC; uniform vec3 uSunC; uniform float uRain; uniform vec3 uPeat;
 #ifdef WATER_GRAB
 	uniform highp sampler2D tScene; uniform highp sampler2D tSceneZ; uniform vec4 uGrab; uniform vec2 uNearFar; uniform mat4 uProj;
 	float zlin( float d ) { return uNearFar.x * uNearFar.y / ( uNearFar.y - d * ( uNearFar.y - uNearFar.x ) ); }
@@ -126,7 +126,7 @@ export async function createWater(ctx) {
   for (const l of tarns) { const s = pos.length / 3, n = 24, R = l.radius * 1.6; pos.push(l.x, l.level, l.z); fallA.push(-1, 0); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; pos.push(l.x + Math.cos(a) * R, l.level, l.z + Math.sin(a) * R); fallA.push(-1, 0); if (i) idx.push(s, s + i + 1, s + i); } } // aFall.x = -1 marks still, peaty water at any height
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aFall', new THREE.Float32BufferAttribute(fallA, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 1)), 3)); geo.setIndex(idx);
   const T = ctx.terrain, far = T?.farHeightTexture, u = {
-    tH: { value: T?.heightTexture }, tHF: { value: far }, tFlow: { value: tFlow }, tWave: { value: waveTexture(THREE, low ? 256 : 512) }, tNoise: { value: T?.noise }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSkyC: { value: new THREE.Color(0.5, 0.6, 0.75) }, uSunC: { value: new THREE.Color(3, 2.8, 2.4) }, uRain: { value: 0 },
+    tH: { value: T?.heightTexture }, tHF: { value: far }, tFlow: { value: tFlow }, tWave: { value: waveTexture(THREE, low ? 256 : 512) }, tNoise: { value: T?.noise }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSkyC: { value: new THREE.Color(0.5, 0.6, 0.75) }, uSunC: { value: new THREE.Color(3, 2.8, 2.4) }, uRain: { value: 0 }, uPeat: { value: new THREE.Color(0.030, 0.027, 0.012) },
     tScene: { value: null }, tSceneZ: { value: null }, uGrab: { value: new THREE.Vector4(1, 1, 0, 0) }, uNearFar: { value: new THREE.Vector2(0.1, 6000) }, uProj: { value: new THREE.Matrix4() },
   };
   if (!T) throw new Error('water needs terrain');
@@ -139,7 +139,7 @@ export async function createWater(ctx) {
       const f = s.fragmentShader, a = f.indexOf('vec3 totalDiffuse ='), b = f.indexOf('#include <opaque_fragment>'); if (a < 0 || b < 0) throw new Error('water: standard shader changed');
       s.fragmentShader = (f.slice(0, a) + FINISH + f.slice(b)).replace('void main() {', `${FRAG}\nvoid main() {\n\tvec3 wSpec = vec3( 0.0 );`)
         // Body colour is what the suspended peat scatters back; foam replaces it.
-        .replace('#include <map_fragment>', 'waterSurface(); diffuseColor.rgb = mix( mix( vec3( 0.030, 0.027, 0.012 ), vec3( 0.030, 0.050, 0.044 ), smoothstep( 2.0, 14.0, vWP.y ) * step( -0.5, vFall.x ) ), vec3( 0.62, 0.63, 0.60 ), wFoam );')
+        .replace('#include <map_fragment>', 'waterSurface(); diffuseColor.rgb = mix( mix( uPeat, vec3( 0.030, 0.050, 0.044 ), smoothstep( 2.0, 14.0, vWP.y ) * step( -0.5, vFall.x ) ), vec3( 0.62, 0.63, 0.60 ), wFoam );')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( 0.07 + 0.13 * smoothstep( 10.0, 500.0, length( vViewPosition ) ), 0.8, wFoam );')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz ); vec3 nonPerturbedNormal = normal;')
         .replace('#include <lights_fragment_maps>', LIGHT);
@@ -161,7 +161,8 @@ export async function createWater(ctx) {
     u.uProj.value.copy(camera.projectionMatrix); u.uNearFar.value.set(camera.near, camera.far);
   };
   /** Raises or lowers the fen by so many metres. Touches the mesh only when the change could be seen, so a frame costs nothing. */
-  const setTide = v => { if (Math.abs(v - tide) < 0.002) return false; tide = v; const a = geo.attributes.position; for (let i = 0; i < fenEnd; i++) if (pos[i * 3 + 2] > 110) a.setY(i, pos[i * 3 + 1] + tidal(pos[i * 3 + 2])); a.needsUpdate = true; return true; };
+  // k says where that is in the year, from -1, lowest, to 1: a full fen is brown with what it has lifted, a low one is thin and green.
+  const setTide = (v, k = 0) => { if (Math.abs(v - tide) < 0.002) return false; tide = v; ctx.terrain?.setTide?.(v, k); k < 0 ? u.uPeat.value.setRGB(0.030 + 0.004 * k, 0.027 - 0.010 * k, 0.012 - 0.002 * k) : u.uPeat.value.setRGB(0.030 + 0.022 * k, 0.027 + 0.012 * k, 0.012 + 0.004 * k); const a = geo.attributes.position; for (let i = 0; i < fenEnd; i++) if (pos[i * 3 + 2] > 110) a.setY(i, pos[i * 3 + 1] + tidal(pos[i * 3 + 2])); a.needsUpdate = true; return true; };
   ctx.water = { group, setTide, get tide() { return tide; }, material: refr ?? blend, flowAt: (x, z, out) => { const i = Math.min(FS - 1, Math.max(0, (x + HALF) / fc | 0)), j = Math.min(FS - 1, Math.max(0, (z + HALF) / fc | 0)), q = (j * FS + i) * 4; return out.set((flow[q] / 127.5 - 1) * 3.2, 0, (flow[q + 1] / 127.5 - 1) * 3.2); } };
   return {
     mesh,
