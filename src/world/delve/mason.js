@@ -46,6 +46,11 @@ export class Mason {
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { c.copy(P[id(i + 1, j)]).sub(P[id(i - 1, j)]); d.copy(P[id(i, j + 1)]).sub(P[id(i, j - 1)]); b.crossVectors(c, d); if (b.lengthSq() < 1e-9) b.set(0, 1, 0); b.normalize(); if (flip) b.negate(); this.vert(P[id(i, j)], b, L[i] * s, K[j] * s, ao, 0.85 + this.rnd() * 0.3); }
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { if (keep && !keep(i, j)) continue; const p = f + i * w + j, q = p + w; flip ? this.idx.push(p, p + 1, q, p + 1, q + 1, q) : this.idx.push(p, q, p + 1, p + 1, q, q + 1); } this.one = null;
   }
+  /** A patch of nu x nv squares whose corners bring their own normals: at(i, j) gives [point, normal, u, v, openness, shade]. Turned so that it faces the way its normals do. */
+  patch(nu, nv, at) {
+    const f = this.count; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) this.vert(...at(i, j)); const P = k => V(this.pos[k * 3], this.pos[k * 3 + 1], this.pos[k * 3 + 2]);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const p = f + i * (nv + 1) + j, q = p + nv + 1; for (const t of [[p, q, p + 1], [p + 1, q, q + 1]]) { const o = P(t[0]), g = P(t[1]).sub(o).cross(P(t[2]).sub(o)); if (g.lengthSq() < 1e-12) continue; const k = t[0] * 3; if (g.x * this.nor[k] + g.y * this.nor[k + 1] + g.z * this.nor[k + 2] < 0) t.reverse(); this.idx.push(...t); } }
+  }
   /** Fallen stone. */
   rock(x, y, z, s) { const p = V(), yaw = this.rnd() * 6.3, t = this.R(-0.35, 0.35), u = V(Math.cos(yaw), Math.sin(t), Math.sin(yaw)).normalize(), w = u.clone().cross(UP).normalize(), v = w.clone().cross(u); this.beam3(p.set(x, y, z), u, v, u.clone().cross(v), s * this.R(0.35, 0.65), s * this.R(0.2, 0.4), s * this.R(0.3, 0.5), '', s * 0.12); }
   build(lit) {

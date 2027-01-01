@@ -53,7 +53,9 @@ export const narrow = new Set(['throat', 'hallIn', 'hallN', 'hallE', 'hallS', 'h
 const heads = [...doors, box(47.6, 49.6, -1.35, 1.35), (x, z) => max(abs(along(x, z) - 0.9) - 0.9, neck(x, z))]; // where the way is no higher than its arch
 export const roofAt = (x, z) => { const r = regionAt(x, z), t = roofs[r.id]; for (const f of heads) if (f(x, z) < 0) return r.y(x, z) + 2.72; const y = typeof t === 'function' ? t(x, z) : t; if (!narrow.has(r.id)) return y; const u = max(0, 1 + r.sd(x, z) / 1.35); return y - 1.15 + 1.35 * Math.sqrt(max(0, 1 - u ** 2.4)); };
 // ---- water. Main: the pool under the great bell and everything joined to it. Shaft and breath have their own.
-export const LEVEL = { high: -3.32, mid: -5.45, low: -6.6, shaftDry: -5.32, shaftFull: -1.55, breathDry: -8.72, breathFull: -8.15 };
+export const LEVEL = { high: -3.32, mid: -5.45, low: -6.6, shaftDry: -5.32, shaftHalf: -4.3, shaftFull: -1.55, breathDry: -8.72, breathFull: -8.15 };
+// The wheel in the shaft lifts the water out again until something slows it, or until it stands so deep that it cannot turn.
+export const WHEEL = { x: 69.2, y: -2.9, z: -1.2, r: 2.1, drowned: -2.35 };
 // ---- things that open. half: [along x, along z] before turning.
 export const gates = [
   { id: 'grate', kind: 'grate', x: 19.9, z: 0, yaw: 0, w: 2.7, y: -2.4, h: 2.7 },
@@ -65,7 +67,7 @@ export const gates = [
   { id: 'south', kind: 'grate', x: 36, z: 13.2, yaw: Math.PI / 2, w: 2.4, y: -3, h: 2.7 },
   { id: 'float', kind: 'slab', x: NECK.a[0] + NECK.d[0] * 1.6, z: NECK.a[1] + NECK.d[1] * 1.6, yaw: NECK.yaw, w: 2.8, y: -6, h: 2.8 },
   { id: 'hold', kind: 'bars', x: NECK.b[0] - NECK.d[0] * 0.6, z: NECK.b[1] - NECK.d[1] * 0.6, yaw: NECK.yaw, w: 2.8, y: -8.6, h: 2.8 },
-  { id: 'door', kind: 'door', x: 55.6, z: -25, yaw: 0, w: 2.8, y: -8.6, h: 2.8 },
+  { id: 'door', kind: 'door', x: 55.1, z: -25, yaw: 0, w: 2.8, y: -8.6, h: 2.8 },
   { id: 'panel', kind: 'panel', x: 43.4, z: -25, yaw: 0, w: 2.8, y: -3, h: 2.8 },
 ];
 // ---- light. A key is a switch; each chunk of rooms may be lit by four of them.
