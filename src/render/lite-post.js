@@ -16,7 +16,7 @@ void main() {
 	mediump float ym = Y( m ), ya = Y( a ), yb = Y( b ), yd = Y( d ), yf = Y( f ), lo = min( ym, min( min( ya, yb ), min( yd, yf ) ) ), hi = max( ym, max( max( ya, yb ), max( yd, yf ) ) ); c = m;
 	// Along the edge, with y pointing up. With the wrong sign on x it runs across slanted edges, and every lone bright dot becomes a cross.
 	if ( hi - lo >= max( 0.02, hi * 0.09 ) ) { vec2 dir = vec2( ( ya + yb ) - ( yd + yf ), ( ya + yd ) - ( yb + yf ) ); float rr = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( ya + yb + yd + yf ) * 0.03, 0.0078 ) ); dir = clamp( dir * rr, -6.0, 6.0 ) * e;
-		mediump vec3 r1 = 0.5 * ( S( uv - dir / 6.0 ) + S( uv + dir / 6.0 ) ), r2 = r1 * 0.5 + 0.25 * ( S( uv - dir * 0.5 ) + S( uv + dir * 0.5 ) ); mediump float y = Y( r2 ); c = y < lo || y > hi ? r1 : r2; }
+		mediump vec3 r1 = 0.5 * ( S( uv - dir / 6.0 ) + S( uv + dir / 6.0 ) ), r2 = r1 * 0.5 + 0.25 * ( S( uv - dir * 0.5 ) + S( uv + dir * 0.5 ) ); mediump float y = Y( r2 ); c = ym - y > 0.5 * ( hi - lo ) ? m : y < lo || y > hi ? r1 : r2; } // a small light that the search runs out of is no edge: leave it whole
 	// The frame is small and gets stretched: put back the contrast that stretching takes, from the texels already read. Strong contours
 	// get less, and the result stays near the range of its neighbours, so roofs and posts gain no halo.
 	{ mediump vec3 lm = min( m, min( min( a, b ), min( d, f ) ) ), hm = max( m, max( max( a, b ), max( d, f ) ) ), rg = ( hm - lm ) * 0.45; c = clamp( c + ( m - sum * 0.25 ) * ( uSharp / ( 1.0 + 5.0 * ( hi - lo ) ) ), max( lm - rg, 0.0 ), min( hm + rg, vec3( 0.995 ) ) ); }
