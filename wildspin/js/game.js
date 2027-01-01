@@ -39,7 +39,7 @@ class Particles {
     };
     mk('puff', new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshLambertMaterial({ color: '#ffffff' }), 260);
     mk('debris', new THREE.BoxGeometry(0.28, 0.08, 0.22), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }), 260);
-    mk('spark', new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 260);
+    mk('spark', new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.4, 2.4) }), 260); // >1 so sparks bloom
   }
   emit(pool, x, y, z, o = {}) {
     const p = this.pools[pool];
@@ -82,6 +82,8 @@ class Particles {
 /* ------------------------------------------------------------------ */
 /* Game                                                                */
 /* ------------------------------------------------------------------ */
+const STEP_SURFACE = { jungle: 'grass', desert: 'sand', ice: 'snow', lava: 'stone' };
+
 export class Game {
   constructor(renderer, events, quality) {
     this.renderer = renderer;
@@ -462,11 +464,11 @@ export class Game {
       if (p.t !== 'gem' && this.persistent.abilities.includes(p.t)) return null;
       const g = new THREE.Group();
       if (p.t === 'gem') {
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), charMat('#ff4ad8', { rough: 0.1, metal: 0.3, emissive: '#c01aa0', ei: 0.6, rim: 1 }));
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), charMat('#ff4ad8', { rough: 0.1, metal: 0.3, emissive: '#e01ab8', ei: 2.2, rim: 1 }));
         gem.scale.y = 1.4; g.add(gem);
       } else {
         const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.7, 12), charMat('#e8d8b0')); ped.position.y = -0.85; g.add(ped);
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), new THREE.MeshStandardMaterial({ color: '#ffe86a', emissive: '#ffb01a', emissiveIntensity: 0.8, transparent: true, opacity: 0.5 }));
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), new THREE.MeshStandardMaterial({ color: '#ffe86a', emissive: '#ffb01a', emissiveIntensity: 2, transparent: true, opacity: 0.5 }));
         g.add(orb);
         g.add(this.abilityIcon(p.t));
       }
@@ -510,7 +512,7 @@ export class Game {
     const stone = charMat('#e8dcc0'), gold = charMat('#ffd23a', { metal: 0.6, rough: 0.3 });
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 0.6, 16), stone); base.position.y = 0.3; base.castShadow = true; base.receiveShadow = true; g.add(base);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.12, 8, 32), gold); ring.rotation.x = Math.PI / 2; ring.position.y = 0.6; g.add(ring);
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.8, 0), new THREE.MeshStandardMaterial({ color: '#7af8ff', emissive: '#2ac8ff', emissiveIntensity: 0.9, roughness: 0.1, metalness: 0.3 }));
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.8, 0), new THREE.MeshStandardMaterial({ color: '#7af8ff', emissive: '#2ac8ff', emissiveIntensity: 2.4, roughness: 0.1, metalness: 0.3 }));
     crystal.scale.y = 1.5; crystal.position.y = 2.6; crystal.castShadow = true; g.add(crystal);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 14, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#bff8ff', transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
     beam.position.y = 7; g.add(beam);
@@ -903,7 +905,7 @@ export class Game {
   }
 
   explode(x, y, rad, color = '#ffb03a', hurtsPlayer = true) {
-    sfx.boom(); this.shake = 0.6; rumble(1, 300); this.hitStop = 0.05;
+    sfx.boom(); this.shake = 0.6; rumble(1, 300); this.hitStop = 0.05; this.fx('boom', 1);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
     ball.position.set(x, y, 0); this.scene.add(ball);
     this.explosions.push({ mesh: ball, t: 0, max: 0.4, grow: rad * 1.2, fade: true });
@@ -1238,7 +1240,7 @@ export class Game {
   finishLevel() {
     this.finished = true;
     const p = this.player;
-    sfx.win(); rumble(0.4, 300);
+    sfx.win(); rumble(0.4, 300); this.fx('flash', 0.6);
     this.particles.burst('spark', this.goal.x, this.goal.y + 2.6, 0, 50, { color: ['#7af8ff', '#ffffff', '#ffe14a'], speed: 10, life: 1.4 });
     if (this.brokenCrates >= this.totalCrates && this.totalCrates > 0) this.gemsGot.add('crates');
     p.vx = 0;
@@ -1280,7 +1282,7 @@ export class Game {
     if (p.dead || p.inv > 0 || this.finished) return;
     if (p.starT > 0 && kind !== 'fall') return;
     if (p.shield > 0) {
-      p.shield--; p.inv = 1.6; sfx.hurt(); rumble(0.6, 150); this.shake = 0.3;
+      p.shield--; p.inv = 1.6; sfx.hurt(); rumble(0.6, 150); this.shake = 0.3; this.fx('hurt', 0.6);
       p.vy = 9; p.vx = -p.face * 6; p.grounded = false;
       this.particles.burst('spark', p.x, p.y + 0.9, 0, 18, { color: ['#7af0ff', '#ffffff'], speed: 6, life: 0.6 });
       this.ev.toast(p.shield ? 'SHIELD x' + p.shield : 'SHIELD LOST');
@@ -1296,7 +1298,7 @@ export class Game {
     p.dead = true; p.deadT = 0; p.deathKind = kind; p.shield = 0; p.starT = 0; p.speedT = 0; p.magnetT = 0; p.slam = false;
     if (this.boom) { this.boom = null; this.boomMesh.visible = false; }
     if (kind === 'fall' || kind === 'burn') { sfx.splash(); this.particles.burst('puff', p.x, this.lv.pitY + 0.2, 0, 16, { color: kind === 'burn' ? ['#ff6a1a', '#3a2a2a'] : this.theme.pit === 'sand' ? '#e0b070' : '#ffffff', speed: 5, life: 0.7, size: 0.8, up: 1.5 }); }
-    sfx.hurt(); rumble(1, 400); this.shake = 0.4;
+    sfx.hurt(); rumble(1, 400); this.shake = 0.4; this.fx('hurt', 1);
     p.vy = kind === 'fall' ? 0 : 12; p.vx = 0;
     this.deaths++; this.stat('deaths');
     if (this.run) this.run.lives--;
@@ -1359,7 +1361,9 @@ export class Game {
       const flail = up ? -2.5 : -1.8 + Math.sin(this.time * 20) * 0.4;
       A[0].rotation.x = damp(A[0].rotation.x, flail, 10, dt); A[1].rotation.x = damp(A[1].rotation.x, flail + (up ? 0 : 0.6), 10, dt);
     } else if (speed > 0.5) {
+      const ph0 = Math.floor(p.runPh / Math.PI);
       p.runPh += dt * (6 + speed * 1.45);
+      if (Math.floor(p.runPh / Math.PI) !== ph0) { const gk = p.ground && p.ground.kind; sfx.step(gk === 'metalPlat' ? 'metal' : gk === 'plank' ? 'wood' : gk === 'iceSheet' ? 'snow' : STEP_SURFACE[this.meta.theme] || 'grass'); }
       const s = Math.sin(p.runPh), k = clamp(speed / RUN, 0, 1.3);
       L[0].rotation.x = s * 1.0 * k; L[1].rotation.x = -s * 1.0 * k;
       A[0].rotation.x = -s * 1.1 * k; A[1].rotation.x = s * 1.1 * k;
@@ -1439,11 +1443,14 @@ export class Game {
         this.camBase = Math.max(this.camBase, this.lv.pitY + 1.2);
       }
       ty = this.camBase + 1.6;
+      // look down when dropping fast so the landing spot is visible
+      this.camFall = damp(this.camFall || 0, !p.grounded && !p.dead && p.vy < -10 && p.y < this.camBase + 0.5 ? clamp((p.vy + 10) * 0.12, -2.2, 0) : 0, 3, dt);
+      ty += this.camFall;
     }
     this.camX = damp(this.camX, tx, 6, dt);
     this.camY = damp(this.camY, ty, p.grounded ? 4 : 2.2, dt);
     let sx = 0, sy = 0;
-    if (this.shake > 0) { this.shake -= dt; const k = this.shake * 0.6; sx = (Math.random() - 0.5) * k; sy = (Math.random() - 0.5) * k; }
+    if (this.shake > 0) { this.shake -= dt; const k = this.shake * 0.6 * (this.shakeScale ?? 1); sx = (Math.random() - 0.5) * k; sy = (Math.random() - 0.5) * k; }
     cam.position.set(this.camX + sx, this.camY + 2.6 + sy + dist * 0.06, dist);
     cam.lookAt(this.camX + sx, this.camY + 0.3 + sy, 0);
     this.sky.position.copy(cam.position);
@@ -1472,7 +1479,7 @@ export class Game {
     const B = this.boss;
     if (!B.vuln || B.iframes > 0) return;
     B.hp--; B.iframes = 1.0; B.vuln = false; B.flash = 0.6;
-    sfx.bossHit(); rumble(0.9, 250); this.shake = 0.5; this.hitStop = 0.12;
+    sfx.bossHit(); rumble(0.9, 250); this.shake = 0.5; this.hitStop = 0.12; this.fx('flash', 0.5);
     this.particles.burst('spark', B.x, B.y + (B.kind === 'mech' || B.kind === 'scarab' ? 0 : 2), 0, 30, { color: ['#ffffff', '#ffe14a', '#ff6a3a'], speed: 9, life: 0.8 });
     this.ev.boss({ name: B.name, hp: B.hp, max: B.max });
     if (B.hp <= 0) {
@@ -1512,6 +1519,7 @@ export class Game {
       if (Math.random() < 0.3 && B.t < 2) this.particles.burst('puff', B.x + (Math.random() - 0.5) * B.w, B.y + Math.random() * 2 + (B.kind === 'mech' ? -1 : 0.5), 0, 3, { color: ['#ffb03a', '#3a3030'], speed: 3, life: 0.6, size: 1, grow: true });
       if (B.t > 2 && !B.exploded) {
         B.exploded = true; this.explode(B.x, B.y + 1, 0.1, '#ffffff', false);
+        this.hitStop = 0.4; this.fx('flash', 1.2); // a beat of slow motion on the final blow
         this.particles.burst('spark', B.x, B.y + 2, 0, 60, { color: ['#ffe14a', '#ffffff', '#7af8ff'], speed: 12, life: 1.5 });
         B.mesh.visible = false;
         this.buildGoal(18, 0);
@@ -1747,6 +1755,8 @@ export class Game {
   }
 
   /* ---------------- save snapshot ---------------- */
+  fx(kind, amt) { if (this.ev.fx) this.ev.fx(kind, amt); }
+
   snapshot() {
     if (!this.scene) return null;
     return {

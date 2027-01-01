@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { Game } from './game.js';
 import { LEVELS, WORLDS, ABILITY_INFO, trialTargets, medalFor } from './levels.js';
 import { COSMETICS, SLOTS, DEFAULT_EQUIP, resolveLook, ACHIEVEMENTS, dailySeed } from './content.js';
-import { THEMES, makeSky, buildHero, propSet, makeTerrainMats, worldUV, crateMaterial, crateGeo, appleGeo } from './art.js';
+import { LINEAR_OUT, THEMES, makeSky, buildHero, propSet, makeTerrainMats, worldUV, crateMaterial, crateGeo, appleGeo } from './art.js';
 import { roundedBox, damp } from './util.js';
-import { initAudio, sfx, playMusic, setVolumes, suspendAudio } from './audio.js';
+import { initAudio, sfx, playMusic, setVolumes, suspendAudio, muffleMusic } from './audio.js';
 import { input, pollInput, bindTouch, clearInput } from './input.js';
+import { Post } from './post.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'wildspin_isles_save_v1';
@@ -16,11 +17,12 @@ const SAVE_KEY = 'wildspin_isles_save_v1';
 const defaultSave = () => ({
   v: 1, unlocked: 0, levels: {}, current: null,
   player: { lives: 5, apples: 0, abilities: [] },
-  settings: { music: 0.55, sfx: 0.8, fullscreen: true, quality: 'auto', touch: 'auto' },
+  settings: { music: 0.55, sfx: 0.8, fullscreen: true, quality: 'auto', touch: 'auto', shake: 1, flash: true, fx: true },
   playTime: 0,
   bank: 0, owned: [], equip: { ...DEFAULT_EQUIP }, stats: {}, ach: [], endless: { best: {}, daily: { key: '', best: 0 } },
 });
 let save = defaultSave();
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { save.settings.shake = 0.5; save.settings.flash = false; }
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) { const s = JSON.parse(raw); save = { ...defaultSave(), ...s, settings: { ...defaultSave().settings, ...(s.settings || {}) }, player: { ...defaultSave().player, ...(s.player || {}) }, equip: { ...DEFAULT_EQUIP, ...(s.equip || {}) }, endless: { ...defaultSave().endless, ...(s.endless || {}) }, stats: s.stats || {}, ach: s.ach || [], owned: s.owned || [] }; }
@@ -55,16 +57,26 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 function qualityProfile() {
   const q = save.settings.quality;
-  if (q === 'low') return { shadows: false, shadowSize: 512, pr: 1 };
-  if (q === 'high') return { shadows: true, shadowSize: 2048, pr: Math.min(devicePixelRatio, 2) };
-  return isMobile ? { shadows: true, shadowSize: 1024, pr: Math.min(devicePixelRatio, 1.5) } : { shadows: true, shadowSize: 2048, pr: Math.min(devicePixelRatio, 2) };
+  if (q === 'low') return { shadows: false, shadowSize: 512, pr: 1, post: false };
+  if (q === 'high') return { shadows: true, shadowSize: 2048, pr: Math.min(devicePixelRatio, 2), post: true };
+  return isMobile ? { shadows: true, shadowSize: 1024, pr: Math.min(devicePixelRatio, 1.5), post: true } : { shadows: true, shadowSize: 2048, pr: Math.min(devicePixelRatio, 2), post: true };
 }
 let quality = qualityProfile();
+const post = new Post(renderer, { msaa: isMobile ? 0 : 4 });
+function applyPost() {
+  post.enabled = quality.post && save.settings.fx !== false;
+  post.reduceFlash = save.settings.flash === false;
+  LINEAR_OUT.value = post.enabled ? 1 : 0;
+  // with post-processing on, tone mapping happens in the composite pass
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+}
+applyPost();
 let dynScale = 1;
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(quality.pr * dynScale);
   renderer.setSize(w, h, false);
+  post.setSize();
   const cam = state === 'title' || state === 'menu' ? titleCam : game.camera;
   for (const c of [titleCam, game.camera]) { c.aspect = w / h; c.updateProjectionMatrix(); }
   void cam;
@@ -164,6 +176,13 @@ function backAction() {
   else if (state === 'ability') $('bAbOk').click();
   else if (state === 'gameover') $('bGoMap').click();
 }
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const el = e.target.closest('.btn,.lvl,.seg button,.tab,.item,.slots button');
+  if (el && el !== hoverEl && !el.disabled) sfx.hover();
+  hoverEl = el;
+});
+let hoverEl = null;
 document.addEventListener('click', (e) => { if (e.target.closest('.btn,.lvl,.seg button')) { initAudio(); sfx.select(); } }, true);
 
 let toastT;
@@ -240,6 +259,7 @@ function bossBar(b) {
 /* ------------------------------------------------------------------ */
 const events = {
   hud, toast, boss: bossBar,
+  fx: (k, a) => post.hit(k, a),
   checkpoint: () => writeSave(false),
   save: () => writeSave(false),
   ability: (k, info) => { game.paused = true; state = 'ability'; $('abIco').innerHTML = `<svg viewBox="0 0 64 64"><use href="#i-${k === 'boomerang' ? 'boom' : k}"/></svg>`; $('abName').textContent = info.name.toUpperCase(); $('abDesc').textContent = info.desc + (k === 'boomerang' ? ' (C / K · Gamepad Y)' : k === 'slam' ? ' (V / L · Gamepad B)' : ''); show('ability'); document.body.classList.remove('playing'); clearInput(); hud(lastHud.powers || {}); },
@@ -255,6 +275,7 @@ const events = {
   gameOver: () => { state = 'gameover'; save.current = null; writeSave(false); document.body.classList.remove('playing'); show('gameover'); },
 };
 let game = new Game(renderer, events, quality);
+game.shakeScale = save.settings.shake;
 
 function fmtTime(t, tenths = false) {
   const m = Math.floor(t / 60), sec = t % 60;
@@ -330,6 +351,7 @@ function onRunOver(r) {
   $('roBody').innerHTML = `<span>Distance</span><span class="v">${r.dist} m</span><span>Apples banked</span><span class="v">${r.apples}</span><span>Best (${WORLDS.find((w) => w.theme === r.theme).name})</span><span class="v">${Math.max(prevBest, r.dist)} m</span>` + (r.daily ? `<span>Today's best</span><span class="v">${save.endless.daily.best} m${dailyRec ? ' ' + ico('star') : ''}</span>` : '');
   if (rec) sfx.win();
   show('runover');
+  countUp($('roBody'));
 }
 
 function onComplete(stats) {
@@ -378,8 +400,35 @@ function onComplete(stats) {
   const nx = idx + 1;
   $('bNext').style.display = nx < LEVELS.length && (mode === 'normal' || remixUnlocked(LEVELS[nx].w)) ? '' : 'none';
   show('results');
+  countUp($('resBody'));
 }
 let resultsCtx = { idx: 0, mode: 'normal' };
+/** Results polish: numbers tick up one after another with a soft tick sound. */
+function countUp(box) {
+  const vals = [...box.querySelectorAll('.v')];
+  let delay = 350;
+  for (const el of vals) {
+    const node = el.firstChild;
+    if (!node || node.nodeType !== 3) continue;
+    const m = node.textContent.match(/^(\d+)(.*)$/s);
+    if (!m || +m[1] < 2) continue;
+    const target = +m[1], rest = m[2];
+    node.textContent = '0' + rest;
+    const dur = Math.min(900, 250 + target * 8);
+    setTimeout(() => {
+      const t0 = performance.now(); let lastTick = 0;
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        node.textContent = Math.round(target * e) + rest;
+        if (now - lastTick > 55 && k < 1) { sfx.tick(); lastTick = now; }
+        if (k < 1) requestAnimationFrame(step);
+        else { el.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 250, easing: 'cubic-bezier(.2,1.6,.4,1)' }); }
+      };
+      requestAnimationFrame(step);
+    }, delay);
+    delay += dur * 0.6 + 120;
+  }
+}
 
 function statsHtml() {
   let gems = 0, crates = 0, total = 0;
@@ -397,9 +446,11 @@ function openPause() {
   $('bQuit').textContent = game.mode === 'normal' || game.mode === 'remix' ? 'Save & Exit to Map' : 'Exit to Map';
   document.body.classList.remove('playing');
   clearInput();
+  sfx.pause();
   show('pause');
 }
 function resume() {
+  sfx.unpause();
   hideAll(); state = 'play'; game.paused = false; document.body.classList.add('playing'); clearInput();
 }
 
@@ -600,12 +651,15 @@ function closeSub() {
 function syncSettings() {
   const s = save.settings;
   $('sMusic').value = s.music; $('sSfx').value = s.sfx;
-  for (const [id, v] of [['sFull', s.fullscreen ? 'on' : 'off'], ['sQual', s.quality], ['sTouch', s.touch]]) $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
+  for (const [id, v] of [['sFull', s.fullscreen ? 'on' : 'off'], ['sQual', s.quality], ['sTouch', s.touch], ['sShake', String(s.shake)], ['sFlash', s.flash ? 'on' : 'off'], ['sFx', s.fx ? 'on' : 'off']]) $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
 }
 $('sMusic').oninput = (e) => { save.settings.music = +e.target.value; setVolumes(save.settings.sfx, save.settings.music); };
 $('sSfx').oninput = (e) => { save.settings.sfx = +e.target.value; setVolumes(save.settings.sfx, save.settings.music); sfx.apple(); };
 $('sFull').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; save.settings.fullscreen = v === 'on'; if (v === 'on') wantFullscreen(); else exitFullscreen(); syncSettings(); };
-$('sQual').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; save.settings.quality = v; quality = qualityProfile(); dynScale = 1; game.quality = quality; resize(); syncSettings(); toast(v === 'low' ? 'Low: applies to next level' : 'Graphics: ' + v); };
+$('sQual').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; save.settings.quality = v; quality = qualityProfile(); dynScale = 1; game.quality = quality; applyPost(); resize(); syncSettings(); toast(v === 'low' ? 'Low: applies to next level' : 'Graphics: ' + v); };
+$('sShake').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; save.settings.shake = +v; game.shakeScale = +v; syncSettings(); };
+$('sFlash').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; save.settings.flash = v === 'on'; applyPost(); syncSettings(); };
+$('sFx').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; save.settings.fx = v === 'on'; applyPost(); syncSettings(); };
 $('sTouch').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; save.settings.touch = v; applyTouchSetting(); syncSettings(); };
 let resetArm = 0;
 $('sReset').onclick = () => {
@@ -728,6 +782,14 @@ function usesTitleBg() {
   if ((state === 'settings' || state === 'how') && prevScreen && TITLE_BG.includes(prevScreen.state)) return true;
   return !game.scene;
 }
+const GRADE = {
+  title: { bloom: 0.3, threshold: 1.7, sat: 1.1, contrast: 1.05, vig: 0.36 },
+  jungle: { bloom: 0.28, threshold: 1.7, sat: 1.1, contrast: 1.05, vig: 0.3, tint: '#fffaf2' },
+  desert: { bloom: 0.3, threshold: 1.7, sat: 1.06, contrast: 1.05, vig: 0.32, tint: '#fff6ea' },
+  ice: { bloom: 0.32, threshold: 1.8, sat: 1.04, contrast: 1.06, vig: 0.3, tint: '#f6f9ff' },
+  lava: { bloom: 0.55, threshold: 1.2, sat: 1.1, contrast: 1.08, vig: 0.42, tint: '#fff2ea' },
+  night: { bloom: 0.7, threshold: 0.9, sat: 1.02, contrast: 1.06, vig: 0.5, tint: '#f2f2ff' },
+};
 let last = performance.now(), frameAcc = 0, frameN = 0, slowT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
@@ -742,8 +804,15 @@ function loop(now) {
     if (usesTitleBg()) updateTitle(dt);
     if (state !== 'title') menuNav();
   }
-  if (usesTitleBg()) renderer.render(titleScene, titleCam);
-  else game.render();
+  post.update(dt);
+  const muffled = state !== 'play' && !!game.scene && !usesTitleBg();
+  if (muffled !== loop.muffled) { loop.muffled = muffled; muffleMusic(muffled); }
+  if (usesTitleBg()) { post.grade(GRADE.title); post.render(titleScene, titleCam); }
+  else if (game.scene) {
+    post.grade(game.theme.night ? GRADE.night : GRADE[game.meta.theme] || GRADE.jungle);
+    if (state === 'play' && game.shake > 0.25) post.hit('aberr', Math.min(1, game.shake));
+    post.render(game.scene, game.camera);
+  }
   if (lastHud.powers && state === 'play' && (lastHud.powers.speed || lastHud.powers.magnet || lastHud.powers.star)) { const p = game.player; renderPowers({ shield: p.shield, speed: p.speedT, magnet: p.magnetT, star: p.starT }); }
 
   // dynamic resolution: keep things smooth on phones
@@ -761,5 +830,17 @@ applyTouchSetting();
 setVolumes(save.settings.sfx, save.settings.music);
 resize();
 requestAnimationFrame((t) => { last = t; loop(t); });
-setTimeout(() => $('loading').classList.add('off'), 150);
-window.__wildspin = { game: () => game, save: () => save, startLevel, startRun, state: () => state };
+// Loading screen: fonts, shader warm-up, then fade in
+(async () => {
+  const fill = $('ldFill');
+  const TIPS = ['Tip: hold Spin in the air to glide (once unlocked).', 'Tip: break every crate in a level for its blue gem.', 'Tip: 100 apples = 1 extra life.', 'Tip: never jump on spiky enemies. Spin them instead!', 'Tip: clock crates freeze the Time Trial timer.'];
+  $('ldTip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+  fill.style.width = '35%';
+  try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]); } catch (_) { /* ignore */ }
+  fill.style.width = '70%';
+  try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(titleScene, titleCam), new Promise((r) => setTimeout(r, 3000))]); } catch (_) { /* ignore */ }
+  fill.style.width = '100%';
+  await new Promise((r) => setTimeout(r, 350));
+  $('loading').classList.add('off');
+})();
+window.__wildspin = { post, game: () => game, save: () => save, startLevel, startRun, state: () => state };

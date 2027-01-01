@@ -1,0 +1,11 @@
+{
+  "name": "Wildspin Isles",
+  "short_name": "Wildspin",
+  "description": "A chunky, colourful 3D platformer: run, spin and boomerang through four wild worlds.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b3a6a",
+  "theme_color": "#0b3a6a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

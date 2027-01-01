@@ -8,6 +8,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Wildspin Isles</title>
+<meta name="claude:search" content="Wildspin Isles is a colourful 3D side-scrolling platformer in the browser. You play a red panda who runs, jumps, spins and throws a boomerang through jungle, desert ruins, glacier and lava worlds, breaking crates and fighting bosses. It has a chunky cartoon look with bloom lighting, time trials, an endless run mode and a cosmetics shop, similar to classic crate-smashing mascot platformers.">
+<meta name="description" content="Wildspin Isles: a chunky, colourful 3D platformer. Run, spin and boomerang through four wild worlds, 32 stages, time trials and an endless Wild Run.">
+<meta property="og:title" content="Wildspin Isles">
+<meta property="og:description" content="A red panda's rumble across four wild worlds. A 3D platformer in your browser.">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -145,7 +152,12 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
 .hint{font-size:14px;opacity:.8;font-weight:800;margin-top:8px}
 .ctrls{font-size:14px;text-align:left;line-height:1.6;font-weight:800}
 .ctrls b{display:inline-block;min-width:110px;color:#e8641a}
-#loading{position:fixed;inset:0;z-index:50;background:#0b3a6a;display:flex;align-items:center;justify-content:center;font-family:"Lilita One",sans-serif;font-size:28px;transition:opacity .4s}
+#loading{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 40%,#1e6ac8,#0b3a6a 60%,#061d38);display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;font-family:"Lilita One",sans-serif;transition:opacity .5s}
+.ld-logo{font-size:clamp(40px,8vw,84px);line-height:.85;text-align:center;color:var(--sun);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-shadow:0 7px 0 var(--ink);transform:rotate(-4deg);animation:bob 2.4s ease-in-out infinite}
+.ld-logo span{display:block;color:#5ef0ff;font-size:.75em}
+.ld-bar{width:min(340px,70vw);height:18px;border-radius:12px;background:rgba(0,0,0,.35);box-shadow:0 0 0 4px var(--ink);overflow:hidden}
+.ld-bar i{display:block;height:100%;width:8%;background:linear-gradient(#ffe14a,#ff9a1a);border-radius:12px;transition:width .3s ease}
+.ld-tip{font:800 15px Nunito,sans-serif;opacity:.85;text-align:center;max-width:80vw}
 #loading.off{opacity:0;pointer-events:none}
 #fade{position:fixed;inset:0;background:#000;z-index:45;opacity:0;pointer-events:none;transition:opacity .35s}
 #fade.on{opacity:1}
@@ -224,6 +236,42 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
   #title.menu-on .sub{display:none}
   #title.menu-on .logo{font-size:clamp(40px,9vh,70px)}
 }
+
+/* ---------- Studio polish: transitions, depth, motion ---------- */
+.dim{backdrop-filter:blur(6px) saturate(1.1);-webkit-backdrop-filter:blur(6px) saturate(1.1)}
+.screen.on .panel{animation:panelIn .42s cubic-bezier(.18,1.35,.4,1) both}
+.screen.on .panel>*{animation:riseIn .4s ease-out both}
+.screen.on .panel>*:nth-child(2){animation-delay:.04s}.screen.on .panel>*:nth-child(3){animation-delay:.08s}.screen.on .panel>*:nth-child(4){animation-delay:.12s}.screen.on .panel>*:nth-child(5){animation-delay:.16s}.screen.on .panel>*:nth-child(n+6){animation-delay:.2s}
+@keyframes panelIn{from{opacity:0;transform:translateY(26px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.panel h2{animation:titlePop .5s cubic-bezier(.2,1.6,.4,1) both!important;animation-delay:.05s!important}
+@keyframes titlePop{from{opacity:0;transform:scale(.5) rotate(-6deg)}to{opacity:1;transform:none}}
+#title.menu-on .menu .btn{animation:riseIn .35s ease-out both}
+#title.menu-on .menu .btn:nth-child(2){animation-delay:.05s}#title.menu-on .menu .btn:nth-child(3){animation-delay:.1s}#title.menu-on .menu .btn:nth-child(4){animation-delay:.15s}
+#title .logo{animation:logoIn .9s cubic-bezier(.2,1.5,.35,1) both,bob 3s ease-in-out .9s infinite}
+@keyframes logoIn{from{opacity:0;transform:translateY(-60px) scale(.6) rotate(-10deg)}to{opacity:1;transform:rotate(-4deg)}}
+.btn{overflow:visible}
+.btn::before{content:"";position:absolute;inset:3px 10px auto;height:38%;border-radius:14px 14px 40% 40%;background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0));pointer-events:none}
+.world{transition:transform .2s cubic-bezier(.2,1.4,.4,1)}
+.world:not(.locked):hover{transform:translateY(-3px)}
+.lvl{transition:transform .15s cubic-bezier(.2,1.5,.4,1),box-shadow .15s}
+.lvl:not(:disabled):hover{transform:translateY(-2px) scale(1.03);box-shadow:0 6px 0 var(--ink),0 0 0 3px var(--ink)}
+#map.on .world{animation:riseIn .45s ease-out both}
+#map.on .world:nth-child(2){animation-delay:.06s}#map.on .world:nth-child(3){animation-delay:.12s}#map.on .world:nth-child(4){animation-delay:.18s}
+#intro.on .b{animation:introSlam .6s cubic-bezier(.2,1.6,.4,1) both}
+#intro.on .a{animation:riseIn .4s ease-out both}
+@keyframes introSlam{from{opacity:0;transform:scale(1.8);letter-spacing:.2em}to{opacity:1;transform:none}}
+#intro::before{content:"";position:absolute;left:0;right:0;top:-14px;bottom:-14px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 20%,rgba(0,0,0,.35) 80%,transparent);z-index:-1;transform:scaleX(0);transition:transform .45s cubic-bezier(.2,1,.3,1)}
+#intro.on::before{transform:scaleX(1)}
+.res .v.count{display:inline-block;min-width:2ch}
+.res>span{animation:riseIn .35s ease-out both}
+#fade{background:radial-gradient(circle at 50% 50%,#1a1030,#000)}
+.hud-num.bump{transform:scale(1.3) rotate(-4deg)}
+#bossbar .fill{position:relative}
+#bossbar .fill::after{content:"";position:absolute;inset:0 0 50% 0;background:rgba(255,255,255,.35);border-radius:12px 12px 0 0}
+#toast.on{animation:toastWob .5s ease-out}
+@keyframes toastWob{30%{transform:translate(-50%,-50%) scale(1.12) rotate(-2deg)}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -358,6 +406,9 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
     <div class="set-row"><span>Sound FX</span><input type="range" min="0" max="1" step="0.05" id="sSfx" data-nav></div>
     <div class="set-row"><span>Fullscreen</span><div class="seg" id="sFull"><button data-v="on" data-nav>On</button><button data-v="off" data-nav>Off</button></div></div>
     <div class="set-row"><span>Graphics</span><div class="seg" id="sQual"><button data-v="auto" data-nav>Auto</button><button data-v="high" data-nav>High</button><button data-v="low" data-nav>Low</button></div></div>
+    <div class="set-row"><span>Screen shake</span><div class="seg" id="sShake"><button data-v="1" data-nav>Full</button><button data-v="0.5" data-nav>Reduced</button><button data-v="0" data-nav>Off</button></div></div>
+    <div class="set-row"><span>Camera flashes</span><div class="seg" id="sFlash"><button data-v="on" data-nav>On</button><button data-v="off" data-nav>Off</button></div></div>
+    <div class="set-row"><span>Bloom &amp; effects</span><div class="seg" id="sFx"><button data-v="on" data-nav>On</button><button data-v="off" data-nav>Off</button></div></div>
     <div class="set-row"><span>Touch buttons</span><div class="seg" id="sTouch"><button data-v="auto" data-nav>Auto</button><button data-v="on" data-nav>On</button><button data-v="off" data-nav>Off</button></div></div>
     <div class="set-row"><span>Save data</span><div class="seg"><button id="sReset" data-nav>Erase all progress</button></div></div>
     <button class="btn green" data-nav id="bSetBack">Done</button>
@@ -428,7 +479,7 @@ body.touch.pad.playing #touch,body.pad #pauseBtn{display:none!important}
 <div id="trophyToast"></div>
 <div id="saving"><svg viewBox="0 0 64 64"><use href="#i-apple"/></svg>Saving…</div>
 <div id="fade"></div>
-<div id="loading">Loading Wildspin Isles…</div>
+<div id="loading"><div class="ld-logo">WILDSPIN<span>ISLES</span></div><div class="ld-bar"><i id="ldFill"></i></div><div class="ld-tip" id="ldTip">Warming up the islands…</div></div>
 
 <svg width="0" height="0" style="position:absolute">
   <defs>

@@ -12,6 +12,12 @@ A 3D side-scrolling platformer with a chunky, saturated cartoon look. Pip the re
 - **43 Trophies:** each one shows its progress and pays out bonus apples. They cover clears, gems, medals, distances, daily streaks, enemies, crates, playtime and more.
 - **Gems:** 48 in total, two per non-boss stage in both Classic and Night Remix.
 
+## Presentation
+- **Rendering:** HDR pipeline with 4× MSAA, soft multi-level bloom (collectibles, sparks, lava and night lamps glow), ACES tone mapping, a colour grade per world, vignette and subtle film grain. Damage, explosions and boss hits add a red edge pulse, chromatic aberration and camera flashes. A boss's final blow plays a beat of slow motion, and the camera looks down when you drop fast.
+- **Audio:** a shared reverb, detuned pad chords under every song, swing, A-A-B-A song sections with drum fills, crossfades between tracks, and music that muffles while paused. Footsteps change with the surface (grass, sand, snow, stone, wood and metal), common sounds get slight pitch variation, and menus play hover and tick sounds.
+- **UI:** branded loading screen with tips and real progress, animated logo, panels that pop in with staggered contents, a blurred game behind menus, results that count up, and an intro banner per level. Includes an app icon and web manifest so the game can be installed.
+- **Accessibility:** settings for screen shake (Full / Reduced / Off), camera flashes and bloom & effects. The game respects `prefers-reduced-motion`. The Low graphics preset turns post-processing off for older devices.
+
 ## Features
 - **Moves:** run, variable-height jump, spin attack, stomp, plus abilities you unlock along the way: **Double Jump** (1-1), **Boomerang** (1-2), **Ground Slam** (2-1) and **Spin Glide** (3-1).
 - **Apples:** 100 apples give an extra life. The boomerang collects apples it touches, and the Apple Magnet pulls them in.

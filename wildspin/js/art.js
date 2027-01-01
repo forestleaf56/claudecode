@@ -65,14 +65,17 @@ export function charMat(color, { rough = 0.55, metal = 0, rim = 0.55, rimColor =
   return m;
 }
 
+/* Custom shaders were authored to output display colours directly. When the
+   HDR post pipeline is active they're linearised so they look the same. */
+export const LINEAR_OUT = { value: 0 };
 const outlineMats = new Map();
 function outlineMat(color = '#2a1408', thick = 0.03) {
   const key = color + thick;
   if (outlineMats.has(key)) return outlineMats.get(key);
   const m = new THREE.ShaderMaterial({
-    uniforms: { c: { value: new THREE.Color(color) }, t: { value: thick } },
+    uniforms: { c: { value: new THREE.Color(color) }, t: { value: thick }, linOut: LINEAR_OUT },
     vertexShader: `uniform float t; void main(){ vec3 p = position + normal * t; gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }`,
-    fragmentShader: `uniform vec3 c; void main(){ gl_FragColor = vec4(c,1.0); }`,
+    fragmentShader: `uniform vec3 c; uniform float linOut; void main(){ gl_FragColor = vec4(linOut > 0.5 ? pow(c, vec3(2.2)) : c, 1.0); }`,
     side: THREE.BackSide,
   });
   outlineMats.set(key, m);
@@ -718,9 +721,9 @@ export function backdropGeo(themeKey, r) {
 export function makeSky(theme) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(theme.skyTop) }, mid: { value: new THREE.Color(theme.skyMid) }, bot: { value: new THREE.Color(theme.skyBot) }, sunDir: { value: new THREE.Vector3(0.4, 0.5, -0.75).normalize() }, sunCol: { value: new THREE.Color(theme.sun) }, night: { value: theme.night ? 1 : 0 } },
+    uniforms: { top: { value: new THREE.Color(theme.skyTop) }, mid: { value: new THREE.Color(theme.skyMid) }, bot: { value: new THREE.Color(theme.skyBot) }, sunDir: { value: new THREE.Vector3(0.4, 0.5, -0.75).normalize() }, sunCol: { value: new THREE.Color(theme.sun) }, night: { value: theme.night ? 1 : 0 }, linOut: LINEAR_OUT },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }',
-    fragmentShader: `uniform vec3 top, mid, bot, sunDir, sunCol; uniform float night; varying vec3 vP;
+    fragmentShader: `uniform vec3 top, mid, bot, sunDir, sunCol; uniform float night, linOut; varying vec3 vP;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
       void main(){ float h = vP.y; vec3 c = h > 0.15 ? mix(mid, top, smoothstep(0.15, 0.7, h)) : mix(bot, mid, smoothstep(-0.05, 0.15, h));
       float s = max(dot(normalize(vP), sunDir), 0.0); c += sunCol * (pow(s, 600.0) * 2.5 + pow(s, 12.0) * 0.25);
@@ -730,7 +733,7 @@ export function makeSky(theme) {
         c += vec3(st) * (0.7 + 0.3 * hash(q + 1.0));
         c += sunCol * pow(s, 2000.0) * 1.5; // moon disc
       }
-      gl_FragColor = vec4(c, 1.0); }`,
+      gl_FragColor = vec4(linOut > 0.5 ? pow(c, vec3(2.2)) * 1.15 : c, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), mat);
   m.frustumCulled = false; m.renderOrder = -10;
