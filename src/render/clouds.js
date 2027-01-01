@@ -133,7 +133,12 @@ void main() {
 	vec2 p = ( uv * 2.0 - 1.0 ) * uHalf, dir = uLight.xz; float len = max( 1e-3, length( dir ) ), te = uLight.y / len, t = 14.0, best = -999.0, soft = 2.0; dir /= len;
 	for ( int i = 0; i < 56; i ++ ) { vec2 q = p + dir * t; if ( max( abs( q.x ), abs( q.y ) ) > uHalf ) break; float h = textureLod( tHeight, q / ( 2.0 * uHalf ) + 0.5, 0.0 ).r - t * te; if ( h > best ) { best = h; soft = 1.5 + t * 0.018; } t *= 1.09; t += 1.0; }
 	float od = 0.0; if ( uCloudShade > 0.0 ) for ( int i = 0; i < 5; i ++ ) { float h = ( float( i ) + 0.5 ) * 0.2; vec3 q = vec3( p.x, 0.0, p.y ) + uLight * ( ( uLayer.x + h * uLayer.y ) / max( 0.08, uLight.y ) ); od += cloudDensity( vec3( q.x, uLayer.x + h * uLayer.y, q.z ), h, false ); }
-	o = vec4( best, mix( 1.0, exp( - od * 34.0 ), uCloudShade ), soft, 1.0 );
+	float shade = mix( 1.0, exp( - od * 34.0 ), uCloudShade );
+	#ifdef DRIFT
+	// On a fair day the small clouds overhead lay slow pools of shade on the land, so that no wide view is lit evenly.
+	{ vec2 q = p + uWind; float n = textureLod( tShape, vec3( q / 1150.0, 0.31 ), 0.0 ).r * 0.7 + textureLod( tShape, vec3( q / 390.0, 0.63 ), 0.0 ).r * 0.3; shade = min( shade, 1.0 - 0.58 * smoothstep( 0.56, 0.68, n ) * smoothstep( 0.26, 0.42, uLight.y ) * ( 1.0 - uCloud.z ) ); }
+	#endif
+	o = vec4( best, shade, soft, 1.0 );
 }`;
 const DOME_V = 'out vec3 vRay; void main() { vec4 p = vec4( position.xy, 1.0, 1.0 ); vec3 r = vec3( ( p.x + projectionMatrix[2][0] ) / projectionMatrix[0][0], ( p.y + projectionMatrix[2][1] ) / projectionMatrix[1][1], -1.0 ); vRay = ( vec4( r, 0.0 ) * viewMatrix ).xyz; gl_Position = p; }';
 const DOME_F = /* glsl */`
@@ -166,6 +171,9 @@ void main() {
 	vec3 v = normalize( vRay ), u = normalize( vec3( v.x, max( v.y, 0.0008 ), v.z ) ); vec3 c = skyView( u );
 	if ( uEnv > 0.5 ) { vec4 k = pano( tPanoE, u, vec2( 0.0 ) ); c = c * k.a + min( k.rgb, vec3( 5.0 ) ); c = mix( vec3( dot( c, vec3( 0.3, 0.55, 0.15 ) ) ), c, 0.72 ); // shade reads as neutral, not navy
 		 if ( v.y < 0.0 ) c = mix( c, uGround, smoothstep( 0.0, -0.09, v.y ) ); gl_FragColor = vec4( c, 1.0 ); return; }
+	#ifdef RICH
+	{ float day = smoothstep( 0.12, 0.45, uSunDir.y ) * uSunDir.w * ( 1.0 - uOver.a ), low = exp( - 2.6 * max( v.y, 0.0 ) ); c = mix( c, dot( c, vec3( 0.3, 0.55, 0.15 ) ) * vec3( 0.84, 1.02, 1.12 ), 0.66 * low * day ) * ( 1.0 + ( 0.50 + 0.95 * low ) * day ); } // bright summer haze above the hills
+	#endif
 	float md = dot( v, uMoonDir.xyz ), mr = 0.0135; vec3 body = vec3( 0.0 );
 	float mm = 0.0;
 	if ( uStars > 0.001 && v.y > -0.01 ) {
@@ -222,7 +230,7 @@ export async function createClouds(ctx, { width, height, steps, lsteps, tilePixe
   // Terrain height for long shadows
   const N = Math.round(Math.sqrt(ctx.ground.height.length)), hh = new Uint16Array(N * N); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(ctx.ground.height[i]);
   const tHeight = new THREE.DataTexture(hh, N, N, THREE.RedFormat, H); tHeight.magFilter = tHeight.minFilter = THREE.LinearFilter; tHeight.needsUpdate = true;
-  const farRT = rt(hdr ? farSize : 1, hdr ? farSize : 1), farMat = pass(FAR, { ...shared, tHeight: { value: tHeight }, uLight: mu.uLight, uHalf: { value: 1024 }, uCloudShade: { value: .85 } });
+  const farRT = rt(hdr ? farSize : 1, hdr ? farSize : 1), farMat = pass(FAR, { ...shared, tHeight: { value: tHeight }, uLight: mu.uLight, uHalf: { value: 1024 }, uCloudShade: { value: .85 } }, { defines: ctx.lite ? {} : { DRIFT: 1 } });
   const du = { ...shared, tPanoA: { value: A.texture }, tPanoB: { value: B.texture }, tPanoE: { value: E.texture }, tWind: shared.uWind, uGain: { value: new THREE.Vector2(1, 1) }, uMix: { value: 1 }, uEnv: { value: 0 }, uStars: { value: 0 }, uTime: { value: 0 }, uBaseH: { value: 1800 }, uPixel: { value: .001 }, uPano: { value: new THREE.Vector4() },
     uSunDisc: { value: new THREE.Color() }, uMoonLit: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uDriftA: { value: new THREE.Vector2() }, uDriftB: { value: new THREE.Vector2() } };
   const domeMat = (u, more = {}) => new THREE.ShaderMaterial({ uniforms: u, defines: { ...defines, ...more, ...(hdr && width > 1600 ? { SOFT: 1 } : {}) }, vertexShader: DOME_V, fragmentShader: DOME_F, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, toneMapped: false, fog: false });
