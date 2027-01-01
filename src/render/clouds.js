@@ -172,7 +172,7 @@ void main() {
 	if ( uEnv > 0.5 ) { vec4 k = pano( tPanoE, u, vec2( 0.0 ) ); c = c * k.a + min( k.rgb, vec3( 5.0 ) ); c = mix( vec3( dot( c, vec3( 0.3, 0.55, 0.15 ) ) ), c, 0.72 ); // shade reads as neutral, not navy
 		 if ( v.y < 0.0 ) c = mix( c, uGround, smoothstep( 0.0, -0.09, v.y ) ); gl_FragColor = vec4( c, 1.0 ); return; }
 	#ifdef RICH
-	{ float day = smoothstep( 0.12, 0.45, uSunDir.y ) * uSunDir.w * ( 1.0 - uOver.a ), low = exp( - 2.6 * max( v.y, 0.0 ) ); c = mix( c, dot( c, vec3( 0.3, 0.55, 0.15 ) ) * vec3( 0.84, 1.02, 1.12 ), 0.66 * low * day ) * ( 1.0 + ( 0.50 + 0.95 * low ) * day ); } // bright summer haze above the hills
+	float day = smoothstep( 0.12, 0.45, uSunDir.y ) * uSunDir.w * ( 1.0 - uOver.a ); { float low = exp( - 2.6 * max( v.y, 0.0 ) ); c = mix( c, dot( c, vec3( 0.3, 0.55, 0.15 ) ) * vec3( 0.84, 1.02, 1.12 ), 0.66 * low * day ) * ( 1.0 + ( 0.50 + 0.95 * low ) * day ); } // bright summer haze above the hills
 	#endif
 	float md = dot( v, uMoonDir.xyz ), mr = 0.0135; vec3 body = vec3( 0.0 );
 	float mm = 0.0;
@@ -192,6 +192,9 @@ void main() {
 	vec4 k = pano( tPanoB, u, uDriftB ); k.rgb *= uGain.y; if ( uMix < 1.0 ) { vec4 ka = pano( tPanoA, u, uDriftA ); ka.rgb *= uGain.x; k = mix( ka, k, uMix ); }
 	#ifdef SOFT
 	{ float ed = 4.0 * k.a * ( 1.0 - k.a ), na = saturate( k.a + ed * ( w1 * 0.40 + w2 * 0.45 ) ); k.rgb *= ( 1.0 - na ) / max( 1e-3, 1.0 - k.a ); k.a = na; u = u0; }
+	#endif
+	#ifdef RICH
+		k.rgb *= 1.0 + 0.32 * day; // clouds keep up with the brighter air
 	#endif
 	c = ( c + body * ( 1.0 - uOver.a ) ) * k.a + k.rgb;
 	// Low fog reaches to the horizon; the haze itself is already in the sky table
