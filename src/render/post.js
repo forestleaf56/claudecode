@@ -125,7 +125,7 @@ vec3 agx( vec3 c ) {
 	#endif
 	 float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = l + ( c - l ) * mix( 1.30, 1.06, uNight );
 	// By night the eye sees little colour: moonlit grass turns grey-blue, warm lamplight stays, and the deepest shade keeps a trace of blue.
-	c = mix( c, l * vec3( 0.80, 0.98, 1.20 ), uNight * 0.68 * smoothstep( -0.01, 0.05, max( c.g, c.b ) - c.r ) ); c += ( c * 0.8 + vec3( 0.014, 0.023, 0.037 ) ) * uNight * smoothstep( 0.22, 0.0, l );
+	c = mix( c, l * vec3( 0.80, 0.98, 1.20 ), uNight * 0.68 * max( smoothstep( -0.01, 0.05, max( c.g, c.b ) - c.r ), 0.7 * smoothstep( 0.34, 0.14, l ) ) ); c += ( c * 0.5 + vec3( 0.010, 0.017, 0.028 ) ) * uNight * smoothstep( 0.22, 0.0, l );
 	#ifdef LEAF
 	// By day sunlit leaves and turf lean to lime: take some of the yellow out of them, and out of nothing else
 	c -= LEAF * vec3( 0.28, 0.17, -0.06 ) * smoothstep( 0.0, 0.10, c.g - c.r ) * max( c.r - c.b, 0.0 ) * ( 1.0 - uGold ) * ( 1.0 - uNight );
