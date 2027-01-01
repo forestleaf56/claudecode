@@ -96,3 +96,8 @@ A change to Smooth needs medians of three alternating old and new runs of `tools
 - "FPS is too low on A15, but it doesn't matter, it is NOT first priority." Speed stops being the main job. Rule that stays: Smooth may not get slower.
 - Glaring x-shaped pixels on Isaura at dusk: lone lit pixels on surfaces turned edge-on, drawn into crosses by the edge filter. Fixed in 921cc9b. It was already there before the speed work; day pictures did not show it. Every release needs a picture of Isaura from behind at dusk at 585 by 270 (.5625 of 1040 by 480), lantern lit.
 - Most named villagers were invisible on Smooth after a normal start, live from 1d0a28c until 973cad4. Playtests passed because they read game data and take over the page's clock. Every release needs a run with the page's own loop from the title to the square, checked for WebGL warnings and by eye.
+
+## Critic round six (cba8aa8; 31 December)
+- Scores: High 6.8 (round five 6.4), Smooth 4.6 (4.5). Shuffled pairs: High 2 of 4 (village, forest, both narrowly), Smooth 0 of 4. No originality blocker.
+- Worst first: crosses on Isaura, lamps and stars on Smooth (cause: the horizontal sign of the edge filter's direction, fixed for Smooth in 01a8330); Isaura by lantern light (dark face, glaring cloth edges); the empty Smooth vista; the stall in front of the belfry; flat light at High belfry and vista; flat forest floor; black moon shadows; quest line across Isaura on phones; plain villagers, stamped grass and round smoke puffs on Smooth; puddles like spilled milk; pale ricks in rain.
+- Protect: High village at dusk, the square with its fire, the crag view, the mountains, the belfry at night.
